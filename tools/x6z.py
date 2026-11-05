@@ -709,7 +709,7 @@ IMMFIX={}   # (map,addr) -> z80 value
 def imfix(mp,a,v): IMMFIX[(mp,a)]=v
 for a,v in ((0x2FAA,0x00),(0x2FB3,0xC9)): imfix('M',a,v)            # pxr: NOP / RET
 for a,v in ((0x2FAF,0xC3),(0x2FB8,0x21)): imfix('M',a,v)            # hstp,hsop: JP / LD HL,nn
-for a,v in ((0x89E5,0xC3),(0x8A06,0x21),(0x8A11,0x0C),(0x8A1C,0x0D),(0x8A7E,0x0C),(0x8AC0,0x0C),(0x8AE7,0x0C),(0x8B08,0x0D),(0x8B0D,0x2E),(0x8B15,0xC9)): imfix('B6',a,v)
+for a,v in ((0x8AB5,0x0D),(0x8AF9,0x0E),(0x89E5,0xC3),(0x8A06,0x21),(0x8A11,0x0C),(0x8A1C,0x0D),(0x8A7E,0x0C),(0x8AC0,0x0C),(0x8AE7,0x0C),(0x8B08,0x0D),(0x8B0D,0x2E),(0x8B15,0xC9)): imfix('B6',a,v)
 OPFIX={('B7c',0x8032):'zswap',('B7c',0x8049):'zswap',('B7c',0x804E):'zswap'}
 class Chunk:
     def __init__(c,kind,mp,addr): c.kind=kind;c.mp=mp;c.addr=addr;c.lines=[];c.size=0;c.end=addr;c.seg=None;c.org=None
@@ -730,7 +730,10 @@ def emit_map(mp):
         it=L[k]; i=it.idx
         if k>0: prevk=L[k-1].kind
         if i in SKIPIT:
-            prev_end=it.end; k+=1; continue
+            if prev_end is not None and it.addr>prev_end:
+                start('data',prev_end); emit_gap(g,mp,prev_end,it.addr)
+                for x in range(prev_end,it.addr): emitted.add(x)
+            flush(); prev_end=it.end; k+=1; continue
         ov=OV.get((mp,it.addr))
         if ov is not None:
             endaddr,text=ov

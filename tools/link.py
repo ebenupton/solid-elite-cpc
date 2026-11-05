@@ -129,17 +129,27 @@ print('nouser',sum(c.size for c in fixed if not c.users))
 
 AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3C00,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]]]
 for A_ in AREAS: A_.append(A_[0])
-fixed.sort(key=lambda c:-c.size)
-def isal(c): return c.size>=200 or (c.addr&255)==0
+def isal(c): return c.size>=200 or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
+free=[[A_[0],A_[1],A_] for A_ in AREAS[:4]]
+def place(c):
+    for f in free:
+        lo,hi,A_=f
+        st=lo+((c.addr-lo)&255) if isal(c) else lo
+        if st+c.size<=hi:
+            A_[2].append((st,c))
+            free.remove(f)
+            if st>lo: free.append([lo,st,A_])
+            if st+c.size<hi: free.append([st+c.size,hi,A_])
+            free.sort(key=lambda x:(x[1]-x[0]))
+            return True
+    return False
+fixed.sort(key=lambda c:(-(isal(c)),-c.size))
 for c in fixed:
     if c.mp=='M' and c.addr==0x2C00:
-        AREAS[4][2].append((0x2C00,c)); print('font pinned',c.size); continue
-    for A_ in AREAS[:4]:
-        base=A_[3]; st=base+((c.addr-base)&255) if isal(c) else base
-        if st+c.size+8<=A_[1]:
-            A_[2].append((st,c)); A_[3]=st+c.size+2; break
-    else: print('NO ROOM',c.mp,hex(c.addr),c.size)
-print('areas',[hex(a[3]) for a in AREAS])
+        AREAS[4][2].append((0x2C00,c)); continue
+    if not place(c): print('NO ROOM',c.mp,hex(c.addr),c.size)
+for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
+print('free',sum(f[1]-f[0] for f in free))
 far=set()
 def far_of(t,src):
     o=owner_of.get(t)
@@ -200,7 +210,7 @@ bodyA=[]
 for n_,A_ in enumerate(AREAS):
     body.append(f' OUTPUT "{OUT}fix{n_}.bin"\n ORG {A_[0]}')
     for st,c in A_[2]:
-        body.append(f' DS ({c.addr}-$)&255,0' if isal(c) else ''); body+=conv(c.lines,-1)
+        body.append(f' DS {st}-$,0'); body+=conv(c.lines,-1)
     loadmap.append(f'fix{n_}.bin {2 if A_[0]>=0x8000 else 0} {A_[0]&0x3FFF}')
 rt=open(ROOT+'src/rt.asm').read()
 _r=json.load(open(SNAPDIR+'init.regs.json'))
