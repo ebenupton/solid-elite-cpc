@@ -133,11 +133,13 @@ for p in sorted(scr,key=lambda q:-q.t/max(q.size,1)):
     put(p,k)
 rest=[p for p in pieces if not p.scr and not p.irq]
 rest.sort(key=lambda q:-q.t/max(q.size,1))
+PREF={'B6':(2,),'B7':(3,1),'B5':(0,3),'B5d':(0,3),'A':(0,3),'B7c':(),'M':(1,3),'B4':(1,3),'HZ':()}
+CODECAP={0:16200,1:16200,2:int(os.environ.get('B6CAP','10000')),3:16200}
 for p in rest:
     if fc+p.size<=fixcap and p.t>0:
         FIXEDCODE.append(p); p.seg=None; fc+=p.size; continue
-    for k in (1,2,3):
-        if fill.get(k,0)+p.size<=SEGCAP[k]:
+    for k in PREF.get(p.mp,(1,3)):
+        if fill.get(k,0)+p.size<=CODECAP[k]:
             put(p,k); break
     else: put(p,5)
 print('segs',{k:fill[k] for k in sorted(fill)},'fixed code',fc)
@@ -158,8 +160,8 @@ for p in pieces:
             o=owner_of.get(m)
             if m=='OM_3EBC' or m in RUNO: continue
             if o is None: W(f'undefined {m}'); continue
-            if o.kind=='data': o.users.add(p.seg)
-            elif m[0]=='O' and o.seg!=p.seg: W(f'SMC cross seg {m} written from seg {p.seg} target seg {o.seg}')
+            if o.kind=='data': o.users.add(-1 if p.seg is None else p.seg)
+            elif m[0]=='O' and o.seg!=p.seg and o.seg is not None: W(f'SMC cross seg {m} written from seg {p.seg} target seg {o.seg}')
 for c in data:
     for l in c.lines:
         for m in LRE.findall(l):
@@ -217,12 +219,13 @@ def place_top(c):
     if st+c.size<hi: free.append([st+c.size,hi,A_])
     free.sort(key=lambda x:(x[1]-x[0]))
     return True
+NOROOM=[]
 fixed.sort(key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) else 2,-c.size))
 for c in fixed:
     if c.mp=='M' and c.addr==0x2C00:
         AREAS[4][2].append((0x2C00,c)); continue
     ok_=place(c)
-    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size)
+    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size); NOROOM.append(c)
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
@@ -281,6 +284,7 @@ def conv(lines,src):
             out.append(l)
     return out
 
+if NOROOM and not os.environ.get('ALLOW_NOROOM'): sys.exit('FATAL: fixed data does not fit')
 PREV={}
 exec(open(ROOT+'tools/link_tail.py').read())
 print('pass1 ok')
