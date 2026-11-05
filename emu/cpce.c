@@ -20,6 +20,18 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
+#ifdef AGENT
+#include "player.h"
+#include "keyq.h"
+static player_io_t aio; static uint8_t aview[0x8000]; static uint8_t akey[256]; static int aval[4]={0x8000,0x8000,0x8000,0x8000};
+static uint64_t anext=0; static FILE *aev,*asn,*asc; static int amode=0; static long aminutes=0;
+static void a_key(int code,int down){ akey[code&255]=down; }
+static void a_hold(void*c,const uint8_t*k,int n){ keyq_hold(aio.frame,k,n); }
+static void a_tap(void*c,uint8_t k,int d,int u){ keyq_tap(aio.frame,k,d,u); }
+static void a_an(void*c,int ch,uint16_t v){ if(ch<4) aval[ch]=v; }
+static void a_log(void*c,int l,const char*s){ if(getenv("ALOG")&&l<=atoi(getenv("ALOG"))) fprintf(stderr,"[%d] %s\n",l,s); }
+static void a_note(void*c,const char*s){ if(aev) fprintf(aev,"# %s\n",s); }
+#endif
 static int invchk=0;
 static uint64_t shotpend=0;
 static long trace=0;
@@ -30,7 +42,7 @@ static bool stopped=false;
 static uint64_t ticks=0;
 static const char *OUT, *REF;
 /* hooks */
-enum {H_NONE,H_RDK,H_DKS5,H_NOISE,H_LL5,H_MLOOP,H_TT100,H_QU5,H_BAY,H_MT26,H_TRACE};
+enum {H_NONE,H_RDK,H_DKS5,H_NOISE,H_LL5,H_MLOOP,H_TT100,H_QU5,H_BAY,H_MT26,H_TRACE,H_JOY0,H_JOY1};
 static uint8_t hookfix[65536];           /* below C000 */
 static uint8_t hookseg[8][0x4000];       /* per page */
 static uint16_t A_SOPR,A_IKNS_seg; static int IKNSpage; static uint16_t A_IKNS; static uint16_t ALT_RET;
@@ -113,12 +125,18 @@ static void hook(int id){
     if(verbose>1) fprintf(stderr,"H%d t=%.3f A=%02x sp=%04x\n",id,ticks/4e6,z->a,z->sp);
     switch(id){
     case H_RDK:{
+#ifdef AGENT
+        if(amode){ int ks[64],n=0; for(int i=0;i<128;i++) if(akey[i]&&n<60) ks[n++]=i; fprintf(aev,"K"); for(int i=0;i<n;i++) fprintf(aev," %x",ks[i]); fputc(10,aev); fillkl(ks,n); break; }
+#endif
         int c=nextev(); if(c!='K'){die("event mismatch K"); fprintf(stderr,"got %s",evline); return;}
         int keys[32],n=0; char *p=evline+1; 
         while(1){ char *e; long v=strtol(p,&e,16); if(e==p)break; keys[n++]=v; p=e; }
         fillkl(keys,n);
         break;}
     case H_DKS5:{
+#ifdef AGENT
+        if(amode){ int k=z->a; int d=akey[k&127]; fprintf(aev,"D %x %d\n",k,d?1:0); z->c=d?(k|0x80):k; break; }
+#endif
         int c=nextev(); if(c!='D'){die("event mismatch D"); fprintf(stderr,"got %s",evline); return;}
         unsigned key,d; sscanf(evline+1,"%x %u",&key,&d);
         if(key!=z->a){ die("DKS5 key"); fprintf(stderr,"exp %x got %x\n",key,z->a);}
@@ -128,6 +146,9 @@ static void hook(int id){
     case H_LL5: zwr(121,0); break;
     case H_QU5: armPatch=1; break;
     case H_BAY: if(armPatch){ armPatch=0;
+#ifdef AGENT
+        if(amode) break;
+#endif
         int c=nextev(); if(c!='P'){die("event mismatch P");fprintf(stderr,"got %s",evline);return;}
         uint8_t *m=cpc.ram[0];
         m[0xc44]=143; m[0xc3d]=0;m[0xc3e]=1;m[0xc3f]=0x86;m[0xc40]=0xa0; m[0xc60]=0xff;m[0xc61]=0xff;m[0xc67]=4;m[0xc5c]=0xff;m[0xc5f]=1;m[0xc62]=0xff;m[0xc5e]=0x7f;m[0xc41]=70;
@@ -136,7 +157,24 @@ static void hook(int id){
     case H_TT100:{
         if(lastTTiter>=0 && iter-lastTTiter==1){flightTicks+=ticks-lastTT;flightIters++;}
         lastTT=ticks;lastTTiter=iter;tt100++; break;}
+    case H_JOY0: case H_JOY1:{
+#ifdef AGENT
+        if(amode){ int ch=id==H_JOY1; int v=(aval[ch]>>8)&255; fprintf(aev,"J %d %x\n",ch,v); cpc.ram[0][0xCA7+ch]=v; }
+#endif
+        break;}
     case H_MLOOP:{
+#ifdef AGENT
+        if(amode){ fprintf(aev,"M %d\n",iter);
+            static uint8_t b[65536]; int o=0; for(int r=0;r<nreg;r++) for(int i=0;i<reg_n[r];i++){ uint8_t v=zrd(reg_z[r]+i); uint16_t ba=reg_b[r]+i;
+                if(ba==0x36||ba==0x37){ unsigned p16=zrd(0x36)|zrd(0x37)<<8; if(p16>=A_XX21&&p16<A_XX21+0x1800){p16=p16-A_XX21+0x8000; v=ba==0x36?p16&255:p16>>8;} }
+                b[o++]=v; }
+            fwrite(b,1,o,asn);
+            { static uint8_t t1[0x4000],t3[0x4000]; unsigned char dg[20]; char o0[17],o1[17];
+              for(int y=0;y<248;y++)for(int c=0;c<64;c++){ t1[(y>>3)*512+c*8+(y&7)]=cpc.ram[1][(y&7)*0x800+(y>>3)*64+c]; t3[(y>>3)*512+c*8+(y&7)]=cpc.ram[3][(y&7)*0x800+(y>>3)*64+c]; }
+              CC_SHA1(t1,0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]); CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
+              fprintf(asc,"%d %s %s\n",iter,o0,o1); }
+            iter++; if(iter>=maxit) stopped=true; break; }
+#endif
         int c=nextev(); if(c!='M'){die("event mismatch M");fprintf(stderr,"got %s",evline);return;}
         int b=compare_state();
         if(scf){ char ln[128]; int it2; char h0[32],h1[32]; unsigned ac;
@@ -169,6 +207,13 @@ static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
+#ifdef AGENT
+    if(amode&&ticks>=anext){ anext+=80000;
+        memcpy(aview,cpc.ram[0],0x1F13);
+        for(int r=0;r<nreg;r++){ if(!strcmp(reg_name[r],"UP")) for(int i=0;i<reg_n[r];i++) aview[0x2E00+i]=zrd(reg_z[r]+i);
+            if(!strcmp(reg_name[r],"NA%")) for(int i=0;i<reg_n[r];i++) aview[0x359A+i]=zrd(reg_z[r]+i); }
+        aio.ram=aview; player_frame(); aio.taps_done+=keyq_step(aio.frame,a_key); aio.frame++; }
+#endif
     if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
     if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
     if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
@@ -291,7 +336,7 @@ int main(int argc,char**argv){
     while(fscanf(hf,"%63s %x %d",nm,&ad,&pg)==3){
         int id=0;
         if(!strcmp(nm,"RDK"))id=H_RDK; else if(!strcmp(nm,"DKS5"))id=H_DKS5; else if(!strcmp(nm,"NOISE"))id=H_NOISE;
-        else if(!strcmp(nm,"LL5"))id=H_LL5; else if(!strcmp(nm,"MLOOP"))id=H_MLOOP; else if(!strcmp(nm,"TT100"))id=H_TT100;
+        else if(!strcmp(nm,"LL5"))id=H_LL5; else if(!strcmp(nm,"JOY0"))id=H_JOY0; else if(!strcmp(nm,"JOY1"))id=H_JOY1; else if(!strcmp(nm,"MLOOP"))id=H_MLOOP; else if(!strcmp(nm,"TT100"))id=H_TT100;
         else if(!strcmp(nm,"QU5"))id=H_QU5; else if(!strcmp(nm,"BAY"))id=H_BAY; else if(!strcmp(nm,"MT26"))id=H_MT26;
         else if(!strcmp(nm,"SOPR")){A_SOPR=ad;continue;} else if(!strcmp(nm,"ALTRET")){ALT_RET=ad;continue;}
         else if(!strcmp(nm,"ENTRY")){ent=ad;continue;}
@@ -325,11 +370,20 @@ int main(int argc,char**argv){
         { char wp2[1100]; snprintf(wp2,sizeof wp2,"%s.w",getenv("CMP")); wrc=slurp(wp2,&wrn); }
         A_ZIRQ=strtol(getenv("ZIRQ"),0,16); A_ZIRQ9=strtol(getenv("ZIRQ9"),0,16);
     }
+#ifdef AGENT
+    if(getenv("AGENT")){ amode=1; maxit=atoi(getenv("AGENT")); char q[700]; const char*D=getenv("AOUT");
+        snprintf(q,sizeof q,"%s/events.txt",D); aev=fopen(q,"w"); snprintf(q,sizeof q,"%s/snaps.bin",D); asn=fopen(q,"wb"); snprintf(q,sizeof q,"%s/screens.txt",D); asc=fopen(q,"w");
+        setenv("FORCE_SOLID","1",1);
+        keyq_reset(); memset(&aio,0,sizeof aio); memcpy(aview,cpc.ram[0],0x1F13); aio.ram=aview; aio.hold=a_hold; aio.tap=a_tap; aio.analogue=a_an; aio.log=a_log; aio.note=a_note; aio.machine=3;
+        player_init(&aio); evf=0; snf=0; scf=0; }
+#endif
     /* start */
     cpc.ga.regs.config=AM40010_CONFIG_LROMEN|AM40010_CONFIG_HROMEN|1;
     cpc.ga.ram_config=0;
     cpc.ga.bankswitch_cb(cpc.ga.ram_config,cpc.ga.regs.config,cpc.ga.rom_select,cpc.ga.user_data);
     cpc.pins=z80_prefetch(&cpc.cpu,(uint16_t)ent);
+#ifdef AGENT
+#endif
     uint64_t lim=(uint64_t)(getenv("MAXS")?atof(getenv("MAXS")):3000)*1000000ull;
     uint64_t us=0;
     while(!stopped&&us<lim){cpc_exec(&cpc,1000);us+=1000;}

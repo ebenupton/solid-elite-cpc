@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""compare a cpca agent session with its BBC replay: cmpagent.py DIR"""
+import sys,json
+D=sys.argv[1]
+R='/Users/ebenupton/elite_cpc/ref/gate/'
+reg=json.load(open(R+'regions.json')); ex=set(json.load(open(R+'excl.json')))
+n=sum(r[1] for r in reg)
+offs=[]
+for a,l,nm in reg:
+    for i in range(l): offs.append((a+i,nm,i))
+keep=[k for k,(a,nm,i) in enumerate(offs) if a not in ex]
+a=open(D+'/snaps.bin','rb').read(); b=open(D+'/bbc.snaps','rb').read()
+it=min(len(a),len(b))//n
+print('iters cpc',len(a)//n,'bbc',len(b)//n)
+sa=open(D+'/screens.txt').read().split('\n'); sb=open(D+'/bbc.screens').read().split('\n')
+bad=0
+for i in range(it):
+    x=a[i*n:(i+1)*n]; y=b[i*n:(i+1)*n]
+    if x!=y:
+        d=[k for k in keep if x[k]!=y[k] and not (offs[k][0] in(0xBE,) or (0x400<=offs[k][0]<0x5BC and (offs[k][0]-0x400)%37==34 and x[k]==0x0A and y[k]==0x10))]
+        if d:
+            print('STATE differs at iter',i,len(d),[(hex(offs[k][0]),offs[k][1],hex(x[k]),hex(y[k])) for k in d[:10]]); bad=1; break
+    if sa[i].split()[1:3]!=sb[i].split()[1:3]:
+        print('SCREEN differs at iter',i,sa[i],'|',sb[i]); bad=1; break
+if not bad: print('IDENTICAL through',it,'iterations (state + both framebuffers)')
