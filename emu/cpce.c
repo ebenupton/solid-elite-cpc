@@ -120,8 +120,10 @@ static int compare_state(void){
     }
     return bad;
 }
+static int playmode=0; static long pkt[64]; static int pkc[64],pkn=0,pki=0;
 static void hook(int id){
     z80_t *z=&cpc.cpu;
+    if(playmode){ if(id==H_MLOOP){ iter++; if(iter>=maxit) stopped=true; } return; }
     if(verbose>1) fprintf(stderr,"H%d t=%.3f A=%02x sp=%04x\n",id,ticks/4e6,z->a,z->sp);
     switch(id){
     case H_RDK:{
@@ -176,7 +178,7 @@ static void hook(int id){
             iter++; if(iter>=maxit) stopped=true; break; }
 #endif
         int c=nextev(); if(c!='M'){die("event mismatch M");fprintf(stderr,"got %s",evline);return;}
-        int b=compare_state();
+        int b=playmode?0:compare_state();
         if(scf){ char ln[128]; int it2; char h0[32],h1[32]; unsigned ac;
           if(fgets(ln,sizeof ln,scf)&&sscanf(ln,"%d %31s %31s %x",&it2,h0,h1,&ac)==4){
             unsigned char dg[20]; char o0[17],o1[17];
@@ -207,6 +209,7 @@ static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
+    if(playmode&&pki<pkn&&(long)(ticks/4000)>=pkt[pki]){ int c=pkc[pki]; if(c>=0) cpc_key_down(&cpc,c); else cpc_key_up(&cpc,-c); pki++; }
 #ifdef AGENT
     if(amode&&ticks>=anext){ anext+=80000;
         memcpy(aview,cpc.ram[0],0x1F13);
@@ -354,8 +357,11 @@ int main(int argc,char**argv){
     snprintf(p,sizeof p,"%sexcl.json",REF); size_t en; char*ej=slurp(p,&en); ej[en]=0;
     for(char*q=ej;*q;){ if(isdigit((unsigned char)*q)){ long v=strtol(q,&q,10); if(v<65536) excl[v]=1; } else q++; }
     snprintf(p,sizeof p,"%sevents.txt",REF); evf=fopen(p,"r");
+    if(getenv("SHOTMS")) shotpend=(uint64_t)atol(getenv("SHOTMS"))*4000;
     snprintf(p,sizeof p,"%ssnaps.bin",REF); snf=fopen(p,"rb");
     snprintf(p,sizeof p,"%sscreens.txt",REF); scf=fopen(p,"r");
+    if(getenv("PLAY")){ playmode=1; char*q=getenv("PLAY"); /* ms:key:hold,... */
+        while(q&&*q){ long t=strtol(q,&q,10); q++; int c=*q++; if(*q==':'){ q++; long h=strtol(q,&q,10); pkt[pkn]=t;pkc[pkn++]=c; pkt[pkn]=t+h;pkc[pkn++]=-c; } if(*q==',')q++; } }
     if(getenv("WCODE")) wcode=1; if(getenv("INV")) invchk=1;
     if(getenv("PROF")) profs=calloc(8*65536,4);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
