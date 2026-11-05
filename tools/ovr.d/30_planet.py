@@ -1,0 +1,1543 @@
+# Native Z80 for the planet circle engine (gfx-merid.asm), map B7.
+# PC_ROWS: the disc layer's boundaries from the records.  Exec'd with x6z's globals by link.py.
+#
+# The row loop's state differs from the 6502's: instead of D and H it steps E = D - H - 1/8 (24 bits),
+# so s only needs looking at when E goes negative.  H is never kept: H(s) = s(s-1)/2 is exactly the sum of
+# the steps still to come, so if s runs out before E is positive then E + H < 0 is the "past the ellipse" test.
+for _a in (0xB21A,0xB21B,0xB23B): refs['B7'].add(_a)
+_PC_N,_PC_INV,_PCB='LB7_B21A','LB7_B21B','LB7_B23B'
+OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
+
+# zero page scratch (&10-&27: the frame has saved it)
+_Z=dict(zlt=0x10,tk=0x10,zltn=0x18,zlo=0x19,zhi=0x1A,zbd=0x1B,zbu=0x1C,zfd=0x1D,zfu=0x1E,zke=0x1F,
+        zK=0x20,zm1=0x21,zm2=0x22,zyc=0x23,zpast=0x25,zrn=0x26)   # zyc 2 bytes
+_ROWS=f'''LD A,({_PC_N})
+LD (zrn),A
+LD HL,{_PCB}
+LD (zrp),HL
+LD B,A
+LD DE,zlt
+OR A
+JR Z,zt9
+LD IX,{_PCB}
+zt1:
+BIT 0,(IX+22)
+JR Z,zt2
+LD A,(IX+20)
+LD (DE),A
+INC E
+zt2:
+BIT 0,(IX+23)
+JR Z,zt3
+LD A,(IX+21)
+LD (DE),A
+INC E
+zt3:
+PUSH BC
+LD BC,24
+ADD IX,BC
+POP BC
+DJNZ zt1
+zt9:
+LD A,E
+SUB zlt
+LD (zltn),A
+LD A,({_PC_INV})
+RRCA
+AND 0x80
+LD C,A
+LD A,(0x1133)
+LD E,A
+zf1:
+LD D,255
+LD A,(zltn)
+OR A
+JR Z,zf4
+LD B,A
+LD HL,zlt
+zf2:
+LD A,(HL)
+CP E
+JR Z,zf3
+JR C,zf3
+CP D
+JR NC,zf3a
+LD D,A
+JR zf3a
+zf3:
+LD (HL),255
+LD A,C
+XOR 0x80
+LD C,A
+zf3a:
+INC L
+DJNZ zf2
+zf4:
+LD A,(0x1134)
+INC A
+CP D
+JR C,zf5
+LD A,D
+zf5:
+SUB E
+LD D,A
+LD H,0x0E
+LD L,E
+AND 3
+JR Z,zf7
+LD B,A
+LD A,C
+zf6:
+LD (HL),A
+INC L
+DJNZ zf6
+zf7:
+LD A,D
+RRCA
+RRCA
+AND 63
+JR Z,zf9
+LD B,A
+LD A,C
+zf8:
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+DJNZ zf8
+zf9:
+LD E,L
+LD A,(0x1134)
+CP L
+JR NC,zf1
+zrec:
+LD A,(zrn)
+OR A
+JR NZ,zrec1
+LD D,A
+RET
+zrec1:
+DEC A
+LD (zrn),A
+LD IX,(zrp)
+LD HL,(zrp)
+LD DE,24
+ADD HL,DE
+LD (zrp),HL
+LD A,(IX+20)
+LD L,(IX+21)
+CP L
+JR C,zr1
+LD H,A
+LD A,L
+LD L,H
+zr1:
+LD (zlo),A
+LD A,L
+LD (zhi),A
+LD L,(IX+17)
+LD H,(IX+18)
+LD (zyc),HL
+LD A,(IX+22)
+LD (zm1),A
+LD L,A
+LD A,(IX+23)
+LD (zm2),A
+XOR L
+LD L,A
+LD A,(IX+19)
+LD (zbd),A
+XOR L
+LD (zbu),A
+LD A,(IX+20)
+CALL zkd
+LD (tk),A
+LD A,(IX+21)
+CALL zkd
+LD (tk+1),A
+LD A,(0x1133)
+CALL zkd
+LD (tk+2),A
+LD A,(IX+20)
+CALL zku
+LD (tk+4),A
+LD A,(IX+21)
+CALL zku
+LD (tk+5),A
+LD A,(0x1134)
+INC A
+CALL zku
+OR A
+JR NZ,zr2
+INC A
+zr2:
+LD (tk+6),A
+XOR A
+LD (zpast),A
+LD (zK),A
+CALL zlim
+LD L,(IX+0)
+LD H,(IX+1)
+LD (zal+1),HL
+LD L,(IX+2)
+LD H,(IX+3)
+LD (zah+1),HL
+LD L,(IX+15)
+LD H,(IX+16)
+LD (zChi+1),HL
+LD (zChi2+1),HL
+ADD HL,HL
+LD (z2C0+1),HL
+LD A,(IX+12)
+LD (zs_s+1),A
+LD E,A
+LD A,(IX+11)
+SRL A
+LD H,A
+LD A,(IX+10)
+RRA
+LD L,A
+LD A,(IX+9)
+RRA
+INC E
+DEC E
+LD E,A
+JR Z,zr3
+LD A,(IX+14)
+SRL A
+LD B,A
+LD A,(IX+13)
+RRA
+LD C,A
+LD A,E
+SUB 0x20
+LD E,A
+SBC HL,BC
+LD B,0
+JR zr4
+zr3:
+OR A
+zr4:
+LD A,H
+LD (zE3+1),A
+LD H,L
+LD L,E
+PUSH HL
+EXX
+POP BC
+EXX
+CALL C,zdrop
+LD A,(IX+7)
+LD (zK3+1),A
+LD C,A
+SRL A
+LD (zD3+1),A
+LD A,(IX+6)
+RRA
+LD H,A
+LD A,(IX+5)
+RRA
+LD L,A
+LD A,(IX+4)
+LD (zK0+1),A
+LD (zK0b+1),A
+RRA
+LD E,A
+PUSH HL
+LD L,(IX+5)
+LD H,(IX+6)
+PUSH HL
+EXX
+POP DE
+POP HL
+EXX
+LD A,E
+LD IXL,A
+LD IY,0
+LD A,C
+LD B,0
+LD DE,zk_dl2
+LD HL,zkE2
+OR A
+JR NZ,zr5
+LD A,(zD3+1)
+OR A
+JR NZ,zr5
+LD DE,zk_dl
+LD HL,0x9579
+LD A,0xD9
+JR zr6
+zr5:
+LD A,0xC3
+zr6:
+LD (zkE),A
+LD (zkE+1),HL
+LD (zkret+1),DE
+LD HL,(zah+1)
+LD A,H
+AND L
+INC A
+LD A,0xDA
+JR Z,zr7
+LD A,H
+OR L
+LD A,0xD2
+JR Z,zr7
+LD A,0xC3
+LD HL,zkCg
+JR zr8
+zr7:
+LD HL,zkCe
+zr8:
+LD (zCj),A
+LD (zCj+1),HL
+zseg:
+LD A,(zK)
+LD E,A
+LD HL,tk+3
+CP (HL)
+JR C,zg1
+LD L,tk+7
+CP (HL)
+JP NC,zrec
+zg1:
+LD L,tk
+LD A,(zbd)
+CALL zside
+LD (zfd),A
+LD L,tk+4
+LD A,(zbu)
+CALL zside
+LD (zfu),A
+LD HL,tk
+LD B,8
+LD C,255
+INC E
+zg2:
+LD A,(HL)
+CP E
+JR C,zg3
+CP C
+JR NC,zg3
+LD C,A
+zg3:
+INC L
+DJNZ zg2
+DEC E
+LD A,C
+LD (zke),A
+SUB E
+LD IXH,A
+LD C,A
+LD A,(zyc)
+LD D,A
+ADD A,E
+ADD A,C
+LD (zRD+1),A
+LD A,D
+SUB E
+SUB C
+LD (zRU+1),A
+LD A,(zfd)
+CALL zdisp
+JR NC,zg4
+LD (zkDr+1),HL
+LD HL,0x7CFD
+LD (zkD),HL
+LD A,0xFD
+LD (zkD+2),A
+JR zg4a
+zg4:
+LD A,0xC3
+LD (zkD),A
+LD HL,zkU
+LD (zkD+1),HL
+zg4a:
+LD A,(zfu)
+CALL zdisp
+JR NC,zg5
+LD (zkUr+1),HL
+LD HL,0xDDB7
+LD A,0x7C
+JR zg5a
+zg5:
+LD A,0xC3
+LD (zkU),A
+LD HL,zkE
+LD (zkU+1),HL
+JR zk_top
+zg5a:
+LD (zkU),HL
+LD (zkU+2),A
+zk_top:
+zs_s:
+LD D,0
+zkD:
+LD A,IYH
+OR IYL
+zChi:
+LD HL,0
+JR Z,zkD1
+INC HL
+zkD1:
+zRD:
+LD A,0
+SUB IXH
+LD C,A
+zkDr:
+CALL zrow_b
+zkU:
+OR A
+LD A,IXH
+z2C0:
+LD HL,0
+zChi2:
+LD BC,0
+SBC HL,BC
+zRU:
+ADD A,0
+LD C,A
+LD B,0
+zkUr:
+CALL zrow_b
+zkE:
+EXX
+LD A,C
+SUB L
+LD C,A
+LD A,B
+SBC A,H
+LD B,A
+JP C,zkb
+zk_dl:
+LD A,IXL
+zK0:
+ADD A,0
+LD IXL,A
+ADC HL,DE
+JP C,zkc
+zkX:
+EXX
+zkC:
+zal:
+LD DE,0
+ADD IY,DE
+zCj:
+JP zkCg
+zkCg:
+LD HL,(zChi+1)
+zah:
+LD DE,0
+ADC HL,DE
+LD (zChi+1),HL
+LD (zChi2+1),HL
+zkCe:
+DEC IXH
+JP NZ,zk_top
+LD A,(zke)
+LD (zK),A
+JP zseg
+zkE2:
+EXX
+LD A,C
+SUB L
+LD C,A
+LD A,B
+SBC A,H
+LD B,A
+zE3:
+LD A,0
+zD3:
+SBC A,0
+LD (zE3+1),A
+JP C,zslow
+zk_dl2:
+LD A,IXL
+zK0b:
+ADD A,0
+LD IXL,A
+ADC HL,DE
+LD A,(zD3+1)
+zK3:
+ADC A,0
+LD (zD3+1),A
+JP NC,zkX
+zsat:
+LD HL,0xFFFF
+LD A,H
+LD IXL,A
+LD (zD3+1),A
+JP zkX
+zkb:
+LD A,(zE3+1)
+OR A
+JR Z,zkb1
+DEC A
+LD (zE3+1),A
+JP zk_dl
+zkb1:
+LD A,B
+EXX
+LD L,A
+LD A,(zs_s+1)
+LD E,A
+OR A
+JR Z,zkb4
+zkb2:
+DEC E
+JR Z,zkb4
+LD A,L
+ADD A,E
+LD L,A
+JR NC,zkb2
+LD A,E
+LD (zs_s+1),A
+LD A,L
+EXX
+LD B,A
+JP zk_dl
+zkb4:
+LD A,0xFF
+LD (zE3+1),A
+EXX
+zslow:
+LD A,(zs_s+1)
+OR A
+JR Z,zsl1
+EXX
+CALL zdrop
+JR C,zsl2
+EXX
+zkret:
+JP zk_dl
+zkc:
+LD A,1
+LD (zD3+1),A
+PUSH HL
+LD A,0xC3
+LD (zkE),A
+LD HL,zkE2
+LD (zkE+1),HL
+LD HL,zk_dl2
+LD (zkret+1),HL
+POP HL
+JP zkX
+zsl1:
+EXX
+zsl2:
+LD A,0x80
+LD (zpast),A
+XOR A
+LD (zs_s+1),A
+LD A,0xC3
+LD (zkE),A
+LD HL,zkC
+LD (zkE+1),HL
+CALL zlim
+LD A,IXH
+DEC A
+LD E,A
+LD A,(zke)
+SUB E
+LD (zke),A
+LD A,1
+LD IXH,A
+JP zkC
+zdrop:
+EXX
+LD A,B
+EXX
+LD L,A
+LD A,(zE3+1)
+LD H,A
+LD A,(zs_s+1)
+LD E,A
+LD D,0
+zd1:
+DEC E
+JR Z,zd0
+ADD HL,DE
+JR NC,zd1
+zd2:
+LD A,E
+LD (zs_s+1),A
+LD A,H
+LD (zE3+1),A
+LD A,L
+EXX
+LD B,A
+EXX
+OR A
+RET
+zd0:
+EXX
+LD A,C
+ADD A,0x20
+LD C,A
+EXX
+ADC HL,DE
+JR C,zd2
+SCF
+RET
+zlim:
+LD A,(0x1134)
+INC A
+LD HL,zpast
+BIT 7,(HL)
+JR Z,zl1
+LD HL,zhi
+CP (HL)
+JR C,zl1
+LD A,(HL)
+zl1:
+CALL zkd
+LD HL,tk+2
+CP (HL)
+JR NC,zl2
+LD A,(HL)
+zl2:
+LD (tk+3),A
+LD A,(0x1133)
+LD HL,zpast
+BIT 7,(HL)
+JR Z,zl3
+LD HL,zlo
+CP (HL)
+JR NC,zl3
+LD A,(HL)
+zl3:
+CALL zku
+LD HL,tk+6
+CP (HL)
+JR NC,zl4
+LD A,(HL)
+zl4:
+LD (tk+7),A
+RET
+zkd:
+LD L,A
+LD H,0
+LD DE,(zyc)
+OR A
+SBC HL,DE
+JR zcl
+zku:
+LD E,A
+LD D,0
+LD HL,(zyc)
+OR A
+SBC HL,DE
+INC HL
+zcl:
+LD A,H
+OR A
+JP M,zcl0
+JR NZ,zcl1
+LD A,L
+RET
+zcl0:
+XOR A
+RET
+zcl1:
+LD A,255
+RET
+zside:
+LD D,A
+LD A,E
+CP (HL)
+JR C,zi1
+LD A,(zm1)
+XOR D
+LD D,A
+LD A,E
+zi1:
+INC L
+CP (HL)
+JR C,zi2
+LD A,(zm2)
+XOR D
+LD D,A
+LD A,E
+zi2:
+INC L
+CP (HL)
+JR C,zi3
+LD A,0x80
+XOR D
+LD D,A
+LD A,E
+zi3:
+INC L
+CP (HL)
+JR C,zi4
+LD A,0x80
+XOR D
+LD D,A
+zi4:
+LD A,D
+AND 3
+CP 3
+RET Z
+LD A,D
+RET
+zdisp:
+OR A
+RET P
+AND 3
+LD HL,zrow_b
+JR Z,zdi1
+LD HL,zrow_l
+CP 2
+JR Z,zdi1
+LD HL,zrow_r
+zdi1:
+SCF
+RET
+zrow_b:
+LD A,D
+OR A
+RET Z
+LD A,H
+OR A
+JR NZ,zrow_bs
+LD A,L
+ADD A,D
+EX AF,AF'
+LD A,L
+SUB D
+JR C,zrb1
+LD E,A
+CALL zput
+zrb2:
+EX AF,AF'
+RET C
+LD E,A
+JP zput
+zrb1:
+CALL zflip
+JR zrb2
+zrow_bs:
+PUSH HL
+CALL zrow_ls
+POP HL
+JR zrow_rs
+zrow_l:
+LD A,H
+OR A
+JR NZ,zrow_ls
+LD A,L
+SUB D
+JR C,zflip
+LD E,A
+JP zput
+zrow_r:
+LD A,H
+OR A
+JR NZ,zrow_rs
+LD A,L
+ADD A,D
+RET C
+LD E,A
+JP zput
+zrow_ls:
+LD A,L
+SUB D
+LD E,A
+LD A,H
+SBC A,0
+JR zp16
+zrow_rs:
+LD A,L
+ADD A,D
+LD E,A
+LD A,H
+ADC A,0
+zp16:
+OR A
+JP M,zflip
+RET NZ
+zput:
+LD H,0x0F
+LD L,C
+LD A,(HL)
+CP E
+JR NC,zflip
+LD A,L
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP E
+RET C
+LD H,0x0E
+LD L,C
+LD A,(HL)
+ADD A,A
+JR NZ,zpn
+INC (HL)
+LD HL,0x18B8
+ADD HL,BC
+LD (HL),E
+RET
+zflip:
+LD H,0x0E
+LD L,C
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+RET
+zpn:
+CP 8
+JR NC,zpo
+INC (HL)
+CP 4
+JR C,zp1
+JR Z,zp2
+zp3:
+LD HL,0x1A38
+ADD HL,BC
+LD A,E
+CP (HL)
+JR C,zp3m
+LD HL,0x1AF8
+ADD HL,BC
+LD (HL),E
+RET
+zp3m:
+LD A,(HL)
+LD HL,0x1AF8
+ADD HL,BC
+LD (HL),A
+zp2:
+LD HL,0x1978
+ADD HL,BC
+LD A,E
+CP (HL)
+JR C,zp2m
+LD HL,0x1A38
+ADD HL,BC
+LD (HL),E
+RET
+zp2m:
+LD A,(HL)
+LD HL,0x1A38
+ADD HL,BC
+LD (HL),A
+zp1:
+LD HL,0x18B8
+ADD HL,BC
+LD A,E
+CP (HL)
+JR C,zp1m
+LD HL,0x1978
+ADD HL,BC
+LD (HL),E
+RET
+zp1m:
+LD A,(HL)
+LD (HL),E
+LD HL,0x1978
+ADD HL,BC
+LD (HL),A
+RET
+zpo:
+DEC (HL)
+LD HL,0x1AF8
+ADD HL,BC
+LD A,E
+CP (HL)
+RET NC
+JR zp3
+zrp:
+DW 0'''
+def _pfx(t):
+    # the override's labels get a private prefix (z-names are shared with rt.asm)
+    import re as _re
+    t=_re.sub(r'\b('+'|'.join(_Z)+r')\b',lambda m:str(_Z[m[1]]),t)
+    ns=set(_re.findall(r'^(z\w+):',t,_re.M))
+    return _re.sub(r'\b('+'|'.join(sorted(ns,key=len,reverse=True))+r')\b',lambda m:'pz_'+m[1],t)
+O('B7',0xADA1,0xB181,_pfx(_ROWS))
+
+# ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8
+refs['B7'].add(0xB1B5); refs['B7'].add(0xB1CD); refs['M'].add(0x7000)
+def _divsteps():
+    # q = floor(U' 2^11 / V'), 12 steps, unrolled; C (the 17th bit of R) in, inverted quotient bits collected in B then C
+    o=[]; side=[]
+    for i in range(12):
+        r='B' if i<4 else 'C'
+        o+=[f'JR C,zdb{i}','SBC HL,DE',f'JR NC,zds{i}','ADD HL,DE',f'zds{i}:',f'RL {r}']
+        if i<11: o.append('ADD HL,HL')
+        side+=[f'zdb{i}:','OR A','SBC HL,DE','OR A',f'JR zds{i}']
+        if i==5:
+            o+=['JR NC,zdj1']+[] 
+            o=o[:-1]
+            o+=['JP zdj1' ]+side+['zdj1:']; side=[]
+    o+=['JP zdj2']+side+['zdj2:']
+    return '\n'.join(o)
+_MATH=f'''CALL LB7_A96E
+LD HL,(0x1A)
+LD A,H
+OR L
+JR Z,zfd16
+LD A,255
+LD C,A
+RET
+zfd16:
+LD HL,(0x18)
+LD A,L
+LD C,H
+RET
+LB7_A96E:
+LD HL,LB7_B1B5
+ADD HL,DE
+PUSH HL
+LD HL,LB7_B1B5
+ADD HL,BC
+LD C,(HL)
+INC HL
+LD B,(HL)
+INC HL
+LD E,(HL)
+INC HL
+LD D,(HL)
+EXX
+POP HL
+LD E,(HL)
+INC HL
+LD D,(HL)
+INC HL
+LD C,(HL)
+INC HL
+LD B,(HL)
+LD A,B
+EXX
+OR D
+JR NZ,zfs
+LD H,B
+LD L,C
+LD D,E
+EXX
+LD A,C
+PUSH DE
+EXX
+POP BC
+JR zfa
+zfs:
+LD H,E
+LD L,B
+EXX
+LD A,B
+LD H,C
+LD L,D
+PUSH HL
+EXX
+POP BC
+zfa:
+LD E,A
+LD A,D
+OR H
+OR L
+JP Z,zf_0
+LD A,E
+OR B
+OR C
+JP Z,zf_s
+PUSH HL
+PUSH DE
+LD H,B
+LD L,C
+LD A,E
+CALL zfnorm
+ADD A,0
+LD D,A
+LD E,H
+LD A,C
+ADD A,5
+LD (zfeu+1),A
+POP BC
+POP HL
+LD A,B
+PUSH DE
+CALL zfnorm
+LD L,H
+LD H,A
+POP DE
+zfeu:
+LD A,0
+SUB C
+LD (zfeu2+1),A
+OR A
+{_divsteps()}
+LD A,B
+CPL
+AND 15
+LD H,A
+LD A,C
+CPL
+LD L,A
+LD B,0
+LD D,0
+zfeu2:
+LD A,0
+OR A
+JP M,zfr
+LD E,A
+AND 7
+JR Z,zfb
+LD C,A
+XOR A
+zfc:
+ADD HL,HL
+ADC A,A
+DEC C
+JR NZ,zfc
+LD D,A
+zfb:
+LD A,E
+RRCA
+RRCA
+RRCA
+AND 31
+JR Z,zfb0
+DEC A
+JR Z,zfb1
+DEC A
+JR Z,zfb2
+DEC A
+JR NZ,zf_s0
+LD A,H
+OR D
+JR NZ,zf_s0
+LD A,L
+LD (0x1B),A
+LD D,A
+LD HL,0
+LD (0x18),HL
+LD A,H
+LD (0x1A),A
+LD D,H
+RET
+zfb2:
+LD A,D
+OR A
+JR NZ,zf_s0
+LD (0x1A),HL
+LD H,A
+LD L,A
+LD (0x18),HL
+RET
+zfb1:
+LD A,L
+LD (0x19),HL
+LD A,D
+LD (0x1B),A
+XOR A
+LD (0x18),A
+LD D,A
+RET
+zfb0:
+LD (0x18),HL
+LD L,D
+LD H,0
+LD (0x1A),HL
+LD D,H
+RET
+zfr:
+NEG
+CP 12
+JR NC,zf_00
+CP 8
+JR C,zfr1
+LD L,H
+LD H,0
+SUB 8
+JR Z,zfr2
+zfr1:
+SRL H
+RR L
+DEC A
+JR NZ,zfr1
+zfr2:
+LD (0x18),HL
+LD HL,0
+LD (0x1A),HL
+RET
+zf_0:
+LD D,0
+LD B,D
+zf_00:
+LD HL,0
+LD (0x18),HL
+LD (0x1A),HL
+RET
+zf_s:
+LD D,0
+LD B,D
+zf_s0:
+LD D,0
+LD HL,0xFFFF
+LD (0x18),HL
+LD (0x1A),HL
+RET
+zfnorm:
+LD C,0
+OR A
+JR NZ,zfn2
+LD A,H
+LD H,L
+LD L,0
+LD C,8
+OR A
+JR NZ,zfn2
+LD A,H
+LD H,0
+LD C,16
+OR A
+zfn2:
+RET M
+zfn1:
+INC C
+ADD HL,HL
+ADC A,A
+JP P,zfn1
+RET
+zq:
+LD L,A
+SUB C
+JR NC,zq1
+NEG
+zq1:
+LD E,A
+LD A,L
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+EX DE,HL
+LD A,(DE)
+SUB (HL)
+LD B,A
+INC D
+INC D
+INC H
+INC H
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
+RET
+LB7_AAFD:
+LD A,(0x14)
+LD C,A
+LD A,(0x10)
+CALL zq
+LD A,L
+LD (0x18),A
+LD E,H
+LD A,(0x15)
+OR A
+JR NZ,zmu1
+LD A,(0x11)
+OR A
+JR NZ,zm0
+LD H,A
+LD L,E
+LD (0x19),HL
+LD (0x1B),A
+LD B,A
+LD D,A
+RET
+zm0:
+PUSH DE
+CALL zq
+POP DE
+LD D,0
+ADD HL,DE
+LD A,L
+LD (0x19),A
+LD L,H
+LD H,0
+JR NC,zm0a
+INC H
+zm0a:
+LD (0x1A),HL
+LD B,D
+RET
+zmu1:
+LD IXL,E
+LD A,(0x11)
+OR A
+JR NZ,zmu2
+LD A,(0x15)
+LD C,A
+LD A,(0x10)
+CALL zq
+LD E,IXL
+LD D,0
+ADD HL,DE
+LD A,L
+LD (0x19),A
+LD L,H
+LD H,D
+JR NC,zm1a
+INC H
+zm1a:
+LD (0x1A),HL
+LD B,D
+RET
+zmu2:
+CALL zq
+PUSH HL
+LD A,(0x15)
+LD C,A
+LD A,(0x10)
+CALL zq
+POP DE
+ADD HL,DE
+LD E,IXL
+LD D,0
+LD A,0
+ADC A,A
+LD IXL,A
+ADD HL,DE
+JR NC,zm2a
+INC IXL
+zm2a:
+LD A,L
+LD (0x19),A
+PUSH HL
+LD A,(0x15)
+LD C,A
+LD A,(0x11)
+CALL zq
+POP DE
+LD E,D
+LD D,IXL
+ADD HL,DE
+LD (0x1A),HL
+LD B,0
+LD D,B
+RET
+LB7_ABDF:
+LD A,(0x10)
+LD C,A
+CALL zq
+LD A,L
+LD (0x18),A
+LD A,H
+LD IXL,A
+LD A,(0x11)
+LD C,A
+CALL zq
+LD (0x1A),HL
+LD A,(0x10)
+CALL zq
+LD D,0
+LD E,IXL
+LD A,0
+ADD HL,HL
+ADC A,A
+LD B,A
+ADD HL,DE
+JR NC,zs1
+INC B
+zs1:
+LD A,L
+LD (0x19),A
+LD E,H
+LD D,B
+LD HL,(0x1A)
+ADD HL,DE
+LD (0x1A),HL
+LD B,0
+LD D,B
+RET
+LB7_AC3A:
+CALL zq
+LD A,L
+LD (LB7_B1CD),A
+LD A,H
+LD B,0
+LD D,B
+RET'''
+O('B7',0xA956,0xAC73,_pfx(_MATH))
+
+# ---- the loops of pc_circ and pms_core
+for _a in (0xB1AD,0xB1FB,0xB203,0xB1EF,0xB1F2,0xB1F3,0xB1F4,0xB1F5,0xB1F8,0xB1FA,0xB1B5,0xB1B7,0xB1B9,0xB1BB,0xB1BD,0xB1BF,0xB1C5,0xB1C7,0xB1C9,0xB1CB,
+           0xB22B,0xB22F,0xB215,0xB221,0xB223,0xB225,0xB1E5,0xB182,0xB184,0xB186,0xB19C,0xB19E,0xB1A0,0xB1A2,0xB1A4,0xB1A6,0xB1F7): refs['B7'].add(_a)
+_h=lambda a:f'LB7_{a:04X}'
+_t=''
+for _i in range(3):
+    _t+=f"""LD HL,({_h(0xB221+2*_i)})
+LD A,H
+LD C,A
+AND 0x7F
+LD H,A
+OR L
+JR Z,zhl{_i}
+LD A,0x80
+zhl{_i}:
+LD ({_h(0xB1A2+2*_i)}),A
+AND C
+LD ({_h(0xB19C+2*_i)}),A
+SRL H
+RR L
+SRL H
+RR L
+LD ({_h(0xB182+2*_i)}),HL
+LD A,H
+OR L
+OR E
+LD E,A
+"""
+O('B7',0xA3B1,0xA3F0,_pfx('LD E,0\n'+_t+f'LD A,E\nLD ({_h(0xB1E5)}),A'))
+O('B7',0xA3F8,0xA403,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB1FB)}\nLD BC,8\nLDIR\nLD D,B')
+O('B7',0xA4EC,0xA4F6,f'LD HL,0x18\nLD DE,{_h(0xB203)}\nLD BC,4\nLDIR\nLD D,B')
+O('B7',0xA68B,0xA6AF,f"""LD HL,({_h(0xB1EF)})
+LD DE,({_h(0xB1F2)})
+OR A
+SBC HL,DE
+LD ({_h(0xB1F5)}),HL
+LD A,({_h(0xB1EF+2)})
+LD HL,{_h(0xB1F4)}
+SBC A,(HL)
+LD ({_h(0xB1F7)}),A
+LD HL,({_h(0xB1EF)})
+ADD HL,DE
+LD ({_h(0xB1F8)}),HL
+LD A,({_h(0xB1EF+2)})
+LD HL,{_h(0xB1F4)}
+ADC A,(HL)
+LD ({_h(0xB1FA)}),A
+LD D,0""")
+refs['B7'].add(0xB1EF+2)
+O('B7',0xA743,0xA776,f"""LD A,({_PC_N})
+LD L,A
+INC A
+LD ({_PC_N}),A
+LD A,L
+ADD A,A
+ADD A,A
+LD C,A
+LD B,0
+PUSH HL
+LD HL,{_h(0xB22F)}
+ADD HL,BC
+EX DE,HL
+LD HL,{_h(0xB22B)}
+LD BC,4
+LDIR
+POP HL
+LD H,B
+LD DE,{_h(0xB215)}
+ADD HL,DE
+LD E,(HL)
+LD D,B
+LD HL,{_PCB}
+ADD HL,DE
+EX DE,HL
+LD HL,{_h(0xB1FB)}
+LD BC,24
+LDIR
+LD D,B""")
+
+# ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
+refs['B7'].add(0xB182); refs['B7'].add(0xB1CE)
+O('B7',0xA7E6,0xA80A,f"""LD HL,{_h(0xB182)}
+ADD HL,BC
+LD C,(HL)
+INC HL
+LD B,(HL)
+LD (0x10),BC
+LD HL,{_h(0xB182)}
+ADD HL,DE
+LD E,(HL)
+INC HL
+LD D,(HL)
+LD (0x14),DE
+JP LB7_AAFD
+LB7_A7FD:
+LD HL,{_h(0xB182)}
+ADD HL,BC
+LD C,(HL)
+INC HL
+LD B,(HL)
+LD (0x10),BC
+JP LB7_ABDF""")
+O('B7',0xB4A6,0xB4B0,f'LD HL,0x10\nLD DE,{_h(0xB1CE)}\nLD BC,23\nLDIR\nLD D,B')
+O('B7',0xB4FA,0xB504,f'LD HL,{_h(0xB1CE)}\nLD DE,0x10\nLD BC,23\nLDIR\nLD D,B')
+
+# ---- pct1: the two thresholds
+for _a in (0xB1E9,0xB211,0xB212,0xB20F,0xB210,0xB1F5,0xB1F7,0xB1F8,0xB1FA,0xB22B,0xB22D,0xB21E): refs['B7'].add(_a)
+_t=''
+for _i in range(2):
+    _m,_n=_h(0xB211+_i),0xB1F5+3*_i
+    _t+=f"""LD A,({_h(0xB1E9)})
+CPL
+LD HL,{_m}
+AND (HL)
+ADD A,0xFF
+LD HL,({_h(_n)})
+LD A,L
+ADC A,0xFF
+LD A,H
+ADC A,1
+LD L,A
+LD A,({_h(_n+2)})
+ADC A,0
+LD H,A
+SRA H
+RR L
+LD DE,({_h(0xB21E)})
+ADD HL,DE
+LD ({_h(0xB22B+2*_i)}),HL
+LD A,H
+OR A
+JP M,ztc0{_i}
+JR NZ,ztc1{_i}
+LD A,L
+CP 193
+JR C,ztc2{_i}
+ztc1{_i}:
+LD A,192
+JR ztc2{_i}
+ztc0{_i}:
+XOR A
+ztc2{_i}:
+LD ({_h(0xB20F+_i)}),A
+LD A,({_h(0xB1E9)})
+LD HL,{_m}
+XOR (HL)
+LD ({_h(0xB1E9)}),A
+"""
+O('B7',0xA6AF,0xA71B,_pfx(_t+'LD D,0'))
+
+# ---- pms_core (with pms_bt, pms_stp and pp_neg, which only it used)
+for _a in (0xB190,0xB191,0xB192,0xB193,0xB19C,0xB19E,0xB1A0,0xB1A2,0xB1A4,0xB1A8,0xB1A9,0xB1AA,0xB1AB,0xB1AD,0xB1AF,0xB1B1,0xB1B3,0xB1C1,0xB1C3): refs['B7'].add(_a)
+def _stp(a): return f"LD HL,(0x18)\nLD ({_h(a)}),HL\nLD HL,(0x1A)\nLD ({_h(a+2)}),HL\n"
+O('B7',0xA7D6,0xA7E6)
+O('B7',0xA80A,0xA956,_pfx(f"""LD A,({_h(0xB19C)})
+LD E,A
+LD A,({_h(0xB19E)})
+LD HL,{_h(0xB1A4)}
+XOR (HL)
+LD C,A
+LD B,0
+LD A,({_h(0xB1A0)})
+OR A
+JP P,zc1
+INC B
+LD A,({_h(0xB1A2)})
+XOR E
+LD E,A
+LD A,(HL)
+XOR C
+LD C,A
+zc1:
+LD A,E
+LD ({_h(0xB1A8)}),A
+LD A,C
+LD ({_h(0xB1A9)}),A
+LD A,B
+LD ({_h(0xB1AA)}),A
+LD B,0
+LD C,B
+CALL LB7_A7FD
+{_stp(0xB1B5)}LD C,2
+CALL LB7_A7FD
+{_stp(0xB1B9)}LD C,4
+CALL LB7_A7FD
+{_stp(0xB1BD)}LD C,0
+LD E,2
+CALL LB7_A7E6
+{_stp(0xB1C1)}LD HL,({_h(0xB1B5)})
+LD DE,({_h(0xB1BD)})
+ADD HL,DE
+LD ({_h(0xB1C5)}),HL
+LD HL,({_h(0xB1B7)})
+LD DE,({_h(0xB1BF)})
+ADC HL,DE
+LD ({_h(0xB1C7)}),HL
+LD HL,({_h(0xB1B5)})
+LD DE,({_h(0xB1B9)})
+ADD HL,DE
+LD ({_h(0xB1C9)}),HL
+LD HL,({_h(0xB1B7)})
+LD DE,({_h(0xB1BB)})
+ADC HL,DE
+LD ({_h(0xB1CB)}),HL
+LD DE,16
+LD C,8
+CALL LB7_A956
+LD ({_h(0xB190)}),A
+LD A,C
+LD ({_h(0xB191)}),A
+LD DE,20
+LD C,0
+CALL LB7_A956
+LD ({_h(0xB192)}),A
+LD A,C
+LD ({_h(0xB193)}),A
+LD DE,16
+LD C,12
+CALL LB7_A96E
+LD A,(0x1B)
+OR A
+JR Z,zc2
+LD HL,0xFFFF
+LD (0x18),HL
+LD H,0
+LD (0x1A),HL
+zc2:
+LD A,({_h(0xB1A8)})
+LD HL,{_h(0xB1A9)}
+XOR (HL)
+JP M,zc3
+LD HL,0
+LD DE,(0x18)
+OR A
+SBC HL,DE
+LD (0x18),HL
+LD HL,0
+LD DE,(0x1A)
+SBC HL,DE
+LD (0x1A),HL
+zc3:
+{_stp(0xB1AD)}LD DE,16
+LD C,4
+CALL LB7_A96E
+LD HL,(0x18)
+LD ({_h(0xB1AB)}),HL
+LD HL,(0x1A)
+LD (0x10),HL
+LD HL,({_h(0xB190)})
+LD (0x14),HL
+CALL LB7_AAFD
+LD HL,(0x18)
+LD DE,({_h(0xB190)})
+ADD HL,DE
+LD ({_h(0xB1B1)}),HL
+LD HL,(0x1A)
+LD DE,0
+ADC HL,DE
+LD ({_h(0xB1B3)}),HL
+LD HL,({_h(0xB1AB)})
+LD (0x10),HL
+LD HL,({_h(0xB190)})
+LD (0x14),HL
+CALL LB7_AAFD
+LD HL,({_h(0xB1B1)})
+LD DE,(0x1A)
+ADD HL,DE
+LD ({_h(0xB1B1)}),HL
+RET NC
+LD HL,({_h(0xB1B3)})
+INC HL
+LD ({_h(0xB1B3)}),HL
+RET"""))

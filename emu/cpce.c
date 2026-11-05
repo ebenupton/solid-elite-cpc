@@ -20,9 +20,11 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
+static int cur_iter_for_log(void);
+static unsigned A_ZIMG,A_ZIM1;
 static inline int segof(unsigned pc){ unsigned rc=cpc.ga.ram_config,c=rc&7,pg=(rc>>3)&7;
     if(pc>=0xC000) return 0;
-    if(pc>=0x4000&&pc<0x8000){ if(pg==1&&c==4) return 5; if(c>=4&&c<=6) return c-3; return 7; }
+    if(pc>=0x4000&&pc<0x8000){ if(c==6){ static const int im[4]={3,6,7,8}; return im[cpc.ram[0][A_ZIMG]&3]; } if(c>=4&&c<=5) return c-3; return 99; }
     return -1; }
 #ifdef AGENT
 #include "player.h"
@@ -48,12 +50,14 @@ static const char *OUT, *REF;
 /* hooks */
 enum {H_NONE,H_RDK,H_DKS5,H_NOISE,H_LL5,H_MLOOP,H_TT100,H_QU5,H_BAY,H_MT26,H_TRACE,H_JOY0,H_JOY1};
 static uint8_t hookfix[65536];           /* below C000 */
-static uint8_t hookseg[8][0x4000];       /* per page */
+static uint8_t hookseg[9][0x4000];
+static int imglast=0; static uint8_t imgs[4][0x4000];       /* per page */
 static uint16_t A_SOPR,A_IKNS_seg; static int IKNSpage; static uint16_t A_IKNS; static uint16_t ALT_RET;
 static uint16_t reg_z[16],reg_b[16],reg_n[16]; static char reg_name[16][8]; static int nreg;
 static uint8_t *excl;
 static FILE *evf,*snf,*scf;
 static int iter=0, maxit=1000000, armPatch=0, tt100=0;
+static int cur_iter_for_log(void){return iter;}
 static uint8_t snapbuf[65536];
 static int snaplen;
 static uint8_t *symdump;
@@ -254,12 +258,16 @@ static void dbg(void *ud,uint64_t pins){
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
+        if(pc==A_ZIM1&&A_ZIM1){ static int seen=0; int cur=cpc.ram[0][A_ZIMG]&3,n=0,fa=-1;
+            if(!seen){ seen=1; static const int sn[4]={3,6,7,8}; for(int i=0;i<4;i++){ char p[256]; snprintf(p,256,"%sbuild/out/seg%d.bin",getenv("ELITE_ROOT")?getenv("ELITE_ROOT"):"../",sn[i]); FILE*f=fopen(p,"rb"); if(f){ fread(imgs[i],1,0x4000,f); fclose(f);} } }
+            for(int i=0;i<0x4000;i++) if(cpc.ram[6][i]!=imgs[imglast][i]){ if(n<12) fprintf(stderr,"DIRTY img%d %04x %02x>%02x\n",imglast,0x4000+i,imgs[imglast][i],cpc.ram[6][i]); n++; }
+            fprintf(stderr,"IMAGE %d -> %d iter %d dirty %d\n",imglast,cur,cur_iter_for_log(),n); imglast=cur; }
         curkey=pc; { int sg=segof(pc); curseg=sg<0?6:sg; }
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
         { static int nops=0; if(mrd(pc)==0&&segof(pc)>=0) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F13||segof(pc)==7||z->sp<0x3000||z->sp>0x3E00)&&!stopped&&ringp>500){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((pc<0x1F13||segof(pc)==99||z->sp<0x3000||z->sp>0x3E00)&&!stopped&&ringp>500){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
@@ -346,6 +354,8 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"QU5"))id=H_QU5; else if(!strcmp(nm,"BAY"))id=H_BAY; else if(!strcmp(nm,"MT26"))id=H_MT26;
         else if(!strcmp(nm,"SOPR")){A_SOPR=ad;continue;} else if(!strcmp(nm,"ALTRET")){ALT_RET=ad;continue;}
         else if(!strcmp(nm,"ENTRY")){ent=ad;continue;}
+        else if(!strcmp(nm,"ZIMG")){A_ZIMG=ad;continue;}
+        else if(!strcmp(nm,"ZIM1")){A_ZIM1=ad;continue;}
         else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
         else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; int blk[6]={7,4,5,6,11,8}; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[blk[pg]][(ad&0x3FFF)+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}

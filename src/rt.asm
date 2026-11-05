@@ -202,6 +202,60 @@ zacc_nc:
     POP AF
     RET
 
+; ---- the screen from code in a window: HL = BBC address (or any other address)
+zsb: DB 0
+zsr:                    ; read: returns HL pointing at the byte
+    PUSH AF
+    LD A,H
+    SUB 0x40
+    CP 0x3E
+    JR NC,zsr9
+    CALL zxl
+    PUSH BC
+    LD A,(zscr)
+    OR 0xC0
+    LD BC,0x7F00
+    LD C,A
+    DI
+    OUT (C),C
+    LD A,(HL)
+    LD (zsb),A
+    LD A,(zseg)
+    CALL zgaout
+    POP BC
+    EI
+    LD HL,zsb
+zsr9:
+    POP AF
+    RET
+zsw:                    ; write A
+    PUSH AF
+    LD (zsb),A
+    LD A,H
+    SUB 0x40
+    CP 0x3E
+    JR NC,zsw9
+    CALL zxl
+    PUSH BC
+    LD A,(zscr)
+    OR 0xC0
+    LD BC,0x7F00
+    LD C,A
+    DI
+    OUT (C),C
+    LD A,(zsb)
+    LD (HL),A
+    LD A,(zseg)
+    CALL zgaout
+    POP BC
+    EI
+    POP AF
+    RET
+zsw9:
+    POP AF
+    LD (HL),A
+    RET
+
 ; ---- far calls: HL = target, A' etc preserved
 zfar_common:           ; A = new seg bits (in shadow AF the caller's A,F)
     EXX
@@ -223,7 +277,12 @@ zfar_ret:
     RET
 zjphl:
     JP (HL)
-zgaout:                ; A = config: C0 = draw mode (C1/C3 by the X bit); otherwise as given
+zgaout:                ; A = config: C0 = draw mode (C1/C3 by the X bit); E0+n = image n in window 6; else as given
+    CP 0xE0
+    JR C,zga0
+    CALL zimage
+    LD A,0xC6
+zga0:
     PUSH BC
     CP 0xC0
     JR NZ,zga1
@@ -274,28 +333,120 @@ zclv:
 zoscli:
     RET
 ; drop one return address (6502 PLA:PLA), seeing through a far frame
-zdrop:
+zdrop:                  ; drop the nearest real return address, keeping any far frames above it
     EX AF,AF'
     POP HL
     LD (zdr_ret),HL
-    POP HL
-    LD A,H
-    CP HIGH zfar_ret
-    JR NZ,zdrop1
-    LD A,L
+    LD HL,0
+    ADD HL,SP
+zdr1:
+    LD A,(HL)
     CP LOW zfar_ret
-    JR NZ,zdrop1
-    POP HL              ; saved seg word
+    JR NZ,zdr2
+    INC HL
+    LD A,(HL)
+    DEC HL
+    CP HIGH zfar_ret
+    JR NZ,zdr2
+    INC HL
+    INC HL
+    INC HL
+    INC HL
+    JR zdr1
+zdr2:                   ; HL = the word to go
+    LD (zdr_de),DE
+    LD (zdr_bc),BC
+    LD B,H
+    LD C,L
+    LD D,H
+    LD E,L
+    LD HL,0
+    ADD HL,SP
+    EX DE,HL            ; DE = SP, HL = word
+    OR A
+    SBC HL,DE           ; bytes above it
+    JR Z,zdr3
+    LD D,B
+    LD E,C
+    INC DE              ; last byte of the word
+    PUSH HL
+    POP BC
+    LD H,D
+    LD L,E
+    DEC HL
+    DEC HL
+    LDDR
+zdr3:
     INC SP
-    INC SP              ; the caller's return address goes
-    PUSH HL
-    LD HL,zfar_ret
-    PUSH HL
-zdrop1:
+    INC SP
+    LD BC,(zdr_bc)
+    LD DE,(zdr_de)
     EX AF,AF'
     LD HL,(zdr_ret)
     JP (HL)
+zdr_de: DW 0
+zdr_bc: DW 0
 zdr_ret: DW 0
+; window 6's disc images: A = E0+n.  Image n: tracks ZIMGT+4n.. (9 sectors a track), 32 sectors
+zimage:
+    PUSH AF
+    PUSH HL
+    AND 3
+    LD HL,zimg
+    CP (HL)
+    JR Z,zimg9
+    LD (HL),A
+    PUSH BC
+    PUSH DE
+    ADD A,A
+    ADD A,A             ; four tracks each
+    ADD A,ZIMGT
+    LD (zitrk),A
+    LD A,I
+    PUSH AF
+    DI
+    LD BC,0x7FC6
+    OUT (C),C
+zimg0:
+    CALL zmoton
+    LD HL,0x4000
+    LD A,4
+    LD (zicnt),A
+zimg1:
+    PUSH HL
+    LD A,(zitrk)
+    CALL zseek
+    POP HL
+    LD A,0xC1
+    LD (zsec),A
+zimg2:
+    CALL zrdhl
+    LD A,(zsec)
+    INC A
+    LD (zsec),A
+    CP 0xC9
+    JR NZ,zimg2
+    LD A,(zitrk)
+    INC A
+    LD (zitrk),A
+    LD A,(zicnt)
+    DEC A
+    LD (zicnt),A
+    JR NZ,zimg1
+    CALL zmotoff
+    POP AF
+    JP PO,zimg8
+    EI
+zimg8:
+    POP DE
+    POP BC
+zimg9:
+    POP HL
+    POP AF
+    RET
+zitrk: DB 0
+zicnt: DB 0
+zimg: DB 0
 zfw:                   ; store A at (HL) in seg zfws
     EX AF,AF'
     DI
@@ -388,3 +539,141 @@ zrun9:
 zirqn: DB 100
 zbadcall:
     JR zbadcall
+
+; ---- uPD765 core
+zmoton:
+    LD BC,0xFA7E
+    LD A,1
+    OUT (C),A
+    LD HL,0
+zmot1:
+    NOP
+    NOP
+    DEC HL
+    LD A,H
+    OR L
+    JR NZ,zmot1
+    RET
+zmotoff:
+    LD BC,0xFA7E
+    XOR A
+    OUT (C),A
+    RET
+zfout:                  ; send A to the FDC
+    PUSH AF
+    LD BC,0xFB7E
+zfout1:
+    IN A,(C)
+    ADD A,A
+    JR NC,zfout1
+    ADD A,A
+    JR C,zfout1
+    POP AF
+    INC C
+    OUT (C),A
+    RET
+zfres:                  ; read result bytes
+    LD BC,0xFB7E
+zfres1:
+    IN A,(C)
+    CP 0xC0
+    JR C,zfres1
+    INC C
+    IN A,(C)
+    DEC C
+    NOP
+    NOP
+    NOP
+    IN A,(C)
+    AND 0x10
+    JR NZ,zfres1
+    RET
+zseek:
+    LD (ztrk),A
+    LD A,0x0F
+    CALL zfout
+    XOR A
+    CALL zfout
+    LD A,(ztrk)
+    CALL zfout
+zseek1:
+    LD A,8
+    CALL zfout
+    LD BC,0xFB7E
+zseek2:
+    IN A,(C)
+    CP 0xC0
+    JR C,zseek2
+    INC C
+    IN A,(C)            ; ST0
+    LD D,A
+    DEC C
+zseek3:
+    IN A,(C)
+    CP 0xC0
+    JR C,zseek3
+    INC C
+    IN A,(C)            ; PCN
+    LD A,D
+    AND 0x20
+    JR Z,zseek1
+    RET
+zcmdrw:                 ; A = command: the eight-byte read/write command
+    CALL zfout
+    XOR A
+    CALL zfout
+    LD A,(ztrk)
+    CALL zfout
+    XOR A
+    CALL zfout
+    LD A,(zsec)
+    CALL zfout
+    LD A,2
+    CALL zfout
+    LD A,(zsec)
+    CALL zfout
+    LD A,0x2A
+    CALL zfout
+    LD A,0xFF
+    JP zfout
+zrd:
+    LD HL,zbuf
+zrdhl:
+    LD A,0x46
+    PUSH HL
+    CALL zcmdrw
+    POP HL
+    LD BC,0xFB7E
+zrd1:
+    IN A,(C)
+    JP P,zrd1
+    AND 0x20
+    JR Z,zrd9
+    INC C
+    IN A,(C)
+    LD (HL),A
+    DEC C
+    INC HL
+    JP zrd1
+zrd9:
+    JP zfres
+zwr:
+    LD A,0x45
+    CALL zcmdrw
+    LD HL,zbuf
+    LD BC,0xFB7E
+zwr1:
+    IN A,(C)
+    JP P,zwr1
+    AND 0x20
+    JR Z,zwr9
+    INC C
+    LD A,(HL)
+    OUT (C),A
+    DEC C
+    INC HL
+    JP zwr1
+zwr9:
+    JP zfres
+ztrk: DB 0
+zsec: DB 0

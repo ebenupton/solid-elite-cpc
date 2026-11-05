@@ -81,11 +81,15 @@ print([(c.mp,hex(c.addr),c.size) for c in big])
 # ---- segments: real 6128 map. seg 0 = D (bank 7 at &C000, draw mode C1/C3); 1,2,3 = W (banks 4,5,6 at &4000, C4-C6);
 # seg 4.. = overflow (emulated expansion only: reported as bytes over budget). None = fixed (banks 0 and 2).
 import json as _j
-try: HOT=_j.load(open(ROOT+'build/hot.json'))
-except Exception:
-    try: HOT=_j.load(open(SHARED+'build/hot.json'))
-    except Exception: HOT={}
-SEGCAP={0:16200,1:16200,2:16200,3:16200}
+_PR=_j.load(open(SHARED+'solid-elite-bbc-master/6-harness/work/profile.json'))['scenarios']
+def _km(d):
+    o={}
+    for k,v in d['pcs'].items():
+        if ':' not in k: continue
+        m_,a_=k.split(':'); o[(m_,int(a_,16))]=o.get((m_,int(a_,16)),0)+v
+    return o
+HOTF=_km(_PR['flight']); HOTO=_km(_PR['other'])
+SEGCAP={0:16200,1:16200,2:16200,3:16200,6:16200,7:16200,8:16200}
 def split2(c):
     out=[];cur=[];sz=0;L=c.lines
     for n,l in enumerate(L):
@@ -98,14 +102,15 @@ def split2(c):
     return out
 pieces=[p for c in code for p in split2(c)]
 _LB=re.compile(r'L(?:M|B4|B7c|B7|B5d|B5|A|B6)_([0-9A-F]{4}):')
-_SCR=re.compile(r'\bzxl\b|\bzrl\b|\bzrh\b|\bzrun\b|HIGH zrl')
+_SCR=re.compile(r'\bzxl\b|\bzrl\b|\bzrh\b|\bzrun\b|HIGH zrl|zspan')
 IRQL={'LM_2618','LM_2A24'}
 for p in pieces:
-    p.t=0; p.irq=False
+    p.t=0; p.o=0; p.irq=False
     for l in p.lines:
         m=_LB.match(l)
         if m:
-            p.t+=HOT.get(f'{int(m[1],16):x}',0)
+            k_=({'B5d':'B5','B7c':'B7'}.get(p.mp,p.mp),int(m[1],16))
+            p.t+=HOTF.get(k_,0); p.o+=HOTO.get(k_,0)
             if l[:-1] in IRQL: p.irq=True
     p.scr=any(_SCR.search(l) for l in p.lines)
 if RTX:
@@ -116,32 +121,35 @@ if RTX:
             ln=ln.split(';')[0].rstrip()
             t_=ln.strip()
             p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
-    p_.size=sum(lsize(l) for l in p_.lines)+1800; p_.t=0; p_.scr=False; p_.irq=False; pieces.append(p_)
+    p_.size=sum(lsize(l) for l in p_.lines)+1800; p_.t=0; p_.o=0; p_.scr=False; p_.irq=False; pieces.append(p_)
 fill={}
 segs={}
 def put(p,k):
     segs.setdefault(k,[]).append(p); fill[k]=fill.get(k,0)+p.size; p.seg=k
 FIXEDCODE=[]
-fixcap=int(os.environ.get('FIXCODE','1200'))
+NOROOM0=[]
+fixcap=int(os.environ.get('FIXCODE','0'))
 fc=0
 for p in pieces:
     if p.irq and not p.scr: FIXEDCODE.append(p); p.seg=None; fc+=p.size
-scr=[p for p in pieces if p.scr]
-for p in sorted(scr,key=lambda q:-q.t/max(q.size,1)):
-    k=0
-    if fill.get(0,0)+p.size>SEGCAP[0]: k=4
-    put(p,k)
-rest=[p for p in pieces if not p.scr and not p.irq]
-rest.sort(key=lambda q:-q.t/max(q.size,1))
-PREF={'B6':(2,),'B7':(3,1),'B5':(0,3),'B5d':(0,3),'A':(0,3),'B7c':(),'M':(1,3),'B4':(1,3),'HZ':()}
-CODECAP={0:16200,1:16200,2:int(os.environ.get('B6CAP','10000')),3:16200}
+# raster group: bank 7, draw mode.  Everything else reaches the screen through zsr/zsw.
+for p in pieces:
+    if p.mp in('A','B5','B5d') and not p.irq: put(p,0)
+    elif p.scr and not p.irq: W(f'logic piece touches screen natively: {p.mp} {hex(p.addr)}')
+for p in pieces:
+    if p.addr==0 and p.mp=='M' and not p.irq: put(p,2)
+rest=[p for p in pieces if p.mp not in('A','B5','B5d') and not p.irq and not (p.addr==0 and p.mp=='M')]
+rest.sort(key=lambda q:(-q.t/max(q.size,1),-q.o/max(q.size,1)))
+CODECAP={1:int(os.environ.get('W1CAP','12900')),2:int(os.environ.get('B6CAP','12900')),3:int(os.environ.get('W3CAP','12900')),6:int(os.environ.get('W6CAP','10500')),7:12900,8:12900}
 for p in rest:
     if fc+p.size<=fixcap and p.t>0:
         FIXEDCODE.append(p); p.seg=None; fc+=p.size; continue
-    for k in PREF.get(p.mp,(1,3)):
+    pref={'B6':(2,1,3,7,8,6),'B7c':((1,2,3,6,7,8) if p.t>0 else (6,7,8,3))}.get(p.mp,(1,3,2,7,8,6))
+    for k in pref:
         if fill.get(k,0)+p.size<=CODECAP[k]:
             put(p,k); break
-    else: put(p,5)
+    else: print('NO ROOM code',p.mp,hex(p.addr),p.size); NOROOM0.append(p); put(p,7)
+print('flight ticks by seg',{k:round(100*sum(x.t for x in segs[k])/max(1,sum(y.t for y in pieces)),1) for k in sorted(segs)})
 print('segs',{k:fill[k] for k in sorted(fill)},'fixed code',fc)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
 owner_of={}
@@ -171,16 +179,37 @@ fixed=[];segdata={k:[] for k in list(segs)+[1,2,3]}
 for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
+# read-only tables seen only by window code: the same bytes at the same address in every window
+COMMON={('M',0x7000):0x7800,('B4',0x908A):0x7C8A,('B4',0x8A96):0x7696}
+WLIM={0:16330,1:13960,2:13960,3:13960,6:13960,7:13960,8:13960}
+WSEGS=[k for k in sorted(segs) if k!=0]
+commonc=[]
+IMAGES=(3,6,7,8)
+# mutable data must not live in a disc-backed image: a swap would lose it
+_WR=('STA','STX','STY','INC','DEC','ASL','LSR','ROL','ROR','STZ','TSB','TRB')
+_AL={'B5d':'B5','B7c':'B7'}
+_wr={}
+for it in P.items:
+    if it.op and str(it.op).upper()[:3] in _WR and isinstance(it.val,int):
+        _wr.setdefault(_AL.get(it.map,it.map),set()).add(it.val)
+def mutable(c):
+    m=_AL.get(c.mp,c.mp)
+    return any(c.addr<=v<c.addr+c.size for k_ in (m,'M') for v in _wr.get(k_,()))
 for c in data:
     c_u=list(c.users)
-    if len(c.users)==1 and -1 not in c.users and c_u[0] in fill and fill[c_u[0]]+c.size<16330:
+    if (c.mp,c.addr) in COMMON:
+        if 0 in c.users: sys.exit(f'FATAL: common table used by draw code {c.mp} {hex(c.addr)}')
+        c.caddr=COMMON[(c.mp,c.addr)]; commonc.append(c); c.seg=None; continue
+    if len(c.users)==1 and -1 not in c.users and c_u[0] in fill and fill[c_u[0]]+c.size<WLIM[c_u[0]] and not (c_u[0] in IMAGES and mutable(c)):
         s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=c.size
     else: fixed.append(c); c.seg=None
 print('fixed data',sum(c.size for c in fixed),'segs',fill)
+for c in sorted(fixed,key=lambda c:-c.size):
+    print('  F',c.mp,hex(c.addr),c.size,sorted(c.users),'RW' if mutable(c) else 'RO')
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
-AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0300,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x2B40,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
+AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x2B40,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 for A_ in AREAS: A_.append(A_[0])
 for e_ in ALIGNCHK:
     for m_ in LRE.findall(e_):
@@ -225,7 +254,7 @@ for c in fixed:
     if c.mp=='M' and c.addr==0x2C00:
         AREAS[4][2].append((0x2C00,c)); continue
     ok_=place(c)
-    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size); NOROOM.append(c)
+    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size,sorted(c.users)); NOROOM.append(c)
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
@@ -235,6 +264,7 @@ def far_of(t,src):
     if o.seg is None or o.seg==src: return t
     far.add(t); return 'F_'+t
 cnt=[0]
+SEGCFG={0:0xC0,1:0xC4,2:0xC5,3:0xE0,6:0xE1,7:0xE2,8:0xE3}
 curl=[None]
 def conv(lines,src):
     out=[]
@@ -259,7 +289,7 @@ def conv(lines,src):
         elif l.startswith('@C'):
             t=l.split()[1]; out.append(f'  CALL {far_of(t,src)}')
         elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in LRE.findall(l)):
-            m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb={0:0xC0,1:0xC4,2:0xC5,3:0xC6,4:0xC8,5:0xCC}[owner_of[m_].seg]
+            m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=SEGCFG[owner_of[m_].seg]
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
                 out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
@@ -284,7 +314,7 @@ def conv(lines,src):
             out.append(l)
     return out
 
-if NOROOM and not os.environ.get('ALLOW_NOROOM'): sys.exit('FATAL: fixed data does not fit')
+if (NOROOM or NOROOM0) and not os.environ.get('ALLOW_NOROOM'): sys.exit('FATAL: fixed data does not fit')
 PREV={}
 exec(open(ROOT+'tools/link_tail.py').read())
 print('pass1 ok')
