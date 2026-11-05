@@ -64,6 +64,15 @@ zcrtc: DB 63,32,42,0x8E,38,0,31,35,0,7,0,0,0x30,0
 zirq:
     PUSH AF
     PUSH BC
+    LD B,0xF5
+    IN A,(C)
+    RRA
+    JR C,zirqv
+    POP BC
+    POP AF
+    EI
+    RET
+zirqv:
     PUSH DE
     PUSH HL
     EX AF,AF'
@@ -72,10 +81,6 @@ zirq:
     EXX
     PUSH BC
     EXX
-    LD B,0xF5
-    IN A,(C)
-    RRA
-    JR NC,zirq9
     LD B,0
     LD D,0
     LD A,(zvscan1)

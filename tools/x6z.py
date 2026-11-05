@@ -373,10 +373,29 @@ HWOPS=[]
 def is_hw(v): return v is not None and 0xFC00<=v<0xFF00
 class Gen:
     def __init__(g,mp):
-        g.mp=mp; g.o=[]; g.cs='N'; g.dead=False
+        g.mp=mp; g.o=[]; g.cs='N'; g.dead=False; g.hk=None; g.hv=None
     def E(g,*l):
-        g.o.extend('  '+x for x in l)
-    def lab(g,n): g.o.append(n+':')
+        for x in l:
+            g.o.append('  '+x)
+            # HL value tracking
+            t=x.split()[0]
+            if t in('CALL','RET','JP','JR','DJNZ','EXX','POP') or x in('EX DE,HL',):
+                if t!='JP' or True: g.hk=None; g.hv=None
+            elif x.startswith('LD HL,') or x.startswith('ADD HL') or x.startswith('LD H,') or x.startswith('INC HL') or x.startswith('DEC HL') or x.startswith('LD SP') :
+                g.hk=None; g.hv=None
+            elif x.startswith('LD L,') or x.startswith('INC L') or x.startswith('DEC L'):
+                g.hv=None
+    def lab(g,n): g.o.append(n+':'); g.hk=None; g.hv=None
+    def ldhl(g,e,num=None):
+        """HL := address e (num = its value when low RAM)"""
+        if num is not None and num<256:
+            if g.hv==num: return
+            if g.hk==0: g.E(f'LD L,{num}')
+            else: g.E(f'LD HL,{num}')
+            g.hk=0; g.hv=num
+        else:
+            if g.hv==e: return
+            g.E(f'LD HL,{e}'); g.hv=e
 def ccur(it):
     """operand value effective from snapshot (init-time SMC)"""
     return it.val
@@ -460,10 +479,21 @@ def opmark(g,it):
     """if it is an SMC target, define the operand label to the next emitted Z80 instruction's operand"""
     if (it.map,it.addr) in smc_targets:
         g.o.append(f'O{it.map}_{it.addr:04X} EQU $+1')
+ALIGNCHK=set()
+def e_ok_aligned(it,e):
+    return e.isdigit() or True
 def hl_addr(g,it,guard):
     m=it.mode
     e=operand_expr(it)
-    if m in('abs','zp'): opmark(g,it); g.E(f'LD HL,{e}')
+    if m in('abs','zp'):
+        if (it.map,it.addr) in smc_targets: opmark(g,it); g.E(f'LD HL,{e}')
+        else: g.ldhl(e,int(e) if e.isdigit() else None)
+    elif m in('absx','absy') and (it.val&255)==0 and (it.map,it.addr) not in smc_targets and e_ok_aligned(it,e):
+        rr='C' if m.endswith('x') else 'E'
+        hi=(it.val>>8) if e.isdigit() else f'HIGH({e})'
+        if g.hk!=hi: g.E(f'LD H,{hi}'); g.hk=hi; g.hv=None
+        g.E(f'LD L,{rr}'); g.hv=None
+        if not e.isdigit(): ALIGNCHK.add(e)
     elif m in('absx','zpx','absy','zpy'):
         r='BC' if m.endswith('x') else 'DE'
         if guard: g.E("EX AF,AF'")
@@ -482,6 +512,7 @@ def carry_alive(g,i):
 def needs_guard(g,it,i):
     """address calc clobbers Z80 carry: must we save it?"""
     if it.mode not in('absx','zpx','absy','zpy','indy'): return False
+    if it.mode in('absx','absy') and (it.val&255)==0 and (it.map,it.addr) not in smc_targets: return False
     u,d=UD[i]
     if g.cs not in('N','I'): return False
     if u&FC: return True
@@ -656,6 +687,10 @@ def gen(g,i,it):
                 else: g.o.append(f'@J  {zlabel(tl)}')
     elif op in('JSR','JMP') and (it.map,it.addr) in RUNSLOT:
         g.E(f'LD HL,(O{it.map}_{it.addr:04X})',('CALL' if op=='JSR' else 'JP')+' zrun')
+    elif op=='JSR' and it.tgt is not None and items[i+1].kind=='I' and items[i+1].op=='RTS' and it.tgt not in NOTAIL and (it.map,it.addr) not in smc_targets:
+        tl=items[it.tgt]
+        mat(g,i,'N',True) if (live_in[it.tgt]&FC or live_out[i+1]&FC) else None
+        g.o.append(f'@J  {zlabel(tl)}'); g.hk=None; g.hv=None
     elif op=='JSR':
         tl=items[it.tgt] if it.tgt is not None else None
         if tl is None or live_in[it.tgt]&FC: mat(g,i,'N',True)
@@ -665,7 +700,7 @@ def gen(g,i,it):
             elif tl is None: g.E('CALL '+(operand_expr(it) if smc_operand_changed(it) else 'zbadcall'))
             else: g.E(f'CALL {zfar_expr(tl,it)}')
         else:
-            g.o.append(f'@C {zlabel(tl)}')
+            g.o.append(f'@C {zlabel(tl)}'); g.hk=None; g.hv=None
         g.cs='N'
     elif op=='RTS':
         if lo&FC: mat(g,i,'N',True)
@@ -685,6 +720,7 @@ def gen(g,i,it):
     elif op=='SED': pass
     else: fail(it,'unhandled '+op)
 def zlabel(t): return f'L{t.map}_{t.addr:04X}'
+def after_branch(g): pass
 def branch(g,i,it):
     op=it.op
     t=items[it.tgt] if it.tgt is not None else None
@@ -730,6 +766,7 @@ def hw(g,i,it):
 
 def zfar_expr(t,it): return '@F'+zlabel(t)+'@'
 joinset=set()
+NOTAIL=set()
 BRT={it.tgt for it in items if it.kind=='I' and it.tgt is not None}
 DROP1=set();DROP2=set()
 BRSLOT={('B5d',0x8DAB)}
@@ -776,7 +813,7 @@ def emit_map(mp):
             for ln in text.split('\n'):
                 if ln.strip(): g.o.append('  '+ln.strip() if not ln.strip().endswith(':') else ln.strip())
             while k<len(L) and L[k].addr!=endaddr: k+=1
-            g.cs='N'; g.dead=False
+            g.cs='N'; g.dead=False; g.hk=None; g.hv=None
             prev_end=endaddr
             continue
         if prev_end is not None and it.addr>prev_end:
@@ -798,7 +835,8 @@ def emit_map(mp):
             if live_in[i]&FC and g.cs!='N' and not g.dead: mat(g,i,'N',True)
             g.cs='N'
         if it.op=='RTS' and (live_out[i]&FC): mat(g,i,'N',True)
-        g.lab(f'L{mp}_{it.addr:04X}')
+        if isjoin: g.lab(f'L{mp}_{it.addr:04X}')
+        else: g.o.append(f'L{mp}_{it.addr:04X}:')
         if i in skipbyte:
             n=items[i+1]
             g.o.append(f'@J  L{mp}_{n.end:04X}'); joinset.add(i+2)
@@ -824,8 +862,10 @@ def emit_gap(g,mp,a,b):
     def fl():
         nonlocal run
         if run: g.E('DB '+','.join(map(str,run))); run=[]
+    wasc=False
     for x in range(a,b):
-        if x in cover[mp]: fl(); continue
+        if x in cover[mp]: fl(); wasc=True; continue
+        if wasc: wasc=False; g.o.append(f' DS ({x}-$)&255,0')
         if (x in refs[mp] or x==a) and (mp,x) not in deflab:
             fl(); deflab.add((mp,x)); g.lab(f'L{mp}_{x:04X}')
         run.append(snapbyte(mp,x))

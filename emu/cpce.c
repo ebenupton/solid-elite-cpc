@@ -150,8 +150,10 @@ static uint8_t *trc; static size_t trcn, trcp; static int in_irq=0; static uint1
 static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t wrel[256][256];
 static uint64_t lastpins; static long trace=0; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
 static uint32_t *prof=0;
+static uint32_t *profs; static uint16_t curkey; static int curseg;
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
+    if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
     if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
     if(lmap_fix&&wcode){ uint64_t wm=Z80_MREQ|Z80_WR;
       if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
@@ -182,6 +184,7 @@ static void dbg(void *ud,uint64_t pins){
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
+        curkey=pc; curseg=pc>=0xC000?((cpc.ga.ram_config>>3)&7):0;
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
@@ -288,6 +291,7 @@ int main(int argc,char**argv){
     snprintf(p,sizeof p,"%ssnaps.bin",REF); snf=fopen(p,"rb");
     snprintf(p,sizeof p,"%sscreens.txt",REF); scf=fopen(p,"r");
     if(getenv("WCODE")) wcode=1;
+    if(getenv("PROF")) profs=calloc(8*65536,4);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
     if(getenv("WATCH")) watch=strtol(getenv("WATCH"),0,16);
     if(getenv("CMP")){
@@ -309,6 +313,7 @@ int main(int argc,char**argv){
     uint64_t us=0;
     while(!stopped&&us<lim){cpc_exec(&cpc,1000);us+=1000;}
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
+    if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}
     fprintf(stderr,"end: iter %d tt100 %d emulated %.2fs pc=%04x cfg=%02x sp=%04x\n",iter,tt100,ticks/4e6,cpc.cpu.pc,cpc.ga.ram_config,cpc.cpu.sp);
     if(flightIters) fprintf(stderr,"flight: %d iters, %.0f NOPs/iter, %.3f it/s\n",flightIters,(double)flightTicks/flightIters/4,4e6/((double)flightTicks/flightIters));

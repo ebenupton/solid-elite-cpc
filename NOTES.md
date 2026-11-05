@@ -15,3 +15,10 @@ Patched beebasm: ~/elite_cpc/beebasm (prints @@ file:line|source and label addre
 Design: compiler tools/ (6502 listing -> Z80), low RAM identity mapped (ZP at 0, IM2), A=A X=C Y=E B=D=0, HL scratch,
 screens b1/b3 at &4000 via C1/C3 (= ACCCON X), C000=b7 in draw mode, windows b4-6 at &4000 in logic mode.
 Initial state = BBC RAM snapshot at game entry. Auto bank linker with thunks. Then profile-driven native rewrite.
+
+## Status log
+- Compiled port (tools/x6z.py, link.py, ovr.py, src/rt.asm; emu/cpce.c harness): gate run 10000 iters state+framebuffers
+  bit-identical to BBC Solid Elite. Uses emulated 512K RAM expansion for now (must come down to real 128K!). BBC-layout
+  screens (not yet CPC layout: display garbage). 3.64 it/s vs 12.61 target. Run: cd emu; ./cpce (MAXS=3000).
+  Debug: tools/at.sh ITER [N] differential from an iteration; WLOG=addr; emu/step.sh.
+- TODO after speed: real CPC screen layout, keyboard, sound (AY), disc save, fit 128K, DSK loader, agent sessions.
