@@ -377,8 +377,7 @@ zdr2:                   ; HL = the word to go
     DEC HL
     LDDR
 zdr3:
-    INC SP
-    INC SP
+    POP HL
     LD BC,(zdr_bc)
     LD DE,(zdr_de)
     EX AF,AF'
@@ -415,6 +414,9 @@ zimgx:
     LD BC,0x7FC6
     OUT (C),C
 zimg0:
+    LD A,(zfast)
+    OR A
+    JR NZ,zimg7
     CALL zmoton
     LD HL,0x4000
     LD A,4
@@ -441,6 +443,7 @@ zimg2:
     LD (zicnt),A
     JR NZ,zimg1
     CALL zmotoff
+zimg7:
     POP AF
     JP PO,zimg8
     EI
@@ -452,6 +455,7 @@ zimg9:
     POP AF
     RET
 zitrk: DB 0
+zfast: DB 0
 zicnt: DB 0
 zimg: DB 0
 zfw:                   ; store A at (HL) in seg zfws
@@ -552,7 +556,7 @@ zmoton:
     LD BC,0xFA7E
     LD A,1
     OUT (C),A
-    LD HL,0
+    LD HL,0x7000
 zmot1:
     NOP
     NOP

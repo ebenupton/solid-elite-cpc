@@ -23,12 +23,26 @@ const pilot = {
     keys() { const l = next("K"); return l ? l.split(" ").slice(1).filter(Boolean).map(x => parseInt(x, 16)) : []; },
     dks(ctx) { const l = next("D"); return l ? l.split(" ")[2] === "1" : false; },
 };
+let PID = null, TR = null, NP = 0, prevId = 0;
+if (process.env.PIECES) {
+    const ps = JSON.parse(readFileSync(process.env.PIECES, "latin1")); NP = ps.length;
+    PID = new Int32Array(19 * 65536).fill(-1); TR = new Uint32Array(NP * NP);
+    ps.forEach((p, i) => { if (![0, 1, 2, -1].includes(p.seg)) for (const [k, a] of p.ks) PID[k * 65536 + a] = i; });
+}
+const COV = process.env.COV ? new Uint8Array(19 * 2 * 65536) : null;
+const QQ11 = sy.QQ11 ?? 0x87;
+console.log('QQ11', QQ11.toString(16));
 const sn = openSync(`${D}/bbc.snaps`, "w"), hs = openSync(`${D}/bbc.screens`, "w");
 let cpuRef = null;
 const res = await runElite({
     disc: CAND_DISC, syms: sy, pilot, iters: ITERS, maxSecs: 6000, seedBoot,
     onInit: (cpu) => { cpuRef = cpu;
         cpu.debugInstruction.add(pc => {
+            if (PID) { const r = cpu.romsel; const k = pc < 0x8000 ? 0 : pc >= 0xC000 ? 1 : (r & 0x80) && pc < 0x9000 ? 2 : 3 + (r & 15);
+                const id = PID[k * 65536 + pc];
+                if (id >= 0 && id !== prevId) { TR[prevId * NP + id]++; prevId = id; } }
+            if (COV) { const r = cpu.romsel; const k = pc < 0x8000 ? 0 : pc >= 0xC000 ? 1 : (r & 0x80) && pc < 0x9000 ? 2 : 3 + (r & 15);
+                const mode = cpu.ramRomOs[QQ11] ? 0 : 1; COV[(k * 2 + mode) * 65536 + pc] = 1; }
             if ((pc === 0xA544 || pc === 0xA54E) && (cpu.romsel & 15) === 4) {
                 const l = next("J");
                 if (l) { const [, c, v] = l.split(" "); cpu.ramRomOs[0xCA7 + (+c)] = parseInt(v, 16); }
@@ -45,4 +59,6 @@ const res = await runElite({
     },
 });
 closeSync(sn); closeSync(hs);
+if (COV) writeFileSync(process.env.COV, COV);
+if (TR) writeFileSync(process.env.TRANS, Buffer.from(TR.buffer));
 console.log("replayed", res.iters, "bad events", bad, "err", res.error);

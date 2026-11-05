@@ -117,23 +117,58 @@ for i_,p in enumerate(pieces):
         m=_BR.match(l)
         if m and m[1] in _own and _own[m[1]]!=i_: _par[_f(i_)]=_f(_own[m[1]])
 # a piece that pops what its caller pushed must not be reached through a far frame
-_pp=re.compile(r'^\s*(PUSH|POP)\s')
+_it={}
+for it in P.items: _it[(it.map,it.addr)]=it
+_lb=re.compile(r'^L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4}):')
+_tg={it.tgt for it in P.items if getattr(it,'tgt',None) is not None}
 def _borrow(p):
     d=0
     for l in p.lines:
-        m=_pp.match(l)
-        if m:
-            d+=1 if m[1]=='PUSH' else -1
+        m=_lb.match(l)
+        if not m: continue
+        it=_it.get((m[1],int(m[2],16)))
+        if it is None or not it.op: continue
+        o=str(it.op).upper()[:3]
+        if o in('PHA','PHX','PHY','PHP'): d+=1
+        elif o in('PLA','PLX','PLY','PLP'):
+            d-=1
             if d<0: return True
+        elif o in('RTS','RTI','JMP','BRA'): d=0
     return False
 _bw={i_ for i_,p in enumerate(pieces) if _borrow(p)}
 print('borrowers',len(_bw))
+_jl=[]
 for i_,p in enumerate(pieces):
     for l in p.lines:
         t_=l.strip()
         if t_.startswith('@J'):
             for m in re.findall(r'[A-Za-z_]\w*',t_[2:]):
-                if m in _own and _own[m] in _bw and _own[m]!=i_: _par[_f(i_)]=_f(_own[m])
+                if m in _own and _own[m]!=i_: _jl.append((i_,_own[m]))
+def _lend(i_,p):
+    d=0; rs=False
+    for l in p.lines:
+        m=_lb.match(l)
+        if m:
+            if rs: d=0; rs=False
+            it=_it.get((m[1],int(m[2],16)))
+            if it is None or not it.op: continue
+            o=str(it.op).upper()[:3]
+            if o in('PHA','PHX','PHY','PHP'): d+=1
+            elif o in('PLA','PLX','PLY','PLP'): d-=1
+            elif o in('RTS','RTI','JMP','BRA'): rs=True
+        t_=l.strip()
+        if t_.startswith('@J') and d>0:
+            for m2 in re.findall(r'[A-Za-z_]\w*',t_[2:]):
+                if m2 in _own and _own[m2]!=i_: _par[_f(i_)]=_f(_own[m2])
+for i_,p in enumerate(pieces): _lend(i_,p)
+_ch=True
+while _ch:
+    _ch=False
+    _bg={_f(x) for x in _bw}
+    for a_,b_ in _jl:
+        if _f(b_) in _bg and _f(a_)!=_f(b_):
+            _par[_f(a_)]=_f(b_); _ch=True
+            _bg={_f(x) for x in _bw}
 _g={}
 for i_,p in enumerate(pieces): _g.setdefault(_f(i_),[]).append(p)
 _m=[]
@@ -196,12 +231,34 @@ fixcap=int(os.environ.get('FIXCODE','0'))
 fc=0
 for p in pieces:
     if p.irq and not p.scr: FIXEDCODE.append(p); p.seg=None; fc+=p.size
+# what the 25,000-iteration agent session really ran on the BBC, by mode
+_cv=[open(SHARED+f'build/cov_{n}.bin','rb').read() for n in('a2','a3')]
+_ck={'M':[0],'A':[2],'B4':[7],'B5':[8],'B5d':[8,2],'B6':[9],'B7':[10],'B7c':[10],'HZ':[1]}
+def _cov(mp,a,mode):
+    return any(c[(k*2+mode)*65536+a] for c in _cv for k in _ck.get(mp,[]))
+for p in pieces:
+    cf=cd=0
+    for l in p.lines:
+        m=_LB.match(l)
+        if m:
+            a_=int(m[1],16); cf+=_cov(p.mp,a_,1); cd+=_cov(p.mp,a_,0)
+    if cf: p.t=max(p.t,1)
+    if cd: p.o=max(p.o,1)
 _T={}
 for p in pieces:
     if p.mp in('A','B5','B5d') or p.irq: continue
     k='B' if p.t and p.o else 'F' if p.t else 'D' if p.o else 'U'
     _T.setdefault(k,[0,0,0]); _T[k][0]+=p.size; _T[k][1]+=p.t; _T[k][2]+=p.o
 print('TIERS',_T)
+_sm=collections.Counter() if 'collections' in globals() else None
+import collections as _c
+_sm=_c.Counter()
+for p in pieces:
+    if p.mp in('A','B5','B5d') or p.irq: continue
+    if any(re.match(r'^O\w+ EQU',l.strip()) for l in p.lines):
+        k='B' if p.t and p.o else 'F' if p.t else 'D' if p.o else 'U'
+        _sm[k]+=p.size; _sm[k+'n']+=1
+print('SMC pieces',dict(_sm))
 _b=sorted([p for p in pieces if p.t and p.o and p.mp not in('A','B5','B5d')],key=lambda q:q.o/max(q.size,1))
 print('both, by other-heat: bytes with o<1000',sum(p.size for p in _b if p.o<1000),'o<100000',sum(p.size for p in _b if p.o<100000),'t<1000',sum(p.size for p in _b if p.t<1000),'t<100000',sum(p.size for p in _b if p.t<100000))
 # raster group: bank 7, draw mode.  Everything else reaches the screen through zsr/zsw.
@@ -211,12 +268,12 @@ for p in pieces:
 for p in pieces:
     if p.addr==0 and p.mp=='M' and not p.irq: put(p,2)
 rest=[p for p in pieces if p.mp not in('A','B5','B5d') and not p.irq and not (p.addr==0 and p.mp=='M')]
-CODECAP={0:int(os.environ.get("S0CAP","15000")),1:int(os.environ.get('W1CAP','12500')),2:int(os.environ.get('B6CAP','14400')),9:int(os.environ.get('DUPCAP','8500')),3:15400,6:12400,7:15400,8:15400}
+CODECAP={0:int(os.environ.get("S0CAP","15000")),1:int(os.environ.get('W1CAP','12500')),2:int(os.environ.get('B6CAP','11800')),9:int(os.environ.get('DUPCAP','8500')),3:13400,6:14700,7:14000,8:14700}
 for p in rest:
     if p.tab and p.mp not in('A','B5','B5d'): put(p,1)
 for p in rest:
-    if p.tab2 and not p.tab and not p.t: put(p,6)
-rest=[p for p in rest if not p.tab and not (p.tab2 and not p.t)]
+    if p.tab2 and not p.tab: put(p,2)
+rest=[p for p in rest if not p.tab and not p.tab2]
 def tryput(p,pref):
     for k in pref:
         lim=CODECAP[k]-(fill.get(9,0) if k in(3,6) else 0)
@@ -224,11 +281,35 @@ def tryput(p,pref):
             put(p,k); return True
     print('NO ROOM code',p.mp,hex(p.addr),p.size); NOROOM0.append(p); put(p,8); return False
 heat=lambda q:-q.t/max(q.size,1)
-Bt=sorted([p for p in rest if p.t and p.o],key=heat)
-for p in Bt: tryput(p,(2,1,0,9,3,7) if p.mp=='B6' else (1,2,0,9,3,7))
-for p in sorted([p for p in rest if p.t and not p.o],key=heat): tryput(p,(1,2,3,7,8,6))
-for p in sorted([p for p in rest if p.o and not p.t],key=lambda q:-q.o/max(q.size,1)): tryput(p,(6,8,7,3))
-for p in [p for p in rest if not p.o and not p.t]: tryput(p,(8,7,6,3))
+# self-modified code must never be reloaded from disc
+for p in rest:
+    p.smc=any(re.match(r'^O\w+ EQU',l.strip()) for l in p.lines)
+print('resident SMC bytes',sum(p.size for p in rest if p.smc))
+for p in sorted([p for p in rest if p.smc],key=heat):
+    tryput(p,(2,1,0) if p.mp=='B6' else (1,2,0))
+rest=[p for p in rest if not p.smc]
+try: PART=json.load(open(ROOT+'tools/part.json'))
+except Exception: PART={}
+_first=lambda p:next((l[:-1] for l in p.lines if l.endswith(':')),'')
+for p in sorted([p for p in rest if p.t],key=heat):
+    both=bool(p.o)
+    res=(2,1,0) if p.mp=='B6' else (1,2,0)
+    if PART and _first(p) in PART:
+        tryput(p,(PART[_first(p)],3,6,7,8)); continue
+    tryput(p,res+((9,3,7,8) if both else (3,7,8)))
+for p in sorted([p for p in rest if p.o and not p.t],key=lambda q:-q.o/max(q.size,1)):
+    tryput(p,((PART[_first(p)],6,8,7,3) if _first(p) in PART else (6,8,7,3)))
+for p in [p for p in rest if not p.o and not p.t]:
+    tryput(p,((PART[_first(p)],8,7,6,3) if _first(p) in PART else (8,7,6,3)))
+_pj=[]
+for p in pieces:
+    ks=[]
+    for l in p.lines:
+        m=_LB.match(l)
+        if m:
+            for k_ in _ck.get(p.mp,[]): ks.append([k_,int(m[1],16)])
+    _pj.append({'seg':getattr(p,'seg',None) if not p.irq else -1,'size':p.size,'mp':p.mp,'addr':p.addr,'t':p.t,'o':p.o,'ks':ks,'first':next((l[:-1] for l in p.lines if l.endswith(':')),'')})
+json.dump(_pj,open(ROOT+'build/pieces.json','w'))
 print('flight ticks by seg',{k:round(100*sum(x.t for x in segs[k])/max(1,sum(y.t for y in pieces)),1) for k in sorted(segs)})
 print('segs',{k:fill[k] for k in sorted(fill)},'fixed code',fc)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
@@ -337,7 +418,7 @@ for c in fixed:
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
-LOCALSEG=(0,1,2,6,7,8)
+LOCALSEG=(0,1,2,3,6,7,8,9)
 LOCALTH={}
 def far_of(t,src):
     o=owner_of.get(t)
