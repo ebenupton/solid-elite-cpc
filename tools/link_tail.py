@@ -1,40 +1,16 @@
-SEGBLK={0:7,1:4,2:5,3:6,6:8,7:9,8:10,9:11}
 OUT=ROOT+'build/out/'
 os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
 body=[]
 loadmap=[]
-_doneC=set()
-SEGBASE={0:0xC000}
-for k in sorted(segs):
-    if k==9: continue
-    sg=segs[k]
-    body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG {0xC000 if k==0 else 0x4000}')
-    if k==3 and 9 in segs:
-        for p in segs[9]: body+=conv(p.lines,9)
-        for c in segdata.get(9,[]):
-            if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
-            body+=conv(c.lines,9)
-        for t_ in sorted(LOCALTH.get(9,())):
-            body+=[f'T9_{t_}:',f'  LD HL,{t_}',f'  JP zfarS{owner_of[t_].seg}']
-        body.append('zdupend:')
-    if k==6 and 9 in segs: body.append(' DS zdupend-0x4000,0')
+for k,sg in enumerate(segs):
+    body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
     for p in sg: body+=conv(p.lines,k)
-    for c in segdata.get(k,[]):
+    for c in segdata[k]:
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
-    for t_ in sorted(LOCALTH.get(k,())):
-        body+=[f'T{k}_{t_}:',f'  LD HL,{t_}',f'  JP zfarS{owner_of[t_].seg}']
-    if k!=0:
-        for c in sorted(commonc,key=lambda c:c.caddr):
-            if not (k in c.users or (k in(3,6) and 9 in c.users)): continue
-            body.append(f' ASSERT $<={c.caddr}'); body.append(f' DS {c.caddr}-$,0')
-            ls=conv(c.lines,k)
-            if id(c) in _doneC: ls=[re.sub(r'^\s*\w+:\s*$','',l) if l.endswith(':') else re.sub(r'^\w+:\s*','  ',l) for l in ls]
-            _doneC.add(id(c))
-            body+=ls
-    body.append(' ASSERT ($&0xFFFF)<=0x8000 || $>=0xC000')
-    if SEGBLK[k]>=0: loadmap.append(f'seg{k}.bin {SEGBLK[k]} 0')
+    body.append(' ASSERT $<=0x10000')
+    loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
 bodyA=[]
 for n_,A_ in enumerate(AREAS):
     if not A_[2]: continue
@@ -43,22 +19,20 @@ for n_,A_ in enumerate(AREAS):
         body.append(f' DS {st}-$,0'); body+=conv(c.lines,-1)
     loadmap.append(f'fix{n_}.bin {2 if A_[0]>=0x8000 else 0} {A_[0]&0x3FFF}')
 rt=open(ROOT+'src/rt.asm').read()
-fxl=[]
-for p in FIXEDCODE: fxl+=conv(p.lines,-1)
 _r=json.load(open(SNAPDIR+'init.regs.json'))
 rt=rt.replace("    LD BC,0\n    LD DE,0\n    JP ztt170",f"    LD BC,{_r['x']}\n    LD DE,{_r['y']}\n    LD A,{_r['a']}\n    JP ztt170")
 def Lb(mp,a): return f'L{mp}_{a:04X}'
 eq=[('zhvsync',far_of(Lb('M',0x2618),-99)),('zsoint',far_of(Lb('M',0x2A24),-99)),('ztt170',far_of(Lb('B7c',0x930F),-99))]
-zv=f'zvscan1 EQU {Lb("M",0x2B09)}+1\n'
+zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
-segbits=lambda k:SEGCFG[k]
+segbits=lambda k:0xC0|(k<<3)
 for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
-for k in sorted(segs): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
+for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
-rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+fxl+thunks+[
- f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','ZIMGT EQU 21','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+['zrtend:',' ASSERT $<=0x2B40']
+rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
+ f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256
@@ -82,10 +56,7 @@ src=src.replace('zstack','0x3E00').replace('zswap','0x0300')
 open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
 r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
-_o=r.stdout+r.stderr
-_e=[l for l in _o.split('\n') if ' error' in l or 'error:' in l]
-print('\n'.join(_e[:12]))
-if _e and PREV: sys.exit(f'FATAL: {len(_e)} assembler errors')
+print((r.stdout+r.stderr)[-900:])
 print([ (l) for l in open(OUT+'elite.asm').read().split('\n') if 'OB4_B2E1' in l])
 for k,v in warn.most_common(50): print(k,v)
 
@@ -100,7 +71,7 @@ alt=None
 for it in items:
     if it.kind=='I' and it.op=='JSR' and it.val==0xA828 and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
         alt=f'L{it.map}_{it.addr:04X}'
-H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5',alt),hk('JOY0','LB4_A544'),hk('JOY1','LB4_A54E'),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),f'ZDUP {sym.get("zdupend",0x4000):x} -1',f'ZFAST {sym["zfast"]:x} -1',f'ZIMG {sym["zimg"]:x} -1',f'ZIM1 {sym["zimg0"]:x} -1',f'ENTRY {sym["zstart"]:x} -1',f'XX21 {sym["LHZ_C000"]:x} -1']
+H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5',alt),hk('JOY0','LB4_A544'),hk('JOY1','LB4_A54E'),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),f'ENTRY {sym["zstart"]:x} -1',f'XX21 {sym["LHZ_C000"]:x} -1']
 open(OUT+'hooks.txt','w').write('\n'.join(H)+'\n')
 R=[]
 for a,n,nm in rg:

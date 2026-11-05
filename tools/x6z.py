@@ -376,11 +376,6 @@ class Gen:
         g.mp=mp; g.o=[]; g.cs='N'; g.dead=False; g.hk=None; g.hv=None
     def E(g,*l):
         for x in l:
-            if g.o and g.o[-1]=='  CALL zsr':
-                if x=='LD (HL),A': g.o[-1]='  CALL zsw'; continue
-                if x in('LD (HL),C','LD (HL),E','LD (HL),0'):
-                    r=x[-1]; g.o.pop(); g.o+=['  PUSH AF',f'  LD A,{r}','  CALL zsw','  POP AF']; continue
-                if x.split()[0] in('INC','DEC','SLA','SRL','RL','RR') and x.endswith('(HL)'): W(f'screen RMW: {x}')
             g.o.append('  '+x)
             # HL value tracking
             t=x.split()[0]
@@ -484,8 +479,7 @@ def opmark(g,it):
     """if it is an SMC target, define the operand label to the next emitted Z80 instruction's operand"""
     if (it.map,it.addr) in smc_targets:
         g.o.append(f'O{it.map}_{it.addr:04X} EQU $+1')
-SCRZP={0x0A,0x0E,0x10,0x12,0x14,0xDC,0xDE,0xD8,0x21,0x16,0x1A}
-NOSCR=set(json.load(open(ROOT+'tools/noscr.json')))
+SCRZP={0x0A,0x0E,0x10,0x12,0x14,0xDC,0xDE,0xD2,0xD4,0xD6,0xD8,0xDA,0x19,0x21,0x16,0x1A}
 ALIGNCHK=set()
 def e_ok_aligned(it,e):
     return e.isdigit() or True
@@ -493,8 +487,7 @@ def scrabs(it):
     return it.mode in('abs','absx','absy') and it.val is not None and 0x4000<=it.val<0x7000 and operand_expr(it).isdigit()
 def hl_addr(g,it,guard):
     hl_addr0(g,it,guard)
-    if scrabs(it): g.E(scrcall(it))
-def scrcall(it): return 'CALL zxl' if it.map in('A','B5','B5d') else 'CALL zsr'
+    if scrabs(it): g.E('CALL zxl')
 def hl_addr0(g,it,guard):
     m=it.mode
     e=operand_expr(it)
@@ -517,10 +510,10 @@ def hl_addr0(g,it,guard):
         if guard: g.E("EX AF,AF'")
         opmark(g,it); g.E(f'LD HL,({e})','ADD HL,DE')
         if guard: g.E("EX AF,AF'")
-        if it.val in SCRZP and f'L{it.map}_{it.addr:04X}' not in NOSCR: g.E(scrcall(it))
+        if it.val in SCRZP: g.E('CALL zxl')
     elif m=='ind':
         opmark(g,it); g.E(f'LD HL,({e})')
-        if it.val in SCRZP and f'L{it.map}_{it.addr:04X}' not in NOSCR: g.E(scrcall(it))
+        if it.val in SCRZP: g.E('CALL zxl')
     else: raise Exception(it)
 def carry_alive(g,i):
     return g.cs in('N','I') and bool(live_out[i]&FC)

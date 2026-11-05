@@ -20,12 +20,6 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
-static int cur_iter_for_log(void);
-static unsigned A_ZIMG,A_ZIM1;
-static inline int segof(unsigned pc){ unsigned rc=cpc.ga.ram_config,c=rc&7,pg=(rc>>3)&7;
-    if(pc>=0xC000) return 0;
-    if(pc>=0x4000&&pc<0x8000){ if(c>=4&&c<=6) return pg==0? (c==6?3:c-3) : c+2; return 99; }
-    return -1; }
 #ifdef AGENT
 #include "player.h"
 #include "keyq.h"
@@ -50,14 +44,12 @@ static const char *OUT, *REF;
 /* hooks */
 enum {H_NONE,H_RDK,H_DKS5,H_NOISE,H_LL5,H_MLOOP,H_TT100,H_QU5,H_BAY,H_MT26,H_TRACE,H_JOY0,H_JOY1};
 static uint8_t hookfix[65536];           /* below C000 */
-static uint8_t hookseg[9][0x4000];
-static int imglast=0; static uint8_t imgs[4][0x4000];       /* per page */
+static uint8_t hookseg[8][0x4000];       /* per page */
 static uint16_t A_SOPR,A_IKNS_seg; static int IKNSpage; static uint16_t A_IKNS; static uint16_t ALT_RET;
 static uint16_t reg_z[16],reg_b[16],reg_n[16]; static char reg_name[16][8]; static int nreg;
 static uint8_t *excl;
 static FILE *evf,*snf,*scf;
 static int iter=0, maxit=1000000, armPatch=0, tt100=0;
-static int cur_iter_for_log(void){return iter;}
 static uint8_t snapbuf[65536];
 static int snaplen;
 static uint8_t *symdump;
@@ -209,7 +201,7 @@ static void hook(int id){
         break;}
     }
 }
-static uint16_t *lmap_fix, *lmap_seg[10]; static uint8_t *lliv_fix,*lliv_seg[10];
+static uint16_t *lmap_fix, *lmap_seg[8]; static uint8_t *lliv_fix,*lliv_seg[8];
 static uint8_t *trc; static size_t trcn, trcp; static int in_irq=0; static uint16_t A_ZIRQ,A_ZIRQ9; static long cmpcount=0; static int skipw=0;
 static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t wrel[256][256];
 static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
@@ -227,11 +219,10 @@ static void dbg(void *ud,uint64_t pins){
 #endif
     if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
     if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
-    { static uint64_t pz=0; uint64_t m=Z80_IORQ|Z80_WR; if((pins&m)==m&&(pz&m)!=m&&getenv("IOLOG")){ unsigned ad=Z80_GET_ADDR(pins); if(!(ad&0x8000)&&ringp>0) fprintf(stderr,"IO %04x %02x ram=%02x\n",ad,Z80_GET_DATA(pins),cpc.ga.ram_config); } pz=pins; }
-    if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp)); if(getenv("WLDUMP")){ for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} exit(0);}} }
+    if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
     if(lmap_fix&&wcode){ uint64_t wm=Z80_MREQ|Z80_WR;
       if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
-        if(0){ fprintf(stderr,"CODEWRITE [%04x]=%02x cfg %02x pc %04x (6502 %04x)\n",a,Z80_GET_DATA(pins),cpc.ga.ram_config,cpc.cpu.pc,lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]);
+        if(a>=0xC000 && cpc.cpu.pc>=0xC000 && lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]){ fprintf(stderr,"CODEWRITE [%04x]=%02x cfg %02x pc %04x (6502 %04x)\n",a,Z80_GET_DATA(pins),cpc.ga.ram_config,cpc.cpu.pc,lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]);
           for(int i=0;i<30;i++){int j=(ringp-30+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; } } }
     if(cmpon&&!in_irq&&wrc){
         uint64_t wm=Z80_MREQ|Z80_WR;
@@ -259,25 +250,19 @@ static void dbg(void *ud,uint64_t pins){
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
-        if(pc==A_ZIM1&&A_ZIM1){ static int seen=0; int cur=cpc.ram[0][A_ZIMG]&3,n=0,fa=-1;
-            if(!seen){ seen=1; static const int sn[4]={3,6,7,8}; for(int i=0;i<4;i++){ char p[256]; snprintf(p,256,"%sbuild/out/seg%d.bin",getenv("ELITE_ROOT")?getenv("ELITE_ROOT"):"../",sn[i]); FILE*f=fopen(p,"rb"); if(f){ fread(imgs[i],1,0x4000,f); fclose(f);} } }
-            for(int i=0;i<0x4000;i++) if(cpc.ram[6][i]!=imgs[imglast][i]){ if(n<12) fprintf(stderr,"DIRTY img%d %04x %02x>%02x\n",imglast,0x4000+i,imgs[imglast][i],cpc.ram[6][i]); n++; }
-            { z80_t*z=&cpc.cpu; unsigned hl=mrd(z->sp+6)|mrd(z->sp+7)<<8, rt=mrd(z->sp+18)|mrd(z->sp+19)<<8; fprintf(stderr,"IMAGE %d -> %d iter %d dirty %d hl=%04x sp=%04x\n",imglast,cur,cur_iter_for_log(),n,hl,z->sp); } imglast=cur; if(getenv("FASTIMG")) memcpy(cpc.ram[6],imgs[cur],0x4000); }
-        curkey=pc; { int sg=segof(pc); curseg=sg<0?6:sg; }
+        curkey=pc; curseg=pc>=0xC000?((cpc.ga.ram_config>>3)&7):0;
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
-        { static int nops=0; if(mrd(pc)==0&&segof(pc)>=0) nops++; else nops=0;
+        { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
-        { static int fz=-2; if(fz==-2) fz=getenv("FARPOP")?strtol(getenv("FARPOP"),0,16):-1; z80_t*z=&cpc.cpu; if(fz>=0&&((z->h<<8|z->l)==fz)&&pc>=0x4000&&ringp>500){ for(int i=0;i<60;i++){int j=(ringp-60+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} fprintf(stderr,"FARPOP pc=%04x\n",pc); exit(0);} }
-        { z80_t*z=&cpc.cpu; static int odd=0; if((z->sp&1)&&!odd&&ringp>500&&getenv("SPODD")){ odd=1; for(int i=0;i<120;i++){int j=(ringp-120+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} fprintf(stderr,"SPODD pc=%04x\n",pc); exit(0);} }
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F13||segof(pc)==99||z->sp<0x3000||z->sp>0x3E00)&&!stopped&&ringp>500){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((pc<0x1F13||(pc>=0x2C00&&pc<0xC000)||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
-              int seg=segof(pc); if(seg<0||seg>9) seg=0;
-              uint16_t ba=segof(pc)>=0?lmap_seg[seg][pc&0x3FFF]:lmap_fix[pc];
+              int seg=(cpc.ga.ram_config>>3)&7;
+              uint16_t ba=pc>=0xC000?lmap_seg[seg][pc-0xC000]:lmap_fix[pc];
               if(ba){
-                uint8_t lv=segof(pc)>=0?lliv_seg[seg][pc&0x3FFF]:lliv_fix[pc];
+                uint8_t lv=pc>=0xC000?lliv_seg[seg][pc-0xC000]:lliv_fix[pc];
                 z80_t*z=&cpc.cpu; size_t q=trcp; int found=0;
                 static int pend=0;
                 if((trc[q]|trc[q+1]<<8)==ba){ found=1; pend=0; }
@@ -315,7 +300,8 @@ static void dbg(void *ud,uint64_t pins){
             if(pc==A_ZIRQ9+1) in_irq=0;
         }
         int id;
-        { int sg=segof(pc); id=sg>=0?hookseg[sg][pc&0x3FFF]:hookfix[pc]; }
+        if(pc>=0xC000) id=hookseg[(cpc.ga.ram_config>>3)&7][pc-0xC000];
+        else id=hookfix[pc];
         if(id) hook(id);
     }
     lastpins=pins;
@@ -357,14 +343,10 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"QU5"))id=H_QU5; else if(!strcmp(nm,"BAY"))id=H_BAY; else if(!strcmp(nm,"MT26"))id=H_MT26;
         else if(!strcmp(nm,"SOPR")){A_SOPR=ad;continue;} else if(!strcmp(nm,"ALTRET")){ALT_RET=ad;continue;}
         else if(!strcmp(nm,"ENTRY")){ent=ad;continue;}
-        else if(!strcmp(nm,"ZIMG")){A_ZIMG=ad;continue;}
-        else if(!strcmp(nm,"ZDUP")){continue;}
-        else if(!strcmp(nm,"ZFAST")){ if(getenv("FASTIMG")) cpc.ram[0][ad]=1; continue;}
-        else if(!strcmp(nm,"ZIM1")){A_ZIM1=ad;continue;}
         else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
-        else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; int blk[9]={7,4,5,6,0,0,8,9,10}; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[blk[pg]][(ad&0x3FFF)+i];} continue;}
+        else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[4+4*pg+3][ad-0xC000+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}
-        if(pg>=0) hookseg[pg][ad&0x3FFF]=id; else hookfix[ad]=id;
+        if(ad>=0xC000) hookseg[pg][ad-0xC000]=id; else hookfix[ad]=id;
     }
     fclose(hf);
     /* regions: name bbc len z80 */
@@ -387,8 +369,8 @@ int main(int argc,char**argv){
     if(getenv("CMP")){
         snprintf(p,sizeof p,"%slmap.txt",OUT); FILE*mf=fopen(p,"r"); unsigned za,ba,lv; int sg;
         lmap_fix=calloc(65536,2); lliv_fix=calloc(65536,1);
-        for(int i=0;i<10;i++){lmap_seg[i]=calloc(0x4000,2);lliv_seg[i]=calloc(0x4000,1);}
-        while(fscanf(mf,"%x %d %x %x",&za,&sg,&ba,&lv)==4){ if(sg<0){if(!lmap_fix[za]){lmap_fix[za]=ba;lliv_fix[za]=lv;}} else if(!lmap_seg[sg][za&0x3FFF]){lmap_seg[sg][za&0x3FFF]=ba;lliv_seg[sg][za&0x3FFF]=lv;} }
+        for(int i=0;i<8;i++){lmap_seg[i]=calloc(0x4000,2);lliv_seg[i]=calloc(0x4000,1);}
+        while(fscanf(mf,"%x %d %x %x",&za,&sg,&ba,&lv)==4){ if(sg<0){if(!lmap_fix[za]){lmap_fix[za]=ba;lliv_fix[za]=lv;}} else if(!lmap_seg[sg][za-0xC000]){lmap_seg[sg][za-0xC000]=ba;lliv_seg[sg][za-0xC000]=lv;} }
         fclose(mf); trc=slurp(getenv("CMP"),&trcn); cmpon=1;
         if(getenv("CMPFROM")){cmpfrom=atoi(getenv("CMPFROM"));cmpon=0;}
         { char wp2[1100]; snprintf(wp2,sizeof wp2,"%s.w",getenv("CMP")); wrc=slurp(wp2,&wrn); }

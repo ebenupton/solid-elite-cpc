@@ -20,7 +20,7 @@ for seg in range(8):
     for pc in range(65536):
         v=a[seg*65536+pc]
         if not v: continue
-        nm=tr.nm(pc,{0:1,1:4,2:5,3:6,5:0xC}.get(seg,1))
+        nm=tr.nm(pc,seg<<3)
         m=re.match(r'L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4})',nm)
         if m:
             mp=m[1];ad=int(m[2],16)

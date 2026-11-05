@@ -529,7 +529,7 @@ CP (HL)
 LD H,HIGH(LB4_9100)
 LD A,D
 SBC A,(HL)
-JP NC,zstlff
+JR NC,zstlff
 LD L,A
 LD H,HIGH(LB4_9300)
 LD A,(HL)
@@ -668,7 +668,7 @@ CALL LM_7C68
 JR zmlb6
 zstlff:
 LD A,255
-JP zstlr
+JR zstlr
 zstldv:
 LD B,0
 CALL LM_7ECC
