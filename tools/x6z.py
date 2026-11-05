@@ -392,16 +392,22 @@ def operand_expr(it,addr_ctx=True):
     if it.mode in('indy','indx','ind'):
         t=re.sub(r'^\(','',t); t=re.sub(r'\)\s*(,\s*[Yy])?$','',t); t=re.sub(r',\s*[Xx]$','',t)
     if smc_operand_changed(it): return locate(it,v_snap(it))
-    if ident_labels(t):
-        e,isr=zexpr(it,t,addr_ctx)
-        if e is not None:
-            if isr:
-                ids=ident_labels(t)
-                c=choose_label(ids[0],it=it)
-                if c and c[1] is not None:
-                    tt=cover[c[0]].get(v)
-                    if tt is not None and tt.kind=='I' and v!=tt.addr and c[1]<=v<=c[1]+3: return lab(c[0],v,it)
-                return '0+('+e+')'
+    ids=ident_labels(t)
+    best=None
+    for n in ids:
+        cc=P.labels.get(n)
+        if not cc: continue
+        for c in cc:
+            if c[1] is None or not reloc(c[0],c[1]): continue
+            d=v-c[1]
+            if -300<=d<=4200:
+                k=(0 if c[0]==it.map else 1,abs(d))
+                if best is None or k<best[0]: best=(k,c,d)
+    if best:
+        _,c,d=best
+        tt=cover[c[0]].get(v)
+        if tt is not None and tt.kind=='I' and v!=tt.addr and 0<=d<=3: return lab(c[0],v,it)
+        return f'0+({lab(c[0],c[1],it)}{d:+d})'
     return locate(it,v)
 def smc_operand_changed(it):
     if it.map in('WS','CFG'): return False
@@ -410,6 +416,30 @@ def smc_operand_changed(it):
 def v_snap(it):
     b=[snapbyte(it.map,it.addr+k) for k in range(len(it.bytes))]
     return b[1]|(b[2]<<8) if len(b)==3 else b[1]
+def bbc_eval(it,ex):
+    t=ex
+    out=[]
+    for k in tok.findall(t):
+        if k.isspace(): continue
+        if k.startswith('&'): out.append(str(int(k[1:],16)))
+        elif k.startswith('%') and len(k)>1: out.append(str(int(k[1:],2)))
+        elif k=='LO': out.append('lo_')
+        elif k=='HI': out.append('hi_')
+        elif k=='DIV': out.append('//')
+        elif k=='MOD': out.append('%')
+        elif k=='AND': out.append('&')
+        elif k=='OR': out.append('|')
+        elif k=='EOR': out.append('^')
+        elif k=='P%': out.append(str(it.addr))
+        elif re.match(r'[A-Za-z_]',k) and k not in KW:
+            c=choose_label(k,it=it)
+            if c: out.append(str(c[1]))
+            elif P.cval(k,it.line) is not None: out.append(str(P.cval(k,it.line)))
+            elif k in P.sym: out.append(str(P.sym[k]))
+            else: return None
+        else: out.append(k)
+    try: return eval(' '.join(out),{'lo_':lambda x:x&255,'hi_':lambda x:(x>>8)&255})
+    except Exception: return None
 def imm_expr(it):
     v=it.val
     if (it.map,it.addr) in IMMFIX: return str(IMMFIX[(it.map,it.addr)])
@@ -420,7 +450,10 @@ def imm_expr(it):
         rl=[n for n in ids if (choose_label(n,it=it) and reloc(*choose_label(n,it=it)[:2]))]
         if len(rl)==1 or (not rl):
             e,isr=zexpr(it,t,True)
-            if e is not None and isr: return e
+            if e is not None and isr:
+                bv=bbc_eval(it,t)
+                if bv is None or (bv&255)!=v: W(f'IMM UNVERIFIED {it.map}:{it.addr:04X} {t} = {bv} want {v}')
+                return e
         elif len(rl)>1: W(f'imm multi-label: {it.map}:{it.addr:04X} {t}')
     return str(v)
 def opmark(g,it):
@@ -435,6 +468,7 @@ def hl_addr(g,it,guard):
         r='BC' if m.endswith('x') else 'DE'
         if guard: g.E("EX AF,AF'")
         opmark(g,it); g.E(f'LD HL,{e}',f'ADD HL,{r}')
+        if m in('zpx','zpy'): g.E('LD H,0')
         if guard: g.E("EX AF,AF'")
     elif m=='indy':
         if guard: g.E("EX AF,AF'")
@@ -838,12 +872,19 @@ def emit_data(g,mp,it):
             if op.startswith('EQUW') and len(it.bytes)==2:
                 e,isr=zexpr(it,ex,True)
                 if isr and bytes(b)==it.bytes:
-                    SYMD.add((mp,it.addr)); SYMD.add((mp,it.addr+1)); g.E(f'DW {e}'); return
+                    bv=bbc_eval(it,ex)
+                    if bv is None or (bv&0xFFFF)!=(b[0]|b[1]<<8): W(f'DW UNVERIFIED {mp}:{it.addr:04X} {ex} = {bv}')
+                    else:
+                        SYMD.add((mp,it.addr)); SYMD.add((mp,it.addr+1)); g.E(f'DW {e}'); return
             if op.startswith('EQUB') and len(it.bytes)==1 and re.search(r'LO\(|HI\(|MOD 256|DIV 256',ex):
                 e,isr=zexpr(it,ex,True)
                 if isr and bytes(b)==it.bytes:
-                    SYMD.add((mp,it.addr)); g.E(f'DB {e}'); return
+                    bv=bbc_eval(it,ex)
+                    if bv is None or (bv&255)!=b[0]: W(f'DB UNVERIFIED {mp}:{it.addr:04X} {ex} = {bv}')
+                    else:
+                        SYMD.add((mp,it.addr)); g.E(f'DB {e}'); return
     # refs inside a multi-byte item
     for x in range(len(b)):
         if it.addr+x in refs[mp] and x>0: g.lab(f'L{mp}_{it.addr+x:04X}')
         g.E(f'DB {b[x]}')
+    if (mp,it.addr)==('B4',0xA8F3): g.E('DB 0xA5,0x79')   # ll51yt's last read runs into the next instruction

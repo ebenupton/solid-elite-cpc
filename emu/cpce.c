@@ -113,10 +113,7 @@ static void hook(int id){
         z->c=d?(key|0x80):key;
         break;}
     case H_NOISE: for(int i=0;i<3;i++) zwr(A_SOPR+i,0); break;
-    case H_LL5:{
-        uint16_t sp=z->sp; uint16_t ret=zrd(sp)|(zrd(sp+1)<<8);
-        if(ret==ALT_RET) zwr(121,0);
-        break;}
+    case H_LL5: zwr(121,0); break;
     case H_QU5: armPatch=1; break;
     case H_BAY: if(armPatch){ armPatch=0;
         int c=nextev(); if(c!='P'){die("event mismatch P");fprintf(stderr,"got %s",evline);return;}

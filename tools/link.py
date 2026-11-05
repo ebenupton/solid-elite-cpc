@@ -159,7 +159,9 @@ def far_of(t,src):
 cnt=[0]
 def conv(lines,src):
     out=[]
-    for l in lines:
+    skip=[False]
+    for li,l in enumerate(lines):
+        if skip[0]: skip[0]=False; continue
         if l.startswith('@J'):
             p=l.split()
             t=p[-1]; cond=p[1] if len(p)==3 else None
@@ -180,7 +182,13 @@ def conv(lines,src):
             if mm:
                 out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
             else:
-                W('XSEG form: '+l.strip()[:40]); out.append(l)
+                m2=re.match(r'\s*LD HL,(.*)$',l)
+                n2=lines[li+1].strip() if li+1<len(lines) else ''
+                m3=re.match(r'LD \(HL\),([CE])$',n2)
+                if m2 and m3:
+                    out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}','  CALL zfw','  POP AF']; skip[0]=True
+                else:
+                    W('XSEG form: '+l.strip()[:40]+' / '+n2); out.append(l)
         else:
             if '@F' in l:
                 l=re.sub(r'@F(\w+)@',lambda m:far_of(m[1],-99),l)
@@ -250,8 +258,8 @@ def hk(nm,l):
 alt=None
 for it in items:
     if it.kind=='I' and it.op=='JSR' and it.val==0xA828 and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
-        alt=f'L{items[it.idx+1].map}_{items[it.idx+1].addr:04X}'
-H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5','LB4_A828'),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),hk('ALTRET',alt),f'ENTRY {sym["zstart"]:x} -1']
+        alt=f'L{it.map}_{it.addr:04X}'
+H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5',alt),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),f'ENTRY {sym["zstart"]:x} -1']
 open(OUT+'hooks.txt','w').write('\n'.join(H)+'\n')
 R=[]
 for a,n,nm in rg:
