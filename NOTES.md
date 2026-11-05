@@ -22,3 +22,5 @@ Initial state = BBC RAM snapshot at game entry. Auto bank linker with thunks. Th
   screens (not yet CPC layout: display garbage). 3.64 it/s vs 12.61 target. Run: cd emu; ./cpce (MAXS=3000).
   Debug: tools/at.sh ITER [N] differential from an iteration; WLOG=addr; emu/step.sh.
 - TODO after speed: real CPC screen layout, keyboard, sound (AY), disc save, fit 128K, DSK loader, agent sessions.
+- Real CPC display works: screens CPC layout (zxl translator for BBC-pointer code), CRTC rupture split 192+56, palette. Gate identical.
+  Speed lever: BBC spans ~10us/byte (stride 8) vs CPC LD(HL),A:INC L 3us. Native rewrite of r_sw/r_spc/polys is key.

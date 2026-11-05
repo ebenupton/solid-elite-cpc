@@ -48,3 +48,88 @@ for i,(k,a) in enumerate(zip([0xAFA4,0xAFAA,0xAFB0,0xAFB6],[0xAFC9,0xAFCF,0xAFD5
     refs['B7'].add(0xB1FF+i); refs['B7'].add(0xB1FB+i)
     _t+=f"LD A,(LB7_{0xB1FF+i:04X})\nLD ({_o('B7',k)}),A\nLD A,(LB7_{0xB1FB+i:04X})\nLD ({_o('B7',a)}),A\n"
 O('B7',0xAE8B,0xAEA5,_t+"LD C,24\nLD E,4")
+# ---- native span writer r_sw (pixels X..Y of the row, colour A), CPC layout
+_cross=[a for m,a,_ in P.labels['cross'] if m=='B5d' and 0x8400<a<0x8434][0]
+refs['B5'].add(0x9E00); refs['B5'].add(0x9F00)
+_RSW=f'''JP zsw_a
+LB5d_8434:
+LD (22),A
+LB5d_8436:
+zsw_a:
+LD A,(23)
+LD L,A
+LD H,HIGH zrl
+LD D,(HL)
+INC H
+LD H,(HL)
+LD A,C
+RRCA
+RRCA
+AND 63
+ADD A,D
+LD L,A
+LD A,(22)
+LD D,A
+LD B,HIGH(LB5_9E00)
+LD A,E
+XOR C
+CP 4
+JR C,zsw_one
+LD A,(BC)
+LD B,A
+LD A,D
+XOR (HL)
+AND B
+XOR (HL)
+LD (HL),A
+INC L
+LD A,E
+RRCA
+RRCA
+AND 63
+LD B,A
+LD A,C
+RRCA
+RRCA
+AND 63
+INC A
+SUB B
+JR Z,zsw_r
+NEG
+LD B,A
+zsw_l:
+LD (HL),D
+INC L
+DJNZ zsw_l
+zsw_r:
+LD B,HIGH(LB5_9F00)
+LD C,E
+LD A,(BC)
+LD B,A
+LD A,D
+XOR (HL)
+AND B
+XOR (HL)
+LD (HL),A
+LD B,0
+LD D,0
+SCF
+RET
+zsw_one:
+LD A,(BC)
+LD B,HIGH(LB5_9F00)
+LD C,E
+LD E,A
+LD A,(BC)
+AND E
+LD B,A
+LD A,D
+XOR (HL)
+AND B
+XOR (HL)
+LD (HL),A
+LD B,0
+LD D,0
+OR A
+RET'''
+O('B5d',_cross,0x84E6,_RSW)
