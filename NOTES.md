@@ -24,3 +24,18 @@ Initial state = BBC RAM snapshot at game entry. Auto bank linker with thunks. Th
 - TODO after speed: real CPC screen layout, keyboard, sound (AY), disc save, fit 128K, DSK loader, agent sessions.
 - Real CPC display works: screens CPC layout (zxl translator for BBC-pointer code), CRTC rupture split 192+56, palette. Gate identical.
   Speed lever: BBC spans ~10us/byte (stride 8) vs CPC LD(HL),A:INC L 3us. Native rewrite of r_sw/r_spc/polys is key.
+
+## Status, 5 November 2026
+
+Mainline passes the 10,000-iteration gate (state and both framebuffers) at 189,602 NOPs/iter, 5.27 it/s.
+Target was 79,300 NOPs/iter (12.61 it/s). Not met.
+
+Mainline needs paged RAM beyond 128K: the build uses segments in expansion pages at &C000.
+Branch `banked-128k-wip` holds the attempt at a stock 6128 layout. Findings:
+- Code in regular use is about 53K, plus 14K raster, 27K data, 11K low RAM and runtime, 32K screens: about 137K before cold code.
+- With 25K resident, about 28K of warm code competes for one 16K window. Best annealed partition: about 8 image swaps per iteration, so disc overlays cannot work.
+- Windows at &4000 share addresses with BBC screen pointers, so zsr/zxl cannot tell a window data pointer from a screen pointer. Suspected, not confirmed, cause of the iter-62 divergence there.
+- Stock 128K needs roughly 10-16K less warm code, which also means less Z80 per 6502 instruction.
+
+Not done: bootable .dsk with loader, real-ROM boot, MAME timing cross-check.
+Profile: about 16% far-call, bank and pointer-translation overhead; the rest is a flat tail.
