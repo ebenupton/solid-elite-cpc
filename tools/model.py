@@ -1,8 +1,10 @@
 """Program model from the annotated BeebAsm listing."""
 import re,collections,json
-ROOT='/Users/ebenupton/elite_cpc/'
-LST=ROOT+'build/listing.txt'
-SYM=ROOT+'solid-elite-bbc-master/3-assembled-output/symbols.txt'
+import os
+ROOT=os.environ.get('ELITE_ROOT','/Users/ebenupton/elite_cpc/')
+SHARED='/Users/ebenupton/elite_cpc/'
+LST=SHARED+'build/listing.txt'
+SYM=SHARED+'solid-elite-bbc-master/3-assembled-output/symbols.txt'
 insre=re.compile(r'^\s+([0-9A-F]{4})\s+((?:[0-9A-F]{2} ?)+?)\s*(?:\s([A-Z]{3})\b\s*(.*))?$')
 class It:
     __slots__=('idx','kind','line','addr','bytes','op','arg','file','srcline','map','labels','text','stmt','mode','val','tgt','seq')

@@ -6,7 +6,7 @@ from model import *
 FA,FX,FY,FC,FZ,FN,FV=1,2,4,8,16,32,64
 ALLF=63
 LOWTOP=0x1F13
-SNAPDIR=ROOT+'ref/gate/'
+SNAPDIR=SHARED+'ref/gate/'
 class Ctx: pass
 P=load()
 items=P.items
@@ -91,7 +91,7 @@ MAPRANGES={'M':[(0x1F13,0x3FFF),(0x7000,0x7FFF)],'HZ':[(0xC000,0xDFFF)],'B4':[(0
  'B5':[(0x9000,0xBFFF)],'B5d':[(0x8000,0x8FFF)],'A':[(0x8000,0x8FFF)],'B6':[(0x8000,0xBFFF)]}
 BT={}
 def load_bt():
-    try: d=json.load(open(ROOT+'build/banktrace.json'))
+    try: d=json.load(open(SHARED+'build/banktrace.json'))
     except Exception: print('no banktrace'); return
     for k in d:
         pc=k&0xFFFF; rs=k>>16

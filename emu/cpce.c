@@ -261,7 +261,7 @@ static void dbg(void *ud,uint64_t pins){
 static void *slurp(const char *p,size_t *n){FILE *f=fopen(p,"rb"); if(!f){fprintf(stderr,"no %s\n",p);exit(1);} fseek(f,0,SEEK_END);long l=ftell(f);fseek(f,0,SEEK_SET);void *b=malloc(l+1);fread(b,1,l,f);fclose(f);*n=l;return b;}
 static void loadto(int blk,int off,const char *path){size_t n;uint8_t*d=slurp(path,&n); if(off+n>0x4000){fprintf(stderr,"overflow %s\n",path);exit(1);} memcpy(&cpc.ram[blk][off],d,n);free(d);}
 int main(int argc,char**argv){
-    OUT=argc>1?argv[1]:"/Users/ebenupton/elite_cpc/build/out/";
+    { static char ob[600]; snprintf(ob,sizeof ob,"%sbuild/out/",getenv("ELITE_ROOT")?getenv("ELITE_ROOT"):"/Users/ebenupton/elite_cpc/"); OUT=argc>1?argv[1]:ob; }
     REF=argc>2?argv[2]:"/Users/ebenupton/elite_cpc/ref/gate/";
     if(argc>3) maxit=atoi(argv[3]);
     if(getenv("V")) verbose=atoi(getenv("V")); if(getenv("TRACE")) trace=atol(getenv("TRACE"));

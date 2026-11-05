@@ -2,10 +2,11 @@
 """Phase-1 driver: generate, place, write one sjasmplus file, assemble."""
 import sys,subprocess,re,os
 sys.argv=['x6z']
-exec(open('/Users/ebenupton/elite_cpc/tools/x6z.py').read().split("if __name__=='__main__':")[0]) if False else None
 from x6z import *
 import x6z
+import glob
 exec(open(ROOT+'tools/ovr.py').read())
+for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')): exec(open(f_).read())
 print('liveness',liveness())
 stack_audit()
 _u={x for x,d,e in stack_pops}

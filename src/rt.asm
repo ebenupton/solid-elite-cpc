@@ -184,6 +184,11 @@ zacc_go:
     AND 4
     RRCA
     OR 1
+    LD C,A
+    LD A,(zscr)
+    CP C
+    JR Z,zacc_nc
+    LD A,C
     LD (zscr),A       ; 1 or 3
     LD C,A
     LD A,(zseg)
@@ -191,6 +196,7 @@ zacc_go:
     LD BC,0x7F00
     LD C,A
     OUT (C),C
+zacc_nc:
     POP BC
     POP AF
     RET

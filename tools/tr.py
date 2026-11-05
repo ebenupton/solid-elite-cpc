@@ -1,5 +1,6 @@
 import sys,re,bisect,pickle,os
-OUT='/Users/ebenupton/elite_cpc/build/out/'
+import os
+OUT=os.environ.get('ELITE_ROOT','/Users/ebenupton/elite_cpc/')+'build/out/'
 def load():
     tabs={}
     cur='fix'
