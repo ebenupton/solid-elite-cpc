@@ -479,16 +479,22 @@ def opmark(g,it):
     """if it is an SMC target, define the operand label to the next emitted Z80 instruction's operand"""
     if (it.map,it.addr) in smc_targets:
         g.o.append(f'O{it.map}_{it.addr:04X} EQU $+1')
+SCRZP={0x0A,0x0E,0x10,0x12,0x14,0xDC,0xDE,0xD2,0xD4,0xD6,0xD8,0xDA,0x19,0x21}
 ALIGNCHK=set()
 def e_ok_aligned(it,e):
     return e.isdigit() or True
+def scrabs(it):
+    return it.mode in('abs','absx','absy') and it.val is not None and 0x4000<=it.val<0x7000 and operand_expr(it).isdigit()
 def hl_addr(g,it,guard):
+    hl_addr0(g,it,guard)
+    if scrabs(it): g.E('CALL zxl')
+def hl_addr0(g,it,guard):
     m=it.mode
     e=operand_expr(it)
     if m in('abs','zp'):
         if (it.map,it.addr) in smc_targets: opmark(g,it); g.E(f'LD HL,{e}')
         else: g.ldhl(e,int(e) if e.isdigit() else None)
-    elif m in('absx','absy') and (it.val&255)==0 and (it.map,it.addr) not in smc_targets and e_ok_aligned(it,e):
+    elif m in('absx','absy') and (it.val&255)==0 and (it.map,it.addr) not in smc_targets and e_ok_aligned(it,e) and not scrabs(it):
         rr='C' if m.endswith('x') else 'E'
         hi=(it.val>>8) if e.isdigit() else f'HIGH({e})'
         if g.hk!=hi: g.E(f'LD H,{hi}'); g.hk=hi; g.hv=None
@@ -504,8 +510,10 @@ def hl_addr(g,it,guard):
         if guard: g.E("EX AF,AF'")
         opmark(g,it); g.E(f'LD HL,({e})','ADD HL,DE')
         if guard: g.E("EX AF,AF'")
+        if it.val in SCRZP: g.E('CALL zxl')
     elif m=='ind':
         opmark(g,it); g.E(f'LD HL,({e})')
+        if it.val in SCRZP: g.E('CALL zxl')
     else: raise Exception(it)
 def carry_alive(g,i):
     return g.cs in('N','I') and bool(live_out[i]&FC)
@@ -550,7 +558,7 @@ def gen(g,i,it):
     if op=='LDA':
         if (it.map,it.addr) in OPVAR: g.E(f'LD A,(O{it.map}_{it.addr:04X})')
         elif m=='imm': opmark(g,it); g.E(f'LD A,{imm_expr(it)}')
-        elif m in('abs','zp'): opmark(g,it); g.E(f'LD A,({operand_expr(it)})')
+        elif m in('abs','zp') and not scrabs(it): opmark(g,it); g.E(f'LD A,({operand_expr(it)})')
         else: hl_addr(g,it,needs_guard(g,it,i)); g.E('LD A,(HL)')
         nztest(g,i)
     elif op in('LDX','LDY'):
@@ -560,7 +568,7 @@ def gen(g,i,it):
         nztest(g,i,r)
     elif op=='STA' and m=='ind' and it.val==0x14 and items[i-1].op=='LDA' and items[i-1].mode=='imm' and items[i-1].val in(0x60,0x99): pass
     elif op=='STA':
-        if m in('abs','zp'): opmark(g,it); g.E(f'LD ({operand_expr(it)}),A')
+        if m in('abs','zp') and not scrabs(it): opmark(g,it); g.E(f'LD ({operand_expr(it)}),A')
         else: hl_addr(g,it,needs_guard(g,it,i)); g.E('LD (HL),A')
     elif op in('STX','STY'):
         r='C' if op=='STX' else 'E'

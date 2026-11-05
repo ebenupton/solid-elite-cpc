@@ -7,12 +7,13 @@ for k,sg in enumerate(segs):
     body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
     for p in sg: body+=conv(p.lines,k)
     for c in segdata[k]:
-        if isal(c): body.append(f' DS ({c.addr}-$)&255,0')
+        if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
     body.append(' ASSERT $<=0x10000')
     loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
 bodyA=[]
 for n_,A_ in enumerate(AREAS):
+    if not A_[2]: continue
     body.append(f' OUTPUT "{OUT}fix{n_}.bin"\n ORG {A_[0]}')
     for st,c in A_[2]:
         body.append(f' DS {st}-$,0'); body+=conv(c.lines,-1)
@@ -32,9 +33,23 @@ for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
  f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]
-imt=[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab: DS 257,0x3F',' DS 0x3F3F-$,0','  JP zirq']
+def _xtab():
+    L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
+    c=[0]*256; d=[0]*256
+    for h in range(0x40,0x7E):
+        r=(h-0x40)>>1
+        c[h]=((r&3)*64+(h&1)*32)&255
+        d[h]=0x40+(r>>2)
+    rl=[(y>>3)*64&255 for y in range(256)]
+    rh=[0x40+(y&7)*8+((y>>3)*64>>8) for y in range(256)]
+    for n,t in (('zxc',c),('zxd',d),('zrl',rl),('zrh',rh)):
+        L.append(n+':')
+        for k in range(0,256,16): L.append(' DB '+','.join(map(str,t[k:k+16])))
+    return L
+imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DB 0x3F,0x3F',' DS 0x3F3F-$,0','  JP zirq']
 loadmap.append('rt.bin 0 7955')
-loadmap.append('im.bin 0 15872')
+loadmap.append('im.bin 0 16127')
+loadmap.append('xt.bin 0 14336')
 print('thunks',len(far))
 src='\n'.join(rtA+bodyA+imt+body+[f' ASSERT LOW({e})==0' for e in sorted(ALIGNCHK)])
 src=src.replace('zstack','0x3E00').replace('zswap','0x0300')
@@ -56,7 +71,7 @@ alt=None
 for it in items:
     if it.kind=='I' and it.op=='JSR' and it.val==0xA828 and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
         alt=f'L{it.map}_{it.addr:04X}'
-H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5',alt),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),f'ENTRY {sym["zstart"]:x} -1']
+H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5',alt),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),f'ENTRY {sym["zstart"]:x} -1',f'XX21 {sym["LHZ_C000"]:x} -1']
 open(OUT+'hooks.txt','w').write('\n'.join(H)+'\n')
 R=[]
 for a,n,nm in rg:

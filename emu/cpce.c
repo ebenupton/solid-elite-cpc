@@ -20,7 +20,7 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
-static int wcode=0;
+static int wcode=0; static unsigned A_XX21;
 static int scrbad=0;
 static int cmpfrom=-1, cmpon=0; static int wlog=-1;
 static bool stopped=false;
@@ -86,6 +86,7 @@ static int compare_state(void){
         for(int i=0;i<reg_n[r];i++,o++){
             uint16_t ba=reg_b[r]+i;
             uint8_t v=zrd(reg_z[r]+i);
+            if(ba==0x36||ba==0x37){ unsigned p16=zrd(0x36)|zrd(0x37)<<8; if(p16>=A_XX21&&p16<A_XX21+0x1800){p16=p16-A_XX21+0x8000; v=ba==0x36?p16&255:p16>>8;} }
             if(excl[ba])continue;
             if((ba==0xBE||(ba>=0x400&&ba<0x5BC&&(ba-0x400)%37==34))&&v==0x0A&&ref[o]==0x10) continue;
             if(v!=ref[o]){
@@ -130,11 +131,13 @@ static void hook(int id){
         if(scf){ char ln[128]; int it2; char h0[32],h1[32]; unsigned ac;
           if(fgets(ln,sizeof ln,scf)&&sscanf(ln,"%d %31s %31s %x",&it2,h0,h1,&ac)==4){
             unsigned char dg[20]; char o0[17],o1[17];
-            CC_SHA1(cpc.ram[1],0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]);
-            CC_SHA1(cpc.ram[3],0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
+            static uint8_t t1[0x4000],t3[0x4000];
+            for(int y=0;y<248;y++)for(int c=0;c<64;c++){ t1[(y>>3)*512+c*8+(y&7)]=cpc.ram[1][(y&7)*0x800+(y>>3)*64+c]; t3[(y>>3)*512+c*8+(y&7)]=cpc.ram[3][(y&7)*0x800+(y>>3)*64+c]; }
+            CC_SHA1(t1,0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]);
+            CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
             int d0=strcmp(o0,h0),d1=strcmp(o1,h1);
             if((d0||d1)&&!scrbad){ scrbad=1; fprintf(stderr,"SCREEN differs first at iter %d: buf0 %s buf1 %s\n",iter,d0?"DIFF":"ok",d1?"DIFF":"ok"); 
-              FILE*f=fopen("/tmp/scr1.bin","wb"); fwrite(cpc.ram[1],1,0x4000,f); fclose(f); f=fopen("/tmp/scr3.bin","wb"); fwrite(cpc.ram[3],1,0x4000,f); fclose(f);
+              FILE*f=fopen("/tmp/scr1.bin","wb"); fwrite(t1,1,0x4000,f); fclose(f); f=fopen("/tmp/scr3.bin","wb"); fwrite(t3,1,0x4000,f); fclose(f);
               if(getenv("SCRSTOP")) stopped=true; }
           } }
         if(cmpfrom>=0&&iter==cmpfrom){cmpon=1;}
@@ -261,6 +264,8 @@ int main(int argc,char**argv){
     memcpy(cpc.ram[1],mn+0x4000,0x4000);
     snprintf(p,sizeof p,"%sinit.shadow",REF); uint8_t*sh=slurp(p,&n);
     memcpy(cpc.ram[3],sh+0x1000,0x4000);
+    { uint8_t t[0x4000]; for(int b=1;b<=3;b+=2){ memcpy(t,cpc.ram[b],0x4000); memset(cpc.ram[b],0,0x4000);
+        for(int y=0;y<248;y++)for(int c=0;c<64;c++) cpc.ram[b][(y&7)*0x800+(y>>3)*64+c]=t[(y>>3)*512+c*8+(y&7)]; } }
     FILE *lm; snprintf(p,sizeof p,"%sloadmap.txt",OUT); lm=fopen(p,"r");
     char fn[256]; int blk,off;
     while(fscanf(lm,"%255s %d %d",fn,&blk,&off)==3){snprintf(p,sizeof p,"%s%s",OUT,fn); loadto(blk,off,p);}
@@ -275,6 +280,7 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"QU5"))id=H_QU5; else if(!strcmp(nm,"BAY"))id=H_BAY; else if(!strcmp(nm,"MT26"))id=H_MT26;
         else if(!strcmp(nm,"SOPR")){A_SOPR=ad;continue;} else if(!strcmp(nm,"ALTRET")){ALT_RET=ad;continue;}
         else if(!strcmp(nm,"ENTRY")){ent=ad;continue;}
+        else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
         else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[4+4*pg+3][ad-0xC000+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}
         if(ad>=0xC000) hookseg[pg][ad-0xC000]=id; else hookfix[ad]=id;

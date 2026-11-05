@@ -341,6 +341,8 @@ static uint64_t _cpc_tick(cpc_t* sys, uint64_t cpu_pins) {
         } else if (cpu_pins & Z80_WR) {
             mem_wr(&sys->mem, addr, Z80_GET_DATA(cpu_pins));
         }
+    } else if ((cpu_pins & (Z80_M1|Z80_IORQ)) == (Z80_M1|Z80_IORQ)) {
+        Z80_SET_DATA(cpu_pins, 0xFF);   /* interrupt acknowledge: the CPC's data bus floats high */
     } else if ((cpu_pins & (Z80_M1|Z80_IORQ)) == Z80_IORQ) {
         /* CPU IO address decoding
 

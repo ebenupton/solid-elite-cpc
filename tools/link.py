@@ -62,8 +62,15 @@ def lsize(l):
     if op=='ADD' and 'HL' in l: return 1
     if l.endswith('(HL)') or re.match(r'^(ADD|ADC|SUB|SBC|AND|OR|XOR|CP) (A,)?[ABCDEHL]$',l): return 1
     return 2
+def csize(c):
+    cur=c.addr
+    for l in c.lines:
+        m_=re.match(r'\s*DS \((\d+)-\$\)&255',l)
+        if m_: cur+=(int(m_[1])-cur)&255
+        else: cur+=lsize(l)
+    return cur-c.addr
 for mp in ORDER:
-    for c in allc[mp]: c.size=sum(lsize(l) for l in c.lines)
+    for c in allc[mp]: c.size=csize(c)
 code=[c for mp in ORDER for c in allc[mp] if c.kind=='code']
 data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
 print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
@@ -83,7 +90,7 @@ def split(c):
     if cur:
         d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d)
     return out
-GROUPS=[['M','B4'],['B7c'],['B7'],['B5','B5d','A'],['B6']]
+GROUPS=[['M','B4'],['B7c','B7'],['B5','B5d','A'],['B6']]
 CAP=15000
 pieces=[];segs=[];fill=[]
 for grp in GROUPS:
@@ -91,7 +98,7 @@ for grp in GROUPS:
     for c in code:
         if c.mp not in grp: continue
         for p in split(c):
-            if fill[-1]+p.size>(15950 if grp==['B5'] else CAP): segs.append([]);fill.append(0)
+            if fill[-1]+p.size>CAP: segs.append([]);fill.append(0)
             segs[-1].append(p);fill[-1]+=p.size;p.seg=len(segs)-1;pieces.append(p)
 print('segs',fill)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
@@ -122,25 +129,31 @@ for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
 for c in data:
-    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+c.size<16050:
+    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+c.size<16330:
         s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=c.size
     else: fixed.append(c); c.seg=None
 print('fixed data',sum(c.size for c in fixed),'segs',fill)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
-AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3C00,[]],[0x0200,0x0300,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]]]
+AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0300,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x29C0,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 for A_ in AREAS: A_.append(A_[0])
 for e_ in ALIGNCHK:
     for m_ in LRE.findall(e_):
         o_=owner_of.get(m_)
         if o_ is not None and o_.kind=='data': o_.force=True
-def isal(c): return getattr(c,'force',False) or c.size>=200 or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
-free=[[A_[0],A_[1],A_] for A_ in AREAS[:4]]
+for c in data:
+    c.paddr=c.addr
+    if c.mp=='B5' and (c.addr&255)==0xBF and 0xA000<=c.addr<0xB800:
+        c.paddr=0x42*(((c.addr>>8)-0xA0)%3); c.runv=True
+def isal(c):
+    if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
+    return getattr(c,'force',False) or c.size>=200 or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
+free=[[A_[0],A_[1],A_] for A_ in AREAS[:4]+AREAS[5:]]
 def place(c):
     for f in free:
         lo,hi,A_=f
-        st=lo+((c.addr-lo)&255) if isal(c) else lo
+        st=lo+((c.paddr-lo)&255) if isal(c) else lo
         if st+c.size<=hi:
             A_[2].append((st,c))
             free.remove(f)
@@ -149,13 +162,27 @@ def place(c):
             free.sort(key=lambda x:(x[1]-x[0]))
             return True
     return False
-fixed.sort(key=lambda c:(-(isal(c)),-c.size))
+def place_top(c):
+    best=None
+    for f in free:
+        lo,hi,A_=f
+        st=hi-c.size; st-=(st-c.paddr)&255
+        if st>=lo and (best is None or st>best[0]): best=(st,f)
+    if best is None: return False
+    st,f=best; lo,hi,A_=f
+    A_[2].append((st,c)); free.remove(f)
+    if st>lo: free.append([lo,st,A_])
+    if st+c.size<hi: free.append([st+c.size,hi,A_])
+    free.sort(key=lambda x:(x[1]-x[0]))
+    return True
+fixed.sort(key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) else 2,-c.size))
 for c in fixed:
     if c.mp=='M' and c.addr==0x2C00:
         AREAS[4][2].append((0x2C00,c)); continue
-    if not place(c): print('NO ROOM',c.mp,hex(c.addr),c.size)
+    ok_=place(c)
+    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size)
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
-print('free',sum(f[1]-f[0] for f in free))
+print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
 def far_of(t,src):
     o=owner_of.get(t)

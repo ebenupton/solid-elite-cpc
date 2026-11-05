@@ -239,6 +239,39 @@ zfw:                   ; store A at (HL) in seg zfws
     EI
     EX AF,AF'
     RET
+; BBC screen address in HL -> CPC address in HL (all other addresses unchanged)
+zxl:
+    PUSH AF
+    PUSH DE
+    LD D,HIGH zxc
+    LD E,H
+    INC D
+    LD A,(DE)
+    DEC D
+    OR A
+    JR Z,zxl9
+    LD H,A
+    LD A,L
+    AND 7
+    RLCA
+    RLCA
+    RLCA
+    ADD A,H
+    LD H,A
+    LD A,L
+    RRCA
+    RRCA
+    RRCA
+    AND 31
+    LD L,A
+    LD A,(DE)
+    ADD A,L
+    LD L,A
+zxl9:
+    POP DE
+    POP AF
+    RET
+
 ; the span store: HL = run entry (L = 3*(c0-1)), (&14) = plant (3*(c1-1)), A = colour, E = row
 zrun:
     PUSH AF
@@ -246,15 +279,12 @@ zrun:
     PUSH DE
     LD B,A
     LD C,L              ; off
-    LD A,E
-    AND 7
-    LD L,A              ; y&7
-    LD A,E
-    RRCA
-    RRCA
-    AND 0x3E
-    ADD A,0x40
-    LD H,A              ; HL = row base
+    LD D,HIGH zrl
+    LD A,(DE)
+    LD L,A
+    INC D
+    LD A,(DE)
+    LD H,A              ; row base (CPC)
     LD E,1              ; c
     LD A,C
 zrun1:
@@ -263,14 +293,10 @@ zrun1:
     SUB 3
     INC E
     JR zrun1
-zrun2:                  ; HL += c*8
-    LD D,0
-    EX DE,HL
-    ADD HL,HL
-    ADD HL,HL
-    ADD HL,HL
-    ADD HL,DE
-    LD DE,8
+zrun2:
+    LD A,L
+    ADD A,E
+    LD L,A
     LD A,(0x14)
     LD D,A              ; plant
 zrun3:
@@ -280,13 +306,9 @@ zrun3:
     CP 189
     JR NC,zrun9
     LD (HL),B
+    INC L
     ADD A,3
     LD C,A
-    LD A,L
-    ADD A,8
-    LD L,A
-    JR NC,zrun3
-    INC H
     JR zrun3
 zrun9:
     POP DE
