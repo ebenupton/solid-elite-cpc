@@ -59,7 +59,7 @@ zvid1:
     OUT (C),A
     RET
 
-zcrtc: DB 63,32,42,0x8E,38,0,31,35,0,7,0,0,0x30,0
+zcrtc: DB 63,32,42,0x8E,38,0,24,34,0,7,0,0,0x30,0
 ; ---- interrupts
 zirq:
     PUSH AF
@@ -68,11 +68,71 @@ zirq:
     IN A,(C)
     RRA
     JR C,zirqv
+    LD A,(zirqn)
+    INC A
+    LD (zirqn),A
+    CP 1
+    JR Z,zirq1
+    CP 5
+    JR Z,zirq5
+zirqx:
     POP BC
     POP AF
     EI
     RET
+zirq1:                  ; line 14 of the view: section A's limits, next start = dashboard
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD17
+    OUT (C),C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD18
+    OUT (C),C
+    LD BC,0xBC07
+    OUT (C),C
+    LD BC,0xBDFF
+    OUT (C),C
+    LD BC,0xBC0C
+    OUT (C),C
+    LD BC,0xBD33
+    OUT (C),C
+    LD BC,0xBC0D
+    OUT (C),C
+    LD BC,0xBD00
+    OUT (C),C
+    JR zirqx
+zirq5:                  ; in the dashboard section: its limits
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD0E
+    OUT (C),C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD07
+    OUT (C),C
+    LD BC,0xBC07
+    OUT (C),C
+    LD BC,0xBD0A
+    OUT (C),C
+    JR zirqx
 zirqv:
+    XOR A
+    LD (zirqn),A
+    LD BC,0xBC0C        ; next view's start: the front buffer
+    OUT (C),C
+    LD A,(zaccv)
+    RRCA
+    LD A,0x10
+    JR NC,zirqv1
+    LD A,0x30
+zirqv1:
+    LD B,0xBD
+    OUT (C),A
+    LD BC,0xBC0D
+    OUT (C),C
+    LD BC,0xBD00
+    OUT (C),C
     PUSH DE
     PUSH HL
     EX AF,AF'
@@ -315,5 +375,6 @@ zrun9:
     POP BC
     POP AF
     RET
+zirqn: DB 100
 zbadcall:
     JR zbadcall

@@ -20,6 +20,7 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
+static uint64_t shotpend=0;
 static long trace=0;
 static int wcode=0; static unsigned A_XX21;
 static int scrbad=0;
@@ -73,6 +74,14 @@ static void fillkl(int *keys,int n){
         for(;;){int ik=IKNS[x]; if(k<ik)break; if(k==ik){cpc.ram[0][KY17+x]--; x++; break;} x++;}}
     cpc.ram[0][KY19]&=cpc.ram[0][KY6]^0xff;
     cpc.cpu.c=cpc.ram[0][KL];
+}
+static void shot(const char *path) {
+    chips_display_info_t di = cpc_display_info(&cpc);
+    const uint8_t *fb = di.frame.buffer.ptr; const uint32_t *pal = di.palette.ptr;
+    int w = di.screen.width, h = di.screen.height, fw = di.frame.dim.width;
+    FILE *f = fopen(path, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { uint32_t c = pal[fb[(y + di.screen.y) * fw + x + di.screen.x]]; fputc(c & 255, f); fputc((c >> 8) & 255, f); fputc((c >> 16) & 255, f); }
+    fclose(f);
 }
 static void die(const char *m){ fprintf(stderr,"STOP iter %d tt100 %d: %s  pc=%04x cfg=%02x\n",iter,tt100,m,cpc.cpu.pc,cpc.ga.ram_config); stopped=true; }
 static void sha_like(void){}
@@ -142,6 +151,7 @@ static void hook(int id){
               if(getenv("SCRSTOP")) stopped=true; }
           } }
         if(cmpfrom>=0&&iter==cmpfrom){cmpon=1;}
+        if(getenv("SHOT")&&iter==atoi(getenv("SHOT"))) shotpend=ticks+4000000/25*3;
         if(getenv("TRACEIT")&&iter==atoi(getenv("TRACEIT"))) trace=atol(getenv("TRACEN"));
         if(b){ fprintf(stderr,"DIVERGED at iter %d: %d bytes\n",iter,b); stopped=true; return;}
         iter++;
@@ -158,6 +168,7 @@ static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
+    if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
     if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
     if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
     if(lmap_fix&&wcode){ uint64_t wm=Z80_MREQ|Z80_WR;
@@ -324,6 +335,7 @@ int main(int argc,char**argv){
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}
+    fprintf(stderr,"crtc r4=%d r6=%d r7=%d r12=%02x row=%d\n",cpc.crtc.reg[4],cpc.crtc.reg[6],cpc.crtc.reg[7],cpc.crtc.reg[12],cpc.crtc.r_ctr);
     fprintf(stderr,"end: iter %d tt100 %d emulated %.2fs pc=%04x cfg=%02x sp=%04x\n",iter,tt100,ticks/4e6,cpc.cpu.pc,cpc.ga.ram_config,cpc.cpu.sp);
     if(flightIters) fprintf(stderr,"flight: %d iters, %.0f NOPs/iter, %.3f it/s\n",flightIters,(double)flightTicks/flightIters/4,4e6/((double)flightTicks/flightIters));
     return 0;
