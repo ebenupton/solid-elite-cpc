@@ -20,6 +20,7 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
+static long trace=0;
 static int wcode=0; static unsigned A_XX21;
 static int scrbad=0;
 static int cmpfrom=-1, cmpon=0; static int wlog=-1;
@@ -141,6 +142,7 @@ static void hook(int id){
               if(getenv("SCRSTOP")) stopped=true; }
           } }
         if(cmpfrom>=0&&iter==cmpfrom){cmpon=1;}
+        if(getenv("TRACEIT")&&iter==atoi(getenv("TRACEIT"))) trace=atol(getenv("TRACEN"));
         if(b){ fprintf(stderr,"DIVERGED at iter %d: %d bytes\n",iter,b); stopped=true; return;}
         iter++;
         if(verbose&&iter%100==0) fprintf(stderr,"it %d t=%.2fs\n",iter,ticks/4e6);
@@ -151,7 +153,7 @@ static void hook(int id){
 static uint16_t *lmap_fix, *lmap_seg[8]; static uint8_t *lliv_fix,*lliv_seg[8];
 static uint8_t *trc; static size_t trcn, trcp; static int in_irq=0; static uint16_t A_ZIRQ,A_ZIRQ9; static long cmpcount=0; static int skipw=0;
 static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t wrel[256][256];
-static uint64_t lastpins; static long trace=0; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
+static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
 static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
 static void dbg(void *ud,uint64_t pins){
@@ -166,6 +168,7 @@ static void dbg(void *ud,uint64_t pins){
         uint64_t wm=Z80_MREQ|Z80_WR;
         if((pins&wm)==wm && (lastpins&wm)!=wm){
             uint16_t a=Z80_GET_ADDR(pins); uint8_t v=Z80_GET_DATA(pins);
+            if(a>=0x4000&&a<0x8000){ int o=a-0x4000; int y=o>>11; int rr=o&0x7FF; a=0x4000+(rr>>6)*512+(rr&63)*8+y; }
             if(a==wlog) fprintf(stderr,"WL [%04x]=%02x n=%ld wn=%ld pc=%04x\n",a,v,cmpcount,(long)wrp/3,cpc.cpu.pc);
             int ok= a>=0x4000 ? (a<0x8000 && !(a>=0x7000&&!(cpc.ga.ram_config&2))) : a<0x1F13;
             if(ok&&!((a>=0x100&&a<0x400)||(a>=0xd00&&a<0xe00)||(a>=0xc2&&a<=0xd4)||a==0xfc)){
@@ -208,7 +211,7 @@ static void dbg(void *ud,uint64_t pins){
                   for(int w=0;w<500&&q+6<=trcn;q+=6){ int bp=trc[q]|trc[q+1]<<8; if(bp==ba){found=1;break;} if(!((bp>=0x85DD&&bp<=0x85E1)||(bp>=0x2969&&bp<=0x296F)))w++; }
                 }
                 static int miss=0;
-                if(!found){ if(++miss>64){fprintf(stderr,"CMP: z80 at 6502 %04x lost; bbc next %02x%02x (n=%ld)\n",ba,trc[trcp+1],trc[trcp],cmpcount); cmpon=0; stopped=true;} }
+                if(!found){ if(++miss>64&&!getenv("NOLOST")){fprintf(stderr,"CMP: z80 at 6502 %04x lost; bbc next %02x%02x (n=%ld)\n",ba,trc[trcp+1],trc[trcp],cmpcount); cmpon=0; stopped=true;} }
                 else {
                   if(q!=trcp){ static int ns=0; if(q-trcp>6 && ns++<60) fprintf(stderr,"SKIP %ld at %04x n=%ld (bbc expected %02x%02x)\n",(long)(q-trcp)/6,ba,cmpcount,trc[trcp+1],trc[trcp]); }
                   uint8_t a=trc[q+2],x=trc[q+3],y=trc[q+4];
