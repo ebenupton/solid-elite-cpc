@@ -819,7 +819,7 @@ def emit_map(mp):
             start('code',it.addr)
             g.lab(f'L{mp}_{it.addr:04X}')
             for ln in text.split('\n'):
-                if ln.strip(): g.o.append('  '+ln.strip() if not ln.strip().endswith(':') else ln.strip())
+                if ln.strip(): g.o.append(ln.strip() if (ln.strip().endswith(':') or ln.strip()[0]=='@') else '  '+ln.strip())
             while k<len(L) and L[k].addr!=endaddr: k+=1
             g.cs='N'; g.dead=False; g.hk=None; g.hv=None
             prev_end=endaddr

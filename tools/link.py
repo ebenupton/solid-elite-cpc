@@ -5,6 +5,7 @@ sys.argv=['x6z']
 from x6z import *
 import x6z
 import glob
+RTX=[]
 exec(open(ROOT+'tools/ovr.py').read())
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')): exec(open(f_).read())
 print('liveness',liveness())
@@ -101,12 +102,23 @@ for grp in GROUPS:
         for p in split(c):
             if fill[-1]+p.size>CAP: segs.append([]);fill.append(0)
             segs[-1].append(p);fill[-1]+=p.size;p.seg=len(segs)-1;pieces.append(p)
+# platform code (keyboard, sound...) lives in the emptiest segment
+if RTX:
+    p_=Chunk('code','M',0); p_.lines=[]
+    for blk in RTX:
+        for ln in blk.split('\n'):
+            if not ln.strip() or ln.strip().startswith(';'): continue
+            ln=ln.split(';')[0].rstrip()
+            p_.lines.append(ln if (ln.endswith(':') or ' DB ' in ln[:12] or ': DB' in ln) else '  '+ln.strip())
+    p_.size=sum(lsize(l) for l in p_.lines)+1200
+    k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
 print('segs',fill)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
 owner_of={}
 for p in pieces:
     for l in p.lines:
         if l.endswith(':'): owner_of[l[:-1]]=p
+        elif ': DB' in l: owner_of[l.split(':')[0]]=p
         elif ' EQU ' in l: owner_of[l.split()[0]]=p
 for c in data:
     for l in c.lines:

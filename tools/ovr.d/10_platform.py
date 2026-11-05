@@ -1,0 +1,333 @@
+# Platform: keyboard (native FILLKL, DKS5) and sound (SN76489 writes -> AY)
+# CPC matrix line/bit -> BBC internal key number (0xFF none).
+_B={'SHIFT':0,'CTRL':1,'Q':0x10,'3':0x11,'4':0x12,'5':0x13,'F4':0x14,'8':0x15,'F7':0x16,'-':0x17,'^':0x18,'LEFT':0x19,
+ 'F0':0x20,'W':0x21,'E':0x22,'T':0x23,'7':0x24,'I':0x25,'9':0x26,'0':0x27,'_':0x28,'DOWN':0x29,
+ '1':0x30,'2':0x31,'D':0x32,'R':0x33,'6':0x34,'U':0x35,'O':0x36,'P':0x37,'[':0x38,'UP':0x39,
+ 'CAPS':0x40,'A':0x41,'X':0x42,'F':0x43,'Y':0x44,'J':0x45,'K':0x46,'@':0x47,':':0x48,'RET':0x49,
+ 'S':0x51,'C':0x52,'G':0x53,'H':0x54,'N':0x55,'L':0x56,';':0x57,']':0x58,'DEL':0x59,
+ 'TAB':0x60,'Z':0x61,'SPC':0x62,'V':0x63,'B':0x64,'M':0x65,',':0x66,'.':0x67,'/':0x68,'COPY':0x69,
+ 'ESC':0x70,'F1':0x71,'F2':0x72,'F3':0x73,'F5':0x74,'F6':0x75,'F8':0x76,'F9':0x77,'\\':0x78,'RIGHT':0x79}
+_M=[['UP','RIGHT','DOWN','F9','F6','F3','RET','F0'],
+    ['LEFT','COPY','F7','F8','F5','F1','F2','F0'],
+    [None,'[','RET',']','F4','SHIFT','\\','CTRL'],
+    ['^','-','@','P',';',':','/','.'],
+    ['0','9','O','I','L','K','M',','],
+    ['8','7','U','Y','H','J','N','SPC'],
+    ['6','5','R','T','G','F','B','V'],
+    ['4','3','E','W','S','D','C','X'],
+    ['1','2','ESC','Q','TAB','A','CAPS','Z'],
+    [None,None,None,None,None,None,None,'DEL']]
+_kt=[(_B[k] if k else 0xFF) for row in _M for k in row]
+RTX.append('zkmap: DB '+','.join(str(x) for x in _kt))
+# which matrix position answers each BBC key number (for DKS5's single key test): line*8+bit, 0xFF none
+_inv=[0xFF]*128
+for i,x in enumerate(_kt):
+    if x!=0xFF and _inv[x]==0xFF: _inv[x]=i
+RTX.append('zkinv: DB '+','.join(str(x) for x in _inv))
+refs['B4'].add(0xB6A0)
+RTX.append(r'''
+; read matrix line A (0-9): returns A with bits low = pressed.  Uses BC
+zkline:
+    OR 0x40
+    LD BC,0xF40E
+    OUT (C),C
+    LD BC,0xF6C0
+    OUT (C),C
+    LD BC,0xF600
+    OUT (C),C
+    LD BC,0xF792
+    OUT (C),C
+    LD B,0xF6
+    OUT (C),A
+    LD B,0xF4
+    IN A,(C)
+    LD BC,0xF782
+    OUT (C),C
+    LD BC,0xF600
+    OUT (C),C
+    RET
+; DKS5: A = BBC key, returns C = key | 0x80 if down else key
+zdks:
+    PUSH AF
+    AND 127
+    LD HL,zkinv
+    ADD A,L
+    LD L,A
+    JR NC,zdks1
+    INC H
+zdks1:
+    LD A,(HL)
+    CP 0xFF
+    JR Z,zdksn
+    LD L,A
+    RRCA
+    RRCA
+    RRCA
+    AND 15
+    PUSH HL
+    PUSH DE
+    CALL zkline
+    POP DE
+    POP HL
+    LD H,A
+    LD A,L
+    AND 7
+    INC A
+    LD L,A
+    LD A,H
+zdks2:
+    RRCA
+    DEC L
+    JR NZ,zdks2
+    JR C,zdksn
+    POP AF
+    OR 0x80
+    LD C,A
+    LD B,0
+    RET
+zdksn:
+    POP AF
+    LD C,A
+    LD B,0
+    RET
+; FILLKL: clear the logger, then set it from the keys down, ascending BBC order is not needed:
+; KL = the highest key, each logger key decrements its byte
+zfill:
+    LD HL,0xC3
+    LD B,17
+zfill0:
+    LD (HL),0
+    INC L
+    DJNZ zfill0
+    LD D,0              ; line
+zfill1:
+    LD A,D
+    PUSH DE
+    CALL zkline
+    POP DE
+    CP 0xFF
+    JR Z,zfill5
+    LD E,A              ; bits (0 = down)
+    LD A,D
+    ADD A,A
+    ADD A,A
+    ADD A,A
+    LD HL,zkmap
+    ADD A,L
+    LD L,A
+    JR NC,zfill2
+    INC H
+zfill2:
+    LD B,8
+zfill3:
+    RRC E
+    JR C,zfill4
+    LD A,(HL)
+    CP 16
+    JR C,zfill4
+    CP 0xFF
+    JR Z,zfill4
+    PUSH HL
+    PUSH BC
+    PUSH DE
+    CALL zkey1
+    POP DE
+    POP BC
+    POP HL
+zfill4:
+    INC HL
+    DJNZ zfill3
+zfill5:
+    INC D
+    LD A,D
+    CP 10
+    JR NZ,zfill1
+    LD A,(0xCB)
+    CPL
+    LD HL,0xCC
+    AND (HL)
+    LD (HL),A
+    LD A,(0xC3)
+    LD C,A
+    LD B,0
+    LD DE,0
+    RET
+zkey1:                  ; A = key down
+    LD HL,0xC3
+    CP (HL)
+    JR C,zkey2
+    LD (HL),A
+zkey2:
+    LD HL,LB4_B6A0
+    LD B,17
+    LD E,0xC4
+zkey3:
+    CP (HL)
+    JR Z,zkey4
+    INC HL
+    INC E
+    DJNZ zkey3
+    RET
+zkey4:
+    LD L,E
+    LD H,0
+    DEC (HL)
+    RET
+; SN76489 byte in A -> AY registers
+zsn:
+    PUSH BC
+    PUSH DE
+    PUSH HL
+    BIT 7,A
+    JR Z,zsn_d
+    LD (zsnl),A
+    LD C,A
+    RRCA
+    RRCA
+    RRCA
+    RRCA
+    RRCA
+    AND 3
+    LD E,A              ; channel
+    LD A,C
+    BIT 4,A
+    JR NZ,zsn_v
+    LD A,E
+    CP 3
+    JR Z,zsn_n
+    LD D,0
+    LD HL,zsnf
+    ADD HL,DE
+    LD A,C
+    AND 15
+    LD (HL),A           ; low 4 bits of the period
+    JR zsn9
+zsn_n:                  ; noise control: rate from the low two bits
+    LD A,C
+    AND 3
+    LD HL,zsnr
+    ADD A,L
+    LD L,A
+    JR NC,zsn_n1
+    INC H
+zsn_n1:
+    LD A,(HL)
+    LD C,A
+    LD A,6
+    CALL zay
+    JR zsn9
+zsn_v:                  ; volume: 0 loud .. 15 off
+    LD A,C
+    AND 15
+    XOR 15
+    LD C,A
+    LD A,E
+    CP 3
+    JR NZ,zsn_v1
+    LD A,C              ; noise: on channel C
+    LD (zsnvn),A
+    LD C,A
+    LD A,7
+    PUSH BC
+    LD C,0x18
+    OR A
+    LD A,C
+    LD C,A
+    LD A,7
+    POP BC
+    LD A,10
+    CALL zay
+    JR zsn9
+zsn_v1:
+    ADD A,8
+    CALL zay
+    JR zsn9
+zsn_d:                  ; data byte: top six bits of the period of the latched channel
+    AND 63
+    LD D,A
+    LD A,(zsnl)
+    RRCA
+    RRCA
+    RRCA
+    RRCA
+    RRCA
+    AND 3
+    CP 3
+    JR Z,zsn9
+    LD E,A
+    LD HL,zsnf
+    ADD A,L
+    LD L,A
+    JR NC,zsn_d1
+    INC H
+zsn_d1:
+    LD A,(HL)           ; N = D<<4 | low ; AY period = N/2
+    LD H,D
+    LD L,A
+    SLA L
+    SLA L
+    SLA L
+    SLA L
+    SRL H
+    RR L
+    SRL H
+    RR L
+    SRL H
+    RR L
+    SRL H
+    RR L
+    LD A,D
+    RRCA
+    RRCA
+    RRCA
+    RRCA
+    LD H,A
+    AND 15
+    LD D,A              ; high part = N>>8
+    LD A,H
+    AND 0xF0
+    OR L
+    SRL D
+    RRA                 ; /2
+    LD C,A
+    LD A,E
+    ADD A,A
+    PUSH DE
+    CALL zay
+    POP DE
+    LD C,D
+    LD A,E
+    ADD A,A
+    INC A
+    CALL zay
+zsn9:
+    POP HL
+    POP DE
+    POP BC
+    RET
+zay:                    ; AY register A := C
+    PUSH BC
+    LD B,0xF4
+    OUT (C),A
+    LD BC,0xF6C0
+    OUT (C),C
+    LD BC,0xF600
+    OUT (C),C
+    POP BC
+    LD A,C
+    LD B,0xF4
+    OUT (C),A
+    LD BC,0xF680
+    OUT (C),C
+    LD BC,0xF600
+    OUT (C),C
+    RET
+zsnl: DB 0
+zsnvn: DB 0
+zsnf: DB 0,0,0,0
+zsnr: DB 3,7,14,14
+''')
+OV.pop(('B4',0xB6B1),None); OV.pop(('B4',0xB72A),None); OV.pop(('M',0x2987),None)
+O('B4',0xB6B1,0xB728,'@J  zfill')
+O('B4',0xB72A,0xB73B,'@C zdks')
+O('M',0x2987,0x299D,'@C zsn\nLD C,255\nLD A,8')
