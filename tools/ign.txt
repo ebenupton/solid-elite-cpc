@@ -1,0 +1,5 @@
+# 6502 address (map:addr of instruction AFTER the pointer read) and regs taint mask (0x10 A,0x20 X,0x40 Y)
+B4:9AA7 0x10
+B7c:9433 0x10
+B4:A55E 0x10
+B4:9A6B 0x10
