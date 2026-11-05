@@ -227,7 +227,8 @@ static void dbg(void *ud,uint64_t pins){
 #endif
     if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
     if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
-    if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
+    { static uint64_t pz=0; uint64_t m=Z80_IORQ|Z80_WR; if((pins&m)==m&&(pz&m)!=m&&getenv("IOLOG")){ unsigned ad=Z80_GET_ADDR(pins); if(!(ad&0x8000)&&ringp>0) fprintf(stderr,"IO %04x %02x ram=%02x\n",ad,Z80_GET_DATA(pins),cpc.ga.ram_config); } pz=pins; }
+    if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp)); if(getenv("WLDUMP")){ for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} exit(0);}} }
     if(lmap_fix&&wcode){ uint64_t wm=Z80_MREQ|Z80_WR;
       if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
         if(a>=0xC000 && cpc.cpu.pc>=0xC000 && lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]){ fprintf(stderr,"CODEWRITE [%04x]=%02x cfg %02x pc %04x (6502 %04x)\n",a,Z80_GET_DATA(pins),cpc.ga.ram_config,cpc.cpu.pc,lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]);
@@ -359,7 +360,7 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
         else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; int blk[6]={7,4,5,6,11,8}; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[blk[pg]][(ad&0x3FFF)+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}
-        if(pg>=0) hookseg[pg][ad&0x3FFF]=id; else hookfix[ad]=id;
+        if(pg==9){hookseg[3][ad&0x3FFF]=id;hookseg[6][ad&0x3FFF]=id;} else if(pg>=0) hookseg[pg][ad&0x3FFF]=id; else hookfix[ad]=id;
     }
     fclose(hf);
     /* regions: name bbc len z80 */

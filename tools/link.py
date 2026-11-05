@@ -89,7 +89,7 @@ def _km(d):
         m_,a_=k.split(':'); o[(m_,int(a_,16))]=o.get((m_,int(a_,16)),0)+v
     return o
 HOTF=_km(_PR['flight']); HOTO=_km(_PR['other'])
-SEGCAP={0:16200,1:16200,2:16200,3:16200,6:16200,7:16200,8:16200}
+SEGCAP={0:16200,1:16200,2:16200,3:16200,6:16200,7:16200,8:16200,9:16200}
 def split2(c):
     out=[];cur=[];sz=0;L=c.lines
     for n,l in enumerate(L):
@@ -101,6 +101,48 @@ def split2(c):
         d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d)
     return out
 pieces=[p for c in code for p in split2(c)]
+# plain branches between pieces cannot cross a bank: keep such pieces together
+_BR=re.compile(r'^\s*(?:JR|JP|CALL|DJNZ)\s+(?:(?:NZ|Z|NC|C|PO|PE|P|M),)?([A-Za-z_]\w*)\s*(?:;.*)?$')
+_own={}
+for i_,p in enumerate(pieces):
+    for l in p.lines:
+        m=re.match(r'^([A-Za-z_]\w*):',l)
+        if m: _own[m[1]]=i_
+_par=list(range(len(pieces)))
+def _f(x):
+    while _par[x]!=x: _par[x]=_par[_par[x]]; x=_par[x]
+    return x
+for i_,p in enumerate(pieces):
+    for l in p.lines:
+        m=_BR.match(l)
+        if m and m[1] in _own and _own[m[1]]!=i_: _par[_f(i_)]=_f(_own[m[1]])
+# a piece that pops what its caller pushed must not be reached through a far frame
+_pp=re.compile(r'^\s*(PUSH|POP)\s')
+def _borrow(p):
+    d=0
+    for l in p.lines:
+        m=_pp.match(l)
+        if m:
+            d+=1 if m[1]=='PUSH' else -1
+            if d<0: return True
+    return False
+_bw={i_ for i_,p in enumerate(pieces) if _borrow(p)}
+print('borrowers',len(_bw))
+for i_,p in enumerate(pieces):
+    for l in p.lines:
+        t_=l.strip()
+        if t_.startswith('@J'):
+            for m in re.findall(r'[A-Za-z_]\w*',t_[2:]):
+                if m in _own and _own[m] in _bw and _own[m]!=i_: _par[_f(i_)]=_f(_own[m])
+_g={}
+for i_,p in enumerate(pieces): _g.setdefault(_f(i_),[]).append(p)
+_m=[]
+for r_,ps in sorted(_g.items()):
+    d=ps[0]
+    for q in ps[1:]: d.lines=d.lines+q.lines; d.size+=q.size
+    _m.append(d)
+print('pieces',len(pieces),'->',len(_m),'largest',sorted((x.size for x in _m),reverse=True)[:6])
+pieces=_m
 _LB=re.compile(r'L(?:M|B4|B7c|B7|B5d|B5|A|B6)_([0-9A-F]{4}):')
 _SCR=re.compile(r'\bzxl\b|\bzrl\b|\bzrh\b|\bzrun\b|HIGH zrl|zspan')
 IRQL={'LM_2618','LM_2A24'}
@@ -114,14 +156,36 @@ for p in pieces:
             if l[:-1] in IRQL: p.irq=True
     p.scr=any(_SCR.search(l) for l in p.lines)
 if RTX:
-    p_=Chunk('code','M',0); p_.lines=[]
-    for blk in RTX:
-        for ln in blk.split('\n'):
-            if not ln.strip() or ln.strip().startswith(';'): continue
-            ln=ln.split(';')[0].rstrip()
-            t_=ln.strip()
-            p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
-    p_.size=sum(lsize(l) for l in p_.lines)+1800; p_.t=0; p_.o=0; p_.scr=False; p_.irq=False; pieces.append(p_)
+    for disc_ in (False,True):
+        p_=Chunk('code','M',1 if disc_ else 0); p_.lines=[]
+        for blk in RTX:
+            if ('zdos:' in blk)!=disc_: continue
+            for ln in blk.split('\n'):
+                if not ln.strip() or ln.strip().startswith(';'): continue
+                ln=ln.split(';')[0].rstrip()
+                t_=ln.strip()
+                p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
+        p_.size=sum(lsize(l) for l in p_.lines)+900; p_.t=0; p_.o=1 if disc_ else 0; p_.scr=False; p_.irq=False; pieces.append(p_)
+# everything that reads the maths tables sits with them in window 1
+COMMON={('M',0x7000):0x7800,('B4',0x908A):0x7C8A,('B4',0x8A96):0x7696}
+_tl=set()
+for c in data:
+    if (c.mp,c.addr) in COMMON:
+        for l in c.lines:
+            m=re.match(r'^(\w+):',l)
+            if m: _tl.add(m[1])
+for p in pieces:
+    p.tab=any(m in _tl for l in p.lines for m in re.findall(r'\b(L[A-Za-z0-9]+_[0-9A-F]{4})\b',l) if not l.endswith(':'))
+_t2=set()
+for c in data:
+    if (c.mp,c.addr)==('B7c',0x9861):
+        for l in c.lines:
+            m=re.match(r'^(\w+):',l)
+            if m: _t2.add(m[1])
+for p in pieces:
+    p.tab2=any(m in _t2 for l in p.lines for m in re.findall(r'\b(L[A-Za-z0-9]+_[0-9A-F]{4})\b',l) if not l.endswith(':'))
+print('B7c table users',[(hex(p.addr),p.size,p.t,p.o) for p in pieces if p.tab2][:12])
+print('table users',sum(p.size for p in pieces if p.tab),{m:sum(p.size for p in pieces if p.tab and p.mp==m) for m in {p.mp for p in pieces}})
 fill={}
 segs={}
 def put(p,k):
@@ -132,6 +196,14 @@ fixcap=int(os.environ.get('FIXCODE','0'))
 fc=0
 for p in pieces:
     if p.irq and not p.scr: FIXEDCODE.append(p); p.seg=None; fc+=p.size
+_T={}
+for p in pieces:
+    if p.mp in('A','B5','B5d') or p.irq: continue
+    k='B' if p.t and p.o else 'F' if p.t else 'D' if p.o else 'U'
+    _T.setdefault(k,[0,0,0]); _T[k][0]+=p.size; _T[k][1]+=p.t; _T[k][2]+=p.o
+print('TIERS',_T)
+_b=sorted([p for p in pieces if p.t and p.o and p.mp not in('A','B5','B5d')],key=lambda q:q.o/max(q.size,1))
+print('both, by other-heat: bytes with o<1000',sum(p.size for p in _b if p.o<1000),'o<100000',sum(p.size for p in _b if p.o<100000),'t<1000',sum(p.size for p in _b if p.t<1000),'t<100000',sum(p.size for p in _b if p.t<100000))
 # raster group: bank 7, draw mode.  Everything else reaches the screen through zsr/zsw.
 for p in pieces:
     if p.mp in('A','B5','B5d') and not p.irq: put(p,0)
@@ -139,16 +211,24 @@ for p in pieces:
 for p in pieces:
     if p.addr==0 and p.mp=='M' and not p.irq: put(p,2)
 rest=[p for p in pieces if p.mp not in('A','B5','B5d') and not p.irq and not (p.addr==0 and p.mp=='M')]
-rest.sort(key=lambda q:(-q.t/max(q.size,1),-q.o/max(q.size,1)))
-CODECAP={1:int(os.environ.get('W1CAP','12900')),2:int(os.environ.get('B6CAP','12900')),3:int(os.environ.get('W3CAP','12900')),6:int(os.environ.get('W6CAP','10500')),7:12900,8:12900}
+CODECAP={0:int(os.environ.get("S0CAP","15000")),1:int(os.environ.get('W1CAP','12500')),2:int(os.environ.get('B6CAP','14400')),9:int(os.environ.get('DUPCAP','8500')),3:15400,6:12400,7:15400,8:15400}
 for p in rest:
-    if fc+p.size<=fixcap and p.t>0:
-        FIXEDCODE.append(p); p.seg=None; fc+=p.size; continue
-    pref={'B6':(2,1,3,7,8,6),'B7c':((1,2,3,6,7,8) if p.t>0 else (6,7,8,3))}.get(p.mp,(1,3,2,7,8,6))
+    if p.tab and p.mp not in('A','B5','B5d'): put(p,1)
+for p in rest:
+    if p.tab2 and not p.tab and not p.t: put(p,6)
+rest=[p for p in rest if not p.tab and not (p.tab2 and not p.t)]
+def tryput(p,pref):
     for k in pref:
-        if fill.get(k,0)+p.size<=CODECAP[k]:
-            put(p,k); break
-    else: print('NO ROOM code',p.mp,hex(p.addr),p.size); NOROOM0.append(p); put(p,7)
+        lim=CODECAP[k]-(fill.get(9,0) if k in(3,6) else 0)
+        if fill.get(k,0)+p.size<=lim:
+            put(p,k); return True
+    print('NO ROOM code',p.mp,hex(p.addr),p.size); NOROOM0.append(p); put(p,8); return False
+heat=lambda q:-q.t/max(q.size,1)
+Bt=sorted([p for p in rest if p.t and p.o],key=heat)
+for p in Bt: tryput(p,(2,1,0,9,3,7) if p.mp=='B6' else (1,2,0,9,3,7))
+for p in sorted([p for p in rest if p.t and not p.o],key=heat): tryput(p,(1,2,3,7,8,6))
+for p in sorted([p for p in rest if p.o and not p.t],key=lambda q:-q.o/max(q.size,1)): tryput(p,(6,8,7,3))
+for p in [p for p in rest if not p.o and not p.t]: tryput(p,(8,7,6,3))
 print('flight ticks by seg',{k:round(100*sum(x.t for x in segs[k])/max(1,sum(y.t for y in pieces)),1) for k in sorted(segs)})
 print('segs',{k:fill[k] for k in sorted(fill)},'fixed code',fc)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
@@ -180,11 +260,10 @@ for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
 # read-only tables seen only by window code: the same bytes at the same address in every window
-COMMON={('M',0x7000):0x7800,('B4',0x908A):0x7C8A,('B4',0x8A96):0x7696}
-WLIM={0:16330,1:13960,2:13960,3:13960,6:13960,7:13960,8:13960}
-WSEGS=[k for k in sorted(segs) if k!=0]
+WLIM={0:16330,1:13960,2:16330,3:16330-fill.get(9,0),6:16330-fill.get(9,0),7:16330,8:16330,9:12000}
+WSEGS=[k for k in sorted(segs) if k not in(0,9)]
 commonc=[]
-IMAGES=(3,6,7,8)
+IMAGES=(3,6,7,8,9)
 # mutable data must not live in a disc-backed image: a swap would lose it
 _WR=('STA','STX','STY','INC','DEC','ASL','LSR','ROL','ROR','STZ','TSB','TRB')
 _AL={'B5d':'B5','B7c':'B7'}
@@ -199,7 +278,7 @@ for c in data:
     c_u=list(c.users)
     if (c.mp,c.addr) in COMMON:
         if 0 in c.users: sys.exit(f'FATAL: common table used by draw code {c.mp} {hex(c.addr)}')
-        c.caddr=COMMON[(c.mp,c.addr)]; commonc.append(c); c.seg=None; continue
+        c.caddr=COMMON[(c.mp,c.addr)]; commonc.append(c); c.seg=None; print('common',c.mp,hex(c.addr),sorted(c.users)); continue
     if len(c.users)==1 and -1 not in c.users and c_u[0] in fill and fill[c_u[0]]+c.size<WLIM[c_u[0]] and not (c_u[0] in IMAGES and mutable(c)):
         s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=c.size
     else: fixed.append(c); c.seg=None
@@ -258,13 +337,17 @@ for c in fixed:
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
+LOCALSEG=(0,1,2,6,7,8)
+LOCALTH={}
 def far_of(t,src):
     o=owner_of.get(t)
     if o is None: W(f'undefined target {t}'); return t
     if o.seg is None or o.seg==src: return t
+    if src in LOCALSEG:
+        LOCALTH.setdefault(src,set()).add(t); return f'T{src}_{t}'
     far.add(t); return 'F_'+t
 cnt=[0]
-SEGCFG={0:0xC0,1:0xC4,2:0xC5,3:0xE0,6:0xE1,7:0xE2,8:0xE3}
+SEGCFG={0:0xC0,1:0xC4,2:0xC5,3:0xE0,6:0xE1,7:0xE2,8:0xE3,9:0xE4}
 curl=[None]
 def conv(lines,src):
     out=[]

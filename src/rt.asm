@@ -391,8 +391,15 @@ zdr_ret: DW 0
 zimage:
     PUSH AF
     PUSH HL
-    AND 3
+    AND 7
     LD HL,zimg
+    CP 4
+    JR NZ,zimgx
+    LD A,(HL)           ; the block both images share: either will do
+    CP 2
+    JR C,zimg9
+    XOR A
+zimgx:
     CP (HL)
     JR Z,zimg9
     LD (HL),A
