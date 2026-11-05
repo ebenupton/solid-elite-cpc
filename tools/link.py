@@ -109,8 +109,9 @@ if RTX:
         for ln in blk.split('\n'):
             if not ln.strip() or ln.strip().startswith(';'): continue
             ln=ln.split(';')[0].rstrip()
-            p_.lines.append(ln if (ln.endswith(':') or ' DB ' in ln[:12] or ': DB' in ln) else '  '+ln.strip())
-    p_.size=sum(lsize(l) for l in p_.lines)+1200
+            t_=ln.strip()
+            p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
+    p_.size=sum(lsize(l) for l in p_.lines)+1800
     k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
 print('segs',fill)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
@@ -118,7 +119,7 @@ owner_of={}
 for p in pieces:
     for l in p.lines:
         if l.endswith(':'): owner_of[l[:-1]]=p
-        elif ': DB' in l: owner_of[l.split(':')[0]]=p
+        elif ': DB' in l or ': DS' in l: owner_of[l.split(':')[0]]=p
         elif ' EQU ' in l: owner_of[l.split()[0]]=p
 for c in data:
     for l in c.lines:
@@ -149,7 +150,7 @@ print('fixed data',sum(c.size for c in fixed),'segs',fill)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
-AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0300,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x29C0,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
+AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0300,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x2B40,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 for A_ in AREAS: A_.append(A_[0])
 for e_ in ALIGNCHK:
     for m_ in LRE.findall(e_):

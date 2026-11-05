@@ -377,6 +377,7 @@ int main(int argc,char**argv){
         keyq_reset(); memset(&aio,0,sizeof aio); memcpy(aview,cpc.ram[0],0x1F13); aio.ram=aview; aio.hold=a_hold; aio.tap=a_tap; aio.analogue=a_an; aio.log=a_log; aio.note=a_note; aio.machine=3;
         player_init(&aio); evf=0; snf=0; scf=0; }
 #endif
+    if(getenv("DISK")){ size_t dn; void*dd=slurp(getenv("DISK"),&dn); if(!cpc_insert_disc(&cpc,(chips_range_t){dd,dn})) fprintf(stderr,"bad disc\n"); }
     /* start */
     cpc.ga.regs.config=AM40010_CONFIG_LROMEN|AM40010_CONFIG_HROMEN|1;
     cpc.ga.ram_config=0;
