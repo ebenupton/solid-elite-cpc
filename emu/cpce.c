@@ -20,6 +20,10 @@
 #include <CommonCrypto/CommonDigest.h>
 
 static cpc_t cpc;
+static inline int segof(unsigned pc){ unsigned rc=cpc.ga.ram_config,c=rc&7,pg=(rc>>3)&7;
+    if(pc>=0xC000) return 0;
+    if(pc>=0x4000&&pc<0x8000){ if(pg==1&&c==4) return 5; if(c>=4&&c<=6) return c-3; return 7; }
+    return -1; }
 #ifdef AGENT
 #include "player.h"
 #include "keyq.h"
@@ -250,12 +254,12 @@ static void dbg(void *ud,uint64_t pins){
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
-        curkey=pc; curseg=pc>=0xC000?((cpc.ga.ram_config>>3)&7):0;
+        curkey=pc; { int sg=segof(pc); curseg=sg<0?6:sg; }
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
-        { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
+        { static int nops=0; if(mrd(pc)==0&&segof(pc)>=0) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F13||(pc>=0x2C00&&pc<0xC000)||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((pc<0x1F13||segof(pc)==7||z->sp<0x3000||z->sp>0x3E00)&&!stopped&&ringp>500){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
@@ -300,8 +304,7 @@ static void dbg(void *ud,uint64_t pins){
             if(pc==A_ZIRQ9+1) in_irq=0;
         }
         int id;
-        if(pc>=0xC000) id=hookseg[(cpc.ga.ram_config>>3)&7][pc-0xC000];
-        else id=hookfix[pc];
+        { int sg=segof(pc); id=sg>=0?hookseg[sg][pc&0x3FFF]:hookfix[pc]; }
         if(id) hook(id);
     }
     lastpins=pins;
@@ -344,9 +347,9 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"SOPR")){A_SOPR=ad;continue;} else if(!strcmp(nm,"ALTRET")){ALT_RET=ad;continue;}
         else if(!strcmp(nm,"ENTRY")){ent=ad;continue;}
         else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
-        else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[4+4*pg+3][ad-0xC000+i];} continue;}
+        else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; int blk[6]={7,4,5,6,11,8}; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[blk[pg]][(ad&0x3FFF)+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}
-        if(ad>=0xC000) hookseg[pg][ad-0xC000]=id; else hookfix[ad]=id;
+        if(pg>=0) hookseg[pg][ad&0x3FFF]=id; else hookfix[ad]=id;
     }
     fclose(hf);
     /* regions: name bbc len z80 */

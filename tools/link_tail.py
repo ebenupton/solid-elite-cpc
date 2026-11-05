@@ -3,14 +3,16 @@ os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
 body=[]
 loadmap=[]
-for k,sg in enumerate(segs):
-    body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
+SEGBASE={0:0xC000}
+for k in sorted(segs):
+    sg=segs[k]
+    body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG {0xC000 if k==0 or k==4 else 0x4000}')
     for p in sg: body+=conv(p.lines,k)
     for c in segdata[k]:
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
-    body.append(' ASSERT $<=0x10000')
-    loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
+    body.append(' ASSERT ($&0xFFFF)<=0x8000 || $>=0xC000')
+    loadmap.append(f'seg{k}.bin {SEGBLK[k]} 0')
 bodyA=[]
 for n_,A_ in enumerate(AREAS):
     if not A_[2]: continue
@@ -18,20 +20,23 @@ for n_,A_ in enumerate(AREAS):
     for st,c in A_[2]:
         body.append(f' DS {st}-$,0'); body+=conv(c.lines,-1)
     loadmap.append(f'fix{n_}.bin {2 if A_[0]>=0x8000 else 0} {A_[0]&0x3FFF}')
+SEGBLK={0:7,1:4,2:5,3:6,4:11,5:8}
 rt=open(ROOT+'src/rt.asm').read()
+fxl=[]
+for p in FIXEDCODE: fxl+=conv(p.lines,-1)
 _r=json.load(open(SNAPDIR+'init.regs.json'))
 rt=rt.replace("    LD BC,0\n    LD DE,0\n    JP ztt170",f"    LD BC,{_r['x']}\n    LD DE,{_r['y']}\n    LD A,{_r['a']}\n    JP ztt170")
 def Lb(mp,a): return f'L{mp}_{a:04X}'
 eq=[('zhvsync',far_of(Lb('M',0x2618),-99)),('zsoint',far_of(Lb('M',0x2A24),-99)),('ztt170',far_of(Lb('B7c',0x930F),-99))]
 zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
-segbits=lambda k:0xC0|(k<<3)
+segbits=lambda k:{0:0xC0,1:0xC4,2:0xC5,3:0xC6,4:0xC8,5:0xCC}[k]
 for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
-for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
+for k in sorted(segs): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
-rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
+rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+fxl+thunks+[
  f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']

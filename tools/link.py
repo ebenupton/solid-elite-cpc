@@ -78,31 +78,36 @@ data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
 print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
 big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
-# ---- segments
-CAP=12400
-def split(c):
-    out=[];cur=[];sz=0
-    L=c.lines
+# ---- segments: real 6128 map. seg 0 = D (bank 7 at &C000, draw mode C1/C3); 1,2,3 = W (banks 4,5,6 at &4000, C4-C6);
+# seg 4.. = overflow (emulated expansion only: reported as bytes over budget). None = fixed (banks 0 and 2).
+import json as _j
+try: HOT=_j.load(open(ROOT+'build/hot.json'))
+except Exception:
+    try: HOT=_j.load(open(SHARED+'build/hot.json'))
+    except Exception: HOT={}
+SEGCAP={0:16200,1:16200,2:16200,3:16200}
+def split2(c):
+    out=[];cur=[];sz=0;L=c.lines
     for n,l in enumerate(L):
-        cur.append(l); sz+=lsize(l)
-        t=l.strip()
+        cur.append(l); sz+=lsize(l); t=l.strip()
         safe=(t=='RET' or t.startswith('@J  ') or (t.startswith('JP ') and ',' not in t)) and n+1<len(L) and L[n+1].endswith(':')
-        if safe and sz>=2000:
+        if safe:
             d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d); cur=[];sz=0
     if cur:
         d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d)
     return out
-GROUPS=[['M','B4'],['B7c','B7'],['B5','B5d','A'],['B6']]
-CAP=15000
-pieces=[];segs=[];fill=[]
-for grp in GROUPS:
-    segs.append([]);fill.append(0)
-    for c in code:
-        if c.mp not in grp: continue
-        for p in split(c):
-            if fill[-1]+p.size>CAP: segs.append([]);fill.append(0)
-            segs[-1].append(p);fill[-1]+=p.size;p.seg=len(segs)-1;pieces.append(p)
-# platform code (keyboard, sound...) lives in the emptiest segment
+pieces=[p for c in code for p in split2(c)]
+_LB=re.compile(r'L(?:M|B4|B7c|B7|B5d|B5|A|B6)_([0-9A-F]{4}):')
+_SCR=re.compile(r'\bzxl\b|\bzrl\b|\bzrh\b|\bzrun\b|HIGH zrl')
+IRQL={'LM_2618','LM_2A24'}
+for p in pieces:
+    p.t=0; p.irq=False
+    for l in p.lines:
+        m=_LB.match(l)
+        if m:
+            p.t+=HOT.get(f'{int(m[1],16):x}',0)
+            if l[:-1] in IRQL: p.irq=True
+    p.scr=any(_SCR.search(l) for l in p.lines)
 if RTX:
     p_=Chunk('code','M',0); p_.lines=[]
     for blk in RTX:
@@ -111,9 +116,31 @@ if RTX:
             ln=ln.split(';')[0].rstrip()
             t_=ln.strip()
             p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
-    p_.size=sum(lsize(l) for l in p_.lines)+1800
-    k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
-print('segs',fill)
+    p_.size=sum(lsize(l) for l in p_.lines)+1800; p_.t=0; p_.scr=False; p_.irq=False; pieces.append(p_)
+fill={}
+segs={}
+def put(p,k):
+    segs.setdefault(k,[]).append(p); fill[k]=fill.get(k,0)+p.size; p.seg=k
+FIXEDCODE=[]
+fixcap=int(os.environ.get('FIXCODE','1200'))
+fc=0
+for p in pieces:
+    if p.irq and not p.scr: FIXEDCODE.append(p); p.seg=None; fc+=p.size
+scr=[p for p in pieces if p.scr]
+for p in sorted(scr,key=lambda q:-q.t/max(q.size,1)):
+    k=0
+    if fill.get(0,0)+p.size>SEGCAP[0]: k=4
+    put(p,k)
+rest=[p for p in pieces if not p.scr and not p.irq]
+rest.sort(key=lambda q:-q.t/max(q.size,1))
+for p in rest:
+    if fc+p.size<=fixcap and p.t>0:
+        FIXEDCODE.append(p); p.seg=None; fc+=p.size; continue
+    for k in (1,2,3):
+        if fill.get(k,0)+p.size<=SEGCAP[k]:
+            put(p,k); break
+    else: put(p,5)
+print('segs',{k:fill[k] for k in sorted(fill)},'fixed code',fc)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
 owner_of={}
 for p in pieces:
@@ -138,12 +165,13 @@ for c in data:
         for m in LRE.findall(l):
             o=owner_of.get(m)
             if o is not None and o.kind=='data' and o is not c: o.users.add(-1)
-fixed=[];segdata=[[] for _ in segs]
+fixed=[];segdata={k:[] for k in list(segs)+[1,2,3]}
 for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
 for c in data:
-    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+c.size<16330:
+    c_u=list(c.users)
+    if len(c.users)==1 and -1 not in c.users and c_u[0] in fill and fill[c_u[0]]+c.size<16330:
         s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=c.size
     else: fixed.append(c); c.seg=None
 print('fixed data',sum(c.size for c in fixed),'segs',fill)
@@ -228,7 +256,7 @@ def conv(lines,src):
         elif l.startswith('@C'):
             t=l.split()[1]; out.append(f'  CALL {far_of(t,src)}')
         elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in LRE.findall(l)):
-            m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
+            m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb={0:0xC0,1:0xC4,2:0xC5,3:0xC6,4:0xC8,5:0xCC}[owner_of[m_].seg]
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
                 out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']

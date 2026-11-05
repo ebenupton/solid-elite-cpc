@@ -190,8 +190,9 @@ zacc_go:
     JR Z,zacc_nc
     LD A,C
     LD (zscr),A       ; 1 or 3
-    LD C,A
     LD A,(zseg)
+    CP 0xC0
+    JR NZ,zacc_nc
     OR C
     LD BC,0x7F00
     LD C,A
@@ -222,11 +223,14 @@ zfar_ret:
     RET
 zjphl:
     JP (HL)
-zgaout:                ; A = seg bits
+zgaout:                ; A = config: C0 = draw mode (C1/C3 by the X bit); otherwise as given
     PUSH BC
+    CP 0xC0
+    JR NZ,zga1
     LD C,A
     LD A,(zscr)
     OR C
+zga1:
     LD BC,0x7F00
     LD C,A
     OUT (C),C
