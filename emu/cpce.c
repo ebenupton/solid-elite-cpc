@@ -24,7 +24,7 @@ static int cur_iter_for_log(void);
 static unsigned A_ZIMG,A_ZIM1;
 static inline int segof(unsigned pc){ unsigned rc=cpc.ga.ram_config,c=rc&7,pg=(rc>>3)&7;
     if(pc>=0xC000) return 0;
-    if(pc>=0x4000&&pc<0x8000){ if(c==6){ static const int im[4]={3,6,7,8}; return im[cpc.ram[0][A_ZIMG]&3]; } if(c>=4&&c<=5) return c-3; return 99; }
+    if(pc>=0x4000&&pc<0x8000){ if(c>=4&&c<=6) return pg==0? (c==6?3:c-3) : c+2; return 99; }
     return -1; }
 #ifdef AGENT
 #include "player.h"
@@ -209,7 +209,7 @@ static void hook(int id){
         break;}
     }
 }
-static uint16_t *lmap_fix, *lmap_seg[8]; static uint8_t *lliv_fix,*lliv_seg[8];
+static uint16_t *lmap_fix, *lmap_seg[10]; static uint8_t *lliv_fix,*lliv_seg[10];
 static uint8_t *trc; static size_t trcn, trcp; static int in_irq=0; static uint16_t A_ZIRQ,A_ZIRQ9; static long cmpcount=0; static int skipw=0;
 static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t wrel[256][256];
 static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
@@ -231,7 +231,7 @@ static void dbg(void *ud,uint64_t pins){
     if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp)); if(getenv("WLDUMP")){ for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} exit(0);}} }
     if(lmap_fix&&wcode){ uint64_t wm=Z80_MREQ|Z80_WR;
       if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
-        if(a>=0xC000 && cpc.cpu.pc>=0xC000 && lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]){ fprintf(stderr,"CODEWRITE [%04x]=%02x cfg %02x pc %04x (6502 %04x)\n",a,Z80_GET_DATA(pins),cpc.ga.ram_config,cpc.cpu.pc,lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]);
+        if(0){ fprintf(stderr,"CODEWRITE [%04x]=%02x cfg %02x pc %04x (6502 %04x)\n",a,Z80_GET_DATA(pins),cpc.ga.ram_config,cpc.cpu.pc,lmap_seg[(cpc.ga.ram_config>>3)&7][a-0xC000]);
           for(int i=0;i<30;i++){int j=(ringp-30+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; } } }
     if(cmpon&&!in_irq&&wrc){
         uint64_t wm=Z80_MREQ|Z80_WR;
@@ -274,10 +274,10 @@ static void dbg(void *ud,uint64_t pins){
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
-              int seg=(cpc.ga.ram_config>>3)&7;
-              uint16_t ba=pc>=0xC000?lmap_seg[seg][pc-0xC000]:lmap_fix[pc];
+              int seg=segof(pc); if(seg<0||seg>9) seg=0;
+              uint16_t ba=segof(pc)>=0?lmap_seg[seg][pc&0x3FFF]:lmap_fix[pc];
               if(ba){
-                uint8_t lv=pc>=0xC000?lliv_seg[seg][pc-0xC000]:lliv_fix[pc];
+                uint8_t lv=segof(pc)>=0?lliv_seg[seg][pc&0x3FFF]:lliv_fix[pc];
                 z80_t*z=&cpc.cpu; size_t q=trcp; int found=0;
                 static int pend=0;
                 if((trc[q]|trc[q+1]<<8)==ba){ found=1; pend=0; }
@@ -362,9 +362,9 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"ZFAST")){ if(getenv("FASTIMG")) cpc.ram[0][ad]=1; continue;}
         else if(!strcmp(nm,"ZIM1")){A_ZIM1=ad;continue;}
         else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
-        else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; int blk[6]={7,4,5,6,11,8}; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[blk[pg]][(ad&0x3FFF)+i];} continue;}
+        else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; int blk[9]={7,4,5,6,0,0,8,9,10}; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[blk[pg]][(ad&0x3FFF)+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}
-        if(pg==9){hookseg[3][ad&0x3FFF]=id;hookseg[6][ad&0x3FFF]=id;} else if(pg>=0) hookseg[pg][ad&0x3FFF]=id; else hookfix[ad]=id;
+        if(pg>=0) hookseg[pg][ad&0x3FFF]=id; else hookfix[ad]=id;
     }
     fclose(hf);
     /* regions: name bbc len z80 */
@@ -387,8 +387,8 @@ int main(int argc,char**argv){
     if(getenv("CMP")){
         snprintf(p,sizeof p,"%slmap.txt",OUT); FILE*mf=fopen(p,"r"); unsigned za,ba,lv; int sg;
         lmap_fix=calloc(65536,2); lliv_fix=calloc(65536,1);
-        for(int i=0;i<8;i++){lmap_seg[i]=calloc(0x4000,2);lliv_seg[i]=calloc(0x4000,1);}
-        while(fscanf(mf,"%x %d %x %x",&za,&sg,&ba,&lv)==4){ if(sg<0){if(!lmap_fix[za]){lmap_fix[za]=ba;lliv_fix[za]=lv;}} else if(!lmap_seg[sg][za-0xC000]){lmap_seg[sg][za-0xC000]=ba;lliv_seg[sg][za-0xC000]=lv;} }
+        for(int i=0;i<10;i++){lmap_seg[i]=calloc(0x4000,2);lliv_seg[i]=calloc(0x4000,1);}
+        while(fscanf(mf,"%x %d %x %x",&za,&sg,&ba,&lv)==4){ if(sg<0){if(!lmap_fix[za]){lmap_fix[za]=ba;lliv_fix[za]=lv;}} else if(!lmap_seg[sg][za&0x3FFF]){lmap_seg[sg][za&0x3FFF]=ba;lliv_seg[sg][za&0x3FFF]=lv;} }
         fclose(mf); trc=slurp(getenv("CMP"),&trcn); cmpon=1;
         if(getenv("CMPFROM")){cmpfrom=atoi(getenv("CMPFROM"));cmpon=0;}
         { char wp2[1100]; snprintf(wp2,sizeof wp2,"%s.w",getenv("CMP")); wrc=slurp(wp2,&wrn); }

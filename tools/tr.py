@@ -17,7 +17,7 @@ def load():
 T=load()
 def nm(a,cfg=0):
     c=cfg&7; pg=(cfg>>3)&7
-    seg=0 if a>=0xC000 else ((5 if pg==1 and c==4 else c-3 if 4<=c<=6 else -1) if 0x4000<=a<0x8000 else -1)
+    seg=0 if a>=0xC000 else (((c-3 if pg==0 else c+2) if 4<=c<=6 else -1) if 0x4000<=a<0x8000 else -1)
     t=T.get(seg,[])
     i=bisect.bisect_right(t,(a,'~'))-1
     return f'{t[i][1]}+{a-t[i][0]}' if i>=0 else '?'

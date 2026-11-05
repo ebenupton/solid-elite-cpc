@@ -268,7 +268,7 @@ for p in pieces:
 for p in pieces:
     if p.addr==0 and p.mp=='M' and not p.irq: put(p,2)
 rest=[p for p in pieces if p.mp not in('A','B5','B5d') and not p.irq and not (p.addr==0 and p.mp=='M')]
-CODECAP={0:int(os.environ.get("S0CAP","15000")),1:int(os.environ.get('W1CAP','12500')),2:int(os.environ.get('B6CAP','11800')),9:int(os.environ.get('DUPCAP','8500')),3:13400,6:14700,7:14000,8:14700}
+CODECAP={0:int(os.environ.get("S0CAP","15000")),1:int(os.environ.get('W1CAP','12500')),2:int(os.environ.get('B6CAP','11800')),9:0,3:14000,6:14000,7:14000,8:14700}
 for p in rest:
     if p.tab and p.mp not in('A','B5','B5d'): put(p,1)
 for p in rest:
@@ -285,9 +285,6 @@ heat=lambda q:-q.t/max(q.size,1)
 for p in rest:
     p.smc=any(re.match(r'^O\w+ EQU',l.strip()) for l in p.lines)
 print('resident SMC bytes',sum(p.size for p in rest if p.smc))
-for p in sorted([p for p in rest if p.smc],key=heat):
-    tryput(p,(2,1,0) if p.mp=='B6' else (1,2,0))
-rest=[p for p in rest if not p.smc]
 try: PART=json.load(open(ROOT+'tools/part.json'))
 except Exception: PART={}
 _first=lambda p:next((l[:-1] for l in p.lines if l.endswith(':')),'')
@@ -296,7 +293,7 @@ for p in sorted([p for p in rest if p.t],key=heat):
     res=(2,1,0) if p.mp=='B6' else (1,2,0)
     if PART and _first(p) in PART:
         tryput(p,(PART[_first(p)],3,6,7,8)); continue
-    tryput(p,res+((9,3,7,8) if both else (3,7,8)))
+    tryput(p,res+(3,6,7,8))
 for p in sorted([p for p in rest if p.o and not p.t],key=lambda q:-q.o/max(q.size,1)):
     tryput(p,((PART[_first(p)],6,8,7,3) if _first(p) in PART else (6,8,7,3)))
 for p in [p for p in rest if not p.o and not p.t]:
@@ -341,10 +338,10 @@ for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
 # read-only tables seen only by window code: the same bytes at the same address in every window
-WLIM={0:16330,1:13960,2:16330,3:16330-fill.get(9,0),6:16330-fill.get(9,0),7:16330,8:16330,9:12000}
+WLIM={0:16330,1:13960,2:16330,3:16330,6:16330,7:16330,8:16330,9:12000}
 WSEGS=[k for k in sorted(segs) if k not in(0,9)]
 commonc=[]
-IMAGES=(3,6,7,8,9)
+IMAGES=()
 # mutable data must not live in a disc-backed image: a swap would lose it
 _WR=('STA','STX','STY','INC','DEC','ASL','LSR','ROL','ROR','STZ','TSB','TRB')
 _AL={'B5d':'B5','B7c':'B7'}
@@ -428,7 +425,7 @@ def far_of(t,src):
         LOCALTH.setdefault(src,set()).add(t); return f'T{src}_{t}'
     far.add(t); return 'F_'+t
 cnt=[0]
-SEGCFG={0:0xC0,1:0xC4,2:0xC5,3:0xE0,6:0xE1,7:0xE2,8:0xE3,9:0xE4}
+SEGCFG={0:0xC0,1:0xC4,2:0xC5,3:0xC6,6:0xCC,7:0xCD,8:0xCE,9:0xCF}
 curl=[None]
 def conv(lines,src):
     out=[]

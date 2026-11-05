@@ -1,4 +1,4 @@
-SEGBLK={0:7,1:4,2:5,3:6,6:-1,7:-2,8:-3,9:-4}
+SEGBLK={0:7,1:4,2:5,3:6,6:8,7:9,8:10,9:11}
 OUT=ROOT+'build/out/'
 os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
