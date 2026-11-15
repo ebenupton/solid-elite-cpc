@@ -824,13 +824,11 @@ LD L,C
 LD A,(HL)
 LD B,A
 INC A
-JR Z,lz_kst
+CP 2
+JR C,lz_yr
 LD A,(IX+84)
 CP 16
 JR C,lz_kct
-INC B
-DEC B
-JR Z,lz_offt
 CP 80
 LD A,2
 ADC A,0
@@ -852,7 +850,12 @@ lz_kst:
 JP lz_ks
 lz_kct:
 JP lz_kc
-lz_offt:
+lz_yr:
+OR A
+JR Z,lz_kst
+LD A,(IX+84)
+CP 16
+JR C,lz_kct
 LD (IY+0),0
 JP lz_next
 lz_xx:
