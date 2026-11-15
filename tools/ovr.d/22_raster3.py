@@ -1007,9 +1007,13 @@ def _szpatch(mp,a0,a1):
 def _szsetbuf():
     for n,v0,v1 in rzbuf:
         if isinstance(v0,int): assert v1-v0==3,(n,v0,v1)
-    t=''.join(f'LD HL,{n}\nLD A,(HL)\nADD A,D\nLD (HL),A\n' for n,v0,v1 in rzbuf)
+    # absolute values per buffer, grouped by value: LD A,v / LD (slot),A
+    def grp(k):
+        g={}
+        for e in rzbuf: g.setdefault(str(e[k]),[]).append(e[0])
+        return ''.join(f'LD A,{v}\n'+''.join(f'LD ({n}),A\n' for n in ns) for v,ns in g.items())
     return ('AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x966A,0x9767)+
-            'LD D,3\nLD A,C\nOR A\nJR NZ,rzsb1\nLD D,0xFD\nrzsb1:\n'+t+'LD D,0\nJP LB5_97FE\n')
+            'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'JP LB5_97FE\ntzsb1:\n'+grp(2)+'JP LB5_97FE\n')
 O('B5',0x9662,0x976A,_szsetbuf())
 # r_dbm's boundary-array operand patching: only the operands that are still real code
 O('B5d',0x8148,0x81BA,_szpatch('B5d',0x8148,0x81BA))
