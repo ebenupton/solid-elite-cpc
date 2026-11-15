@@ -2392,11 +2392,8 @@ czq2d:
 LD (84),A
 LD A,C
 LD (85),A
-EXX
-LD A,(0x54)
-LD (122),A
-LD A,(0x55)
 LD (123),A
+EXX
 LD BC,0
 LD D,B
 RET
