@@ -1,5 +1,8 @@
 # Native Z80 rasteriser: spans, polygon rows, lines, pixels (see HACKING.md).
 # Exec'd by link.py after ovr.py.  All of this must stay in one segment: plain CALL/JP only.
+# R_NDX0..3 moved from &18B8.. (BBC) to page-aligned &1800, &1900, &1A00 (and &1AC0) in the free r_nfree + NDX area:
+# only native code (raster, planet) reads or writes them.
+_NDXT=[0x1800,0x1900,0x1A00,0x1AC0]
 def _A(n,mp):
     return [a for m,a,_ in P.labels[n] if m==mp][0]
 for _a in (0x9E00,0x9F00): refs['B5'].add(_a)
@@ -404,7 +407,7 @@ RET
 
 # ---- two-colour discs: r_dmb, r_dq, r_dpe, strips, r_dpst.  C = row, B = 0.  IX = sr ptr + 96: (IX-96) = R_DISCR[row],
 # (IX+96) = R_DISCL[row].  IYL, IYH = r_wmin, r_wmax of the row (zput, zdq, r_dpst).
-_ND=[0x18B8,0x1978,0x1A38]; _BD=[0x9240,0x90C0,0x9180]
+_ND=_NDXT[:3]; _BD=[0x9240,0x90C0,0x9180]
 for _a in _BD+[0x9000,0xAAC3,0x963B,0x9600,0xB5BF,0xAAD3,0xABCB,0xABCC,0xABC7,0xABC8]: refs['B5'].add(_a)
 _rc=lambda mp,a:None
 def _reload(): return 'LD A,(23)\nLD C,A\n'
@@ -481,8 +484,8 @@ CALL zdpe
 {_reload()}JP zdm_nx
 zdm_nz:
 LD E,A
-LD HL,{_ND[0]}
-ADD HL,BC
+LD H,{_ND[0]>>8}
+LD L,C
 LD A,(HL)
 DB 0x21
 OB5d_8285:
@@ -493,8 +496,8 @@ JR NZ,zdm_chb
 LD A,E
 CP 4
 JR C,zdm_sm
-LD HL,{_ND[1]}
-ADD HL,BC
+LD H,{_ND[1]>>8}
+LD L,C
 LD A,(HL)
 DB 0x21
 OB5d_8291:
@@ -505,8 +508,8 @@ JR NZ,zdm_chb
 LD A,E
 CP 6
 JR C,zdm_sm
-LD HL,{_ND[2]}
-ADD HL,BC
+LD H,{_ND[2]>>8}
+LD L,C
 LD A,(HL)
 DB 0x21
 OB5d_829D:
@@ -615,8 +618,8 @@ CALL zput
     else:
         t+=f'''DEC A
 LD D,A
-LD HL,{_ND[i-1]}
-ADD HL,BC
+LD H,{_ND[i-1]>>8}
+LD L,C
 LD A,E
 CP (HL)
 JR NC,zdq_k{i}
@@ -641,8 +644,8 @@ LD A,(zdq_cn)
 CP {4+2*i}
 LD A,E
 JR C,zdq_m{i}
-LD HL,{_ND[i+1]}
-ADD HL,BC
+LD H,{_ND[i+1]>>8}
+LD L,C
 CP (HL)
 JR C,zdq_m{i}
 LD A,(HL)
@@ -913,8 +916,8 @@ JR NZ,zdpst5
 AND 3
 JR Z,zdpst6
 LD D,A
-LD HL,{_ND[0]}
-ADD HL,BC
+LD H,{_ND[0]>>8}
+LD L,C
 LD A,(HL)
 DB 0x21
 OB5d_875E:
@@ -923,8 +926,8 @@ ADD HL,BC
 LD (HL),A
 DEC D
 JR Z,zdpst6
-LD HL,{_ND[1]}
-ADD HL,BC
+LD H,{_ND[1]>>8}
+LD L,C
 LD A,(HL)
 DB 0x21
 OB5d_8764:
@@ -933,8 +936,8 @@ ADD HL,BC
 LD (HL),A
 DEC D
 JR Z,zdpst6
-LD HL,{_ND[2]}
-ADD HL,BC
+LD H,{_ND[2]>>8}
+LD L,C
 LD A,(HL)
 DB 0x21
 OB5d_876A:
@@ -1026,20 +1029,20 @@ LD A,(znk)
 OR A
 JR Z,zld_b
 LD D,A
-LD HL,{_ND[0]}
-ADD HL,BC
+LD H,{_ND[0]>>8}
+LD L,C
 LD A,(HL)
 LD (zen+1),A
 DEC D
 JR Z,zld_b
-LD HL,{_ND[1]}
-ADD HL,BC
+LD H,{_ND[1]>>8}
+LD L,C
 LD A,(HL)
 LD (zen+2),A
 DEC D
 JR Z,zld_b
-LD HL,{_ND[2]}
-ADD HL,BC
+LD H,{_ND[2]>>8}
+LD L,C
 LD A,(HL)
 LD (zen+3),A
 zld_b:
@@ -1848,24 +1851,24 @@ LD A,(HL)
 OB5_9646:
 LD H,HIGH(LB5_9000)
 LD (HL),A
-LD HL,{_ND[0]}
-ADD HL,DE
+LD H,{_ND[0]>>8}
+LD L,E
 LD A,(HL)
 DB 0x21
 OB5_964C:
 DW LB5_9240
 ADD HL,DE
 LD (HL),A
-LD HL,{_ND[1]}
-ADD HL,DE
+LD H,{_ND[1]>>8}
+LD L,E
 LD A,(HL)
 DB 0x21
 OB5_9652:
 DW LB5_90C0
 ADD HL,DE
 LD (HL),A
-LD HL,{_ND[2]}
-ADD HL,DE
+LD H,{_ND[2]>>8}
+LD L,E
 LD A,(HL)
 DB 0x21
 OB5_9658:

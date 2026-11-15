@@ -3,7 +3,7 @@
 # ELITE_ROOT defaults to the directory holding this script. Prints PASS/FAIL and NOPs/iter.
 R=$(cd "$(dirname "$0")" && pwd)/
 export ELITE_ROOT=$R
-cd "$R/tools" && python3 link.py > "$R/build/link.log" 2>&1
+cd "$R/tools" && { python3 link.py > "$R/build/link.log" 2>&1 || { tail -5 "$R/build/link.log"; echo "LINK FAILED"; echo "GATE FAIL"; exit 1; }; }
 grep -E " error|NO ROOM" "$R/build/link.log" | head -5
 cd "$R/emu" && clang -O2 -w -I. -o cpce cpce.c
 MAXS=${MAXS:-4000} ./cpce > "$R/build/gate.log" 2>&1

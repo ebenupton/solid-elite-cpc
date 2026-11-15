@@ -261,16 +261,25 @@ O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS+_dum('OB5d_88C0','OB5d_88C5'
 # Edge lists (raster_strips.asm): rzO/rzN[0] = left end, [1..3] boundaries, [4] = end after the right end;
 # k = max(counts) after the virtual boundary; edges 0..k then the right end (index k+1) through rzR{k}.
 # wmin/wmax of the strips in D'/E' (rzput).
-_BDX=[('LB5_9240','LB5_9540'),('LB5_90C0','LB5_93C0'),('LB5_9180','LB5_9480')]
-_NDX=[0x18B8,0x1978,0x1A38]
+# The old boundaries per buffer (r_bdx0..2, BBC &9240/&90C0/&9180, buffer 1 at +&300) are relaid out inside the same
+# six pages: r_bdx0 and r_bdx1 page-aligned at +&100 / +&200 (buffer 1 +&400 / +&500), r_bdx2 in the 64-byte tails
+# after the 192-row tables: row r at page (+&000 or +&300) + (r >> 6), low byte &C0 + (r AND 63).  r_bdn stays.
+# Only native code reads or writes them (_bdx, r_bstore in 22).
+_BDX=[('LB5_9000+0x100','LB5_9000+0x400'),('LB5_9000+0x200','LB5_9000+0x500'),None]
+_NDX=_NDXT[:3]
 for _a in (0x9240,0x9540,0x90C0,0x93C0,0x9180,0x9480,0x9000,0x9300,0x99C3,0x99C4,0x99BB,0x99BC,0xAAC3,0xAAD3,0xB5BF,0x963B,0x9600,0xABC7,0xABC8,0xABCB,0xABCC): refs['B5'].add(_a)
 _rzn=[0]
 def _nm():
     _rzn[0]+=1; return f'rzx{_rzn[0]}'
 def _bdx(i,op='LD A,(HL)'):
     # HL = r_bdx<i>[row] (B = 0, C = row), then op
-    n=_nm(); rzslot(n+'+1',f'HIGH({_BDX[i][0]})',f'HIGH({_BDX[i][1]})')
-    return f'DB 0x21\n{n}:\nDW {_BDX[i][0]}\nADD HL,BC\n{op}\n'
+    # (keeps A and the flags; B need not be 0)
+    n=_nm()
+    if i<2:
+        rzslot(n+'+1',f'HIGH({_BDX[i][0]})',f'HIGH({_BDX[i][1]})')
+        return f'{n}:\nLD H,HIGH({_BDX[i][0]})\nLD L,C\n{op}\n'
+    rzslot(n+'+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
+    return f'PUSH AF\nLD A,C\nRLCA\nRLCA\nAND 3\n{n}:\nADD A,HIGH(LB5_9000)\nLD H,A\nLD A,C\nOR 0xC0\nLD L,A\nPOP AF\n{op}\n'
 def _bdn():
     n=_nm(); rzslot(n+'+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
     return f'{n}:\nLD H,HIGH(LB5_9000)\n'
@@ -279,7 +288,7 @@ def _dl(tgt,n=None):
     if n is None:
         n=_nm(); rzslot(n+'+1','0x11','0x14')
     return f'LD B,0\n{"LD D,B\n" if tgt=="LB5_AAD3" else ""}DB 0x21\n{n}:\nDW 0x11F5\nADD HL,BC\nLD A,(HL)\nINC A\nJP NZ,{tgt}\n'
-def _ndx(i): return f'LD HL,{_NDX[i]}\nADD HL,BC\nLD A,(HL)\n'
+def _ndx(i): return f'LD H,{_NDX[i]>>8}\nLD L,C\nLD A,(HL)\n'
 
 def _loop(d):
     p=f'rzm{d}'
@@ -1231,7 +1240,7 @@ DEC D
 JR Z,rzsp_1
 INC L
 AND (HL)
-JR Z,rzsp_sl
+JP Z,rzsp_split
 DEC D
 LD D,A
 JR Z,rzsp_2
@@ -1264,37 +1273,6 @@ AND (HL)
 LD D,A
 CALL rzsp_pr
 JP rzsp_nx
-; one row: B = y, D = mask, E = x (keeps B, C, D, E)
-rzsp_pr:
-LD L,B
-LD H,HIGH zrl
-LD A,E
-RRCA
-RRCA
-AND 63
-OR (HL)
-INC H
-LD H,(HL)
-LD L,A
-LD A,(HL)
-OR A
-RET NZ
-rzsp_col:
-LD A,0
-AND D
-LD (HL),A
-LD (IY+0),L
-LD (IY+1),H
-LD A,D
-CPL
-LD (IY+2),A
-LD (IY+3),0xFF
-INC IY
-INC IY
-INC IY
-INC IY
-INC IXL
-RET
 rzsp_sl:
 LD (zsp_r),IY
 LD A,IXL
@@ -1329,6 +1307,95 @@ LD IY,(zsp_r)
 LD A,(zsp_k)
 LD IXL,A
 JP rzsp_nx
+; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
+; its byte is wholly black (r_strow's split case).  D = size - 1.
+rzsp_split:
+DEC D
+JR Z,rzsp_sp1
+LD A,B
+LD HL,rzsp_c3+1
+CP (HL)
+JP NC,rzsp_sl
+CALL rzsp_ps
+INC B
+rzsp_sp1:
+CALL rzsp_ps
+JP rzsp_nx
+rzsp_ps:
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD D,0xFF
+LD A,(HL)
+OR A
+JR NZ,rzsp_ps1
+LD A,(rzsp_col+1)
+AND 0x11
+LD (HL),A
+LD D,0xEE
+rzsp_ps1:
+INC L
+LD A,(HL)
+OR A
+LD A,0xFF
+JR NZ,rzsp_ps2
+LD A,(rzsp_col+1)
+AND 0x88
+LD (HL),A
+LD A,0x77
+rzsp_ps2:
+DEC L
+LD (IY+3),A
+AND D
+INC A
+RET Z
+LD (IY+0),L
+LD (IY+1),H
+LD (IY+2),D
+INC IY
+INC IY
+INC IY
+INC IY
+INC IXL
+RET
+; one row: B = y, D = mask, E = x (keeps B, C, D, E)
+rzsp_pr:
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+RET NZ
+rzsp_col:
+LD A,0
+AND D
+LD (HL),A
+LD (IY+0),L
+LD (IY+1),H
+LD A,D
+CPL
+LD (IY+2),A
+LD (IY+3),0xFF
+INC IY
+INC IY
+INC IY
+INC IY
+INC IXL
+RET
 '''
 O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:])
 
@@ -1720,7 +1787,7 @@ def _sgb(i):
     return f'''LD A,IYH
 CP {i+1}
 JP C,rzsg_last
-LD HL,{[0x18B8,0x1978,0x1A38,0x1AF8][i]}
+LD HL,{_NDXT[i]}
 ADD HL,BC
 LD A,(HL)
 LD HL,{_gnL}

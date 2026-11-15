@@ -18,7 +18,10 @@ refs['M'].add(0x2295)
 # thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
 # Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
-_DS=f'''LD HL,(7647)
+_DS=f'''XOR A
+LD (gzdc_v),A
+LD (gzdc_pl),A
+LD HL,(7647)
 LD DE,(7649)
 LD A,(LM_2295)
 LD BC,LB6_8B61
@@ -26,6 +29,10 @@ EXX
 LD DE,LB6_B519
 JR fzds_go
 LB6_8938:
+CALL gzdc_chk
+RET Z
+LD A,1
+LD (gzdc_pl),A
 LD HL,(LB6_80BB)
 LD DE,(LB6_80BD)
 LD A,(LB6_80BF)
@@ -122,17 +129,13 @@ LD (fzk_sym+1),HL
 LD HL,fzft
 LD (fzk_tail+1),HL
 CALL fzrun
-LD B,0
-LD D,B
-RET
+JP gzdc_end
 fzds_none:
 LD A,1
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-LD B,A
-LD D,A
-RET
+JP gzdc_end
 fzslow:
 LD A,(0xE1)
 OR A
@@ -147,10 +150,18 @@ INC A
 CP 3
 JP NC,fzsl_all
 LD A,L
-LD (fzgs_c1+1),A
-LD (fzgs_c2+1),A
-LD (fzgt_c1+1),A
-LD (fzgt_c2+1),A
+; cx low byte -> the clipped loops' cx and 2cx+1 slots
+LD (gzs_c1a+1),A
+LD (gzs_c1b+1),A
+LD (gzs_c1c+1),A
+LD (gzt_c1a+1),A
+LD (gzt_c1b+1),A
+LD (gzt_c1c+1),A
+SCF
+RLA
+LD (gzs_c2a+1),A
+LD (gzt_c2a+1),A
+CALL gz_crcl
 LD DE,(fzv_cx)
 LD A,(0x0A)
 LD L,A
@@ -159,8 +170,7 @@ OR A
 SBC HL,DE
 CALL fzclamp
 JP C,fzsl_all
-LD (fzgs_et+1),A
-LD (fzgt_et+1),A
+LD (gzv_et),A
 LD A,(0x0B)
 LD C,A
 LD B,0
@@ -171,11 +181,10 @@ SBC HL,BC
 POP DE
 CALL fzclamp
 JP C,fzsl_all
-LD HL,fzgs_et+1
+LD HL,gzv_et
 CP (HL)
 JR C,fzsl2
-LD (fzgs_et+1),A
-LD (fzgt_et+1),A
+LD (HL),A
 fzsl2:
 LD A,(0x0B)
 LD L,A
@@ -183,17 +192,9 @@ LD H,0
 OR A
 SBC HL,DE
 CALL fzclamp
-LD (fzgs_bt+1),A
-LD (fzgt_bt+1),A
-LD HL,0x30+256*(fzgs_rc-fzgs_j1-2)
-LD BC,0x30+256*(fzgt_rc-fzgt_j1-2)
-JR NC,fzsl3
-LD HL,0x00FE
-LD B,H
-LD C,L
-fzsl3:
-LD (fzgs_j1),HL
-LD (fzgt_j1),BC
+LD (gzv_bt),A
+SBC A,A
+LD (gzv_bn),A
 LD A,(0x0A)
 LD C,A
 LD B,0
@@ -202,20 +203,12 @@ LD L,E
 OR A
 SBC HL,BC
 CALL fzclamp
-LD (fzgs_lt+1),A
-LD (fzgt_lt+1),A
-LD HL,0x30+256*(fzgs_lc-fzgs_j2-2)
-LD BC,0x30+256*(fzgt_lc-fzgt_j2-2)
-JR NC,fzsl4
-LD HL,0x00FE
-LD B,H
-LD C,L
-fzsl4:
-LD (fzgs_j2),HL
-LD (fzgt_j2),BC
-LD HL,fzgs
+LD (gzv_lt),A
+SBC A,A
+LD (gzv_ln),A
+LD HL,gzs_go
 LD (fzk_sym+1),HL
-LD HL,fzgt
+LD HL,gzt_go
 LD (fzk_tail+1),HL
 CALL fzrun
 fzsl_end:
@@ -263,9 +256,96 @@ fzsle8:
 LD A,L
 LD (0xE0),A
 fzsle9:
+JP gzdc_end
+; ---- the planet's rows are kept while nothing else writes the row tables (the sun, f_disc2's emptying,
+; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB and the
+; zero page the computation leaves (fz_p, fz_q, fz_n, fz_t, fz_u)
+gzdc_chk:
+LD A,(gzdc_v)
+OR A
+JR Z,gzdc_m
+LD HL,LB6_80BB
+LD DE,gzdc_key
+LD B,5
+gzdc_c1:
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_m
+INC HL
+INC DE
+DJNZ gzdc_c1
+LD HL,0x0A
+LD B,4
+gzdc_c2:
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_m
+INC HL
+INC DE
+DJNZ gzdc_c2
+LD HL,(gzdc_o)
+LD (0x1133),HL
+LD HL,(gzdc_o+2)
+LD (0xD2),HL
+LD HL,(gzdc_o+4)
+LD (0xD4),HL
+LD A,(gzdc_o+6)
+LD (0xDF),A
+LD HL,(gzdc_o+7)
+LD (0xE0),HL
+LD D,B
+XOR A
+RET
+gzdc_m:
+LD B,0
+LD D,B
+OR 1
+RET
+gzdc_end:
+LD A,(gzdc_pl)
+OR A
+JR Z,gzdc_e9
+XOR A
+LD (gzdc_pl),A
+LD A,(LM_229C)
+OR A
+JP M,gzdc_e9
+LD A,1
+LD (gzdc_v),A
+LD HL,LB6_80BB
+LD DE,gzdc_key
+LDI
+LDI
+LDI
+LDI
+LDI
+LD HL,0x0A
+LDI
+LDI
+LDI
+LDI
+LD HL,(0x1133)
+LD (gzdc_o),HL
+LD HL,(0xD2)
+LD (gzdc_o+2),HL
+LD HL,(0xD4)
+LD (gzdc_o+4),HL
+LD A,(0xDF)
+LD (gzdc_o+6),A
+LD HL,(0xE0)
+LD (gzdc_o+7),HL
+gzdc_e9:
 LD B,0
 LD D,B
 RET
+gzdc_v:
+DB 0
+gzdc_pl:
+DB 0
+gzdc_key:
+DS 9
+gzdc_o:
+DS 9
 fzsl_all:
 LD A,(0x1133)
 LD C,A
@@ -286,7 +366,7 @@ INC L
 INC C
 DEC E
 JR NZ,fzsla1
-JR fzsl_end
+JP fzsl_end
 ; HL signed -> A = max(HL,0) if HL < 256, carry clear; HL >= 256: carry set, A = 0
 fzclamp:
 LD A,H
@@ -476,33 +556,143 @@ fzft_e:
 CP 0
 JR NZ,fzft
 RET
-; ---- generic loops (clipped)
-fzgs:
+; ---- clipped loops: n = HW[k] falls as k grows, so the clip state (R = CR when n >= BT, L = CL when
+; n >= LT, empty when n < ET) only moves forward: one loop per state, left when n drops below its threshold
+; (gzd_calc picks the next state and its threshold).  gzv_bn/gzv_ln nonzero: that side never clips.
+; A = n -> carry: empty; else IYL = state (bit 0 R clipped, bit 1 L clipped), gzv_t = exit threshold, A = n
+gzd_calc:
+LD HL,gzv_et
+CP (HL)
+RET C
+LD IYH,A
+LD A,(HL)
+LD (gzv_t),A
+LD IYL,0
+LD A,(gzv_bn)
+OR A
+JR NZ,gzd_c1
+LD HL,gzv_bt
+LD A,IYH
+CP (HL)
+JR C,gzd_c1
+INC IYL
+LD A,(gzv_t)
+CP (HL)
+JR NC,gzd_c1
+LD A,(HL)
+LD (gzv_t),A
+gzd_c1:
+LD A,(gzv_ln)
+OR A
+JR NZ,gzd_c2
+LD HL,gzv_lt
+LD A,IYH
+CP (HL)
+JR C,gzd_c2
+INC IYL
+INC IYL
+LD A,(gzv_t)
+CP (HL)
+JR NC,gzd_c2
+LD A,(HL)
+LD (gzv_t),A
+gzd_c2:
+LD A,IYH
+OR A
+RET
+; CR and CL into the clipped loops (when changed)
+gz_crcl:
+LD A,(0x0B)
+LD HL,gzv_lcr
+CP (HL)
+JR Z,gzcc1
+LD (HL),A
+LD (gzs_cr1+1),A
+LD (gzs_cr2+1),A
+LD (gzs_cr3+1),A
+LD (gzs_cr4+1),A
+LD (gzt_cr1+1),A
+LD (gzt_cr3+1),A
+gzcc1:
+LD A,(0x0A)
+INC HL
+CP (HL)
+RET Z
+LD (HL),A
+LD (gzs_cl2+1),A
+LD (gzs_cl3+1),A
+LD (gzt_cl2+1),A
+LD (gzt_cl3+1),A
+RET
+gzs_go:
 EXX
 LD A,(DE)
-fzgs_et:
-CP 0
-JR C,fzgs_em
-fzgs_bt:
-CP 0
-fzgs_j1:
-JR NC,fzgs_rc
-fzgs_c1:
-ADD A,0
-fzgs_rs:
+gzs_disp:
+CALL gzd_calc
+LD H,0x11
+JR C,gzs_pe
+LD A,IYL
+DEC A
+JR Z,gzs_d1
+DEC A
+JR Z,gzs_d2
+DEC A
+JR Z,gzs_d3
+LD A,(gzv_t)
+LD (gzs_t0+1),A
+LD A,IYH
+JP gzs_p0
+gzs_d1:
+LD A,(gzv_t)
+LD (gzs_t1+1),A
+LD A,IYH
+JP gzs_p1
+gzs_d2:
+LD A,(gzv_t)
+LD (gzs_t2+1),A
+LD A,IYH
+JP gzs_p2
+gzs_d3:
+LD A,(gzv_t)
+LD (gzs_t3+1),A
+LD A,IYH
+JP gzs_p3
+gzs_be:
+EXX
+gzs_pe:
+XOR A
 LD L,B
 LD (HL),A
 LD L,C
 LD (HL),A
+DEC A
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ gzs_be
+RET
+gzs_b0:
+EXX
 LD A,(DE)
-fzgs_lt:
+gzs_t0:
 CP 0
-fzgs_j2:
-JR NC,fzgs_lc
-NEG
-fzgs_c2:
+JP C,gzs_disp
+gzs_p0:
+gzs_c1a:
 ADD A,0
-fzgs_ls:
+LD L,B
+LD (HL),A
+LD L,C
+LD (HL),A
+CPL
+gzs_c2a:
+ADD A,0
 INC DE
 DEC B
 INC C
@@ -513,66 +703,269 @@ LD L,E
 LD (HL),A
 DEC D
 INC E
-DJNZ fzgs
+DJNZ gzs_b0
 RET
-fzgs_rc:
-LD A,(0x0B)
-JR fzgs_rs
-fzgs_lc:
-LD A,(0x0A)
-JR fzgs_ls
-fzgs_em:
-XOR A
+gzs_b1:
+EXX
+LD A,(DE)
+gzs_t1:
+CP 0
+JP C,gzs_disp
+gzs_p1:
+NEG
+gzs_c1b:
+ADD A,0
+LD L,B
+gzs_cr1:
+LD (HL),0
+LD L,C
+gzs_cr2:
+LD (HL),0
+INC DE
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ gzs_b1
+RET
+gzs_b2:
+EXX
+LD A,(DE)
+gzs_t2:
+CP 0
+JP C,gzs_disp
+gzs_p2:
+gzs_c1c:
+ADD A,0
 LD L,B
 LD (HL),A
 LD L,C
 LD (HL),A
-DEC A
-JR fzgs_ls
-fzgt:
-LD A,(DE)
-fzgt_et:
-CP 0
-JR C,fzgt_em
-fzgt_bt:
-CP 0
-fzgt_j1:
-JR NC,fzgt_rc
-fzgt_c1:
-ADD A,0
-fzgt_rs:
-LD (HL),A
-LD A,(DE)
-fzgt_lt:
-CP 0
-fzgt_j2:
-JR NC,fzgt_lc
-NEG
-fzgt_c2:
-ADD A,0
-fzgt_ls:
-LD (BC),A
+gzs_cl2:
+LD A,0
 INC DE
-fzgt_d1:
-INC L
-fzgt_d2:
+DEC B
 INC C
-LD A,C
-fzgt_e:
-CP 0
-JR NZ,fzgt
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ gzs_b2
 RET
-fzgt_rc:
-LD A,(0x0B)
-JR fzgt_rs
-fzgt_lc:
-LD A,(0x0A)
-JR fzgt_ls
-fzgt_em:
+gzs_b3:
+EXX
+LD A,(DE)
+gzs_t3:
+CP 0
+JP C,gzs_disp
+gzs_p3:
+LD L,B
+gzs_cr3:
+LD (HL),0
+LD L,C
+gzs_cr4:
+LD (HL),0
+gzs_cl3:
+LD A,0
+INC DE
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ gzs_b3
+RET
+; tail: DE = &HW[k], HL = R_NDISCR + y, BC = R_NDISCL + y, C = first row; rows to fzgt_e (direction fzgt_d1)
+gzt_go:
+LD A,(fzgt_d1)
+CP 0x2C
+LD A,(fzgt_e+1)
+JR Z,gzt_g1
+SUB C
+NEG
+JR gzt_g2
+gzt_g1:
+SUB C
+gzt_g2:
+LD IXL,A
+LD A,(fzgt_d1)
+PUSH HL
+LD HL,gzv_dir
+CP (HL)
+JR Z,gzt_g3
+LD (HL),A
+
+LD (gzt_d10),A
+LD (gzt_d11),A
+LD (gzt_d12),A
+LD (gzt_d13),A
+LD (gzt_d14),A
+SUB 0x20
+LD (gzt_d20),A
+LD (gzt_d21),A
+LD (gzt_d22),A
+LD (gzt_d23),A
+LD (gzt_d24),A
+gzt_g3:
+POP HL
+LD A,(DE)
+gzt_disp:
+PUSH HL
+CALL gzd_calc
+POP HL
+JR C,gzt_pe
+LD A,IYL
+DEC A
+JR Z,gzt_d1
+DEC A
+JR Z,gzt_d2
+DEC A
+JR Z,gzt_d3
+LD A,(gzv_t)
+LD (gzt_t0+1),A
+LD A,IYH
+JP gzt_p0
+gzt_d1:
+LD A,(gzv_t)
+LD (gzt_t1+1),A
+LD A,IYH
+JP gzt_p1
+gzt_d2:
+LD A,(gzv_t)
+LD (gzt_t2+1),A
+LD A,IYH
+JP gzt_p2
+gzt_d3:
+LD A,(gzv_t)
+LD (gzt_t3+1),A
+LD A,IYH
+JP gzt_p3
+gzt_pe:
 XOR A
 LD (HL),A
 DEC A
-JR fzgt_ls
+LD (BC),A
+gzt_d14:
+INC L
+gzt_d24:
+INC C
+DEC IXL
+JR NZ,gzt_pe
+RET
+gzt_b0:
+LD A,(DE)
+gzt_t0:
+CP 0
+JP C,gzt_disp
+gzt_p0:
+gzt_c1a:
+ADD A,0
+LD (HL),A
+CPL
+gzt_c2a:
+ADD A,0
+LD (BC),A
+INC DE
+gzt_d10:
+INC L
+gzt_d20:
+INC C
+DEC IXL
+JR NZ,gzt_b0
+RET
+gzt_b1:
+LD A,(DE)
+gzt_t1:
+CP 0
+JP C,gzt_disp
+gzt_p1:
+NEG
+gzt_c1b:
+ADD A,0
+LD (BC),A
+gzt_cr1:
+LD (HL),0
+INC DE
+gzt_d11:
+INC L
+gzt_d21:
+INC C
+DEC IXL
+JR NZ,gzt_b1
+RET
+gzt_b2:
+LD A,(DE)
+gzt_t2:
+CP 0
+JP C,gzt_disp
+gzt_p2:
+gzt_c1c:
+ADD A,0
+LD (HL),A
+gzt_cl2:
+LD A,0
+LD (BC),A
+INC DE
+gzt_d12:
+INC L
+gzt_d22:
+INC C
+DEC IXL
+JR NZ,gzt_b2
+RET
+gzt_b3:
+LD A,(DE)
+gzt_t3:
+CP 0
+JP C,gzt_disp
+gzt_p3:
+gzt_cr3:
+LD (HL),0
+gzt_cl3:
+LD A,0
+LD (BC),A
+INC DE
+gzt_d13:
+INC L
+gzt_d23:
+INC C
+DEC IXL
+JR NZ,gzt_b3
+RET
+fzgt_e:
+DW 0
+fzgt_d1:
+DB 0
+fzgt_d2:
+DB 0
+gzv_et:
+DB 0
+gzv_bt:
+DB 0
+gzv_lt:
+DB 0
+gzv_bn:
+DB 0
+gzv_ln:
+DB 0
+gzv_t:
+DB 0
+gzv_dir:
+DB 0
+gzv_lcr:
+DB 0,0
 fzv_cx:
 DW 0
 fzv_cy:
@@ -654,7 +1047,7 @@ RET''')
 # F_TCH (24 bytes, bit 1 / 2 per buffer: changed), F_TMR (row has characters), F_TM (24 x 32 cells).
 # The screen is written in CPC layout directly: line l of text row r, column c = &4000 + l*&800 + r*64 + 2c.
 for _a in (0x8000,0x8001,0x8018,0xB3EA,0xB6FF,0x8240,0x8242,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
-refs['M'].add(0x229C); refs['M'].add(0x2C00)
+refs['M'].add(0x229C); refs['M'].add(0x2C00); refs['M'].add(0x22A4)
 def _or24(base):
     t=f'LD HL,({base})\nLD A,L\nOR H\n'
     for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
@@ -675,13 +1068,13 @@ LD (8),A
 XOR A
 LD (9),A
 DEC A
-CALL @FLM_2350@
+CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_8242
 ADD HL,BC
 LD E,(HL)
-CALL @FLM_2350@
+CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_8240
@@ -752,7 +1145,7 @@ JR C,fzt16
 PUSH DE
 LD B,0
 LD D,B
-CALL @FLM_2350@
+CALL gz_mdy
 POP DE
 fzt14:
 INC E
@@ -1202,7 +1595,7 @@ ADD A,H
 LD H,A
 LD A,(fzv_gm)
 OR A
-JR NZ,fzgm
+JR NZ,gzgu
 fzgl:
 LD A,(DE)
 INC E
@@ -1272,6 +1665,267 @@ DEC IXL
 JR NZ,fzgm
 LD B,0
 LD D,B
+RET
+; a whole unmasked glyph (8 lines): unrolled
+gzgu:
+LD A,IXL
+CP 8
+JP NZ,fzgm
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu0
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu0:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu1
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu1:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu2
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu2:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu3:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu4
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu4:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu5
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu5:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu6
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu6:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu7
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu7:
+LD B,0
+LD D,B
+RET
+; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
+; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
+; K mode records too: through the trampoline.
+gz_mdy:
+LD A,(LM_229C)
+OR A
+JP M,gz_mdk
+LD HL,(gzwc_dl+1)
+ADD HL,DE
+LD A,(8)
+CP (HL)
+JR NC,$+3
+LD (HL),A
+LD HL,(gzwc_dr+1)
+ADD HL,DE
+LD A,(9)
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD A,(LB5_99AE)
+LD C,A
+LD HL,LB5_99AF
+ADD HL,BC
+LD A,E
+CP (HL)
+JR NC,$+3
+LD (HL),A
+INC HL
+INC HL
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD (LM_22A4),A
+LD A,6
+LD (0xF4),A
+LD A,E
+RET
+gz_mdk:
+@C LM_2350
 RET
 fzv_gm:
 DB 0
@@ -1525,6 +2179,17 @@ _fzO('B6',0x93D4,0x9477,_SG)
 for _a in (0xA611,0xA61A,0xA623,0xA8A7): refs['B6'].add(_a)
 def _crow(r,dst):
     return f'LD A,(IY+{17*r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{17*r})\nLD ({dst}),A\n'+('ADD HL,BC\n' if r<3 else '')
+def _gzct():
+    # f_col for ramps 0-8, levels 0-31 from the constant LT_ tables: 4 bytes (R_COLE, R_COLO, R_COL2, R_COL3)
+    m=lambda a: snapbyte('B6',a)
+    out=[]
+    for ramp in range(9):
+        base=m(0xA611+ramp)|m(0xA61A+ramp)<<8
+        for x in range(32):
+            hi=m(base+32+x); lo=m(base+x)
+            y1=hi>>2; x1=lo&31; y2=((hi&3)<<3)|(lo>>5)
+            out+=[m(0xA623+17*r+y2)^((m(0xA623+17*r+x1)^m(0xA623+17*r+y1))&0xF0) for r in range(4)]
+    return '\n'.join('DB '+','.join(str(v) for v in out[i:i+16]) for i in range(0,len(out),16))
 _COL=f'''AND 3
 LD L,A
 LD H,0
@@ -1540,6 +2205,34 @@ RET
 LB6_9028:
 OR A
 JP M,LB6_9017
+CP 9
+JP NC,gzcol_s
+LD H,A
+LD A,C
+ADD A,A
+ADD A,A
+SRL H
+JR NC,$+4
+OR 0x80
+LD L,A
+LD DE,gzct
+ADD HL,DE
+LD A,(HL)
+LD (6),A
+INC HL
+LD A,(HL)
+LD (7),A
+INC HL
+LD A,(HL)
+LD (0x0FC9),A
+INC HL
+LD A,(HL)
+LD (0x0FCA),A
+LD D,B
+RET
+gzct:
+{_gzct()}
+gzcol_s:
 LD L,A
 LD H,0
 LD DE,LB6_A611
@@ -1603,33 +2296,50 @@ _fzO('B6',0x9017,0x90B5,_COL)
 # fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
 for _a in (0x8DB8,0x8DB9): refs['B6'].add(_a)
 refs['M'].add(0x2378)
-_FSH='''LD HL,(0xDA)
+_FSH='''JP LB6_8E27
+LB6_8E27:
+LD A,(LB6_8DB8)
+OR A
+JR Z,gzsh_end
+LD B,A
+LD HL,(0xDA)
+LD DE,(0xD6)
+gzsh_lp:
+LD A,(DE)
+OR A
+JR NZ,gzsh_f
+gzsh_nx:
 LD A,(HL)
 AND 15
-LD (0xDF),A
-JR fzsh_nx
-LB6_8E27:
-LD A,(LB6_8DB9)
-LD E,A
-LD HL,LB6_8DB8
-CP (HL)
-JP NC,LB6_8EA5
-LD HL,(0xD6)
-ADD HL,DE
-LD A,(HL)
-OR A
-JR Z,LB6_8E1C
+ADD A,4
+ADD A,L
+LD L,A
+JR NC,$+3
+INC H
+INC DE
+DJNZ gzsh_lp
+LD (0xDA),HL
+gzsh_end:
+LD A,(LB6_8DB8)
+LD (LB6_8DB9),A
+LD D,0
+JP LB6_8EA5
+gzsh_f:
 LD (0xE0),A
-LD HL,(0xDA)
+LD C,A
 LD A,(HL)
 AND 15
 LD (0xDF),A
 CP 3
-JR C,fzsh_nx
+JR C,gzsh_nx
 LD (0x0FC8),A
-LD A,(0xE0)
+PUSH BC
+PUSH DE
+PUSH HL
+LD A,C
 AND 31
 LD C,A
+LD B,0
 LD A,(HL)
 RRCA
 RRCA
@@ -1637,52 +2347,361 @@ RRCA
 RRCA
 AND 15
 CALL LB6_9028
-LD HL,(0xDA)
-LD DE,4
-ADD HL,DE
+POP HL
+PUSH HL
+INC HL
+INC HL
+INC HL
+INC HL
 EX DE,HL
 LD A,(0xDF)
 LD B,A
-LD IX,0x0EC0
 LD H,1
-fzsh_v:
+LD C,0
 LD A,(DE)
 INC DE
 LD L,A
 LD A,(HL)
-LD (IX+0),A
+LD (3776),A
 INC L
 LD A,(HL)
-LD (IX+16),A
+LD (3792),A
+OR C
+LD C,A
 INC L
 LD A,(HL)
-LD (IX+32),A
+LD (3808),A
 INC L
 LD A,(HL)
-LD (IX+48),A
-INC IX
-DJNZ fzsh_v
-LD D,B
+LD (3824),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3777),A
+INC L
+LD A,(HL)
+LD (3793),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3809),A
+INC L
+LD A,(HL)
+LD (3825),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3778),A
+INC L
+LD A,(HL)
+LD (3794),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3810),A
+INC L
+LD A,(HL)
+LD (3826),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3779),A
+INC L
+LD A,(HL)
+LD (3795),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3811),A
+INC L
+LD A,(HL)
+LD (3827),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3780),A
+INC L
+LD A,(HL)
+LD (3796),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3812),A
+INC L
+LD A,(HL)
+LD (3828),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3781),A
+INC L
+LD A,(HL)
+LD (3797),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3813),A
+INC L
+LD A,(HL)
+LD (3829),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3782),A
+INC L
+LD A,(HL)
+LD (3798),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3814),A
+INC L
+LD A,(HL)
+LD (3830),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3783),A
+INC L
+LD A,(HL)
+LD (3799),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3815),A
+INC L
+LD A,(HL)
+LD (3831),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3784),A
+INC L
+LD A,(HL)
+LD (3800),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3816),A
+INC L
+LD A,(HL)
+LD (3832),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3785),A
+INC L
+LD A,(HL)
+LD (3801),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3817),A
+INC L
+LD A,(HL)
+LD (3833),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3786),A
+INC L
+LD A,(HL)
+LD (3802),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3818),A
+INC L
+LD A,(HL)
+LD (3834),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3787),A
+INC L
+LD A,(HL)
+LD (3803),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3819),A
+INC L
+LD A,(HL)
+LD (3835),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3788),A
+INC L
+LD A,(HL)
+LD (3804),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3820),A
+INC L
+LD A,(HL)
+LD (3836),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3789),A
+INC L
+LD A,(HL)
+LD (3805),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3821),A
+INC L
+LD A,(HL)
+LD (3837),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3790),A
+INC L
+LD A,(HL)
+LD (3806),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3822),A
+INC L
+LD A,(HL)
+LD (3838),A
+OR C
+LD C,A
+DEC B
+JP Z,gzsh_g9
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (3791),A
+INC L
+LD A,(HL)
+LD (3807),A
+OR C
+LD C,A
+INC L
+LD A,(HL)
+LD (3823),A
+INC L
+LD A,(HL)
+LD (3839),A
+OR C
+LD C,A
+gzsh_g9:
+LD A,C
+LD (gzsh_hi),A
+LD D,0
 LD A,(0xE0)
 BIT 6,A
-JR Z,fzsh_dr
+JR Z,gzsh_dr
 CALL LB6_9577
-JR NC,fzsh_nx
-fzsh_dr:
-CALL @FLA_8000@
-fzsh_nx:
-LD A,(0xDF)
-ADD A,4
-LD HL,(0xDA)
-ADD A,L
-LD L,A
-ADC A,H
-SUB L
-LD H,A
-LD (0xDA),HL
-LD HL,LB6_8DB9
-INC (HL)
-JP LB6_8E27'''
+JR NC,gzsh_pop
+gzsh_dr:
+XOR A
+LD (gzdc_v),A
+LD A,(gzsh_hi)
+OR A
+JR NZ,gzsh_d16
+@C gzp_f8
+JR gzsh_pop
+gzsh_hi:
+DB 0
+gzsh_d16:
+@C LA_8000
+gzsh_pop:
+POP HL
+POP DE
+POP BC
+JP gzsh_nx'''
 _fzO('B6',0x8E1C,0x8EA5,_FSH)
 
 # ==== A: R_POLY's 8-bit phase A (A:8000-810E), r_e8 (A:823D-82E7), r_pcbd's left/right choice (A:810E-813B)
@@ -1691,83 +2710,89 @@ _fzO('B6',0x8E1C,0x8EA5,_FSH)
 # r_ystart &FCB, r_ylast &FCC, r_yend &FCD, r_xclip &FCE, r_cr1 &FCF.  The 16-bit path (r7_pf16) is unchanged.
 for _a in (0xAAC1,0x99AE,0x99AF,0x99B1): refs['B5'].add(_a)
 refs['M'].add(0x2566); refs['M'].add(0x229C)
-_PA='''LD A,(0x0FC8)
+_dv8='SLA D\nRLA\nCP C\nJR C,$+4\nSUB C\nINC D\n'*8
+_PA=f'''LD A,(0x0FC8)
 OR A
 RET Z
 CP 17
 JR C,$+4
 LD A,16
 LD (LB5_AAC1),A
-LD (fzp_n1+1),A
-LD (fzp_n2+1),A
 LD B,A
 LD C,A
 LD HL,0x0ED0
 XOR A
-fzp_h1:
+gzp_h1:
 OR (HL)
 INC L
-DJNZ fzp_h1
+DJNZ gzp_h1
 LD L,0xF0
 LD B,C
-fzp_h2:
+gzp_h2:
 OR (HL)
 INC L
-DJNZ fzp_h2
+DJNZ gzp_h2
 OR A
-JR Z,fzp_8
+JR Z,gzp_8
 CALL LA_8525
 OR A
 RET Z
 JP LA_810E
-fzp_8:
+; entry from f_ship's face loop: R_PN < 16 set and the high bytes known to be 0
+gzp_f8:
+LD A,(0x0FC8)
+LD (LB5_AAC1),A
+LD C,A
+gzp_8:
 LD A,(0x0A)
-LD (fzp_cl+1),A
+LD (gzp_cl+1),A
 LD A,(0x0B)
 INC A
 LD (0x0FCF),A
-LD (fzp_cr+1),A
-LD B,C
+LD (gzp_cr+1),A
 LD A,C
-ADD A,0xDF
+ADD A,0xE0
+LD (gzp_w1+1),A
+LD (gzp_w2+1),A
+LD B,C
+DEC A
 LD L,A
 LD C,A
 LD H,0x0E
 LD D,(HL)
 LD E,D
 LD IXL,0
-fzp_sc:
+gzp_sc:
 LD A,(HL)
 CP D
-JR NC,fzp_s1
+JR NC,gzp_s1
 LD D,A
 LD C,L
-fzp_s1:
+gzp_s1:
 CP E
-JR C,fzp_s2
+JR C,gzp_s2
 LD E,A
-fzp_s2:
+gzp_s2:
 RES 5,L
 LD A,(HL)
 SET 5,L
-fzp_cl:
+gzp_cl:
 CP 0
-JR C,fzp_s3
-fzp_cr:
+JR C,gzp_s3
+gzp_cr:
 CP 0
-JR C,fzp_s4
-fzp_s3:
+JR C,gzp_s4
+gzp_s3:
 INC IXL
-fzp_s4:
+gzp_s4:
 DEC L
-DJNZ fzp_sc
+DJNZ gzp_sc
 LD A,IXL
 LD (0x0FCE),A
 LD A,E
-LD (fzp_ym1+1),A
-LD (fzp_ym2+1),A
+LD (gzp_ym1+1),A
+LD (gzp_ym2+1),A
 LD A,D
-LD D,B
 LD HL,0x0C
 CP (HL)
 JR NC,$+3
@@ -1776,11 +2801,11 @@ CP E
 RET NC
 INC L
 CP (HL)
-JR Z,fzp_y2
+JR Z,gzp_y2
 RET NC
-fzp_y2:
+gzp_y2:
 LD (0x0FCB),A
-LD (fzp_ys+1),A
+LD (gzp_ys+1),A
 LD A,E
 DEC A
 CP (HL)
@@ -1789,281 +2814,242 @@ LD A,(HL)
 LD (0x0FCC),A
 INC A
 LD (0x0FCD),A
-LD (fzp_ye+1),A
-LD (fzp_ye2+1),A
-LD A,0x35
-LD (fzp_tlo+1),A
-LD A,0x11
-LD (fzp_thi+1),A
+LD (gzp_ye+1),A
+LD (gzp_ye2+1),A
+LD HL,0x1135
+LD (gzp_tlo+1),HL
 LD A,C
-LD (fzp_top+1),A
-LD A,(fzp_n1+1)
-ADD A,0xE0
-LD (fzp_w1+1),A
-fzp_n1:
-LD B,0
-fzp_ca:
-LD L,C
+LD (gzp_top+1),A
+LD A,(LB5_AAC1)
+LD (gzp_n2+1),A
+LD B,A
 LD H,0x0E
+; ---- chain A: forward from the top vertex to the first at ymax (at most n steps) into r_ta
+gzp_ca:
+LD L,C
 LD A,(HL)
-fzp_ym1:
+gzp_ym1:
 CP 0
-JR Z,fzp_cad
+JR Z,gzp_cad
 DEC B
-JP M,fzp_cad
+JP M,gzp_cad
+LD D,A
 LD A,C
 INC A
-fzp_w1:
+gzp_w1:
 CP 0
 JR NZ,$+4
 LD A,0xE0
-LD E,A
-LD IYH,B
-LD IYL,A
-CALL fzp_e8
-LD B,IYH
-LD C,IYL
-JR fzp_ca
-fzp_cad:
-XOR A
-LD (fzp_tlo+1),A
-LD A,0x0F
-LD (fzp_thi+1),A
-fzp_top:
-LD C,0
-fzp_n2:
-LD B,0
-fzp_cb:
-LD L,C
+LD C,A
+LD E,L
+LD L,A
+LD A,D
+CP (HL)
+JR NC,gzp_ca
+PUSH BC
+CALL gzp_e8
+POP BC
 LD H,0x0E
+JR gzp_ca
+gzp_cad:
+LD HL,0x0F00
+LD (gzp_tlo+1),HL
+gzp_top:
+LD C,0
+gzp_n2:
+LD B,0
+LD H,0x0E
+; ---- chain B: backward from the top vertex into r_tb
+gzp_cb:
+LD L,C
 LD A,(HL)
-fzp_ym2:
+gzp_ym2:
 CP 0
 JP Z,LA_810E
 DEC B
 JP M,LA_810E
+LD D,A
 LD A,C
 CP 0xE0
-JR NZ,fzp_cb1
-LD A,(fzp_w1+1)
-fzp_cb1:
+JR NZ,gzp_cb1
+gzp_w2:
+LD A,0
+gzp_cb1:
 DEC A
-LD E,A
-LD IYH,B
-LD IYL,A
-CALL fzp_e8
-LD B,IYH
-LD C,IYL
-JR fzp_cb
-; ---- edge C = &E0+i0 -> E = &E0+i1 into the table, rows y0 .. min(y1, yend) - 1
-fzp_e8:
-LD H,0x0E
-LD L,E
-LD D,(HL)
-LD L,C
-LD A,(HL)
-CP D
-RET NC
-LD B,A
+LD C,A
+LD E,L
+LD L,A
 LD A,D
-fzp_ye:
+CP (HL)
+JR NC,gzp_cb
+PUSH BC
+CALL gzp_e8
+POP BC
+LD H,0x0E
+JR gzp_cb
+; ---- edge from vertex E (= &E0+i0) to vertex L (= &E0+i1), H = &0E, D = y0 < y1: table rows y0 .. min(y1, yend) - 1
+gzp_e8:
+LD A,(HL)
+SUB D
+LD C,A
+LD A,(HL)
+gzp_ye:
 CP 0
 JR C,$+4
-fzp_ye2:
+gzp_ye2:
 LD A,0
-LD IXL,A
-SUB B
+SUB D
 RET Z
 RET C
-LD IXH,A
-LD A,B
-fzp_ys:
-CP 0
-JP C,fzp_clp
+LD B,A
 LD A,D
-SUB B
-LD D,A
+gzp_ys:
+CP 0
+JP C,gzp_clp
 RES 5,L
-LD C,(HL)
+LD A,(HL)
+LD IXL,A
 LD L,E
 RES 5,L
 LD E,(HL)
-LD A,B
-fzp_tlo:
-ADD A,0
-LD L,A
-fzp_thi:
-LD H,0
-LD A,E
-SUB C
-JR C,fzp_neg
-CP D
-JR NC,fzp_pdiv
-OR A
-JR Z,fzp_z0
-LD E,A
-XOR A
-JR fzp_shallow
-fzp_z0:
-LD E,A
-JR fzp_zl
-fzp_pdiv:
-CALL fzp_div
-LD A,E
-OR A
-LD A,B
-JR NZ,fzp_shallow
-LD E,B
-JR fzp_zl
-fzp_neg:
-NEG
-CP D
-JR NC,fzp_ndiv
-NEG
-ADD A,D
-LD E,A
-LD A,0xFF
-JR fzp_shallow
-fzp_ndiv:
-CALL fzp_div
-LD A,E
-OR A
-JR NZ,fzp_nr
-SUB B
-LD E,A
-JR fzp_zl
-fzp_nr:
-NEG
-ADD A,D
-LD E,A
-LD A,B
-CPL
-; A = a, E = b, D = dy, C = x0, HL = table + first row, IXH = rows
-fzp_shallow:
-LD (fzp_a+1),A
-LD A,E
-LD (fzp_b+1),A
 LD A,D
-LD (fzp_d+1),A
-LD E,0
-fzp_sh0:
-LD B,IXH
+gzp_tlo:
+LD HL,0
+ADD A,L
+LD L,A
+LD A,IXL
+SUB E
+JR C,gzp_neg
+CP C
+JR NC,gzp_pdiv
+OR A
+JR Z,gzp_zl0
+LD D,A
 LD A,C
-fzp_sh:
+LD (gzp_d+1),A
+XOR A
+LD (gzp_a+1),A
+LD C,D
+LD A,E
+; A = x0, C = b, d and a patched, B = rows, HL = table + first row; err from 0
+gzp_sh:
+LD E,0
+gzp_sh1:
 LD (HL),A
 INC L
 LD D,A
 LD A,E
-fzp_b:
-SUB 0
-JR NC,$+5
-fzp_d:
+SUB C
+JR NC,gzp_sh2
+gzp_d:
 ADD A,0
-INC D
+gzp_sh2:
 LD E,A
 LD A,D
-fzp_a:
-ADD A,0
-DJNZ fzp_sh
+gzp_a:
+ADC A,0
+DJNZ gzp_sh1
 RET
-; zero b: E = a, C = x0
-fzp_zl:
-LD B,IXH
-LD A,C
-LD C,E
-fzp_lz:
+gzp_zl0:
+LD C,A
+LD A,E
+; A = x0, C = step
+gzp_zl:
 LD (HL),A
 INC L
 ADD A,C
-DJNZ fzp_lz
+DJNZ gzp_zl
 RET
-; A / D -> B = quotient, E = remainder (A >= D > 0)
-fzp_div:
-LD E,A
+gzp_pdiv:
+CALL gzp_div
+OR A
+JR Z,gzp_zlq
+LD IXL,A
+LD A,C
+LD (gzp_d+1),A
 LD A,D
-CP 16
-JR C,fzp_dv2
+LD (gzp_a+1),A
+LD C,IXL
 LD A,E
-LD B,0xFF
-fzp_dv1:
-INC B
+JR gzp_sh
+gzp_zlq:
+LD C,D
+LD A,E
+JR gzp_zl
+gzp_neg:
+NEG
+CP C
+JR NC,gzp_ndiv
+NEG
+ADD A,C
+LD D,A
+LD A,C
+LD (gzp_d+1),A
+LD A,0xFF
+LD (gzp_a+1),A
+LD C,D
+LD A,E
+JR gzp_sh
+gzp_ndiv:
+CALL gzp_div
+OR A
+JR NZ,gzp_nr
 SUB D
-JR NC,fzp_dv1
-ADD A,D
-LD E,A
+LD C,A
+LD A,E
+JR gzp_zl
+gzp_nr:
+NEG
+ADD A,C
+LD IXL,A
+LD A,C
+LD (gzp_d+1),A
+LD A,D
+CPL
+LD (gzp_a+1),A
+LD C,IXL
+LD A,E
+JR gzp_sh
+; A / C -> D = quotient, A = remainder (A >= C > 0); keeps B, E, HL
+gzp_div:
+LD D,A
+LD A,C
+CP 16
+JR NC,gzp_dv0
+ADD A,A
+ADD A,A
+ADD A,A
+CP D
+JR C,gzp_dv2
+JR Z,gzp_dv2
+gzp_dv0:
+LD A,D
+LD D,0xFF
+gzp_dv1:
+INC D
+SUB C
+JR NC,gzp_dv1
+ADD A,C
 RET
-fzp_dv2:
-LD B,E
+gzp_dv2:
 XOR A
-SLA B
-RLA
-CP D
-JR C,fzp_dv4
-SUB D
-INC B
-fzp_dv4:
-SLA B
-RLA
-CP D
-JR C,fzp_dv5
-SUB D
-INC B
-fzp_dv5:
-SLA B
-RLA
-CP D
-JR C,fzp_dv6
-SUB D
-INC B
-fzp_dv6:
-SLA B
-RLA
-CP D
-JR C,fzp_dv7
-SUB D
-INC B
-fzp_dv7:
-SLA B
-RLA
-CP D
-JR C,fzp_dv8
-SUB D
-INC B
-fzp_dv8:
-SLA B
-RLA
-CP D
-JR C,fzp_dv9
-SUB D
-INC B
-fzp_dv9:
-SLA B
-RLA
-CP D
-JR C,fzp_dv10
-SUB D
-INC B
-fzp_dv10:
-SLA B
-RLA
-CP D
-JR C,fzp_dv11
-SUB D
-INC B
-fzp_dv11:
-LD E,A
-RET
-; the edge starts above the window: r7_e8c from row ystart (C = &E0+i0, E = &E0+i1, IXL = end row)
-fzp_clp:
-LD A,(fzp_ys+1)
+{_dv8}RET
+; the edge starts above the window: r7_e8c from row ystart (E = &E0+i0, L = &E0+i1, D = y0, B = rows)
+gzp_clp:
+LD A,D
+ADD A,B
+LD IXL,A
+LD C,E
+LD E,L
+LD A,(gzp_ys+1)
 CP IXL
 RET NC
 LD (0x17),A
 LD (0x23),A
+LD B,A
 LD A,IXL
 LD (0x22),A
-LD HL,fzp_ys+1
-SUB (HL)
+SUB B
 LD IXH,A
 LD A,E
 SUB 0xE0
@@ -2079,33 +3065,27 @@ CALL LA_850D
 POP IY
 POP IX
 LD B,A
-LD A,(fzp_ys+1)
-LD HL,fzp_tlo+1
-ADD A,(HL)
+LD HL,(gzp_tlo+1)
+LD A,(gzp_ys+1)
+ADD A,L
 LD L,A
-LD A,(fzp_thi+1)
-LD H,A
 LD A,C
 OR A
-JR NZ,fzp_c1
-LD E,B
+JR NZ,gzp_c1
+LD C,B
 LD A,(0x20)
-LD C,A
-JP fzp_zl
-fzp_c1:
+LD B,IXH
+JP gzp_zl
+gzp_c1:
 LD A,B
-LD (fzp_a+1),A
-LD A,C
-LD (fzp_b+1),A
+LD (gzp_a+1),A
 LD A,(0x21)
-LD (fzp_d+1),A
-LD A,(0x20)
-LD C,A
+LD (gzp_d+1),A
 LD A,(0x1A)
 LD E,A
-JP fzp_sh0
-fzv_pt:
-DW 0'''
+LD A,(0x20)
+LD B,IXH
+JP gzp_sh1'''
 _fzO('A',0x8000,0x810E,_PA)
 def _tcmp(r):   # Z/C from r_ta[r] - r_tb[r], r in E
     return 'LD A,E\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nLD H,0x0F\nLD L,E\nCP (HL)\n'
