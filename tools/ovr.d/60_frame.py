@@ -40,6 +40,7 @@ def _fzO(mp,a,b,t=''):
     O(mp,a,b,t)
 for _a in (0xB419,0xB519,0x80BB,0x80BD,0x80BF,0x8B60,0x8B61): refs['B6'].add(_a)
 refs['M'].add(0x2295)
+refs['B6'].add(0xB619)   # hz: the planet rows' keep flag (was gzdc_v, a code-segment byte written from other segments)
 
 # ---- f_sunrows / f_plrows / f_discspans / f_hwbuild
 # Rows R_NDT..R_NDB of a disc (centre cx16, cy16, radius r) into R_NDISCL/R.  n(k) = HW[k] (k = |row - cy|).
@@ -49,7 +50,7 @@ refs['M'].add(0x2295)
 # Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
 _DS=f'''XOR A
-LD (gzdc_v),A
+LD (LB6_B619),A
 LD (gzdc_pl),A
 LD HL,(7647)
 LD DE,(7649)
@@ -291,7 +292,7 @@ JP gzdc_end
 ; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB and the
 ; zero page the computation leaves (fz_p, fz_q, fz_n, fz_t, fz_u)
 gzdc_chk:
-LD A,(gzdc_v)
+LD A,(LB6_B619)
 OR A
 JR Z,gzdc_m
 LD HL,LB6_80BB
@@ -341,7 +342,7 @@ LD A,(LM_229C)
 OR A
 JP M,gzdc_e9
 LD A,1
-LD (gzdc_v),A
+LD (LB6_B619),A
 LD HL,LB6_80BB
 LD DE,gzdc_key
 LDI
@@ -368,8 +369,6 @@ gzdc_e9:
 LD B,0
 LD D,B
 RET
-gzdc_v:
-DB 0
 gzdc_pl:
 DB 0
 gzdc_key:
@@ -2688,7 +2687,7 @@ CALL LB6_9577
 JR NC,gzsh_pop
 gzsh_dr:
 XOR A
-LD (gzdc_v),A
+LD (LB6_B619),A
 LD A,(gzsh_hi)
 OR A
 JR NZ,gzsh_d16
