@@ -1,34 +1,41 @@
 # Native Z80 for B4, round 3 (label prefix dz): the compass chain and other leftovers.
 
-# SPS1 (A3F1-A400): K3 = the planet's coordinates (K%+0..8) split into magnitude and sign bytes (SPS3 x3), then
-# falls into TAS2.  X and Y are dead (TAS2 rewrites C and E).
+# SPS1 (A3F1-A400): K3 = the planet's coordinates (K%+1,2 / 4,5 / 7,8) as magnitude and sign (SPS3 x3), fused
+# with TAS2: the magnitudes go straight into TAS2's registers (HL, BC, DE; W in HL') and its loop; only the sign
+# bytes are stored here (TAS2 stores the shifted magnitudes).  X and Y are dead (TAS2 rewrites C and E).
 O('B4',0xA3F1,0xA400,'''LD HL,(0x401)
-LD A,L
-LD (0x14),A
-LD A,H
-AND 0x7F
-LD (0x15),A
 LD A,H
 AND 0x80
 LD (0x16),A
-LD HL,(0x404)
-LD A,L
-LD (0x17),A
-LD A,H
-AND 0x7F
-LD (0x18),A
-LD A,H
+XOR H
+LD H,A
+LD BC,(0x404)
+LD A,B
 AND 0x80
 LD (0x19),A
-LD HL,(0x407)
-LD A,L
-LD (0x1A),A
-LD A,H
-AND 0x7F
-LD (0x1B),A
-LD A,H
+XOR B
+LD B,A
+LD DE,(0x407)
+LD A,D
 AND 0x80
-LD (0x1C),A''')
+LD (0x1C),A
+XOR D
+LD D,A
+LD A,L
+OR C
+OR E
+OR 1
+EXX
+LD L,A
+EXX
+LD A,H
+OR B
+OR D
+EXX
+LD H,A
+EXX
+JP bzta1''')
+
 
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,
 # carry = DVID4's.  SPS4 copies the station's coordinates to K3 and jumps to TAS2.
