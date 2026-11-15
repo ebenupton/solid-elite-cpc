@@ -127,13 +127,14 @@ LD A,(HL)
 CP (IX-0x60)
 JP Z,szm_nx
 LD E,A
-JR sz1_d
+JP tzr
 sz1_c:
 LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
 LD E,(HL)
+JP tzl
 sz1_d:
 LD A,D
 sz_cl:
@@ -833,6 +834,110 @@ LD B,0
 JP szm_nx
 """
 _SZQ+=_SZG+_TZS
+
+# ---- tzr / tzl: one-colour rows with only the right (left) end moved, both spans there, the clip a no-op
+# (the one end that did not move was clipped already; the other is checked against CL / CR).  sz1's semantics.
+_TZ1=f"""tzr:
+tzr_cr:
+LD A,0
+CP E
+JP C,sz1_d
+LD H,(IX-0x60)
+LD A,E
+CP D
+JP C,sz1_d
+LD A,H
+CP D
+JP C,sz1_d
+LD (IX-0x60),E
+LD A,E
+CP H
+JR C,tzr_b
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,H
+INC A
+LD D,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+{_SZBASE}{_szcol()}LD C,D
+LD D,A
+CALL szw
+JP tz_rw
+tzr_b:
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,E
+INC A
+LD D,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD E,H
+{_SZBASE}LD C,D
+LD D,0
+CALL szw
+tz_rw:
+LD A,IXL
+SUB 0xD5
+LD C,A
+LD B,0
+JP szm_nx
+tzl:
+LD A,E
+CP (IX-0x60)
+JP NZ,sz1_d
+LD A,D
+tzl_cl:
+CP 0
+JP C,sz1_d
+LD A,E
+LD L,(IX+0x60)
+CP D
+JP C,sz1_d
+LD A,E
+CP L
+JP C,sz1_d
+LD (IX+0x60),D
+LD A,D
+CP L
+JR NC,tzl_b
+LD A,L
+DEC A
+LD E,A
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+AND 0xFC
+LD B,0x10
+LD (BC),A
+{_SZBASE}{_szcol()}LD C,D
+LD D,A
+CALL szw
+JP tz_rw
+tzl_b:
+LD A,D
+DEC A
+LD E,A
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,L
+LD D,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+{_SZBASE}LD C,D
+LD D,0
+CALL szw
+JP tz_rw
+"""
+_SZQ+=_TZ1
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_lp').replace('(rzm0_e+1)','(szm_e+1)')
@@ -841,6 +946,8 @@ _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\n
 assert 'sz_cl2+1' in _SZMT and 'sz_cr+1' in _SZMT
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(14)\nLD (szcae),A\nLD A,(0x17F6)\nLD (szcae+1),A\nLD A,(15)\nLD (szcao),A\nLD A,(0x17F7)\nLD (szcao+1),A\nLD A,(11)\nLD (rz2_cr+1),A\n',1)
 assert 'szcao+1' in _SZMT
+_SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
+assert 'tzr_cr+1' in _SZMT
 O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
 
 # ---- R_SETBUF again: drop the slots whose code was replaced above, then re-emit (keep last)
