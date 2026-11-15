@@ -155,10 +155,10 @@ for c in _sccs():
 print('kzpart: loop binds',_nscc)
 _bg=_kc.defaultdict(list)
 if os.environ.get('KZWHY'):
-    _wl=os.environ['KZWHY']; _wr=_bf(_l2u[_wl])
+    _wl=os.environ['KZWHY']; _wr=_bf(_l2u[_wl]) if _wl!='*' else None
     def _un(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')+'/%d'%sum(p.size for p in _units[u])
     for k,a,b,c,t in _why:
-        if _bf(a)==_wr:
+        if _wr is None or _bf(a)==_wr:
             ti=_item_of(t.split()[-1]) if t else None
             print('  why',k,_un(a),_un(b),c,t[:60],_pbw.get((ti.idx,False)) if ti else '',_pbw.get((ti.idx,True)) if ti else '')
 for ui in range(len(_units)): _bg[_bf(ui)].append(ui)
