@@ -1582,18 +1582,22 @@ LD (0x0FCC),A
 INC A
 LD (0x0FCD),A
 LD (fzp_ye+1),A
+LD (fzp_ye2+1),A
 LD A,0x35
 LD (fzp_tlo+1),A
 LD A,0x11
 LD (fzp_thi+1),A
 LD A,C
+ADD A,0xE0
+LD C,A
 LD (fzp_top+1),A
+LD A,(fzp_n1+1)
+ADD A,0xE0
+LD (fzp_w1+1),A
 fzp_n1:
 LD B,0
 fzp_ca:
-LD A,C
-ADD A,0xE0
-LD L,A
+LD L,C
 LD H,0x0E
 LD A,(HL)
 fzp_ym1:
@@ -1603,16 +1607,16 @@ DEC B
 JP M,fzp_cad
 LD A,C
 INC A
-LD HL,fzp_n1+1
-CP (HL)
-JR C,$+3
-XOR A
-PUSH BC
-PUSH AF
+fzp_w1:
+CP 0
+JR NZ,$+4
+LD A,0xE0
+LD E,A
+LD IYH,B
+LD IYL,A
 CALL fzp_e8
-POP AF
-POP BC
-LD C,A
+LD B,IYH
+LD C,IYL
 JR fzp_ca
 fzp_cad:
 XOR A
@@ -1624,9 +1628,7 @@ LD C,0
 fzp_n2:
 LD B,0
 fzp_cb:
-LD A,C
-ADD A,0xE0
-LD L,A
+LD L,C
 LD H,0x0E
 LD A,(HL)
 fzp_ym2:
@@ -1635,28 +1637,24 @@ JP Z,LA_810E
 DEC B
 JP M,LA_810E
 LD A,C
-DEC A
-JP P,fzp_cb1
-LD A,(fzp_n2+1)
-DEC A
+CP 0xE0
+JR NZ,fzp_cb1
+LD A,(fzp_w1+1)
 fzp_cb1:
-PUSH BC
-PUSH AF
-CALL fzp_e8
-POP AF
-POP BC
-LD C,A
-JR fzp_cb
-; ---- edge C = i0 -> A = i1 into the table (fzp_thi:fzp_tlo + row), rows y0 .. min(y1, yend) - 1
-fzp_e8:
+DEC A
 LD E,A
+LD IYH,B
+LD IYL,A
+CALL fzp_e8
+LD B,IYH
+LD C,IYL
+JR fzp_cb
+; ---- edge C = &E0+i0 -> E = &E0+i1 into the table, rows y0 .. min(y1, yend) - 1
+fzp_e8:
 LD H,0x0E
-ADD A,0xE0
-LD L,A
+LD L,E
 LD D,(HL)
-LD A,C
-ADD A,0xE0
-LD L,A
+LD L,C
 LD A,(HL)
 CP D
 RET NC
@@ -1664,32 +1662,33 @@ LD B,A
 LD A,D
 fzp_ye:
 CP 0
-JR C,$+5
-LD A,(fzp_ye+1)
+JR C,$+4
+fzp_ye2:
+LD A,0
 LD IXL,A
+SUB B
+RET Z
+RET C
+LD IXH,A
 LD A,B
-CP IXL
-RET NC
 fzp_ys:
 CP 0
 JP C,fzp_clp
-LD A,IXL
-SUB B
-LD IXH,A
 LD A,D
 SUB B
 LD D,A
-LD A,B
-CALL fzp_ptr
-LD A,C
-ADD A,0xC0
-LD L,A
-LD H,0x0E
+RES 5,L
 LD C,(HL)
-LD A,E
-ADD A,0xC0
+LD L,E
+RES 5,L
+LD E,(HL)
+LD A,B
+fzp_tlo:
+ADD A,0
 LD L,A
-LD A,(HL)
+fzp_thi:
+LD H,0
+LD A,E
 SUB C
 JR C,fzp_neg
 CP D
@@ -1706,9 +1705,9 @@ fzp_pdiv:
 CALL fzp_div
 LD A,E
 OR A
-LD A,L
+LD A,B
 JR NZ,fzp_shallow
-LD E,L
+LD E,B
 JR fzp_zl
 fzp_neg:
 NEG
@@ -1724,16 +1723,16 @@ CALL fzp_div
 LD A,E
 OR A
 JR NZ,fzp_nr
-SUB L
+SUB B
 LD E,A
 JR fzp_zl
 fzp_nr:
 NEG
 ADD A,D
 LD E,A
-LD A,L
+LD A,B
 CPL
-; A = a, E = b, D = dy, C = x0, IXH = rows, (fzv_pt) = table pointer
+; A = a, E = b, D = dy, C = x0, HL = table + first row, IXH = rows
 fzp_shallow:
 LD (fzp_a+1),A
 LD A,E
@@ -1743,7 +1742,6 @@ LD (fzp_d+1),A
 LD E,0
 fzp_sh0:
 LD B,IXH
-LD HL,(fzv_pt)
 LD A,C
 fzp_sh:
 LD (HL),A
@@ -1765,7 +1763,6 @@ RET
 ; zero b: E = a, C = x0
 fzp_zl:
 LD B,IXH
-LD HL,(fzv_pt)
 LD A,C
 LD C,E
 fzp_lz:
@@ -1774,125 +1771,125 @@ INC L
 ADD A,C
 DJNZ fzp_lz
 RET
-; A = row -> (fzv_pt) = table + row
-fzp_ptr:
-fzp_tlo:
-ADD A,0
-LD L,A
-fzp_thi:
-LD H,0
-LD (fzv_pt),HL
-RET
-; A / D -> L = quotient, E = remainder (A >= D > 0)
+; A / D -> B = quotient, E = remainder (A >= D > 0)
 fzp_div:
 LD E,A
 LD A,D
 CP 16
 JR C,fzp_dv2
 LD A,E
-LD L,0xFF
+LD B,0xFF
 fzp_dv1:
-INC L
+INC B
 SUB D
 JR NC,fzp_dv1
 ADD A,D
 LD E,A
 RET
 fzp_dv2:
-LD L,E
+LD B,E
 XOR A
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv4
 SUB D
-INC L
+INC B
 fzp_dv4:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv5
 SUB D
-INC L
+INC B
 fzp_dv5:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv6
 SUB D
-INC L
+INC B
 fzp_dv6:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv7
 SUB D
-INC L
+INC B
 fzp_dv7:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv8
 SUB D
-INC L
+INC B
 fzp_dv8:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv9
 SUB D
-INC L
+INC B
 fzp_dv9:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv10
 SUB D
-INC L
+INC B
 fzp_dv10:
-SLA L
+SLA B
 RLA
 CP D
 JR C,fzp_dv11
 SUB D
-INC L
+INC B
 fzp_dv11:
 LD E,A
 RET
-; the edge starts above the window: r7_e8c from row ystart (E = i1, C = i0, IXL = end row)
+; the edge starts above the window: r7_e8c from row ystart (C = &E0+i0, E = &E0+i1, IXL = end row)
 fzp_clp:
 LD A,(fzp_ys+1)
 CP IXL
 RET NC
 LD (0x17),A
 LD (0x23),A
-CALL fzp_ptr
 LD A,IXL
 LD (0x22),A
 LD HL,fzp_ys+1
 SUB (HL)
 LD IXH,A
 LD A,E
+SUB 0xE0
 LD (0x27),A
-LD E,C
+LD A,C
+SUB 0xE0
+LD E,A
 LD B,0
 LD D,B
 PUSH IX
+PUSH IY
 CALL LA_850D
+POP IY
 POP IX
+LD B,A
+LD A,(fzp_ys+1)
+LD HL,fzp_tlo+1
+ADD A,(HL)
 LD L,A
+LD A,(fzp_thi+1)
+LD H,A
 LD A,C
 OR A
 JR NZ,fzp_c1
-LD E,L
+LD E,B
 LD A,(0x20)
 LD C,A
 JP fzp_zl
 fzp_c1:
-LD E,A
-LD A,L
+LD A,B
 LD (fzp_a+1),A
-LD A,E
+LD A,C
 LD (fzp_b+1),A
 LD A,(0x21)
 LD (fzp_d+1),A
