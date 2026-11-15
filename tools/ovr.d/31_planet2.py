@@ -221,7 +221,7 @@ SCF
 qzd5:''')
 
 # ---- pf_tilt and pft_add: pcv from INWK vectors (registers: IXL f, IXH x, IYH y, IYL k2; r in DE)
-for _a in (0xB221,0xB229,0xB22A,0xB71E): refs['B7'].add(_a)
+for _a in (0xB221,0xB222,0xB223,0xB224,0xB225,0xB226,0xB229,0xB22A,0xB71E): refs['B7'].add(_a)
 def _tilt():
     t=f'''LD IXL,A
 LD IXH,C
@@ -349,5 +349,89 @@ LD ({_q(0xB221+i)}),HL
 '''
     t+='LD B,0\nLD D,B\nRET'
     return t
-#O('B7',0xB685,0xB71E,_tilt())
-#O('B7',0xB72A,0xB786)
+O('B7',0xB685,0xB71E,_tilt())
+O('B7',0xB72A,0xB786)
+
+# ---- pm_isqrt: A = X = floor(sqrt(pm_tt)), pm_tt = the remainder, Y = 0 (pis_sq inline as a QS lookup)
+refs['B7'].add(0xACE1)
+O('B7',0xAC73,0xACE1,f'''LD HL,(0x20)
+LD A,H
+OR L
+JR NZ,qzi0
+LD C,A
+LD E,A
+RET
+qzi0:
+LD A,H
+OR A
+JR NZ,qzi1
+LD H,L
+LD L,0
+LD B,4
+qzi1:
+LD A,H
+CP 64
+JR NC,qzi3
+qzi2:
+ADD HL,HL
+ADD HL,HL
+INC B
+LD A,H
+CP 64
+JR C,qzi2
+qzi3:
+PUSH HL
+LD E,H
+LD D,0
+LD HL,{_q(0xACE1)}-64
+ADD HL,DE
+LD A,(HL)
+POP HL
+CP 255
+JR Z,qzi4
+INC A
+LD C,A
+CALL qzsq
+LD A,L
+SUB E
+LD A,H
+SBC A,D
+LD A,C
+JR NC,qzi4
+DEC A
+qzi4:
+INC B
+DEC B
+JR Z,qzi6
+qzi5:
+SRL A
+DJNZ qzi5
+qzi6:
+LD C,A
+CALL qzsq
+LD HL,(0x20)
+OR A
+SBC HL,DE
+LD (0x20),HL
+LD A,C
+LD E,0
+LD D,E
+RET
+qzsq:
+PUSH HL
+LD L,C
+LD H,HIGH(LM_7000)
+LD E,(HL)
+INC H
+INC H
+LD D,(HL)
+POP HL
+SLA E
+RL D
+SLA E
+RL D
+LD A,C
+AND 1
+OR E
+LD E,A
+RET''')
