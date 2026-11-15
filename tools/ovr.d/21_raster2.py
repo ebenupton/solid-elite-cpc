@@ -1775,7 +1775,7 @@ O('B5d',0x8781,0x880C,'; zrl via zspan\n'+_RZSG)
 def _rzl(d):
     p=f'rzl{d}'
     n=_nm(); rzslot(n+'+1',_RZSR[0]>>8,_RZSR[1]>>8)
-    dchk=(_p16('0x11F5','0x14F5')+f'LD A,(HL)\nINC A\nJR NZ,{p}_gd\n') if d else ''
+    dchk=('LD B,0\n'+_p16('0x11F5','0x14F5')+f'LD A,(HL)\nINC A\nJR NZ,{p}_gd\n') if d else ''
     gd=f'''{p}_gd:
 LD E,C
 LD D,0
