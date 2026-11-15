@@ -32,10 +32,11 @@ segbits=lambda k:0xC0|(k<<3)
 for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
-for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
+for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zcfg)','  PUSH AF','  AND 7',f'  OR {segbits(k)}',
+    '  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
+ f'zaccv: DB {acc}','zcfg: DB 0xC1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256

@@ -1,5 +1,5 @@
 ; Z80 runtime for the CPC port (hand written)
-; zseg: current C000 page bits (0xC0|page<<3); zscr: 1 or 3 (X bit)
+; zcfg: gate array RAM configuration in force (0xC0|page<<3|1 or 3, bit 1 = ACCCON X)
 zstart:
     DI
     IM 2
@@ -8,10 +8,8 @@ zstart:
     LD SP,zstack
     LD BC,0x7F00+0x8D      ; mode 1, ROMs off
     OUT (C),C
-    LD A,1
-    LD (zscr),A
-    LD A,0xC0
-    LD (zseg),A
+    LD A,0xC1
+    LD (zcfg),A
     LD B,0
     LD D,0
     CALL zvideo
@@ -173,7 +171,7 @@ zirq9:
     POP BC
     JP zirqx
 
-; ---- ACCCON
+; ---- ACCCON.  zcfg = the gate array RAM byte in force: 0xC0 | segment<<3 | 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF
     LD HL,zaccv
@@ -192,85 +190,65 @@ zacc_sta:
     LD (zaccv),A
 zacc_go:
     PUSH BC
-    LD A,(zaccv)
     AND 4
     RRCA
-    OR 1
-    LD C,A
-    LD A,(zscr)
-    CP C
-    JR Z,zacc_nc
-    LD A,C
-    LD (zscr),A       ; 1 or 3
-    LD C,A
-    LD A,(zseg)
+    LD C,A              ; 0 or 2: the X bit
+    LD HL,zcfg
+    LD A,(HL)           ; read zcfg once: the vsync interrupt may apply the new X bit meanwhile
+    AND 0xFD
     OR C
-    LD BC,0x7F00
-    LD C,A
-    OUT (C),C
+    CP (HL)
+    JR Z,zacc_nc
+    LD (HL),A
+    LD B,0x7F
+    OUT (C),A
 zacc_nc:
     POP BC
     POP AF
     RET
 
-; ---- far calls: HL = target, A' etc preserved
-; A = new seg bits (in shadow AF the caller's A,F)
-zfar_common:
-    EXX
-    LD C,A
-    LD A,(zseg)
-    PUSH AF
-    LD A,C
-    LD (zseg),A
-    EXX
-    CALL zgaout
-    EX AF,AF'
+; ---- far calls: zfarS<k> (made by link_tail.py) pushes zcfg, maps segment k, CALLs (HL) via zjphl and
+; comes back to zfar_ret.  A, F, BC, DE kept; AF', BC' and HL lost.
+zfar_call:
     CALL zjphl
 zfar_ret:
     EX AF,AF'
     POP AF
-    LD (zseg),A
-    CALL zgaout
+    LD HL,zcfg
+    XOR (HL)
+    AND 0xF8
+    XOR (HL)            ; the caller's segment, the screen bit as it is now
+    LD (HL),A
+    EXX
+    LD B,0x7F
+    OUT (C),A
+    EXX
     EX AF,AF'
     RET
 zjphl:
     JP (HL)
-; A = seg bits
-zgaout:
-    PUSH BC
-    LD C,A
-    LD A,(zscr)
-    OR C
-    LD BC,0x7F00
-    LD C,A
-    OUT (C),C
-    POP BC
-    RET
 
 ; BIT helper: HL -> M.  S=bit7 M, PV=bit6 M, Z=(A&M)==0, C kept, A kept
 zbit:
     LD L,(HL)
     LD H,A
-    PUSH AF
-    AND L
-    LD A,0
-    JR NZ,zbit1
-    LD A,0x40
-zbit1:
-    BIT 7,L
-    JR Z,zbit2
-    OR 0x80
-zbit2:
-    BIT 6,L
-    JR Z,zbit3
-    OR 4
-zbit3:
-    LD L,A
-    POP AF
     LD A,0
     ADC A,A
-    OR L
+    LD D,A              ; D = carry (D is 0 at every boundary)
+    LD A,H
+    AND L
+    JR NZ,kzb1
+    SET 6,D
+kzb1:
+    LD A,L
+    AND 0x80
+    OR D
+    BIT 6,L
+    JR Z,kzb2
+    OR 4
+kzb2:
     LD L,A
+    LD D,0
     PUSH HL
     POP AF
     RET
@@ -306,18 +284,26 @@ zdrop1:
     LD HL,(zdr_ret)
     JP (HL)
 zdr_ret: DW 0
-; store A at (HL) in seg zfws
+; store A at (HL) in segment zfws (0xC0|k<<3), interrupts off meanwhile
 zfw:
     EX AF,AF'
-    DI
+    PUSH BC
+    LD A,(zcfg)
+    LD C,A
+    AND 7
+    LD B,A
     LD A,(zfws)
-    CALL zgaout
+    OR B
+    LD B,0x7F
+    DI
+    OUT (C),A
     EX AF,AF'
     LD (HL),A
     EX AF,AF'
-    LD A,(zseg)
-    CALL zgaout
+    LD A,C
+    OUT (C),A
     EI
+    POP BC
     EX AF,AF'
     RET
 ; BBC screen address in HL -> CPC address in HL; BBC HAZEL &C000-&D9FF -> the HZ copy; others unchanged.
