@@ -3,7 +3,7 @@
 # Moves pieces between segments to minimise the per-iteration count of cross-segment calls/jumps, keeping each
 # segment's code + private data within KZLIM and the data shared between segments (which must sit in fixed
 # low RAM) no larger than with the greedy placement.
-import collections as _kc
+import collections as _kc, random
 _KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
 KZLIM=int(os.environ.get('KZLIM','15200'))
 def _kz_uncond(p):
@@ -244,6 +244,44 @@ def _kz_state():
     return code,priv,fx
 def _kz_cut():
     return sum(w for (a_,b_),w in _W.items() if a_<b_ and _useg[a_]!=_useg[b_])
+def _kz_fail(msg):
+    # no legal layout: say so where gate.sh looks (NO ROOM), leave no stale binaries behind and stop
+    print('NO ROOM kzpart: '+msg)
+    _o=ROOT+'build/out/'
+    if os.path.isdir(_o):
+        for _f in os.listdir(_o): os.remove(_o+_f)
+    sys.stdout.flush(); sys.exit(3)
+for _u in range(len(_units)):
+    if _usz[_u]>KZLIM: _kz_fail(f'unit {_u} ({_usz[_u]} bytes) is larger than a segment (KZLIM {KZLIM})')
+def _kz_att(u,s):
+    return sum(w for v,w in _adj[u].items() if v!=u and _useg[v]==s)
+def _kz_legalise(perbyte=False):
+    """move units out of any segment over KZLIM, cheapest cut first, into segments with room"""
+    code=_kz_state()[0]; nmv=0
+    while True:
+        over=[s for s in range(_NS) if code[s]>KZLIM]
+        if not over: return nmv
+        s=max(over,key=lambda x:code[x]); ex=code[s]-KZLIM; best=None
+        for u in range(len(_units)):
+            if _useg[u]!=s: continue
+            a0=_kz_att(u,s)
+            for t in range(_NS):
+                if t==s or code[t]+_usz[u]>KZLIM: continue
+                # cut added per byte of excess removed; a unit at least as big as the excess finishes the job
+                d=a0-_kz_att(u,t)
+                k=(0,d,_usz[u]) if _usz[u]>=ex and not perbyte else (1,(d+0.01)/min(_usz[u],ex),0)
+                if best is None or k<best[0]: best=(k,u,t)
+        if best is None:
+            # nothing fits anywhere directly: repack everything first-fit decreasing (cut is repaired later)
+            code=[0]*_NS
+            for u in sorted(range(len(_units)),key=lambda u:-_usz[u]):
+                t=min(range(_NS),key=lambda x:code[x])
+                if code[t]+_usz[u]>KZLIM: _kz_fail(f'code does not fit {_NS} segments of {KZLIM} bytes (total {sum(_usz)})')
+                _useg[u]=t; code[t]+=_usz[u]
+            return nmv+len(_units)
+        _,u,t=best; _useg[u]=t; code[s]-=_usz[u]; code[t]+=_usz[u]; nmv+=1
+_kz_u0=list(_useg)
+print('kzpart: start seg code',_kz_state()[0]); print('kzpart: legalise moves',_kz_legalise(),'seg code',_kz_state()[0])
 _code,_priv,_fx0=_kz_state()
 _FXCAP=int(os.environ.get('KZFIX','21800'))
 print('kzpart: units',len(_units),'cut before %.1f'%_kz_cut(),'fixed data',_fx0)
@@ -327,34 +365,104 @@ def _kz_refine(groups,rounds=30):
             if r: imp+=r
         if imp<0.05: break
 # heavy-edge clusters, coarse to fine
-for CL in (12000,9000,6000,4000,2500,1500,0):
-    par=list(range(len(_units))); csz=list(_usz)
-    def fnd(x):
-        while par[x]!=x: par[x]=par[par[x]]; x=par[x]
-        return x
-    if CL:
-        for (a_,b_),w in sorted(_W.items(),key=lambda x:-x[1]):
-            if w<0.3: break
-            ra,rb=fnd(a_),fnd(b_)
-            if ra!=rb and csz[ra]+csz[rb]<=CL: par[rb]=ra; csz[ra]+=csz[rb]
-    cl=_kc.defaultdict(list)
-    for u in range(len(_units)): cl[fnd(u)].append(u)
-    groups=list(cl.values())
-    # gather each cluster into the segment holding most of it
-    for G in groups:
-        if len({_useg[u] for u in G})>1:
-            by=_kc.Counter()
-            for u in G: by[_useg[u]]+=_usz[u]
-            for s,_ in by.most_common():
-                if _kz_try([(u,s) for u in G]) or _kz_evict(G,s): break
-    _kz_refine(groups)
-    print('kzpart: CL',CL,'cut %.1f'%_kz_cut())
-for _r in range(12):
-    if _kz_fits(_kz_fixed()): break
-    _FXCAP-=300
-    _kz_refine([[u] for u in range(len(_units))])
-    print('kzpart: fixed data does not fit, cap',_FXCAP,'cut %.1f'%_kz_cut())
+KZV=os.environ.get('KZV')
+def _kz_cl():
+    for CL in (12000,9000,6000,4000,2500,1500,0):
+        par=list(range(len(_units))); csz=list(_usz)
+        def fnd(x):
+            while par[x]!=x: par[x]=par[par[x]]; x=par[x]
+            return x
+        if CL:
+            for (a_,b_),w in sorted(_W.items(),key=lambda x:-x[1]):
+                if w<0.3: break
+                ra,rb=fnd(a_),fnd(b_)
+                if ra!=rb and csz[ra]+csz[rb]<=CL: par[rb]=ra; csz[ra]+=csz[rb]
+        cl=_kc.defaultdict(list)
+        for u in range(len(_units)): cl[fnd(u)].append(u)
+        groups=list(cl.values())
+        # gather each cluster into the segment holding most of it
+        for G in groups:
+            if len({_useg[u] for u in G})>1:
+                by=_kc.Counter()
+                for u in G: by[_useg[u]]+=_usz[u]
+                for s,_ in by.most_common():
+                    if _kz_try([(u,s) for u in G]) or _kz_evict(G,s): break
+        _kz_refine(groups)
+        if KZV: print('kzpart: CL',CL,'cut %.1f'%_kz_cut())
+def _kz_group_to(G,s):
+    """move units G into segment s, evicting s's least attached other units to segments with room.
+    Returns the move list (not applied) or None."""
+    code=_kz_state()[0]; gs=set(G)
+    mv=[(u,s) for u in G if _useg[u]!=s]
+    if not mv: return None
+    for u,_ in mv: code[_useg[u]]-=_usz[u]
+    code[s]+=sum(_usz[u] for u,_ in mv)
+    if code[s]>KZLIM:
+        ev=sorted((_kz_att(v,s)/max(_usz[v],1),v) for v in range(len(_units)) if _useg[v]==s and v not in gs)
+        for _,v in ev:
+            if code[s]<=KZLIM: break
+            ts=[t for t in range(_NS) if t!=s and code[t]+_usz[v]<=KZLIM]
+            if not ts: continue
+            t=max(ts,key=lambda t:(_kz_att(v,t),-code[t]))
+            mv.append((v,t)); code[s]-=_usz[v]; code[t]+=_usz[v]
+        if code[s]>KZLIM: return None
+    return mv
+def _kz_fixfit(maxit=60):
+    """shrink the shared (fixed low RAM) data until it fits: bring all code users of one shared chunk into
+    one segment, choosing the chunk/segment with the most fixed bytes saved per unit of cut added"""
+    for _it in range(maxit):
+        fx=_kz_fixed()
+        if _kz_fits(fx): return True
+        fx0=sum(c.size for c in fx); c0=_kz_cut(); best=None
+        for c in sorted(fx,key=lambda c:-c.size)[:40]:
+            us=_dusers.get(id(c))
+            if not us or id(c) in _dfix: continue
+            for s in range(_NS):
+                mv=_kz_group_to(sorted(us),s)
+                if mv is None: continue
+                old=[(u,_useg[u]) for u,_ in mv]
+                for u,t in mv: _useg[u]=t
+                code,priv,fx1=_kz_state()
+                if all(x<=KZLIM for x in code) and fx1<fx0:
+                    k=(fx0-fx1)/(max(0.0,_kz_cut()-c0)+0.5)
+                    if best is None or k>best[0]: best=(k,mv,fx1)
+                for u,t in old: _useg[u]=t
+        if best is None: return False
+        for u,t in best[1]: _useg[u]=t
+        print('kzpart: fixfit moved',len(best[1]),'units, fixed data',best[2],'cut %.1f'%_kz_cut())
+    return _kz_fits(_kz_fixed())
+def _kz_opt():
+    global _FXCAP
+    _FXCAP=_FXCAP0
+    _kz_cl()
+    for _r in range(12):
+        if _kz_fits(_kz_fixed()): break
+        _FXCAP-=300
+        _kz_refine([[u] for u in range(len(_units))])
+        if KZV: print('kzpart: fixed data does not fit, cap',_FXCAP,'cut %.1f'%_kz_cut())
+        if _kz_fixfit():
+            # tidy the cut with the fixed data held below what now fits
+            _FXCAP=_kz_state()[2]; _kz_refine([[u] for u in range(len(_units))]); _kz_fixfit()
+    return (0 if _kz_fits(_kz_fixed()) and max(_kz_state()[0])<=KZLIM else 1,round(_kz_cut(),2))
+# several starts (the search is local): the legalised greedy layout two ways, then the best result again
+_FXCAP0=_FXCAP; _kzbest=None
+for _st in range(int(os.environ.get('KZSTARTS','24'))):
+    if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
+    else:
+        # iterated local search: kick a few units of the best layout into other segments (seeded, so the
+        # build stays reproducible), keeping only legal kicks
+        _useg[:]=_kzbest[1]; _rk=random.Random(_st)
+        for _k in range(_rk.randint(2,6)):
+            _code=_kz_state()[0]; _u=_rk.randrange(len(_units))
+            _ts=[t for t in range(_NS) if t!=_useg[_u] and _code[t]+_usz[_u]<=KZLIM]
+            if _ts: _useg[_u]=_rk.choice(_ts)
+    _r=_kz_opt()
+    if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
+    if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
+_useg[:]=_kzbest[1]
+if not _kz_fits(_kz_fixed()): _kz_fail('shared data (%d bytes) does not fit the fixed low-RAM areas'%_kz_state()[2])
 _code,_priv,_fx=_kz_state()
+if max(_code)>KZLIM: _kz_fail(f'segment code over KZLIM: {_code}')
 print('kzpart: cut after %.1f'%_kz_cut(),'fixed data',_fx,'seg code',_code,'priv',_priv)
 UNIT_OF={id(p):ui for ui,u in enumerate(_units) for p in u}
 segs=[[] for _ in range(_NS)]; fill=[0]*_NS

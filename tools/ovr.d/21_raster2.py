@@ -35,10 +35,14 @@ JR NC,rz2_c
 LD A,(15)
 rz2_c:
 LD IYH,A
+LD A,(10)
+LD (rz2_cl+1),A
+LD A,(11)
+LD (rz2_cr+1),A
 rz2:
 LD IYL,C
-LD A,(10)
-LD D,A
+rz2_cl:
+LD D,0
 LD B,0x0F
 LD A,(BC)
 CP D
@@ -49,7 +53,8 @@ LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
-LD A,(11)
+rz2_cr:
+LD A,0
 CP (HL)
 JR C,rz2_b
 LD A,(HL)
@@ -328,6 +333,10 @@ JP {p}_rl
 {_dl('LB5d_82AF') if d else ''}LD B,0
 CALL rzp
 {p}_rl:
+LD C,IYL
+LD B,0
+JP {p}_nx
+{p}_rl2:
 LD A,(23)
 LD C,A
 LD B,0
@@ -335,6 +344,10 @@ JP {p}_nx
 '''
 rzslot('rzm_ixh+1',_RZSR[0]>>8,_RZSR[1]>>8)
 _RZM=f'''LD (rzm_en+1),A
+LD A,(10)
+LD (rz2_cl+1),A
+LD A,(11)
+LD (rz2_cr+1),A
 LD A,C
 LD (rzm_st+1),A
 ADD A,{_RZSR[0]&255}
@@ -420,10 +433,10 @@ LD E,C
 XOR A
 LD (LB5_AAC3),A
 CALL LB5_B5BF
-JP rzm1_rl
+JP rzm1_rl2
 rzm_gg:
 CALL LB5d_89FF
-JP rzm1_rl
+JP rzm1_rl2
 '''
 
 # rzput: pixels C..E in colour D, noted in D' (min C), E' (last E)
@@ -619,6 +632,7 @@ RET
 _RZQ=f'''rzq:
 LD A,C
 LD (23),A
+LD IYL,C
 LD A,D
 CP 2
 JP NZ,rzq_g
@@ -1799,6 +1813,10 @@ JR {p}_nx
 RET C
 RET Z
 LD (rzl{d}_e+1),A
+LD A,(10)
+LD (rz2_cl+1),A
+LD A,(11)
+LD (rz2_cr+1),A
 LD A,C
 ADD A,{_RZSR[0]&255}
 LD IXL,A
@@ -1845,10 +1863,13 @@ O('B5d',0x8843,0x88AF,'; zrl via zspan\n'+_rzl(0)+'LB5d_886D:\n'+_rzl(1)+_dum('O
 
 # ---- R_SETBUF: 20_raster.py's operand patching, then this file's per-buffer slots
 def _rzsetbuf():
-    t0=''.join(f'LD A,{v0}\nLD ({n}),A\n' for n,v0,v1 in rzbuf)
-    t1=''.join(f'LD A,{v1}\nLD ({n}),A\n' for n,v0,v1 in rzbuf)
+    # every slot's buffer-1 value is its buffer-0 value + 3 (the per-buffer arrays are &300 apart), and R_SETBUF
+    # only gets here when the buffer changes: so each slot steps by +3 (to buffer 1) or -3 (to buffer 0).
+    for n,v0,v1 in rzbuf:
+        if isinstance(v0,int): assert v1-v0==3,(n,v0,v1)
+    t=''.join(f'LD HL,{n}\nLD A,(HL)\nADD A,D\nLD (HL),A\n' for n,v0,v1 in rzbuf)
     return ('AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_patch('B5',0x966A,0x9767)+
-            'LD A,C\nOR A\nJP NZ,rzsb1\n'+t0+'JP LB5_97FE\nrzsb1:\n'+t1+'JP LB5_97FE\n')
+            'LD D,3\nLD A,C\nOR A\nJR NZ,rzsb1\nLD D,0xFD\nrzsb1:\n'+t+'LD D,0\nJP LB5_97FE\n')
 
 # (keep last: every rzslot above must exist before this)
 O('B5',0x9662,0x976A,_rzsetbuf())
