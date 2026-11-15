@@ -1507,20 +1507,57 @@ def _czstep(rat,src,flip,coord,k0=False):
         zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
         tail=''
     fl='XOR 0x80\n' if flip else ''
+    # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
     return f"""LD A,({rat})
 AND 0x7F
-LD B,A
 JP Z,{z}
-LD A,({rat})
 LD L,A
+LD A,({rat})
+LD H,A
 LD A,({src+2})
-XOR L
+XOR H
 {fl}AND 0x80
 LD IXH,A
-{_czmul24(src,k0)}{tail}JP {d}
+LD A,({src+2})
+AND 0x7F
+LD IYL,A
+LD BC,({src})
+LD A,L
+CALL dzm24
+LD C,H
+{'LD A,L' + chr(10) + 'LD IXL,A' + chr(10) if k0 else ''}{tail}JP {d}
 {z}:
 {zc}{d}:
 """
+def _dzm24():
+    # dzm24: A = m (1..32) -> D:E:H:L = (IYL:B:C) * m, x < 2^23.  Uses A.
+    t='''dzm24:
+ADD A,A
+ADD A,LOW(dzm24t-2)
+LD L,A
+ADC A,HIGH(dzm24t-2)
+SUB L
+LD H,A
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+JP (HL)
+dzm24t:
+'''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
+    for m in range(1,33):
+        t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
+        bits=bin(m)[3:]; first=True
+        for b in bits:
+            t+='ADD HL,HL\nRL E\n'+('' if first else 'RL D\n')
+            if b=='1':
+                t+='ADD HL,BC\nLD A,E\nADC A,IYL\nLD E,A\nJR NC,$+3\nINC D\n'
+                first=False
+            # a shift alone keeps acc < 2^24 only while no add has happened yet and acc < 2^23 before it
+            elif first:
+                first=False
+        t+='RET\n'
+    return t
 _MV40=f'''
 bzmv40:
 LD H,{_TLB}
@@ -1606,7 +1643,7 @@ LD B,0
 LD D,0
 JP LB4_B298'''
 
-_MVBODY+=_MV40
+_MVBODY+=_MV40+chr(10)+_dzm24()
 
 
 # czv4: MVS4 for the three orientation vectors (INWK+9, +15, +21), all alpha MADs then all beta MADs (the vectors
@@ -1754,10 +1791,9 @@ RET''')
 # NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
 _TIS='''LD E,A
 AND 0x7F
-LD HL,121
-CP (HL)
+CP D
 JR NC,bznti4
-LD H,(HL)
+LD H,D
 ''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
 CPL
 AND 0x3F
@@ -1814,17 +1850,75 @@ LD A,(HL)
 ADC A,B
 LD B,A
 LD (121),BC
-LD L,B
-LD H,0
+LD H,B
+LD L,C
+LD A,H
+OR L
+JR Z,dzq0
+LD E,0
+dzql:
+LD A,H
+CP 64
+JR NC,dzqn
+ADD HL,HL
+ADD HL,HL
+INC E
+JR dzql
+dzq0:
+LD D,A
+LD E,A
+JR dzqr
+dzqn:
 LD B,H
-LD DE,0x0040
-'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+LD C,L
+SUB 64
+LD HL,dzSQT
+ADD A,L
+LD L,A
+JR NC,dzqa
+INC H
+dzqa:
+LD D,(HL)
+LD A,D
+INC A
+JR Z,dzqr
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,C
+SUB (HL)
+INC H
+INC H
+LD A,B
+SBC A,(HL)
+JR C,dzqr
+INC D
+dzqr:
+LD A,D
+INC E
+JR dzqs2
+dzqs:
+SRL A
+dzqs2:
+DEC E
+JR NZ,dzqs
+LD D,A
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,(121)
+SUB (HL)
+LD C,A
+LD A,D
 LD (121),A
 XOR A
+LD B,A
 LD (123),A
 LD (124),A
-LD D,A
-LD C,H
 LD A,(0x4A)
 '''+_TIS.replace('bznti4','bznti40').replace('RET Z','JR Z,bzntz0').replace('OR 0x80\nRET','OR 0x80\nJR bzntz0').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz0:
@@ -1837,7 +1931,10 @@ LD A,(0x4C)
 '''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz2:
 LD (0x4C),A
-RET''')
+LD D,0
+RET
+dzSQT:
+'''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
 
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
 O('B4',0xA862,0xA88C,'''LD HL,121
@@ -2168,29 +2265,37 @@ LD A,L
 LD (czk8b+1),A
 LD A,(53)
 LD (czk8s+1),A
-bzv48:
-LD A,E
-LD (0x7F),A
+; loop invariants patched in (V, XX4, XX20); XX17 lives in IYH and CNT in IYL, stored at the exit
 LD HL,(0x3A)
-ADD HL,DE
+LD (dzv48a+1),HL
 INC HL
 INC HL
 INC HL
+LD (dzv48b+1),HL
 LD A,(0x8D)
-LD B,A
+LD (dzv48c+1),A
+LD A,(0x8E)
+LD (dzv50a+1),A
+LD A,(0x8A)
+LD IYL,A
+bzv48:
+LD IYH,E
+dzv48b:
+LD HL,0
+ADD HL,DE
 LD A,(HL)
 LD (0x7C),A
 AND 0x1F
-CP B
-LD B,0
+dzv48c:
+CP 0
 JP C,bzv50
 INC HL
 {_nib(0)}{_nib(1)}INC HL
 {_nib(0)}{_nib(1)}JP bzv50
 bzv48v:
-LD A,(0x7F)
-LD E,A
-LD HL,(0x3A)
+LD E,IYH
+dzv48a:
+LD HL,0
 ADD HL,DE
 EX DE,HL
 CALL czv51
@@ -2313,7 +2418,7 @@ czx255:
 LD A,255
 czx3:
 LD E,A
-LD A,(0x8A)
+LD A,IYL
 LD L,A
 LD H,1
 LD A,(0x4C)
@@ -2370,7 +2475,7 @@ czy2z:
 LD (122),A
 czy3:
 LD E,A
-LD A,(0x8A)
+LD A,IYL
 ADD A,2
 LD L,A
 LD H,1
@@ -2398,18 +2503,23 @@ LD BC,0
 LD C,L
 LD D,B
 bzv50:
-LD A,(0x8A)
+LD A,IYL
 ADD A,4
-LD (0x8A),A
-LD A,(0x7F)
+LD IYL,A
+LD A,IYH
 ADC A,6
 LD E,A
 JR C,bzv72
-LD HL,0x8E
-CP (HL)
+dzv50a:
+CP 0
 JP C,bzv48
 SCF
 bzv72:
+LD A,IYL
+LD (0x8A),A
+LD A,IYH
+LD (0x7F),A
+LD A,E
 @J  LB4_AE74
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
@@ -3479,12 +3589,27 @@ JR czCDvl
 czCDv9:
 CP 64
 JR NC,czCDv14
+CP 16
+JR NC,dzdv2
 czCDvl:
 SLA B
 RLA
+SLA B
+RLA
 INC E
-CP 64
+INC E
+CP 16
 JR C,czCDvl
+dzdv2:
+CP 32
+JR NC,dzdv3
+SLA B
+RLA
+INC E
+dzdv3:
+SLA B
+RLA
+INC E
 czCDv14:
 LD IYH,A
 LD (14),A
