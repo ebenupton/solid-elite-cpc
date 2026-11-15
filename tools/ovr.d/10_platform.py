@@ -94,12 +94,127 @@ zdksn:
 ; KL = the highest key, each logger key decrements its byte
 zfill:
     LD HL,0xC3
-    LD B,17
-zfill0:
-    LD (HL),0
+    XOR A
+    LD (HL),A
     INC L
-    DJNZ zfill0
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+    INC L
+    LD (HL),A
+; fast pass: the ten matrix lines ANDed together with the PSG port held in input mode (interrupts off,
+; since the sound IRQ writes the PSG through port A); only if some key is down run the full scan below
+    LD A,I
+    PUSH AF
+    DI
+    LD BC,0xF40E
+    OUT (C),C
+    LD BC,0xF6C0
+    OUT (C),C
+    LD BC,0xF600
+    OUT (C),C
+    LD BC,0xF792
+    OUT (C),C
+    LD D,0x40
+    LD A,0xFF
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD B,0xF6
+    OUT (C),D
+    INC D
+    LD B,0xF4
+    IN H,(C)
+    AND H
+    LD E,A
+    LD BC,0xF782
+    OUT (C),C
+    LD BC,0xF600
+    OUT (C),C
+    POP AF
+    JP PO,zfillq
+    EI
+zfillq:
+    INC E
     LD D,0              ; line
+    JR Z,zfill6
 zfill1:
     LD A,D
     PUSH DE
@@ -142,6 +257,7 @@ zfill5:
     LD A,D
     CP 10
     JR NZ,zfill1
+zfill6:
     LD A,(0xCB)
     CPL
     LD HL,0xCC

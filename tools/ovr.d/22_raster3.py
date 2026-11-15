@@ -4,23 +4,10 @@
 # inline; the rarer row kinds still go to 21's rzp / rzq.
 import re as _re
 
-# ---- szw: pixels C..E (C <= E) of the current row in colour D.  Row base: szw_lo / szw_hi (set per row).
+# ---- szw: pixels C..E (C <= E) of the current row in colour D.  Row base: szw_b (LD HL operand, set per row).
 # Clobbers A, B, C, E, H, L; keeps D, IX, IY and the shadow set.
 _SZW_RUN='LD (HL),D\nINC L\n'*62
-_SZW=f'''szw:
-LD A,C
-RRCA
-RRCA
-AND 63
-szw_lo:
-OR 0
-LD L,A
-szw_hi:
-LD H,0
-LD A,E
-XOR C
-CP 4
-JR NC,szw_m
+_SZW=f'''szw_1:
 LD B,{_LM}
 LD A,(BC)
 LD C,E
@@ -35,6 +22,19 @@ AND E
 XOR (HL)
 LD (HL),A
 RET
+szw:
+LD A,C
+RRCA
+RRCA
+AND 63
+szw_b:
+LD HL,0
+OR L
+LD L,A
+LD A,E
+XOR C
+CP 4
+JR C,szw_1
 szw_m:
 LD B,{_LM}
 LD A,(BC)
@@ -51,7 +51,18 @@ LD B,A
 LD A,E
 SUB B
 CP 5
-JP C,szw_l
+JR NC,szw_r
+LD B,{_RM}
+LD C,E
+LD A,(BC)
+LD B,A
+LD A,D
+XOR (HL)
+AND B
+XOR (HL)
+LD (HL),A
+RET
+szw_r:
 DEC A
 RRCA
 AND 0x7E
@@ -76,10 +87,10 @@ RET
 _SZBASE='''LD H,HIGH zrl
 LD L,C
 LD A,(HL)
-LD (szw_lo+1),A
 INC H
-LD A,(HL)
-LD (szw_hi+1),A
+LD H,(HL)
+LD L,A
+LD (szw_b+1),HL
 '''
 # A = the one-colour row C's colour (NDN bit 7: colour B; row parity: even / odd).  Clobbers B.
 _szcn=[0]
@@ -268,7 +279,6 @@ LD D,0
 CALL szw
 szm_rl:
 LD C,IYL
-LD B,0
 JP szm_nx
 ; old span black, then the new one: WL = min, WR = max
 sz1_ap:
@@ -462,7 +472,6 @@ szq_x:
 EXX
 LD A,(szqrow+1)
 LD C,A
-LD B,0
 JP szm_nx
 szg_rz:
 LD B,0
@@ -711,7 +720,6 @@ CALL szw
 LD A,IXL
 SUB 0xD5
 LD C,A
-LD B,0
 JP szm_nx
 tz_b2:
 LD A,D
@@ -850,7 +858,6 @@ LD B,0x10
 LD A,D
 LD (BC),A
 tz2_x:
-LD B,0
 JP szm_nx
 """
 _SZQ=_SZQ.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
@@ -936,7 +943,6 @@ tzoe_x:
 LD A,IXL
 SUB 0xD5
 LD C,A
-LD B,0
 JP szm_nx
 """
 _SZQ+=_TZOE
@@ -991,7 +997,6 @@ tz_rw:
 LD A,IXL
 SUB 0xD5
 LD C,A
-LD B,0
 JP szm_nx
 tzl:
 LD A,D

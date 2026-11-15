@@ -118,21 +118,30 @@ AND 7
 LD H,A
 """
 def _cv5sub(sgn):   # base raw HL (its sign from sgn: a register, or 'AF' = saved in A') minus magnitude DE
-    n=_cv5l('n'); z=_cv5l('z')
+    # Where the 6502's MVS5 takes its rare path (|base| - |term| < 256: mvs5r/mvs5sm redo the sum with ADD) ADD
+    # leaves T = the term's sign (the opposite of the base's): stored here, as nothing overwrites T before MLOOP
+    # in the charts and other views (QQ11 <> 0)
+    n=_cv5l('n'); z=_cv5l('z'); p=_cv5l('p')
     if sgn=='AF':
         ga="EX AF,AF'"; gb=ga
+        ts="EX AF,AF'\nXOR 0x80\nLD (0x7C),A\nXOR 0x80\nEX AF,AF'\n"
     else:
         ga=f'LD A,{sgn}\nAND 0x80'; gb=ga
+        ts=f'LD A,{sgn}\nAND 0x80\nXOR 0x80\nLD (0x7C),A\n'
     return f"""RES 7,H
 OR A
 SBC HL,DE
 JR C,{n}
 JR Z,{n}
+LD A,H
+OR A
+JR NZ,{p}
+{ts}{p}:
 {ga}
 OR H
 JP {z}
 {n}:
-XOR A
+{ts}XOR A
 SUB L
 LD L,A
 SBC A,A
@@ -158,7 +167,12 @@ OR IYH
 LD (6),A
 """ if last else ''
     k='LD (86),HL\n' if last else ''
-    return f"""LD DE,({x})
+    # and Q = X, (S R) = (1 - 1/512) * y before the sum (the 6502's second half): in flight LL9 overwrites them, but
+    # in the charts and other views (QQ11 <> 0) MLOOP sees them
+    q=f'LD A,{x-0x9C}\nLD (0x79),A\n' if last else ''
+    rsh='LD (0x7A),HL\n' if last else ''
+    rsb='LD (0x7A),BC\n' if last else ''
+    return f"""{q}LD DE,({x})
 LD BC,({y})
 {_cv5sh4('D','E')}LD IYH,A
 LD A,L
@@ -174,7 +188,7 @@ SET 7,H
 LD ({x}),HL
 {k}LD H,B
 LD L,C
-{_cv5sr('H','L')}LD E,IYL
+{_cv5sr('H','L')}{rsh}LD E,IYL
 LD D,IYH
 {_cv5sub('B')}LD ({y}),HL
 JP {e}
@@ -184,7 +198,7 @@ LD A,H
 AND 0x80
 EX AF,AF'
 {_cv5sr('H','L')}{_cv5sub('AF')}LD ({x}),HL
-{k}{_cv5sr('B','C')}LD A,IYL
+{k}{_cv5sr('B','C')}{rsb}LD A,IYL
 LD L,A
 LD A,IYH
 LD H,A
@@ -213,7 +227,9 @@ LD ({rat}),A
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
-# the 6502 leaves them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
+# the 6502 leaves them.  COL, X1 and Y1 are left as each 6502 SCAN call leaves them (COL once TYPE passes, X1/Y1 once
+# the blip is near; the working copies are at &CC5-&CCC): in flight LL9 overwrites them, but in the charts and other
+# non-space views (QQ11 <> 0) nothing does and MLOOP sees them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
 # bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
 refs['B4'].add(0x8ADE); refs['B4'].add(0x821D); refs['M'].add(0x37B8)
 _NSCAN=True
@@ -230,6 +246,7 @@ LD HL,LM_37B8
 ADD HL,BC
 LD A,(HL)
 LD (0x0CCC),A
+LD (0x11),A
 LD A,(0x9D)
 LD HL,0xA0
 OR (HL)
@@ -248,6 +265,7 @@ ADD A,125
 LD (0x0CC5),A
 AND 0xFE
 LD (0x0CC7),A
+LD (0x4A),A
 LD A,(0xA3)
 SRL A
 SRL A
@@ -288,6 +306,7 @@ bzsc5:
 LD A,246
 bzsc5b:
 LD (0x0CC8),A
+LD (0x4B),A
 czsdf:
 LD A,4
 CALL zacc_tsb
@@ -729,6 +748,7 @@ ADD A,125
 LD (0x0CC5),A
 AND 0xFE
 LD (0x0CC7),A
+LD (0x4A),A
 LD A,(0xA3)
 SRL A
 SRL A
@@ -769,6 +789,7 @@ bzsc5p:
 LD A,246
 bzsc5bp:
 LD (0x0CC8),A
+LD (0x4B),A
 RET
 
 ; ---- deferred erase.  MVEIT's first SCAN (czscan_e) only records the blip it would XOR away (valid, dX1, Y1,
@@ -783,6 +804,10 @@ LD A,(0x85)
 LD C,A
 OR A
 JP M,czse0
+LD HL,LM_37B8
+ADD HL,BC
+LD A,(HL)
+LD (0x11),A
 LD A,(0x9D)
 LD HL,0xA0
 OR (HL)
@@ -1507,20 +1532,57 @@ def _czstep(rat,src,flip,coord,k0=False):
         zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
         tail=''
     fl='XOR 0x80\n' if flip else ''
+    # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
     return f"""LD A,({rat})
 AND 0x7F
-LD B,A
 JP Z,{z}
-LD A,({rat})
 LD L,A
+LD A,({rat})
+LD H,A
 LD A,({src+2})
-XOR L
+XOR H
 {fl}AND 0x80
 LD IXH,A
-{_czmul24(src,k0)}{tail}JP {d}
+LD A,({src+2})
+AND 0x7F
+LD IYL,A
+LD BC,({src})
+LD A,L
+CALL dzm24
+LD C,H
+{'LD A,L' + chr(10) + 'LD IXL,A' + chr(10) if k0 else ''}{tail}JP {d}
 {z}:
 {zc}{d}:
 """
+def _dzm24():
+    # dzm24: A = m (1..32) -> D:E:H:L = (IYL:B:C) * m, x < 2^23.  Uses A.
+    t='''dzm24:
+ADD A,A
+ADD A,LOW(dzm24t-2)
+LD L,A
+ADC A,HIGH(dzm24t-2)
+SUB L
+LD H,A
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+JP (HL)
+dzm24t:
+'''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
+    for m in range(1,33):
+        t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
+        bits=bin(m)[3:]; first=True
+        for b in bits:
+            t+='ADD HL,HL\nRL E\n'+('' if first else 'RL D\n')
+            if b=='1':
+                t+='ADD HL,BC\nLD A,E\nADC A,IYL\nLD E,A\nJR NC,$+3\nINC D\n'
+                first=False
+            # a shift alone keeps acc < 2^24 only while no add has happened yet and acc < 2^23 before it
+            elif first:
+                first=False
+        t+='RET\n'
+    return t
 _MV40=f'''
 bzmv40:
 LD H,{_TLB}
@@ -1606,7 +1668,7 @@ LD B,0
 LD D,0
 JP LB4_B298'''
 
-_MVBODY+=_MV40
+_MVBODY+=_MV40+chr(10)+_dzm24()
 
 
 # czv4: MVS4 for the three orientation vectors (INWK+9, +15, +21), all alpha MADs then all beta MADs (the vectors
@@ -1667,6 +1729,8 @@ LD D,A
 """
 def _czv4():
     t="""czv4:
+LD HL,(0xB5)
+LD (czv4rs),HL
 LD H,"""+_TLB+"""
 LD A,(0x86)
 AND 0x7F
@@ -1695,13 +1759,55 @@ LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
         t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+_czmad()+f'LD ({b+4}),DE\n'
-    t+='LD B,0\nLD D,0\nRET\nczv4bz:\n'
+    t+='JP czv4x\nczv4bz:\n'
     for b in (0xA5,0xAB,0xB1):
         z=_czl('z')
         for o in (2,4):
             z=_czl('z')
             t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
-    t+='LD B,0\nLD D,0\nRET\n'
+    # In flight LL9 overwrites the MAD leftovers; in the charts and other views (QQ11 <> 0) MLOOP sees them, so there
+    # they are made as the 6502's last MAD (MVS4's mvs4d on INWK+21) leaves them: Q = BETA, (S R) = INWK+25/26 before
+    # it, and with m = |BETA| <> 0, T = sign(INWK+24 ^ BETA), (T1 P) = m * |INWK+24| with T1 |= T; m = 0: P = T1 = T = 0
+    t+='''czv4x:
+LD A,(0x81)
+OR A
+JR NZ,czv4l
+LD B,0
+LD D,0
+RET
+czv4l:
+LD A,(0x42)
+LD (0x79),A
+LD HL,(czv4rs)
+LD (0x7A),HL
+AND 0x7F
+LD HL,0
+JR Z,czv4l2
+LD B,A
+LD A,(0xB4)
+AND 0x7F
+LD E,A
+LD D,0
+czv4l1:
+ADD HL,DE
+DJNZ czv4l1
+LD A,(0x42)
+LD E,A
+LD A,(0xB4)
+XOR E
+AND 0x80
+czv4l2:
+LD (0x7C),A
+OR H
+LD (0x06),A
+LD A,L
+LD (0x0C),A
+LD B,0
+LD D,0
+RET
+czv4rs:
+DW 0
+'''
     return t
 _MVBODY+='\n'+_czv4()
 
@@ -1754,10 +1860,9 @@ RET''')
 # NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
 _TIS='''LD E,A
 AND 0x7F
-LD HL,121
-CP (HL)
+CP D
 JR NC,bznti4
-LD H,(HL)
+LD H,D
 ''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
 CPL
 AND 0x3F
@@ -1814,17 +1919,75 @@ LD A,(HL)
 ADC A,B
 LD B,A
 LD (121),BC
-LD L,B
-LD H,0
+LD H,B
+LD L,C
+LD A,H
+OR L
+JR Z,dzq0
+LD E,0
+dzql:
+LD A,H
+CP 64
+JR NC,dzqn
+ADD HL,HL
+ADD HL,HL
+INC E
+JR dzql
+dzq0:
+LD D,A
+LD E,A
+JR dzqr
+dzqn:
 LD B,H
-LD DE,0x0040
-'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+LD C,L
+SUB 64
+LD HL,dzSQT
+ADD A,L
+LD L,A
+JR NC,dzqa
+INC H
+dzqa:
+LD D,(HL)
+LD A,D
+INC A
+JR Z,dzqr
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,C
+SUB (HL)
+INC H
+INC H
+LD A,B
+SBC A,(HL)
+JR C,dzqr
+INC D
+dzqr:
+LD A,D
+INC E
+JR dzqs2
+dzqs:
+SRL A
+dzqs2:
+DEC E
+JR NZ,dzqs
+LD D,A
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,(121)
+SUB (HL)
+LD C,A
+LD A,D
 LD (121),A
 XOR A
+LD B,A
 LD (123),A
 LD (124),A
-LD D,A
-LD C,H
 LD A,(0x4A)
 '''+_TIS.replace('bznti4','bznti40').replace('RET Z','JR Z,bzntz0').replace('OR 0x80\nRET','OR 0x80\nJR bzntz0').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz0:
@@ -1837,7 +2000,10 @@ LD A,(0x4C)
 '''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz2:
 LD (0x4C),A
-RET''')
+LD D,0
+RET
+dzSQT:
+'''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
 
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
 O('B4',0xA862,0xA88C,'''LD HL,121
@@ -2168,29 +2334,37 @@ LD A,L
 LD (czk8b+1),A
 LD A,(53)
 LD (czk8s+1),A
-bzv48:
-LD A,E
-LD (0x7F),A
+; loop invariants patched in (V, XX4, XX20); XX17 lives in IYH and CNT in IYL, stored at the exit
 LD HL,(0x3A)
-ADD HL,DE
+LD (dzv48a+1),HL
 INC HL
 INC HL
 INC HL
+LD (dzv48b+1),HL
 LD A,(0x8D)
-LD B,A
+LD (dzv48c+1),A
+LD A,(0x8E)
+LD (dzv50a+1),A
+LD A,(0x8A)
+LD IYL,A
+bzv48:
+LD IYH,E
+dzv48b:
+LD HL,0
+ADD HL,DE
 LD A,(HL)
 LD (0x7C),A
 AND 0x1F
-CP B
-LD B,0
+dzv48c:
+CP 0
 JP C,bzv50
 INC HL
 {_nib(0)}{_nib(1)}INC HL
 {_nib(0)}{_nib(1)}JP bzv50
 bzv48v:
-LD A,(0x7F)
-LD E,A
-LD HL,(0x3A)
+LD E,IYH
+dzv48a:
+LD HL,0
 ADD HL,DE
 EX DE,HL
 CALL czv51
@@ -2313,7 +2487,7 @@ czx255:
 LD A,255
 czx3:
 LD E,A
-LD A,(0x8A)
+LD A,IYL
 LD L,A
 LD H,1
 LD A,(0x4C)
@@ -2370,7 +2544,7 @@ czy2z:
 LD (122),A
 czy3:
 LD E,A
-LD A,(0x8A)
+LD A,IYL
 ADD A,2
 LD L,A
 LD H,1
@@ -2398,18 +2572,23 @@ LD BC,0
 LD C,L
 LD D,B
 bzv50:
-LD A,(0x8A)
+LD A,IYL
 ADD A,4
-LD (0x8A),A
-LD A,(0x7F)
+LD IYL,A
+LD A,IYH
 ADC A,6
 LD E,A
 JR C,bzv72
-LD HL,0x8E
-CP (HL)
+dzv50a:
+CP 0
 JP C,bzv48
 SCF
 bzv72:
+LD A,IYL
+LD (0x8A),A
+LD A,IYH
+LD (0x7F),A
+LD A,E
 @J  LB4_AE74
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
@@ -3479,12 +3658,27 @@ JR czCDvl
 czCDv9:
 CP 64
 JR NC,czCDv14
+CP 16
+JR NC,dzdv2
 czCDvl:
 SLA B
 RLA
+SLA B
+RLA
 INC E
-CP 64
+INC E
+CP 16
 JR C,czCDvl
+dzdv2:
+CP 32
+JR NC,dzdv3
+SLA B
+RLA
+INC E
+dzdv3:
+SLA B
+RLA
+INC E
 czCDv14:
 LD IYH,A
 LD (14),A
