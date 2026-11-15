@@ -2069,9 +2069,22 @@ RET''')
 for _a in range(0x2287,0x228C): refs['M'].add(_a)
 O('M',0x2618,0x264C,'''LD A,(LM_2289)
 OR A
-JR Z,zhv3
+JR NZ,zhvf
+zhv3:
+LD (LM_228B),A
+zhv0:
+LD A,(LM_2287)
+OR A
+JP M,zhv1
+LD A,1
+LD (LM_2288),A
+LD HL,zaccv
+SET 0,(HL)
+RET
+zhvf:
 LD A,(LM_228B)
 OR A
+LD A,0
 JR NZ,zhv3
 LD A,(LM_228A)
 LD (LM_2288),A
@@ -2080,15 +2093,6 @@ LD (LM_2289),A
 DEC A
 LD (LM_228B),A
 JR zhv0
-zhv3:
-XOR A
-LD (LM_228B),A
-zhv0:
-LD A,(LM_2287)
-OR A
-JP M,zhv1
-LD A,1
-LD (LM_2288),A
 zhv1:
 LD HL,zaccv
 LD A,(LM_2288)
