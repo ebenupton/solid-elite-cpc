@@ -104,7 +104,32 @@ LD A,(0x17F7)
 
 # ---- the loop over rows without a dirty extent: C = row, B = 0, IX = R_DISCR(buf) + &60 + row.
 rzslot('szx1+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
-_SZM=f'''szm_lp:
+_SZM=f'''szm_go:
+LD A,(szm_e+1)
+LD (szm_e2+1),A
+LD L,A
+LD A,(szx1+1)
+LD H,A
+LD A,(HL)
+CPL
+LD H,0x0E
+LD E,(HL)
+LD (HL),A
+LD A,E
+LD (szm_sv+1),A
+CALL szm_lp
+LD A,(szm_e+1)
+LD L,A
+LD H,0x0E
+szm_sv:
+LD (HL),0
+RET
+szm_e:
+DB 0,0
+szm_nx:
+INC C
+INC IX
+szm_lp:
 LD B,0x0E
 LD A,(BC)
 LD L,C
@@ -244,14 +269,7 @@ CALL szw
 szm_rl:
 LD C,IYL
 LD B,0
-szm_nx:
-INC C
-INC IX
-szm_e:
-LD A,0
-CP C
-JP NZ,szm_lp
-RET
+JP szm_nx
 ; old span black, then the new one: WL = min, WR = max
 sz1_ap:
 LD A,D
@@ -370,6 +388,10 @@ JP Z,szq2c
 JP szq3c
 szm_ch:
 LD E,A
+LD A,C
+szm_e2:
+CP 0
+RET Z
 LD D,(HL)
 LD B,0
 JP szg
@@ -940,7 +962,7 @@ JP tz_rw
 _SZQ+=_TZ1
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
-_SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_lp').replace('(rzm0_e+1)','(szm_e+1)')
+_SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_go').replace('(rzm0_e+1)','(szm_e+1)')
 _SZMT=_SZMT.replace('LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\nLD (sz_cl+1),A\nLD (sz_cl2+1),A\n')
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\nLD (sz_cr+1),A\n')
 assert 'sz_cl2+1' in _SZMT and 'sz_cr+1' in _SZMT
