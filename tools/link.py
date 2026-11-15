@@ -21,6 +21,7 @@ for a,n,nm in rg:
     if a>=LOWTOP:
         mp='M'; refs[mp].add(a); refs[mp].add(a+n)
 refs["M"].add(0x2B0A)   # VSCAN+1, read by the vsync interrupt (zvscan1)
+RTREF={'LM_2B0A'}         # data read by the runtime (any segment mapped): must be in fixed RAM
 RUNO={f'O{m}_{a:04X}' for m,a in RUNSLOT}
 ORDER=['M','B4','B7c','B7','B5','B5d','A','B6','HZ']
 for rnd in range(2):
@@ -148,7 +149,10 @@ def isal(c):
     return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
-SEGLIM=16300
+SEGLIM=16050
+RTEND=0x2480     # runtime + global far thunks + variables end here (asserted); fixed data above
+KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
+AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 exec(open(ROOT+'tools/kzpart.py').read())
 for c in data: c.users=set()
 for p in pieces:
@@ -164,6 +168,9 @@ for c in data:
         for m in LRE.findall(l):
             o=owner_of.get(m)
             if o is not None and o.kind=='data' and o is not c: o.users.add(-1)
+for m in RTREF:
+    o=owner_of.get(m)
+    if o is not None and o.kind=='data': o.users.add(-1)
 fixed=[];segdata=[[] for _ in segs]
 for c in data:
     for a,n,nm in rg:
@@ -176,7 +183,6 @@ print('fixed data',sum(c.size for c in fixed),'segs',fill)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
-AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x2A40,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 for A_ in AREAS: A_.append(A_[0])
 free=[[A_[0],A_[1],A_] for A_ in AREAS[:4]+AREAS[5:]]
 def place(c):
@@ -220,6 +226,12 @@ def _isfar(t,src):
 def far_of(t,src):
     if not _isfar(t,src): return t
     far.add(t); return 'F_'+t
+curpiece=[None]
+def is_entry(t):
+    m_=re.match(r'L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4})$',t)
+    if not m_: return False
+    it_=at[m_[1]].get(int(m_[2],16))
+    return it_ is not None and it_.kind=='I'
 locfar=collections.defaultdict(set)
 def far_loc(t,src):
     # a direct call/jump site: its thunk lives in the caller's own segment
@@ -269,7 +281,10 @@ def conv(lines,src):
             if 'LOW' in l or 'HIGH' in l or l.lstrip().startswith('DW') or l.lstrip().startswith('DB'):
                 def rp(m):
                     t=m[1]; o=owner_of.get(t)
-                    if o is not None and o.kind=='code' and t[0]=='L' and o.seg is not None and src!=o.seg:
+                    # a routine address loaded as an immediate (LOW/HIGH) escapes to wherever it is called from:
+                    # the global thunk, unless it stays inside the same partition unit (a self-patching routine)
+                    esc=('LOW' in l or 'HIGH' in l) and is_entry(t) and UNIT_OF.get(id(curpiece[0]),-1)!=UNIT_OF.get(id(o),-2)
+                    if o is not None and o.kind=='code' and t[0]=='L' and o.seg is not None and (src!=o.seg or esc):
                         far.add(t); return 'F_'+t
                     return t
                 l=re.sub(LRE,rp,l)

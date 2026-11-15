@@ -29,7 +29,12 @@ for l in open(ROOT+'build/out/elite.lst',errors='replace'):
     t=a[seg*65536+ad]
     if ins.startswith('LD HL,'): prevhl=ins[6:].strip()
     mm=re.match(r'(CALL|JP|JR)\s+(?:(NZ|Z|NC|C|PO|PE|P|M),)?(\w+)$',ins)
-    if not mm or not t: continue
+    if not mm and t:
+        # self-modifying stores: LD (Oxx),A / LD (Oxx),HL ... (a cross-segment one costs a zfw call)
+        mo=re.search(r'\((O(?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})(?:\+\d+)?\)',ins)
+        if mo and ins.startswith('LD ('): E[(last,mo[1])]+=t/16/NIT
+        continue
+    if not t: continue
     op,cond,tg=mm[1],mm[2],mm[3]
     if tg=='zfw' and prevhl: tg=prevhl.split('+')[0]
     if tg.startswith('F_'): tg=tg[2:]

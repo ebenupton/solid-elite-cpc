@@ -61,26 +61,36 @@ zvid1:
 
 zcrtc: DB 63,32,42,0x8E,38,0,24,34,0,7,0,0,0x30,0
 ; ---- interrupts
+; 300Hz: count them; only the 6th after a vsync one reads PPI port B
 zirq:
     PUSH AF
+    LD A,(zirqn)
+    INC A
+    LD (zirqn),A
+    CP 5
+    JR Z,zirq5
+    JR NC,kzirqv
+    DEC A
+    JR Z,zirq1
+; the one exit of every interrupt (the harness keys on zirqr)
+zirqx:
+    POP AF
+    EI
+zirqr:
+    RET
+kzirqv:
     PUSH BC
     LD B,0xF5
     IN A,(C)
     RRA
     JR C,zirqv
-    LD A,(zirqn)
-    INC A
+    LD A,5              ; not the vsync one yet: look again next time
     LD (zirqn),A
-    CP 1
-    JR Z,zirq1
-    CP 5
-    JR Z,zirq5
-zirqx:
     POP BC
-    POP AF
-    EI
-    RET
-zirq1:                  ; line 14 of the view: section A's limits, next start = dashboard
+    JR zirqx
+; line 14 of the view: section A's limits, next start = dashboard
+zirq1:
+    PUSH BC
     LD BC,0xBC04
     OUT (C),C
     LD BC,0xBD17
@@ -101,8 +111,11 @@ zirq1:                  ; line 14 of the view: section A's limits, next start = 
     OUT (C),C
     LD BC,0xBD00
     OUT (C),C
+    POP BC
     JR zirqx
-zirq5:                  ; in the dashboard section: its limits
+; in the dashboard section: its limits
+zirq5:
+    PUSH BC
     LD BC,0xBC04
     OUT (C),C
     LD BC,0xBD0E
@@ -115,6 +128,7 @@ zirq5:                  ; in the dashboard section: its limits
     OUT (C),C
     LD BC,0xBD0A
     OUT (C),C
+    POP BC
     JR zirqx
 zirqv:
     XOR A
@@ -157,9 +171,7 @@ zirq9:
     POP HL
     POP DE
     POP BC
-    POP AF
-    EI
-    RET
+    JP zirqx
 
 ; ---- ACCCON
 zacc_tsb:
@@ -202,7 +214,8 @@ zacc_nc:
     RET
 
 ; ---- far calls: HL = target, A' etc preserved
-zfar_common:           ; A = new seg bits (in shadow AF the caller's A,F)
+; A = new seg bits (in shadow AF the caller's A,F)
+zfar_common:
     EXX
     LD C,A
     LD A,(zseg)
@@ -222,7 +235,8 @@ zfar_ret:
     RET
 zjphl:
     JP (HL)
-zgaout:                ; A = seg bits
+; A = seg bits
+zgaout:
     PUSH BC
     LD C,A
     LD A,(zscr)
@@ -292,7 +306,8 @@ zdrop1:
     LD HL,(zdr_ret)
     JP (HL)
 zdr_ret: DW 0
-zfw:                   ; store A at (HL) in seg zfws
+; store A at (HL) in seg zfws
+zfw:
     EX AF,AF'
     DI
     LD A,(zfws)
@@ -305,38 +320,54 @@ zfw:                   ; store A at (HL) in seg zfws
     EI
     EX AF,AF'
     RET
-; BBC screen address in HL -> CPC address in HL (all other addresses unchanged)
+; BBC screen address in HL -> CPC address in HL; BBC HAZEL &C000-&D9FF -> the HZ copy; others unchanged.
+; Keeps A, F (in AF': callers never hold AF' across a call), BC, E; D = 0 on entry and exit.
 zxl:
-    PUSH AF
-    PUSH DE
-    LD D,HIGH zxc
-    LD E,H
+    EX AF,AF'
+    LD A,L
+    LD L,H
+    LD H,HIGH zxd
+    LD D,(HL)           ; CPC high base for this BBC page, 0 = not screen
+    DEC H               ; zxc: low base (screen) or relocated page (HAZEL) or 0
     INC D
-    LD A,(DE)
     DEC D
-    OR A
-    JR Z,zxl9
-    LD H,A
+    JR Z,kzx_n
+    LD H,(HL)
+    LD L,A
+    RRCA
+    RRCA
+    RRCA
+    AND 31
+    ADD A,H
+    LD H,A              ; CPC low byte, for now
     LD A,L
     AND 7
     RLCA
     RLCA
     RLCA
-    ADD A,H
+    ADD A,D
+    LD L,H
     LD H,A
-    LD A,L
-    RRCA
-    RRCA
-    RRCA
-    AND 31
-    LD L,A
-    LD A,(DE)
-    ADD A,L
-    LD L,A
-zxl9:
-    POP DE
-    POP AF
+    LD D,0
+    EX AF,AF'
     RET
+kzx_n:
+    LD D,(HL)
+    INC D
+    DEC D
+    JR NZ,kzx_hz
+    LD H,L
+    LD L,A
+    EX AF,AF'
+    RET
+kzx_hz:
+    LD H,D
+    LD L,A
+    LD D,0
+zxl9:
+    EX AF,AF'
+    RET
+
 
 ; the span store: HL = run entry (L = 3*(c0-1)), (&14) = plant (3*(c1-1)), A = colour, E = row
 zrun:
