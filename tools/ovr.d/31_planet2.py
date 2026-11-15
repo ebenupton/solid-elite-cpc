@@ -37,10 +37,6 @@ CP 6
 JP C,qzh9
 LD ({_q(0xB220)}),A
 LD ({_q(0xB78A)}),A
-LD HL,0x10
-LD DE,{_q(0xB1CE)}
-LD BC,23
-'''+'LDI\n'*23+f'''LD D,B
 LD HL,(0x14)
 LD ({_q(0xB21C)}),HL
 LD ({_q(0xB786)}),HL
@@ -50,7 +46,11 @@ LD ({_q(0xB788)}),HL
 XOR A
 LD ({_q(0xB21B)}),A
 CALL qzhold
-JR C,qzh3h
+JP C,qzh3h
+LD HL,0x10
+LD DE,{_q(0xB1CE)}
+LD BC,23
+'''+'LDI\n'*23+f'''LD D,B
 LD A,(LM_229A)
 OR A
 JR NZ,qzh2
@@ -79,18 +79,17 @@ LD HL,({_q(0xB21C)})
 LD ({_q(0xB790)}),HL
 LD HL,({_q(0xB21E)})
 LD ({_q(0xB792)}),HL
-qzh3h:
-LD A,({_q(0xB21A)})
-LD HL,{_q(0xB21B)}
-OR (HL)
-JR Z,qzh7
-LD HL,LM_229A
-SET 7,(HL)
-qzh7:
 LD HL,{_q(0xB1CE)}
 LD DE,0x10
 LD BC,23
-'''+'LDI\n'*23+f'''qzh9:
+'''+'LDI\n'*23+f'''qzh3h:
+LD A,({_q(0xB21A)})
+LD HL,{_q(0xB21B)}
+OR (HL)
+JR Z,qzh9
+LD HL,LM_229A
+SET 7,(HL)
+qzh9:
 POP DE
 POP BC
 POP AF
@@ -220,3 +219,135 @@ qzd4:
 XOR A
 SCF
 qzd5:''')
+
+# ---- pf_tilt and pft_add: pcv from INWK vectors (registers: IXL f, IXH x, IYH y, IYL k2; r in DE)
+for _a in (0xB221,0xB229,0xB22A,0xB71E): refs['B7'].add(_a)
+def _tilt():
+    t=f'''LD IXL,A
+LD IXH,C
+LD IYH,E
+LD L,0
+LD A,E
+OR A
+JR Z,qzt0
+INC L
+LD A,IXL
+AND 12
+JR Z,qzt0
+INC L
+CP 4
+JR Z,qzt0
+INC L
+qzt0:
+LD H,0
+LD BC,{_q(0xB71E)}
+ADD HL,BC
+LD A,(HL)
+LD ({_q(0xB229)}),A
+LD BC,4
+ADD HL,BC
+LD A,(HL)
+LD ({_q(0xB22A)}),A
+ADD HL,BC
+LD A,(HL)
+LD IYL,A
+LD A,IYH
+OR A
+JP NZ,qzt2
+'''
+    for i in (4,2,0):
+        t+=f'''LD A,IXH
+ADD A,{0x9C+i}
+LD L,A
+LD H,0
+LD C,(HL)
+INC L
+LD A,(HL)
+LD B,A
+AND 0x7F
+SRL A
+RR C
+LD L,A
+LD A,B
+AND 0x80
+OR L
+LD ({_q(0xB221+i+1)}),A
+LD A,C
+LD ({_q(0xB221+i)}),A
+'''
+    t+='LD B,0\nLD D,B\nRET\nqzt2:\n'
+    for i in (4,2,0):
+        t+=f'''LD A,IXH
+ADD A,{0x9C+i}
+LD L,A
+LD H,0
+LD C,(HL)
+INC L
+LD A,(HL)
+LD B,A
+AND 0x7F
+SRL A
+RR C
+LD H,A
+LD L,C
+LD A,IXL
+RRCA
+XOR B
+RLA
+JR C,qzu{i}
+EX DE,HL
+JR qzv{i}
+qzu{i}:
+EX DE,HL
+LD HL,0
+OR A
+SBC HL,DE
+EX DE,HL
+qzv{i}:
+LD A,IYH
+ADD A,{0x9C+i}
+LD L,A
+LD H,0
+LD C,(HL)
+INC L
+LD A,(HL)
+LD B,A
+AND 0x7F
+LD H,A
+LD L,C
+LD A,IYL
+qzw{i}:
+SRL H
+RR L
+DEC A
+JR NZ,qzw{i}
+LD A,IXL
+RRCA
+RRCA
+XOR B
+RLA
+JR C,qzx{i}
+ADD HL,DE
+JR qzy{i}
+qzx{i}:
+EX DE,HL
+OR A
+SBC HL,DE
+qzy{i}:
+LD A,H
+OR A
+JP P,qzz{i}
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+OR 0x80
+LD H,A
+qzz{i}:
+LD ({_q(0xB221+i)}),HL
+'''
+    t+='LD B,0\nLD D,B\nRET'
+    return t
+#O('B7',0xB685,0xB71E,_tilt())
+#O('B7',0xB72A,0xB786)
