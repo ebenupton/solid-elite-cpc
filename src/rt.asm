@@ -18,6 +18,122 @@ zstart:
     LD DE,0
     JP ztt170
 
+; ---- interrupts
+; 300Hz, six per frame. zirq (at 0x3F3F, the IM 2 target) is JP <handler>; each handler patches the low byte
+; of that JP (zirqj) with the next one's, so no counting: vsync -> zirq1 -> kz2n2 -> kz2n3 -> kz2n4 -> zirq5 ->
+; kzirqc (looks at PPI port B until the vsync one comes). All handlers share one page (asserted).
+kz2n2:
+    PUSH AF
+    LD A,LOW kz2n3
+    JR kz2nx
+kz2n3:
+    PUSH AF
+    LD A,LOW kz2n4
+    JR kz2nx
+kz2n4:
+    PUSH AF
+    LD A,LOW zirq5
+kz2nx:
+    LD (zirqj),A
+; the one exit of every interrupt (the harness keys on zirqr)
+zirqx:
+    POP AF
+    EI
+zirqr:
+    RET
+kzirqc:
+    PUSH AF
+    PUSH BC
+    LD B,0xF5
+    IN A,(C)
+    RRA
+    JR C,zirqv
+    POP BC              ; not the vsync one yet: look again next time
+    JR zirqx
+; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
+zirq1:
+    PUSH AF
+    LD A,LOW kz2n2
+    LD (zirqj),A
+    PUSH BC
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD17
+    OUT (C),C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD18
+    OUT (C),C
+    LD BC,0xBC07
+    OUT (C),C
+    LD BC,0xBDFF
+    OUT (C),C
+    LD BC,0xBC0C
+    OUT (C),C
+    LD BC,0xBD33
+    OUT (C),C
+    POP BC
+    JR zirqx
+; in the dashboard section: its limits
+zirq5:
+    PUSH AF
+    LD A,LOW kzirqc
+    LD (zirqj),A
+    PUSH BC
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD0E
+    OUT (C),C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD07
+    OUT (C),C
+    LD BC,0xBC07
+    OUT (C),C
+    LD BC,0xBD0A
+    OUT (C),C
+    POP BC
+    JR zirqx
+zirqv:
+    LD A,LOW zirq1
+    LD (zirqj),A
+    LD BC,0xBC0C        ; next view's start: the front buffer
+    OUT (C),C
+    LD A,(zaccv)
+    RRCA
+    LD A,0x10
+    JR NC,zirqv1
+    LD A,0x30
+zirqv1:
+    LD B,0xBD
+    OUT (C),A
+ ASSERT HIGH(kz2n2)==HIGH(zirqv1)
+    PUSH DE
+    PUSH HL
+    EX AF,AF'
+    PUSH AF
+    EX AF,AF'
+    EXX
+    PUSH BC
+    EXX
+    LD B,0
+    LD D,0
+    LD A,(zvscan1)
+    LD (0x5C),A
+    CALL zhvsync
+    CALL zsoint
+zirq9:
+    EXX
+    POP BC
+    EXX
+    EX AF,AF'
+    POP AF
+    EX AF,AF'
+    POP HL
+    POP DE
+    POP BC
+    JP zirqx
+
 zvideo:
     LD HL,zcrtc
     LD E,0
@@ -58,119 +174,6 @@ zvid1:
     RET
 
 zcrtc: DB 63,32,42,0x8E,38,0,24,34,0,7,0,0,0x30,0
-; ---- interrupts
-; 300Hz: count them; only the 6th after a vsync one reads PPI port B
-zirq:
-    PUSH AF
-    LD A,(zirqn)
-    INC A
-    LD (zirqn),A
-    CP 5
-    JR Z,zirq5
-    JR NC,kzirqv
-    DEC A
-    JR Z,zirq1
-; the one exit of every interrupt (the harness keys on zirqr)
-zirqx:
-    POP AF
-    EI
-zirqr:
-    RET
-kzirqv:
-    PUSH BC
-    LD B,0xF5
-    IN A,(C)
-    RRA
-    JR C,zirqv
-    LD A,5              ; not the vsync one yet: look again next time
-    LD (zirqn),A
-    POP BC
-    JR zirqx
-; line 14 of the view: section A's limits, next start = dashboard
-zirq1:
-    PUSH BC
-    LD BC,0xBC04
-    OUT (C),C
-    LD BC,0xBD17
-    OUT (C),C
-    LD BC,0xBC06
-    OUT (C),C
-    LD BC,0xBD18
-    OUT (C),C
-    LD BC,0xBC07
-    OUT (C),C
-    LD BC,0xBDFF
-    OUT (C),C
-    LD BC,0xBC0C
-    OUT (C),C
-    LD BC,0xBD33
-    OUT (C),C
-    LD BC,0xBC0D
-    OUT (C),C
-    LD BC,0xBD00
-    OUT (C),C
-    POP BC
-    JR zirqx
-; in the dashboard section: its limits
-zirq5:
-    PUSH BC
-    LD BC,0xBC04
-    OUT (C),C
-    LD BC,0xBD0E
-    OUT (C),C
-    LD BC,0xBC06
-    OUT (C),C
-    LD BC,0xBD07
-    OUT (C),C
-    LD BC,0xBC07
-    OUT (C),C
-    LD BC,0xBD0A
-    OUT (C),C
-    POP BC
-    JR zirqx
-zirqv:
-    XOR A
-    LD (zirqn),A
-    LD BC,0xBC0C        ; next view's start: the front buffer
-    OUT (C),C
-    LD A,(zaccv)
-    RRCA
-    LD A,0x10
-    JR NC,zirqv1
-    LD A,0x30
-zirqv1:
-    LD B,0xBD
-    OUT (C),A
-    LD BC,0xBC0D
-    OUT (C),C
-    LD BC,0xBD00
-    OUT (C),C
-    PUSH DE
-    PUSH HL
-    EX AF,AF'
-    PUSH AF
-    EX AF,AF'
-    EXX
-    PUSH BC
-    EXX
-    LD B,0
-    LD D,0
-    LD A,(zvscan1)
-    LD (0x5C),A
-    CALL zhvsync
-    CALL zsoint
-zirq9:
-    EXX
-    POP BC
-    EXX
-    EX AF,AF'
-    POP AF
-    EX AF,AF'
-    POP HL
-    POP DE
-    POP BC
-    JP zirqx
-
 ; ---- ACCCON.  zcfg = the gate array RAM byte in force: 0xC0 | segment<<3 | 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF
@@ -398,6 +401,5 @@ zrun9:
     POP BC
     POP AF
     RET
-zirqn: DB 100
 zbadcall:
     JR zbadcall

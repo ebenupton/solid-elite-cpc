@@ -51,7 +51,7 @@ def _xtab():
         L.append(n+':')
         for k in range(0,256,16): L.append(' DB '+','.join(map(str,t[k:k+16])))
     return L
-imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DB 0x3F,0x3F',' DS 0x3F3F-$,0','  JP zirq']
+imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DB 0x3F,0x3F',' DS 0x3F3F-$,0','zirq:','  JP kzirqc','zirqj EQU zirq+1']
 loadmap.append('rt.bin 0 7955')
 loadmap.append('im.bin 0 16127')
 loadmap.append('xt.bin 0 14336')
