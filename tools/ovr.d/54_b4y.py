@@ -491,3 +491,397 @@ LD A,0
 LD B,A
 LD D,A
 LD E,A''')
+
+# ---------------- LOIN/LOINQ (823F-8851): the Elite line, drawn straight into the CPC screen ----------------
+# The 6502 keeps SC/SCH (the BBC cell base, minus 248 in the DOWN variant) and steps them; here HL is the CPC byte
+# address and SC/SCH are rebuilt at the exit from it (BBC base = &4000 + 8 * (row*64 + col), which is the CPC
+# address's low 11 bits times 8).  S runs in D, the step (Q or P) in E, the count (X) in C, STPY's mask R in B.
+# The 6502's two carry-in quirks (DOWN with R = 0, RIGHT starting on line 0: its first S update adds 1) are kept.
+def _dzlog(a,b,lab):
+    # A = alogh[log a - log b], 255 if a >= b in logs (a != 0); uses the shadow set
+    return f"""EXX
+LD A,({b})
+LD C,A
+LD A,({a})
+LD L,A
+LD B,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD L,C
+SUB (HL)
+DEC H
+LD L,B
+LD A,(HL)
+LD L,C
+SBC A,(HL)
+LD L,A
+LD A,255
+JR NC,{lab}
+INC H
+INC H
+LD A,(HL)
+{lab}:
+EXX
+"""
+def _dzup(nxt):
+    return f"""LD A,H
+SUB 8
+LD H,A
+CP 0x40
+JR NC,{nxt}
+ADD A,0x40
+LD H,A
+LD A,L
+SUB 64
+LD L,A
+JR NC,{nxt}
+DEC H
+"""
+def _dzdn(nxt):
+    return f"""LD A,H
+ADD A,8
+LD H,A
+CP 0x80
+JR C,{nxt}
+SUB 0x40
+LD H,A
+LD A,L
+ADD A,64
+LD L,A
+JR NC,{nxt}
+INC H
+"""
+def _dzstpx(v,ystep):
+    # phases 0..3 (pixel masks SMC'd at dzLm{v}{k}+1), entries dzLp{v}{k} (plot) and dzLx{v}{k} (no plot)
+    t=''
+    for k in range(4):
+        nx=f'dzLp{v}{k+1}' if k<3 else f'dzLy{v}'
+        t+=f"""dzLp{v}{k}:
+dzLm{v}{k}:
+LD A,0
+XOR (HL)
+LD (HL),A
+dzLx{v}{k}:
+"""
+        if k<3:
+            t+=f"""DEC C
+JP Z,dzLe{v}
+LD A,D
+ADD A,E
+LD D,A
+JR NC,{nx}
+"""+ystep(nx)
+        else:
+            t+=f"""LD A,D
+ADD A,E
+LD D,A
+JR NC,{nx}
+"""+ystep(nx)+f"""{nx}:
+DEC C
+JP Z,dzLe{v}
+INC HL
+JP dzLp{v}0
+"""
+    return t
+def _dzmasks(v):
+    return ''.join(f"LD A,B\nAND {m}\nLD (dzLm{v}{k}+1),A\n" for k,m in enumerate(('0x88','0x44','0x22','0x11')))
+def _dzentry(v,p0,x0):
+    return f"""LD A,(0x0C22)
+OR A
+LD A,(122)
+JR NZ,dzLs{v}
+DEC C
+OR A
+JP Z,{p0}
+DEC A
+JP Z,dzLp{v}1
+DEC A
+JP Z,dzLp{v}2
+JP dzLp{v}3
+dzLs{v}:
+OR A
+JP Z,{x0}
+DEC A
+JP Z,dzLx{v}1
+DEC A
+JP Z,dzLx{v}2
+JP dzLx{v}3
+"""
+_dzt="""LD A,E
+LD (0x7E),A
+LD A,6
+CALL zacc_tsb
+CALL LB4_825D
+LD A,6
+CALL zacc_trb
+LD A,(0x7E)
+LD E,A
+INC E
+DEC E
+LD A,9
+RET
+"""
+_dzt2="""LD A,128
+LD (123),A
+XOR A
+LD (0x0C22),A
+LD HL,(0x4A)
+LD DE,(0x4C)
+LD A,E
+SUB L
+JR NC,dzLa1
+NEG
+dzLa1:
+LD (12),A
+LD B,A
+LD A,D
+SUB H
+JR NC,dzLa2
+NEG
+dzLa2:
+LD (121),A
+CP B
+JP NC,dzLstpy
+LD A,L
+CP E
+JR C,dzLb1
+LD A,0xFF
+LD (0x0C22),A
+EX DE,HL
+LD (0x4A),HL
+LD (0x4C),DE
+dzLb1:
+LD A,L
+AND 3
+LD (122),A
+LD A,(121)
+OR A
+JR Z,dzLb2
+"""+_dzlog(121,12,'dzLg1')+"""dzLb2:
+LD (121),A
+LD A,(0x11)
+LD B,A
+LD A,D
+CP H
+CALL dzLxy
+LD A,(12)
+INC A
+LD C,A
+LD A,(121)
+LD E,A
+LD D,128
+JP NC,dzLdown
+"""+_dzmasks('u')+_dzentry('u','dzLpu0','dzLxu0')+_dzstpx('u',_dzup)+"""dzLeu:
+LD A,H
+RRCA
+RRCA
+RRCA
+AND 7
+LD E,A
+CALL dzLsc
+dzLfin:
+LD (0x0A),HL
+LD A,D
+LD (123),A
+LD B,0
+LD D,B
+RET
+dzLdown:
+"""+_dzmasks('d')+_dzentry('d','dzLd0p','dzLd0x')+"""dzLd0p:
+LD A,(dzLmd0+1)
+XOR (HL)
+LD (HL),A
+dzLd0x:
+DEC C
+JP Z,dzLed
+LD A,D
+SCF
+ADC A,E
+LD D,A
+JP NC,dzLpd1
+"""+_dzdn('dzLpd1')+"""JP dzLpd1
+"""+_dzstpx('d',_dzdn)+"""dzLed:
+LD A,H
+RRCA
+RRCA
+RRCA
+AND 7
+OR 0xF8
+LD E,A
+CALL dzLsc
+LD BC,0xFF08
+ADD HL,BC
+LD C,0
+JP dzLfin
+dzLsc:
+LD A,H
+AND 7
+LD H,A
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,H
+OR 0x40
+LD H,A
+RET
+dzLxy:
+PUSH AF
+LD A,H
+AND 0x18
+RLCA
+RLCA
+RLCA
+SRL L
+SRL L
+OR L
+LD L,A
+LD A,H
+RLCA
+RLCA
+RLCA
+AND 0x3F
+OR 0x40
+LD H,A
+POP AF
+RET
+dzLstpy:
+LD A,H
+CP D
+JR NC,dzLc1
+LD A,0xFF
+LD (0x0C22),A
+EX DE,HL
+LD (0x4A),HL
+LD (0x4C),DE
+dzLc1:
+LD A,L
+AND 3
+LD B,0x88
+JR Z,dzLc3
+dzLc2:
+RRC B
+DEC A
+JR NZ,dzLc2
+dzLc3:
+LD A,B
+LD (122),A
+LD A,(12)
+OR A
+JR Z,dzLc4
+"""+_dzlog(12,121,'dzLg2')+"""LD (12),A
+dzLc4:
+LD A,(0x11)
+LD (dzLcr+1),A
+LD (dzLcl+1),A
+LD (dzLcr0+1),A
+LD A,E
+CP L
+PUSH AF
+LD A,H
+AND 7
+PUSH AF
+CALL dzLxy
+POP AF
+LD D,128
+JR NZ,dzLc5
+INC D
+dzLc5:
+POP AF
+LD A,(121)
+INC A
+DEC A
+JP Z,dzLq0
+INC A
+LD C,A
+LD A,(12)
+LD E,A
+JP C,dzLleft
+LD A,D
+CP 129
+JR NZ,dzLc6
+DEC D
+LD A,(0x0C22)
+OR A
+JR NZ,dzLr0x
+DEC C
+LD A,B
+dzLcr0:
+AND 0
+XOR (HL)
+LD (HL),A
+dzLr0x:
+DEC C
+JP Z,dzLey
+"""+_dzup('dzLr0s')+"""dzLr0s:
+LD A,D
+SCF
+ADC A,E
+LD D,A
+JR NC,dzLrp
+RRC B
+JR NC,dzLrp
+INC HL
+JR dzLrp
+dzLc6:
+LD A,(0x0C22)
+OR A
+JR NZ,dzLrx
+DEC C
+dzLrp:
+LD A,B
+dzLcr:
+AND 0
+XOR (HL)
+LD (HL),A
+dzLrx:
+DEC C
+JR Z,dzLey
+"""+_dzup('dzLrs')+"""dzLrs:
+LD A,D
+ADD A,E
+LD D,A
+JR NC,dzLrp
+RRC B
+JR NC,dzLrp
+INC HL
+JP dzLrp
+dzLleft:
+LD D,128
+LD A,(0x0C22)
+OR A
+JR NZ,dzLlx
+DEC C
+dzLlp:
+LD A,B
+dzLcl:
+AND 0
+XOR (HL)
+LD (HL),A
+dzLlx:
+DEC C
+JR Z,dzLey
+"""+_dzup('dzLls')+"""dzLls:
+LD A,D
+ADD A,E
+LD D,A
+JR NC,dzLlp
+RLC B
+JR NC,dzLlp
+DEC HL
+JP dzLlp
+dzLey:
+LD A,B
+LD (122),A
+JP dzLeu
+dzLq0:
+LD C,A
+LD A,(0x4B)
+LD E,A
+CALL dzLsc
+LD (0x0A),HL
+LD B,0
+LD D,B
+RET
+"""
+O('B4',0x823F,0x8255,_dzt)
+O('B4',0x825D,0x8851,_dzt2)
