@@ -1456,7 +1456,7 @@ JR Z,fzsh_dr
 CALL LB6_9577
 JR NC,fzsh_nx
 fzsh_dr:
-CALL @FLM_2378@
+CALL @FLA_8000@
 fzsh_nx:
 LD A,(0xDF)
 ADD A,4
@@ -1801,8 +1801,6 @@ RET
 fzp_dv2:
 LD L,E
 XOR A
-LD B,8
-fzp_dv3:
 SLA L
 RLA
 CP D
@@ -1810,7 +1808,55 @@ JR C,fzp_dv4
 SUB D
 INC L
 fzp_dv4:
-DJNZ fzp_dv3
+SLA L
+RLA
+CP D
+JR C,fzp_dv5
+SUB D
+INC L
+fzp_dv5:
+SLA L
+RLA
+CP D
+JR C,fzp_dv6
+SUB D
+INC L
+fzp_dv6:
+SLA L
+RLA
+CP D
+JR C,fzp_dv7
+SUB D
+INC L
+fzp_dv7:
+SLA L
+RLA
+CP D
+JR C,fzp_dv8
+SUB D
+INC L
+fzp_dv8:
+SLA L
+RLA
+CP D
+JR C,fzp_dv9
+SUB D
+INC L
+fzp_dv9:
+SLA L
+RLA
+CP D
+JR C,fzp_dv10
+SUB D
+INC L
+fzp_dv10:
+SLA L
+RLA
+CP D
+JR C,fzp_dv11
+SUB D
+INC L
+fzp_dv11:
 LD E,A
 RET
 ; the edge starts above the window: r7_e8c from row ystart (E = i1, C = i0, IXL = end row)
@@ -1975,3 +2021,34 @@ LD A,(OA_8388)
 CALL @FLM_2566@
 JP LA_81EF'''
 _fzO('A',0x816B,0x81EF,_PCL)
+# the old r_e8 is unused now (r7_pf16 uses only r_pzl1/r_psh1 after it)
+_fzO('A',0x823D,0x82E7,'RET')
+
+# ---- f_proj's fpj0 (B6 &9651-&970A): the ship's record (F_RP, MAXSH = 12 apart) into INWK 0-8 and XX16,
+# XX4, its levels into XX2, then LL42P through T_GAME
+for _a in (0xB28E,0x8056,0x8DB7,0x8DB8): refs['B6'].add(_a)
+_FPJ='CALL LB6_971F\nLD A,(LB6_8DB7)\nLD C,A\nLD B,0\nLD HL,LB6_B28E\nADD HL,BC\nLD DE,12\n'
+_FPJ+=''.join(f'LD A,(HL)\nLD ({0x9C+k}),A\nADD HL,DE\n' for k in range(9))
+_FPJ+=''.join(f'LD A,(HL)\nLD ({0x24+k}),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
+_FPJ+='''LD HL,LB6_8056
+ADD HL,BC
+LD A,(HL)
+LD (0x8D),A
+LD A,(LB6_8DB8)
+OR A
+JR Z,fzpj2
+LD C,A
+LD HL,(0xD6)
+LD DE,0x14
+LDIR
+LD E,A
+fzpj2:
+LD A,255
+LD (0x23),A
+XOR A
+LD (0xBB),A
+LD A,LOW(@FLB4_AC61@)
+LD C,HIGH(@FLB4_AC61@)
+CALL @FLM_23DD@
+RET'''
+_fzO('B6',0x9651,0x971E,_FPJ)
