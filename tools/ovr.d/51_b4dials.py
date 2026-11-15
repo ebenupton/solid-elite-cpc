@@ -815,19 +815,19 @@ O('B4',0x8FAF,0x9061,'RET')
 # both XORs cancel and only DOT's leftovers are produced (X1 Y1 COL from the triple, SC/SCH X Y AF cached).
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
-O('B4',0x9997,0x99A5,"@J  czcomp")
-O('B4',0x99F7,0x99FA,'''LD A,(czcfl)
+O('B4',0x9997,0x99A5,"@J  cycomp")
+O('B4',0x99F7,0x99FA,'''LD A,(cycfl)
 OR A
-JR Z,czd2
+JR Z,cyd2
 LD HL,(0x0C82)
-LD DE,(czcxy)
+LD DE,(cycxy)
 OR A
 SBC HL,DE
-JR NZ,czd1
+JR NZ,cyd1
 LD A,(0x2F00)
-LD HL,czccc
+LD HL,cyccc
 CP (HL)
-JR NZ,czd1
+JR NZ,cyd1
 LD (0x11),A
 LD B,A
 LD A,(0x0C82)
@@ -835,30 +835,30 @@ LD (0x4A),A
 LD A,B
 CP 0x0F
 LD A,(0x0C83)
-JR NZ,czd0
+JR NZ,cyd0
 DEC A
-czd0:
+cyd0:
 LD (0x4B),A
-LD HL,(czcsc)
+LD HL,(cycsc)
 LD (0x0A),HL
-LD A,(czcvc)
+LD A,(cycvc)
 LD C,A
-LD A,(czcve)
+LD A,(cycve)
 LD E,A
 LD B,0
 LD D,B
-LD HL,(czcaf)
+LD HL,(cycaf)
 PUSH HL
 POP AF
 RET
-czd1:
+cyd1:
 LD HL,(0x0C82)
 PUSH HL
 LD A,(0x2F00)
 PUSH AF
-LD HL,(czcxy)
+LD HL,(cycxy)
 LD (0x0C82),HL
-LD A,(czccc)
+LD A,(cyccc)
 LD (0x2F00),A
 LD B,0
 LD D,0
@@ -867,48 +867,48 @@ POP AF
 LD (0x2F00),A
 POP HL
 LD (0x0C82),HL
-czd2:
+cyd2:
 LD B,0
 LD D,0
 @C LB4_89CB
 PUSH AF
 LD A,C
-LD (czcvc),A
+LD (cycvc),A
 LD A,E
-LD (czcve),A
+LD (cycve),A
 POP HL
-LD (czcaf),HL
+LD (cycaf),HL
 PUSH HL
 LD HL,(0x0A)
-LD (czcsc),HL
+LD (cycsc),HL
 LD HL,(0x0C82)
-LD (czcxy),HL
+LD (cycxy),HL
 LD A,(0x2F00)
-LD (czccc),A
+LD (cyccc),A
 LD B,0
 LD D,0
 POP AF
 RET
-czcomp:
+cycomp:
 LD HL,(0x0C82)
-LD DE,(czcxy)
+LD DE,(cycxy)
 OR A
 SBC HL,DE
-JR NZ,czc1
+JR NZ,cyc1
 LD A,(0x2F00)
-LD HL,czccc
+LD HL,cyccc
 CP (HL)
-JR NZ,czc1
+JR NZ,cyc1
 LD A,1
-LD (czcfl),A
-JR czc2
-czc1:
+LD (cycfl),A
+JR cyc2
+cyc1:
 XOR A
-LD (czcfl),A
+LD (cycfl),A
 LD B,A
 LD D,A
 @C LB4_89CB
-czc2:
+cyc2:
 LD B,0
 LD D,0
 LD A,(0x0850)
@@ -916,17 +916,17 @@ OR A
 @J NZ LB4_99D0
 @C LB4_A3F1
 @J  LB4_99D3
-czcxy:
+cycxy:
 DW 0xFFFF
-czccc:
+cyccc:
 DB 0xFF
-czcfl:
+cycfl:
 DB 0
-czcsc:
+cycsc:
 DW 0
-czcvc:
+cycvc:
 DB 0
-czcve:
+cycve:
 DB 0
-czcaf:
+cycaf:
 DW 0''')
