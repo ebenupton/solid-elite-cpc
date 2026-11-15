@@ -262,7 +262,7 @@ O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS+_dum('OB5d_88C0','OB5d_88C5'
 # k = max(counts) after the virtual boundary; edges 0..k then the right end (index k+1) through rzR{k}.
 # wmin/wmax of the strips in D'/E' (rzput).
 _BDX=[('LB5_9240','LB5_9540'),('LB5_90C0','LB5_93C0'),('LB5_9180','LB5_9480')]
-_NDX=[0x18B8,0x1978,0x1A38]
+_NDX=_NDXT[:3]
 for _a in (0x9240,0x9540,0x90C0,0x93C0,0x9180,0x9480,0x9000,0x9300,0x99C3,0x99C4,0x99BB,0x99BC,0xAAC3,0xAAD3,0xB5BF,0x963B,0x9600,0xABC7,0xABC8,0xABCB,0xABCC): refs['B5'].add(_a)
 _rzn=[0]
 def _nm():
@@ -279,7 +279,7 @@ def _dl(tgt,n=None):
     if n is None:
         n=_nm(); rzslot(n+'+1','0x11','0x14')
     return f'LD B,0\n{"LD D,B\n" if tgt=="LB5_AAD3" else ""}DB 0x21\n{n}:\nDW 0x11F5\nADD HL,BC\nLD A,(HL)\nINC A\nJP NZ,{tgt}\n'
-def _ndx(i): return f'LD HL,{_NDX[i]}\nADD HL,BC\nLD A,(HL)\n'
+def _ndx(i): return f'LD H,{_NDX[i]>>8}\nLD L,C\nLD A,(HL)\n'
 
 def _loop(d):
     p=f'rzm{d}'
@@ -1778,7 +1778,7 @@ def _sgb(i):
     return f'''LD A,IYH
 CP {i+1}
 JP C,rzsg_last
-LD HL,{[0x18B8,0x1978,0x1A38,0x1AF8][i]}
+LD HL,{_NDXT[i]}
 ADD HL,BC
 LD A,(HL)
 LD HL,{_gnL}
