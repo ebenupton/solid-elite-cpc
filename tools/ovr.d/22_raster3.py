@@ -500,7 +500,7 @@ CP 0x40
 JP Z,szg_rz
 LD A,(IX+0x60)
 INC A
-JP Z,szg_rz
+JP Z,tzoe
 LD B,0x0F
 LD A,(BC)
 LD B,0
@@ -856,6 +856,90 @@ JP szm_nx
 _SZQ=_SZQ.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 _SZQ+=_SZG+_TZS
+
+# ---- tzoe: two-colour row, no old span, one new boundary (rzp_oe / r_segw's semantics: the raw new span drawn
+# segment by segment, DISCL/DISCR = the raw new ends, WL..WR = the span when written).  Else szg_rz.
+_TZOE=f"""tzoe:
+LD B,0x0F
+LD A,(BC)
+INC A
+JP Z,szg_rz
+LD A,E
+AND 7
+CP 1
+JP NZ,szg_rz
+{_TZPAIR}JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+PUSH HL
+LD L,C
+{_bdn()}LD (HL),E
+{_ndx(0)}LD IYH,A
+{_bdx(0,'LD (HL),A')}{_SZBASE}LD B,0x0F
+LD A,(BC)
+LD (IX+0x60),A
+LD D,A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD (IX-0x60),A
+LD E,A
+POP HL
+CP D
+JR C,tzoe_x
+OR A
+JR Z,tzoe_w
+LD B,0x1D
+LD (BC),A
+LD B,0x10
+LD A,D
+LD (BC),A
+tzoe_w:
+LD A,IYH
+CP D
+JR Z,tzoe_f
+JR C,tzoe_f
+CP E
+JR Z,tzoe_s
+JR NC,tzoe_n
+tzoe_s:
+LD A,E
+LD IYL,A
+PUSH HL
+LD C,D
+LD A,IYH
+DEC A
+LD E,A
+LD D,L
+CALL szw
+POP HL
+LD A,IYH
+LD C,A
+LD A,IYL
+LD E,A
+LD D,H
+CALL szw
+JP tzoe_x
+tzoe_f:
+LD C,D
+LD D,H
+CALL szw
+JP tzoe_x
+tzoe_n:
+LD C,D
+LD D,L
+CALL szw
+tzoe_x:
+LD A,IXL
+SUB 0xD5
+LD C,A
+LD B,0
+JP szm_nx
+"""
+_SZQ+=_TZOE
 
 # ---- tzr / tzl: one-colour rows with only the right (left) end moved, both spans there, the clip a no-op
 # (the one end that did not move was clipped already; the other is checked against CL / CR).  sz1's semantics.
