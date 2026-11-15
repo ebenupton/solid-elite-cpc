@@ -1146,22 +1146,45 @@ LD (151),A
 lz_v1:
 LD A,IXL
 LD (lz_dvf+1),A
-PUSH BC
-SUB 0xA0
-LD E,A
-LD D,0
-LD B,D
-LD A,(117)
-CALL LM_7ECC
-LD HL,12
-SRL (HL)
-RRA
-SRL (HL)
-RRA
-POP BC
-SET 0,A
+LD A,C
+CP 64
+JR NC,lz_vr
+ADD A,A
+ADD A,A
+LD L,A
+LD H,0
+LD DE,mzdc
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,lz_vm
 LD B,A
-CCF
+INC HL
+LD A,(HL)
+LD (151),A
+INC HL
+LD A,(HL)
+ADD A,A
+JR lz_vz
+lz_vm:
+PUSH HL
+CALL lz_vd
+POP HL
+SBC A,A
+INC D
+DEC D
+JR Z,lz_vz
+LD (HL),B
+INC HL
+LD E,A
+LD A,(151)
+LD (HL),A
+INC HL
+LD (HL),E
+JR lz_vz
+lz_vr:
+CALL lz_vd
+lz_vz:
 LD A,(IX+105)
 LD HL,118
 SBC A,(HL)
@@ -1232,7 +1255,29 @@ LD H,A
 LD (IX+63),L
 JP lz_8d
 mzthr:
-DB {','.join(map(str,_thr))}'''
+DB {','.join(map(str,_thr))}
+lz_vd:
+PUSH BC
+LD A,IXL
+SUB 0xA0
+LD E,A
+LD D,0
+LD B,D
+LD A,(117)
+CALL LM_7ECC
+LD D,A
+LD HL,12
+SRL (HL)
+RRA
+SRL (HL)
+RRA
+POP BC
+SET 0,A
+LD B,A
+CCF
+RET
+mzdc:
+DS 256,0'''
 O('M',0x38D2,0x39F4,f'''LM_3906:
 CALL LM_2FA3
 LD A,(117)
@@ -1240,6 +1285,14 @@ mzl_d:
 CP 0xFF
 JR Z,lz_z2
 LD (mzl_d+1),A
+LD HL,mzdc
+LD DE,4
+LD B,64
+LD C,0
+lz_dcl:
+LD (HL),C
+ADD HL,DE
+DJNZ lz_dcl
 LD C,A
 INC A
 LD (lz_dl+1),A
