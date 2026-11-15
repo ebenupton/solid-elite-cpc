@@ -1373,3 +1373,149 @@ ADD HL,DE
 LD (HL),A
 SCF
 RET''')
+
+# ---------------- DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent ----------------
+# Numerator normalised into P+2 (64..127) with P+1 in B; denominator to 8 bits in H; quotient by restoring
+# division with the 254 sentinel kept inverted in D (the Z80 carry after CP/SUB is the inverted quotient bit).
+O('B4',0x9400,0x94B5,'''LB4_9418:
+LD E,A
+LD HL,0xA4
+XOR (HL)
+AND 0x80
+LD (124),A
+LD A,(HL)
+LD (123),A
+LD A,(0xA3)
+LD (122),A
+LD A,E
+LD E,0xF9
+LD HL,13
+LD B,(HL)
+AND 0x7F
+JR NZ,bzdv9
+LD A,B
+OR A
+JP M,bzdv9b
+LD A,(12)
+OR 1
+LD B,A
+LD A,(HL)
+LD E,1
+JR bzdv9
+bzdv9b:
+XOR A
+JR bzdvl
+bzdv9:
+CP 64
+JR NC,bzdv14
+bzdvl:
+SLA B
+RLA
+INC E
+CP 64
+JR C,bzdvl
+bzdv14:
+LD (14),A
+LD A,B
+LD (13),A
+LD A,(123)
+AND 0x7F
+JR NZ,bzdv6a
+LD A,(122)
+OR A
+JP M,bzdv14z
+LD H,A
+LD A,(0xA2)
+OR 1
+LD L,A
+XOR A
+bzdv6:
+DEC E
+SLA L
+RL H
+RL A
+JR Z,bzdv6
+JR bzdv6b0
+bzdv14z:
+DEC E
+JR bzdv9q
+bzdv6a:
+LD L,A
+LD A,(122)
+LD H,A
+LD A,L
+bzdv6b0:
+SRL A
+JR Z,bzdv6c
+bzdv6b:
+RR H
+INC E
+SRL A
+JR NZ,bzdv6b
+bzdv6c:
+LD A,H
+RRA
+bzdv9q:
+LD (121),A
+LD B,A
+LD D,1
+LD A,(14)
+ADD A,A
+bzl31b:
+CP B
+JR C,bzl31c
+SUB B
+bzl31c:
+RL D
+JR C,bzl312
+bzl31n:
+ADD A,A
+JR NC,bzl31b
+SUB B
+OR A
+RL D
+JR NC,bzl31n
+bzl312:
+LD A,D
+CPL
+LD L,A
+LD (122),A
+LD B,0
+XOR A
+LD D,A
+LD (0x57),A
+LD (0x58),A
+BIT 7,E
+JR Z,bzdv12
+LD (0x59),A
+LD A,L
+LD H,D
+LD L,D
+bzdvl8:
+ADD A,A
+RL L
+RL H
+RL D
+INC E
+JR NZ,bzdvl8
+LD (0x56),A
+LD (0x57),HL
+LD A,(124)
+OR D
+LD (0x59),A
+LD D,0
+RET
+bzdv12:
+LD A,E
+OR A
+LD A,L
+JR Z,bzdv13
+bzdvl10:
+SRL A
+DEC E
+JR NZ,bzdvl10
+bzdv13:
+LD (0x56),A
+LD A,(124)
+LD (0x59),A
+RET''')
