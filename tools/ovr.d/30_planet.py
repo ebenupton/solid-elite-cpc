@@ -705,21 +705,73 @@ LD A,H
 OR A
 JR NZ,zrow_bs
 LD A,L
-ADD A,D
-EX AF,AF'
-LD A,L
 SUB D
 JR C,zrb1
 LD E,A
-CALL zput
-zrb2:
-EX AF,AF'
-RET C
-LD E,A
+LD A,L
+ADD A,D
+JP C,zput
+LD B,A
+LD H,0x0F
+LD L,C
+LD A,(HL)
+CP E
+JR NC,zrb_f1
+LD A,L
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP B
+JR C,zrb_r2
+LD H,0x0E
+LD L,C
+LD A,(HL)
+ADD A,A
+JR NZ,zrb_g
+INC (HL)
+INC (HL)
+LD A,B
+LD B,0
+LD HL,0x18B8
+ADD HL,BC
+LD (HL),E
+LD HL,0x1978
+ADD HL,BC
+LD (HL),A
+RET
+zrb_f1:
+LD E,B
+LD B,0
+LD H,0x0E
+LD A,(HL)
+XOR 0x80
+LD (HL),A
 JP zput
+zrb_r2:
+LD B,0
+CP E
+RET C
+JP zins
+zrb_g:
+LD A,B
+LD B,0
+PUSH AF
+CALL zins
+POP AF
+LD E,A
+JP zins
 zrb1:
-CALL zflip
-JR zrb2
+LD A,L
+ADD A,D
+JP C,zflip
+LD E,A
+LD H,0x0E
+LD L,C
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput
 zrow_bs:
 PUSH HL
 CALL zrow_ls
@@ -773,6 +825,7 @@ LD H,0x11
 LD A,(HL)
 CP E
 RET C
+zins:
 LD H,0x0E
 LD L,C
 LD A,(HL)
