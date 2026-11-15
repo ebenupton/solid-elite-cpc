@@ -1,0 +1,437 @@
+# Native Z80 for more of the planet engine (map B7): PF_HOOK with pf_hold, pfo_t, pf_note and pfn_xy (gfx-planet7.asm).
+# Labels here are prefixed qz (exec'd after 30_planet.py, whose O ranges inside are dropped).
+for _a in (0xB1CE,0xB21A,0xB21B,0xB21C,0xB21E,0xB220,0xB22F,0xB23B,0xB786,0xB788,0xB78A,0xB78B,0xB78C,0xB78D,0xB78E,0xB78F,
+           0xB790,0xB792,0xB794,0xB795,0xB796,0xB798): refs['B7'].add(_a)
+refs['M'].add(0x229A)
+OV.pop(('B7',0xB4A6),None); OV.pop(('B7',0xB4FA),None)
+_q=lambda a:f'LB7_{a:04X}'
+def _clamp(n):
+    return f'''LD A,H
+OR A
+JP M,qzc0{n}
+JR NZ,qzc1{n}
+LD A,L
+CP 193
+JR C,qzc2{n}
+qzc1{n}:
+LD A,192
+JR qzc2{n}
+qzc0{n}:
+XOR A
+qzc2{n}:
+'''
+O('B7',0xB484,0xB61B,f'''PUSH AF
+PUSH BC
+PUSH DE
+XOR A
+LD ({_q(0xB21A)}),A
+LD A,(0x85)
+SRL A
+AND 1
+LD (LM_229A),A
+LD A,(0x57)
+OR A
+JP NZ,qzh9
+LD A,(0x56)
+CP 6
+JP C,qzh9
+LD ({_q(0xB220)}),A
+LD ({_q(0xB78A)}),A
+LD HL,(0x14)
+LD ({_q(0xB21C)}),HL
+LD ({_q(0xB786)}),HL
+LD HL,(0x22)
+LD ({_q(0xB21E)}),HL
+LD ({_q(0xB788)}),HL
+XOR A
+LD ({_q(0xB21B)}),A
+CALL qzhold
+JP C,qzh3h
+LD HL,0x10
+LD DE,{_q(0xB1CE)}
+LD BC,23
+'''+'LDI\n'*23+f'''LD D,B
+LD A,(LM_229A)
+OR A
+JR NZ,qzh2
+INC A
+LD ({_q(0xB21B)}),A
+CALL LB7_B61B
+JR qzh3
+qzh2:
+CALL LB7_B635
+qzh3:
+LD A,0x80
+LD ({_q(0xB78B)}),A
+LD A,({_q(0xB78A)})
+LD ({_q(0xB78C)}),A
+LD A,(0x85)
+LD ({_q(0xB78D)}),A
+LD A,(0x0877)
+LD ({_q(0xB78E)}),A
+LD A,(0x84)
+LD ({_q(0xB78F)}),A
+LD A,({_q(0xB21A)})
+LD ({_q(0xB794)}),A
+LD A,({_q(0xB21B)})
+LD ({_q(0xB795)}),A
+LD HL,({_q(0xB21C)})
+LD ({_q(0xB790)}),HL
+LD HL,({_q(0xB21E)})
+LD ({_q(0xB792)}),HL
+LD HL,{_q(0xB1CE)}
+LD DE,0x10
+LD BC,23
+'''+'LDI\n'*23+f'''qzh3h:
+LD A,({_q(0xB21A)})
+LD HL,{_q(0xB21B)}
+OR (HL)
+JR Z,qzh9
+LD HL,LM_229A
+SET 7,(HL)
+qzh9:
+POP DE
+POP BC
+POP AF
+RET
+qzhold:
+LD A,({_q(0xB78B)})
+OR A
+RET P
+LD A,(0xA4)
+AND 0x7F
+CP 2
+LD A,1
+JR C,qzo1
+LD A,3
+qzo1:
+LD HL,0x84
+AND (HL)
+RET Z
+LD A,({_q(0xB78A)})
+LD HL,{_q(0xB78C)}
+CP (HL)
+JP NZ,qzo0
+LD A,(0x85)
+INC HL
+CP (HL)
+JP NZ,qzo0
+LD A,(0x0877)
+INC HL
+CP (HL)
+JP NZ,qzo0
+LD A,(0x84)
+INC A
+INC HL
+CP (HL)
+JP NZ,qzo0
+DEC A
+LD (HL),A
+LD HL,({_q(0xB21C)})
+LD DE,({_q(0xB790)})
+OR A
+SBC HL,DE
+LD ({_q(0xB796)}),HL
+LD HL,({_q(0xB21E)})
+LD DE,({_q(0xB792)})
+OR A
+SBC HL,DE
+LD ({_q(0xB798)}),HL
+LD HL,({_q(0xB21C)})
+LD ({_q(0xB790)}),HL
+LD HL,({_q(0xB21E)})
+LD ({_q(0xB792)}),HL
+LD A,({_q(0xB794)})
+OR A
+JR Z,qzo3
+LD B,A
+LD IX,{_q(0xB23B)}
+LD IY,{_q(0xB22F)}
+qzo2:
+LD L,(IX+15)
+LD H,(IX+16)
+LD DE,({_q(0xB796)})
+ADD HL,DE
+LD (IX+15),L
+LD (IX+16),H
+LD L,(IX+17)
+LD H,(IX+18)
+LD DE,({_q(0xB798)})
+ADD HL,DE
+LD (IX+17),L
+LD (IX+18),H
+LD L,(IY+0)
+LD H,(IY+1)
+ADD HL,DE
+LD (IY+0),L
+LD (IY+1),H
+{_clamp('a')}LD (IX+20),A
+LD L,(IY+2)
+LD H,(IY+3)
+ADD HL,DE
+LD (IY+2),L
+LD (IY+3),H
+{_clamp('b')}LD (IX+21),A
+LD DE,24
+ADD IX,DE
+LD DE,4
+ADD IY,DE
+DJNZ qzo2
+qzo3:
+LD A,({_q(0xB794)})
+LD ({_q(0xB21A)}),A
+LD A,({_q(0xB795)})
+LD ({_q(0xB21B)}),A
+LD D,0
+SCF
+RET
+qzo0:
+OR A
+RET''')
+
+# ---- B7c DTL1 (DETOK's search for token X): scan for the X-th terminator, then V and Y as the 6502 leaves them
+O('B7c',0x8138,0x8148,'''PUSH AF
+LD HL,(0x3A)
+ADD HL,DE
+qzd1:
+LD A,(HL)
+CP 0x57
+JR Z,qzd3
+qzd2:
+INC HL
+JR qzd1
+qzd3:
+DEC C
+JR NZ,qzd2
+LD DE,(0x3A)
+OR A
+SBC HL,DE
+LD E,L
+LD A,(0x3B)
+ADD A,H
+LD (0x3B),A
+LD D,0
+POP AF
+JR C,qzd4
+XOR A
+JR qzd5
+qzd4:
+XOR A
+SCF
+qzd5:''')
+
+# ---- pf_tilt and pft_add: pcv from INWK vectors (registers: IXL f, IXH x, IYH y, IYL k2; r in DE)
+for _a in (0xB221,0xB222,0xB223,0xB224,0xB225,0xB226,0xB229,0xB22A,0xB71E): refs['B7'].add(_a)
+def _tilt():
+    t=f'''LD IXL,A
+LD IXH,C
+LD IYH,E
+LD L,0
+LD A,E
+OR A
+JR Z,qzt0
+INC L
+LD A,IXL
+AND 12
+JR Z,qzt0
+INC L
+CP 4
+JR Z,qzt0
+INC L
+qzt0:
+LD H,0
+LD BC,{_q(0xB71E)}
+ADD HL,BC
+LD A,(HL)
+LD ({_q(0xB229)}),A
+LD BC,4
+ADD HL,BC
+LD A,(HL)
+LD ({_q(0xB22A)}),A
+ADD HL,BC
+LD A,(HL)
+LD IYL,A
+LD A,IYH
+OR A
+JP NZ,qzt2
+'''
+    for i in (4,2,0):
+        t+=f'''LD A,IXH
+ADD A,{0x9C+i}
+LD L,A
+LD H,0
+LD C,(HL)
+INC L
+LD A,(HL)
+LD B,A
+AND 0x7F
+SRL A
+RR C
+LD L,A
+LD A,B
+AND 0x80
+OR L
+LD ({_q(0xB221+i+1)}),A
+LD A,C
+LD ({_q(0xB221+i)}),A
+'''
+    t+='LD B,0\nLD D,B\nRET\nqzt2:\n'
+    for i in (4,2,0):
+        t+=f'''LD A,IXH
+ADD A,{0x9C+i}
+LD L,A
+LD H,0
+LD C,(HL)
+INC L
+LD A,(HL)
+LD B,A
+AND 0x7F
+SRL A
+RR C
+LD H,A
+LD L,C
+LD A,IXL
+RRCA
+XOR B
+RLA
+JR C,qzu{i}
+EX DE,HL
+JR qzv{i}
+qzu{i}:
+EX DE,HL
+LD HL,0
+OR A
+SBC HL,DE
+EX DE,HL
+qzv{i}:
+LD A,IYH
+ADD A,{0x9C+i}
+LD L,A
+LD H,0
+LD C,(HL)
+INC L
+LD A,(HL)
+LD B,A
+AND 0x7F
+LD H,A
+LD L,C
+LD A,IYL
+qzw{i}:
+SRL H
+RR L
+DEC A
+JR NZ,qzw{i}
+LD A,IXL
+RRCA
+RRCA
+XOR B
+RLA
+JR C,qzx{i}
+ADD HL,DE
+JR qzy{i}
+qzx{i}:
+EX DE,HL
+OR A
+SBC HL,DE
+qzy{i}:
+LD A,H
+OR A
+JP P,qzz{i}
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+OR 0x80
+LD H,A
+qzz{i}:
+LD ({_q(0xB221+i)}),HL
+'''
+    t+='LD B,0\nLD D,B\nRET'
+    return t
+O('B7',0xB685,0xB71E,_tilt())
+O('B7',0xB72A,0xB786)
+
+# ---- pm_isqrt: A = X = floor(sqrt(pm_tt)), pm_tt = the remainder, Y = 0 (pis_sq inline as a QS lookup)
+refs['B7'].add(0xACE1)
+O('B7',0xAC73,0xACE1,f'''LD HL,(0x20)
+LD A,H
+OR L
+JR NZ,qzi0
+LD C,A
+LD E,A
+RET
+qzi0:
+LD A,H
+OR A
+JR NZ,qzi1
+LD H,L
+LD L,0
+LD B,4
+qzi1:
+LD A,H
+CP 64
+JR NC,qzi3
+qzi2:
+ADD HL,HL
+ADD HL,HL
+INC B
+LD A,H
+CP 64
+JR C,qzi2
+qzi3:
+PUSH HL
+LD E,H
+LD D,0
+LD HL,{_q(0xACE1)}-64
+ADD HL,DE
+LD A,(HL)
+POP HL
+CP 255
+JR Z,qzi4
+INC A
+LD C,A
+CALL qzsq
+LD A,L
+SUB E
+LD A,H
+SBC A,D
+LD A,C
+JR NC,qzi4
+DEC A
+qzi4:
+INC B
+DEC B
+JR Z,qzi6
+qzi5:
+SRL A
+DJNZ qzi5
+qzi6:
+LD C,A
+CALL qzsq
+LD HL,(0x20)
+OR A
+SBC HL,DE
+LD (0x20),HL
+LD A,C
+LD E,0
+LD D,E
+RET
+qzsq:
+PUSH HL
+LD L,C
+LD H,HIGH(LM_7000)
+LD E,(HL)
+INC H
+INC H
+LD D,(HL)
+POP HL
+SLA E
+RL D
+SLA E
+RL D
+LD A,C
+AND 1
+OR E
+LD E,A
+RET''')

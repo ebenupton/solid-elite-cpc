@@ -201,7 +201,7 @@ zsn:
     LD A,C
     AND 15
     LD (HL),A           ; low 4 bits of the period
-    JR zsn9
+    JP zsn9
 zsn_n:                  ; noise control: rate from the low two bits
     LD A,C
     AND 3
@@ -215,7 +215,7 @@ zsn_n1:
     LD C,A
     LD A,6
     CALL zay
-    JR zsn9
+    JP zsn9
 zsn_v:                  ; volume: 0 loud .. 15 off
     LD A,C
     AND 15
@@ -237,11 +237,11 @@ zsn_v:                  ; volume: 0 loud .. 15 off
     POP BC
     LD A,10
     CALL zay
-    JR zsn9
+    JP zsn9
 zsn_v1:
     ADD A,8
     CALL zay
-    JR zsn9
+    JP zsn9
 zsn_d:                  ; data byte: top six bits of the period of the latched channel
     AND 63
     LD D,A

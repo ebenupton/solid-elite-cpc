@@ -83,7 +83,7 @@ SUB E
 LD D,A
 LD H,0x0E
 LD L,E
-AND 3
+AND 7
 JR Z,zf7
 LD B,A
 LD A,C
@@ -95,11 +95,20 @@ zf7:
 LD A,D
 RRCA
 RRCA
-AND 63
+RRCA
+AND 31
 JR Z,zf9
 LD B,A
 LD A,C
 zf8:
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
 LD (HL),A
 INC L
 LD (HL),A
@@ -142,6 +151,16 @@ LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
 LD (zyc),HL
+INC HL
+INC HL
+LD (zkuy+1),HL
+XOR A
+SUB (IX+17)
+LD L,A
+SBC A,A
+SUB (IX+18)
+LD H,A
+LD (zkdy+1),HL
 LD A,(IX+22)
 LD (zm1),A
 LD L,A
@@ -189,7 +208,8 @@ LD (zah+1),HL
 LD L,(IX+15)
 LD H,(IX+16)
 LD (zChi+1),HL
-LD (zChi2+1),HL
+LD (zchw),HL
+LD (zcu+1),HL
 ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
@@ -293,6 +313,24 @@ JR zr8
 zr7:
 LD HL,zkCe
 zr8:
+LD (zfp+1),A
+LD (zfq+1),HL
+LD HL,(zal+1)
+LD A,L
+OR A
+JR NZ,zrA
+LD A,H
+AND 1
+JR NZ,zrA
+LD HL,zkCB
+JR zrB
+zrA:
+LD HL,(z2C0+1)
+INC HL
+LD (z2C0+1),HL
+LD HL,zkF
+zrB:
+LD A,0xC3
 LD (zCj),A
 LD (zCj+1),HL
 zseg:
@@ -306,84 +344,194 @@ CP (HL)
 JP NC,zrec
 zg1:
 LD L,tk
-LD A,(zbd)
-CALL zside
-LD (zfd),A
-LD L,tk+4
-LD A,(zbu)
-CALL zside
-LD (zfu),A
-LD HL,tk
-LD B,8
 LD C,255
-INC E
-zg2:
+LD A,(zbd)
+LD D,A
+LD A,E
+CP (HL)
+JR C,zxc0
+LD A,(zm1)
+XOR D
+LD D,A
+JR zxn0
+zxc0:
 LD A,(HL)
-CP E
-JR C,zg3
 CP C
-JR NC,zg3
+JR NC,zxn0
 LD C,A
-zg3:
+zxn0:
 INC L
-DJNZ zg2
-DEC E
+LD A,E
+CP (HL)
+JR C,zxc1
+LD A,(zm2)
+XOR D
+LD D,A
+JR zxn1
+zxc1:
+LD A,(HL)
+CP C
+JR NC,zxn1
+LD C,A
+zxn1:
+INC L
+LD A,E
+CP (HL)
+JR C,zxc2
+LD A,D
+XOR 0x80
+LD D,A
+JR zxn2
+zxc2:
+LD A,(HL)
+CP C
+JR NC,zxn2
+LD C,A
+zxn2:
+INC L
+LD A,E
+CP (HL)
+JR C,zxc3
+LD A,D
+XOR 0x80
+LD D,A
+JR zxn3
+zxc3:
+LD A,(HL)
+CP C
+JR NC,zxn3
+LD C,A
+zxn3:
+INC L
+LD A,D
+LD (zfd),A
+LD A,(zbu)
+LD D,A
+LD A,E
+CP (HL)
+JR C,zxc4
+LD A,(zm1)
+XOR D
+LD D,A
+JR zxn4
+zxc4:
+LD A,(HL)
+CP C
+JR NC,zxn4
+LD C,A
+zxn4:
+INC L
+LD A,E
+CP (HL)
+JR C,zxc5
+LD A,(zm2)
+XOR D
+LD D,A
+JR zxn5
+zxc5:
+LD A,(HL)
+CP C
+JR NC,zxn5
+LD C,A
+zxn5:
+INC L
+LD A,E
+CP (HL)
+JR C,zxc6
+LD A,D
+XOR 0x80
+LD D,A
+JR zxn6
+zxc6:
+LD A,(HL)
+CP C
+JR NC,zxn6
+LD C,A
+zxn6:
+INC L
+LD A,E
+CP (HL)
+JR C,zxc7
+LD A,D
+XOR 0x80
+LD D,A
+JR zxn7
+zxc7:
+LD A,(HL)
+CP C
+JR NC,zxn7
+LD C,A
+zxn7:
+INC L
 LD A,C
 LD (zke),A
 SUB E
 LD IXH,A
 LD C,A
 LD A,(zyc)
-LD D,A
+LD L,A
 ADD A,E
 ADD A,C
 LD (zRD+1),A
-LD A,D
+LD A,L
 SUB E
 SUB C
 LD (zRU+1),A
-LD A,(zfd)
-CALL zdisp
-JR NC,zg4
-LD (zkDr+1),HL
-LD HL,0x7CFD
-LD (zkD),HL
-LD A,0xFD
-LD (zkD+2),A
-JR zg4a
-zg4:
-LD A,0xC3
-LD (zkD),A
-LD HL,zkU
-LD (zkD+1),HL
-zg4a:
-LD A,(zfu)
-CALL zdisp
-JR NC,zg5
+LD A,D
+ADD A,A
+JR NC,zxiu
+AND 6
+LD HL,zrow_b
+JR Z,zxsu
+CP 6
+JR Z,zxiu
+LD HL,zrow_r
+CP 2
+JR Z,zxsu
+LD HL,zrow_l
+zxsu:
 LD (zkUr+1),HL
-LD HL,0xDDB7
-LD A,0x7C
-JR zg5a
-zg5:
+LD HL,0x7CDD
+LD (zkU),HL
+LD A,0xC6
+LD (zkU+2),A
+JR zxe
+zxiu:
 LD A,0xC3
 LD (zkU),A
 LD HL,zkE
 LD (zkU+1),HL
-JR zk_top
-zg5a:
-LD (zkU),HL
-LD (zkU+2),A
+zxe:
+LD A,(zfd)
+LD D,A
+LD A,D
+ADD A,A
+JR NC,zxid
+AND 6
+LD HL,zrow_b
+JR Z,zxsd
+CP 6
+JR Z,zxid
+LD HL,zrow_r
+CP 2
+JR Z,zxsd
+LD HL,zrow_l
+zxsd:
+LD (zkDr+1),HL
+LD A,0x3E
+LD (zkD),A
+JR zk_ent
+zxid:
+LD A,0x18
+LD (zkD),A
+zk_ent:
 zk_top:
 zs_s:
 LD D,0
 zkD:
-LD A,IYH
-OR IYL
+JR zkU
 zChi:
 LD HL,0
-JR Z,zkD1
-INC HL
-zkD1:
 zRD:
 LD A,0
 SUB IXH
@@ -391,17 +539,12 @@ LD C,A
 zkDr:
 CALL zrow_b
 zkU:
-OR A
 LD A,IXH
-z2C0:
-LD HL,0
-zChi2:
-LD BC,0
-SBC HL,BC
 zRU:
 ADD A,0
 LD C,A
-LD B,0
+zcu:
+LD HL,0
 zkUr:
 CALL zrow_b
 zkE:
@@ -434,13 +577,56 @@ zah:
 LD DE,0
 ADC HL,DE
 LD (zChi+1),HL
-LD (zChi2+1),HL
+EX DE,HL
+z2C0:
+LD HL,0
+OR A
+SBC HL,DE
+LD (zcu+1),HL
 zkCe:
 DEC IXH
 JP NZ,zk_top
 LD A,(zke)
 LD (zK),A
 JP zseg
+zkF:
+LD HL,(zChi+1)
+LD DE,(zah+1)
+ADC HL,DE
+INC HL
+LD (zChi+1),HL
+EX DE,HL
+LD HL,(z2C0+1)
+OR A
+SBC HL,DE
+LD (zcu+1),HL
+zfp:
+LD A,0
+LD (zCj),A
+zfq:
+LD HL,0
+LD (zCj+1),HL
+JP zkCe
+zkCB:
+LD HL,(zchw)
+LD DE,(zah+1)
+ADC HL,DE
+LD (zchw),HL
+EX DE,HL
+LD HL,(z2C0+1)
+OR A
+SBC HL,DE
+LD (zcu+1),HL
+EX DE,HL
+LD A,IYH
+OR IYL
+JR Z,zkCB1
+INC HL
+zkCB1:
+LD (zChi+1),HL
+JP zkCe
+zchw:
+DW 0
 zkE2:
 EXX
 LD A,C
@@ -482,25 +668,24 @@ JP zk_dl
 zkb1:
 LD A,B
 EXX
-LD L,A
-LD A,(zs_s+1)
-LD E,A
-OR A
+LD E,D
+INC D
+DEC D
 JR Z,zkb4
 zkb2:
-DEC E
+DEC D
 JR Z,zkb4
-LD A,L
-ADD A,E
-LD L,A
+ADD A,D
 JR NC,zkb2
-LD A,E
+LD E,A
+LD A,D
 LD (zs_s+1),A
-LD A,L
+LD A,E
 EXX
 LD B,A
 JP zk_dl
 zkb4:
+LD D,E
 LD A,0xFF
 LD (zE3+1),A
 EXX
@@ -564,6 +749,7 @@ ADD HL,DE
 JR NC,zd1
 zd2:
 LD A,E
+LD D,E
 LD (zs_s+1),A
 LD A,H
 LD (zE3+1),A
@@ -621,81 +807,30 @@ RET
 zkd:
 LD L,A
 LD H,0
-LD DE,(zyc)
-OR A
-SBC HL,DE
-JR zcl
-zku:
-LD E,A
-LD D,0
-LD HL,(zyc)
-OR A
-SBC HL,DE
-INC HL
-zcl:
+zkdy:
+LD DE,0
+ADD HL,DE
 LD A,H
 OR A
-JP M,zcl0
-JR NZ,zcl1
+JR NZ,zcl
 LD A,L
 RET
-zcl0:
-XOR A
-RET
-zcl1:
-LD A,255
-RET
-zside:
-LD D,A
-LD A,E
-CP (HL)
-JR C,zi1
-LD A,(zm1)
-XOR D
-LD D,A
-LD A,E
-zi1:
-INC L
-CP (HL)
-JR C,zi2
-LD A,(zm2)
-XOR D
-LD D,A
-LD A,E
-zi2:
-INC L
-CP (HL)
-JR C,zi3
-LD A,0x80
-XOR D
-LD D,A
-LD A,E
-zi3:
-INC L
-CP (HL)
-JR C,zi4
-LD A,0x80
-XOR D
-LD D,A
-zi4:
-LD A,D
-AND 3
-CP 3
-RET Z
-LD A,D
-RET
-zdisp:
+zku:
+CPL
+LD L,A
+LD H,0xFF
+zkuy:
+LD DE,0
+ADD HL,DE
+LD A,H
 OR A
-RET P
-AND 3
-LD HL,zrow_b
-JR Z,zdi1
-LD HL,zrow_l
-CP 2
-JR Z,zdi1
-LD HL,zrow_r
-zdi1:
-SCF
+JR NZ,zcl
+LD A,L
+RET
+zcl:
+ADD A,A
+SBC A,A
+CPL
 RET
 zrow_b:
 LD A,D
@@ -705,26 +840,95 @@ LD A,H
 OR A
 JR NZ,zrow_bs
 LD A,L
-ADD A,D
-EX AF,AF'
-LD A,L
 SUB D
 JR C,zrb1
 LD E,A
-CALL zput
-zrb2:
-EX AF,AF'
+LD A,L
+ADD A,D
+JP C,zput
+LD B,A
+LD H,0x0F
+LD L,C
+LD A,(HL)
+CP E
+JR NC,zrb_f1
+LD A,L
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP B
+JR C,zrb_r2
+LD H,0x0E
+LD L,C
+LD A,(HL)
+ADD A,A
+JR NZ,zrb_g
+INC (HL)
+INC (HL)
+LD A,B
+LD B,0
+LD HL,0x18B8
+ADD HL,BC
+LD (HL),E
+LD HL,0x1978
+ADD HL,BC
+LD (HL),A
+RET
+zrb_f1:
+LD E,B
+LD B,0
+LD H,0x0E
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput
+zrb_r2:
+LD B,0
+CP E
 RET C
+JP zins
+zrb_g:
+LD A,B
+LD B,0
+PUSH AF
+CALL zins
+POP AF
+LD E,A
+JP zins
+zrb1:
+LD A,L
+ADD A,D
+JP C,zflip
+LD E,A
+LD H,0x0E
+LD L,C
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput
+zrow_bs:
+LD A,H
+CP 1
+JR Z,zbs1
+INC A
+RET NZ
+LD A,L
+ADD A,D
+RET NC
+LD E,A
+LD H,0x0E
+LD L,C
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput
+zbs1:
+LD A,L
+SUB D
+RET NC
 LD E,A
 JP zput
-zrb1:
-CALL zflip
-JR zrb2
-zrow_bs:
-PUSH HL
-CALL zrow_ls
-POP HL
-JR zrow_rs
 zrow_l:
 LD A,H
 OR A
@@ -773,6 +977,7 @@ LD H,0x11
 LD A,(HL)
 CP E
 RET C
+zins:
 LD H,0x0E
 LD L,C
 LD A,(HL)
@@ -892,50 +1097,42 @@ LD A,L
 LD C,H
 RET
 LB7_A96E:
-LD HL,LB7_B1B5
-ADD HL,DE
-PUSH HL
-LD HL,LB7_B1B5
+LD HL,LB7_B1B5+3
 ADD HL,BC
-LD C,(HL)
-INC HL
+EX DE,HL
+LD BC,LB7_B1B5+3
+ADD HL,BC
+LD A,(DE)
+OR (HL)
+JR NZ,zfbig
+DEC HL
+LD A,(HL)
+DEC HL
 LD B,(HL)
-INC HL
-LD E,(HL)
-INC HL
-LD D,(HL)
-EXX
-POP HL
-LD E,(HL)
-INC HL
-LD D,(HL)
-INC HL
+DEC HL
 LD C,(HL)
-INC HL
-LD B,(HL)
-LD A,B
-EXX
-OR D
-JR NZ,zfs
-LD H,B
-LD L,C
-LD D,E
-EXX
-LD A,C
-PUSH DE
-EXX
-POP BC
-JR zfa
-zfs:
+EX DE,HL
+DEC HL
+LD D,(HL)
+DEC HL
+LD E,(HL)
+DEC HL
+LD L,(HL)
 LD H,E
-LD L,B
-EXX
-LD A,B
-LD H,C
-LD L,D
-PUSH HL
-EXX
-POP BC
+JP zfa
+zfbig:
+LD A,(HL)
+DEC HL
+LD B,(HL)
+DEC HL
+LD C,(HL)
+EX DE,HL
+LD D,(HL)
+DEC HL
+LD E,(HL)
+DEC HL
+LD L,(HL)
+LD H,E
 zfa:
 LD E,A
 LD A,D
@@ -1136,89 +1333,220 @@ LB7_AAFD:
 LD A,(0x14)
 LD C,A
 LD A,(0x10)
-CALL zq
-LD A,L
-LD (0x18),A
-LD E,H
+LD B,A
+SUB C
+JR NC,zqp1
+NEG
+zqp1:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
+LD (0x18),HL
 LD A,(0x15)
 OR A
-JR NZ,zmu1
+JR NZ,zqm1
 LD A,(0x11)
 OR A
-JR NZ,zm0
+JR NZ,zqm0
 LD H,A
-LD L,E
-LD (0x19),HL
-LD (0x1B),A
+LD L,A
+LD (0x1A),HL
 LD B,A
 LD D,A
 RET
-zm0:
-PUSH DE
-CALL zq
-POP DE
-LD D,0
-ADD HL,DE
-LD A,L
-LD (0x19),A
-LD L,H
-LD H,0
-JR NC,zm0a
+zqm0:
+LD B,A
+SUB C
+JR NC,zqp2
+NEG
+zqp2:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
 INC H
-zm0a:
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
+LD A,(0x19)
+ADD A,L
+LD (0x19),A
+LD A,H
+ADC A,0
+LD L,A
+LD H,0
 LD (0x1A),HL
-LD B,D
+LD B,H
+LD D,H
 RET
-zmu1:
-LD IXL,E
+zqm1:
+LD C,A
 LD A,(0x11)
 OR A
-JR NZ,zmu2
-LD A,(0x15)
-LD C,A
+JR NZ,zqm2
 LD A,(0x10)
-CALL zq
-LD E,IXL
-LD D,0
-ADD HL,DE
-LD A,L
-LD (0x19),A
-LD L,H
-LD H,D
-JR NC,zm1a
+LD B,A
+SUB C
+JR NC,zqp3
+NEG
+zqp3:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
 INC H
-zm1a:
-LD (0x1A),HL
-LD B,D
-RET
-zmu2:
-CALL zq
-PUSH HL
-LD A,(0x15)
-LD C,A
-LD A,(0x10)
-CALL zq
-POP DE
-ADD HL,DE
-LD E,IXL
-LD D,0
-LD A,0
-ADC A,A
-LD IXL,A
-ADD HL,DE
-JR NC,zm2a
-INC IXL
-zm2a:
-LD A,L
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
+LD A,(0x19)
+ADD A,L
 LD (0x19),A
+LD A,H
+ADC A,0
+LD L,A
+LD H,0
+LD (0x1A),HL
+LD B,H
+LD D,H
+RET
+zqm2:
+LD B,A
+SUB C
+JR NC,zqp4
+NEG
+zqp4:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
+LD (0x1A),HL
+LD A,(0x10)
+LD B,A
+SUB C
+JR NC,zqp5
+NEG
+zqp5:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
 PUSH HL
-LD A,(0x15)
+LD A,(0x14)
 LD C,A
 LD A,(0x11)
-CALL zq
+LD B,A
+SUB C
+JR NC,zqp6
+NEG
+zqp6:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
 POP DE
-LD E,D
-LD D,IXL
+ADD HL,DE
+LD A,0
+ADC A,A
+LD B,A
+LD A,(0x19)
+ADD A,L
+LD (0x19),A
+LD A,H
+ADC A,0
+LD L,A
+LD A,B
+ADC A,0
+LD H,A
+LD DE,(0x1A)
 ADD HL,DE
 LD (0x1A),HL
 LD B,0
@@ -1227,32 +1555,100 @@ RET
 LB7_ABDF:
 LD A,(0x10)
 LD C,A
-CALL zq
-LD A,L
-LD (0x18),A
-LD A,H
-LD IXL,A
+LD B,A
+SUB C
+JR NC,zqp7
+NEG
+zqp7:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
+LD (0x18),HL
 LD A,(0x11)
 LD C,A
-CALL zq
+LD B,A
+SUB C
+JR NC,zqp8
+NEG
+zqp8:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
 LD (0x1A),HL
 LD A,(0x10)
-CALL zq
-LD D,0
-LD E,IXL
+LD B,A
+SUB C
+JR NC,zqp9
+NEG
+zqp9:
+LD E,A
+LD A,B
+ADD A,C
+LD L,A
+LD A,HIGH(LM_7000)
+LD D,A
+ADC A,0
+LD H,A
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)
+LD H,A
+LD L,B
 LD A,0
 ADD HL,HL
 ADC A,A
 LD B,A
-ADD HL,DE
-JR NC,zs1
-INC B
-zs1:
-LD A,L
+LD A,(0x19)
+ADD A,L
 LD (0x19),A
-LD E,H
-LD D,B
-LD HL,(0x1A)
+LD A,H
+ADC A,0
+LD L,A
+LD A,B
+ADC A,0
+LD H,A
+LD DE,(0x1A)
 ADD HL,DE
 LD (0x1A),HL
 LD B,0
@@ -1297,8 +1693,8 @@ OR E
 LD E,A
 """
 O('B7',0xA3B1,0xA3F0,_pfx('LD E,0\n'+_t+f'LD A,E\nLD ({_h(0xB1E5)}),A'))
-O('B7',0xA3F8,0xA403,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB1FB)}\nLD BC,8\nLDIR\nLD D,B')
-O('B7',0xA4EC,0xA4F6,f'LD HL,0x18\nLD DE,{_h(0xB203)}\nLD BC,4\nLDIR\nLD D,B')
+O('B7',0xA3F8,0xA403,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB1FB)}\nLD BC,8\n'+'LDI\n'*8+'\nLD D,B')
+O('B7',0xA4EC,0xA4F6,f'LD HL,0x18\nLD DE,{_h(0xB203)}\nLD BC,4\n'+'LDI\n'*4+'\nLD D,B')
 O('B7',0xA68B,0xA6AF,f"""LD HL,({_h(0xB1EF)})
 LD DE,({_h(0xB1F2)})
 OR A
@@ -1332,7 +1728,10 @@ ADD HL,BC
 EX DE,HL
 LD HL,{_h(0xB22B)}
 LD BC,4
-LDIR
+LDI
+LDI
+LDI
+LDI
 POP HL
 LD H,B
 LD DE,{_h(0xB215)}
@@ -1344,7 +1743,30 @@ ADD HL,DE
 EX DE,HL
 LD HL,{_h(0xB1FB)}
 LD BC,24
-LDIR
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
 LD D,B""")
 
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
@@ -1370,8 +1792,8 @@ INC HL
 LD B,(HL)
 LD (0x10),BC
 JP LB7_ABDF""")
-O('B7',0xB4A6,0xB4B0,f'LD HL,0x10\nLD DE,{_h(0xB1CE)}\nLD BC,23\nLDIR\nLD D,B')
-O('B7',0xB4FA,0xB504,f'LD HL,{_h(0xB1CE)}\nLD DE,0x10\nLD BC,23\nLDIR\nLD D,B')
+O('B7',0xB4A6,0xB4B0,f'LD HL,0x10\nLD DE,{_h(0xB1CE)}\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
+O('B7',0xB4FA,0xB504,f'LD HL,{_h(0xB1CE)}\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
 
 # ---- pct1: the two thresholds
 for _a in (0xB1E9,0xB211,0xB212,0xB20F,0xB210,0xB1F5,0xB1F7,0xB1F8,0xB1FA,0xB22B,0xB22D,0xB21E): refs['B7'].add(_a)

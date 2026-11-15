@@ -9,3 +9,4 @@ cd "$R/emu" && clang -O2 -w -I. -o cpce cpce.c
 MAXS=${MAXS:-4000} ./cpce > "$R/build/gate.log" 2>&1
 grep -E "SCREEN|DIVERGED|^end|^flight|WILD|NOPS" "$R/build/gate.log" | tail -5 | cut -c1-100
 if grep -q "STOP iter 10000" "$R/build/gate.log" && ! grep -qE "SCREEN|DIVERGED" "$R/build/gate.log"; then echo "GATE PASS"; else echo "GATE FAIL"; fi
+if grep -q "error" "$R/build/out/elite.lst"; then grep "error" "$R/build/out/elite.lst" | head -3; echo "ASSEMBLER ERRORS (treat as GATE FAIL)"; fi

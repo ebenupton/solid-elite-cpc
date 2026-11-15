@@ -5,10 +5,13 @@ body=[]
 loadmap=[]
 for k,sg in enumerate(segs):
     body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
-    for p in sg: body+=conv(p.lines,k)
+    for p in sg:
+        curpiece[0]=p; body+=conv(p.lines,k)
+    curpiece[0]=None
     for c in segdata[k]:
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
+    for t_ in sorted(locfar[k]): body+=[f'G{k}_{t_}:',f'  LD HL,{t_}',f'  JP zfarS{owner_of[t_].seg}']
     body.append(' ASSERT $<=0x10000')
     loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
 bodyA=[]
@@ -29,10 +32,11 @@ segbits=lambda k:0xC0|(k<<3)
 for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
-for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
+for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zcfg)','  PUSH AF','  AND 7',f'  OR {segbits(k)}',
+    '  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]
+ f'zaccv: DB {acc}','zcfg: DB 0xC1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256
@@ -40,6 +44,7 @@ def _xtab():
         r=(h-0x40)>>1
         c[h]=((r&3)*64+(h&1)*32)&255
         d[h]=0x40+(r>>2)
+    for h in range(0xC0,0x100): c[h]=KZSCR>>8   # &C000-&FFFF (HAZEL/MOS, stray pointers): a scratch page, not the segment
     rl=[(y>>3)*64&255 for y in range(256)]
     rh=[0x40+(y&7)*8+((y>>3)*64>>8) for y in range(256)]
     for n,t in (('zxc',c),('zxd',d),('zrl',rl),('zrh',rh)):
@@ -57,6 +62,8 @@ open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
 r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
 print((r.stdout+r.stderr)[-900:])
+for _l in (r.stdout+r.stderr).split('\n'):
+    if PREV and 'error' in _l.lower(): print(' error:',_l)
 print([ (l) for l in open(OUT+'elite.asm').read().split('\n') if 'OB4_B2E1' in l])
 for k,v in warn.most_common(50): print(k,v)
 
@@ -122,4 +129,4 @@ for mp in ORDER:
             lm.append(f'{sym[l]:x} {o.seg if o.seg is not None else -1} {it.addr:x} {lv:x}')
 open(OUT+'lmap.txt','w').write('\n'.join(lm)+'\n')
 print('zirq',hex(sym['zirq']),hex(sym['zirq9']))
-open(OUT+'zirq.txt','w').write(f"{sym['zirq']:x} {sym['zirq9']+12:x}\n")
+open(OUT+'zirq.txt','w').write(f"{sym['zirq']:x} {sym['zirqr']+1:x}\n")
