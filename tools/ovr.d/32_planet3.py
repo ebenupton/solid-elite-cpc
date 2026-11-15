@@ -498,3 +498,20 @@ LD B,0
 LD D,B
 RET'''
 O('B7',0xA3AA,0xA7E6,_t)
+
+
+# ---- the planet engine's scratch (Elite's &10-&26 on the BBC) moved to pm_zsave, so PF_HOOK need not save
+# and restore zero page: every routine PF_HOOK reaches is native (pc_circ, pms_core, pc_mul/pc_sq, the maths,
+# pf_tilt), and these are all the zero page references among them
+import re as _re
+_ZS='LB7_B1CE'
+def _rz(t):
+    t=_re.sub(r'\(0x(1[0-9A-F]|2[0-6])\)',lambda m:f'({_ZS}+{int(m[1],16)-16})',t)
+    return t.replace('LD HL,0x18\n',f'LD HL,{_ZS}+8\n')
+for _k in (0xA956,0xA80A,0xA7E6,0xAC73,0xA3AA):
+    _e,_tt=OV[('B7',_k)]; OV[('B7',_k)]=(_e,_rz(_tt))
+_e,_tt=OV[('B7',0xB484)]
+_sv='LD HL,0x10\nLD DE,LB7_B1CE\nLD BC,23\n'+'LDI\n'*23+'LD D,B'
+_rs='LD HL,LB7_B1CE\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23
+assert _tt.count(_sv)==1 and _tt.count(_rs)==1
+OV[('B7',0xB484)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
