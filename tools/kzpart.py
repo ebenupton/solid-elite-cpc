@@ -460,21 +460,59 @@ def _kz_opt():
             _FXCAP=_kz_state()[2]; _kz_refine([[u] for u in range(len(_units))]); _kz_fixfit()
     return (0 if _kz_fits(_kz_fixed()) and max(_kz_state()[0])<=KZLIM else 1,round(_kz_cut(),2))
 # several starts (the search is local): the legalised greedy layout two ways, then the best result again
-_FXCAP0=_FXCAP; _kzbest=None
-for _st in range(int(os.environ.get('KZSTARTS','24'))):
-    if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
-    else:
-        # iterated local search: kick a few units of the best layout into other segments (seeded, so the
-        # build stays reproducible), keeping only legal kicks
-        _useg[:]=_kzbest[1]; _rk=random.Random(_st)
-        for _k in range(_rk.randint(2,6)):
-            _code=_kz_state()[0]; _u=_rk.randrange(len(_units))
-            _ts=[t for t in range(_NS) if t!=_useg[_u] and _code[t]+_usz[_u]<=KZLIM]
-            if _ts: _useg[_u]=_rk.choice(_ts)
-    _r=_kz_opt()
-    if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
-    if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
-_useg[:]=_kzbest[1]
+_FXCAP0=_FXCAP
+def _kz_search():
+    global _kzbest
+    _kzbest=None
+    for _st in range(int(os.environ.get('KZSTARTS','24'))):
+        if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
+        else:
+            # iterated local search: kick a few units of the best layout into other segments (seeded, so the
+            # build stays reproducible), keeping only legal kicks
+            _useg[:]=_kzbest[1]; _rk=random.Random(_st)
+            for _k in range(_rk.randint(2,6)):
+                _code=_kz_state()[0]; _u=_rk.randrange(len(_units))
+                _ts=[t for t in range(_NS) if t!=_useg[_u] and _code[t]+_usz[_u]<=KZLIM]
+                if _ts: _useg[_u]=_rk.choice(_ts)
+        _r=_kz_opt()
+        if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
+        if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
+    _useg[:]=_kzbest[1]
+# far thunks (10 bytes per distinct far target of a segment) are not in the unit sizes: estimate them and
+# search again with tighter limits if a segment would overflow its 16K window
+_KFR=_kc.defaultdict(set)
+_FRE=re.compile(r'^\s*(?:@C\s+(\S+)|@J\s+(?:\w+\s+)?(\S+)|(?:CALL|JP)\s+(?:\w+,)?@F(\w+)@)\s*$')
+for _ui,_u in enumerate(_units):
+    for _p in _u:
+        for _l in _p.lines:
+            _m=_FRE.match(_l)
+            if _m:
+                _t=_m[1] or _m[2] or _m[3]
+                if _lab2u.get(_t) is not None and _lab2u[_t]!=_ui: _KFR[_ui].add(_t)
+def _kz_full():
+    code=[0]*_NS
+    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    f=list(code)
+    for c in data:
+        k=id(c); us=_dusers.get(k)
+        ss={_useg[u] for u in us} if us else set()
+        if len(ss)==1 and k not in _dfix:
+            s=next(iter(ss))
+            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size
+    th=[set() for _ in range(_NS)]
+    for ui,ts in _KFR.items():
+        s=_useg[ui]
+        for t in ts:
+            if _useg[_lab2u[t]]!=s: th[s].add(t)
+    return [f[s]+10*len(th[s]) for s in range(_NS)]
+for _try in range(6):
+    _kz_search()
+    _full=_kz_full(); _ov=max(_full)-(16384-64)
+    print('kzpart: segment estimate with thunks',_full)
+    if _ov<=0: break
+    KZLIM-=_ov+64; SEGLIM-=_ov+64
+    print('kzpart: a segment would overflow by',_ov,'- searching again with KZLIM',KZLIM)
+else: _kz_fail('segments overflow with their far thunks')
 if not _kz_fits(_kz_fixed()): _kz_fail('shared data (%d bytes) does not fit the fixed low-RAM areas'%_kz_state()[2])
 _code,_priv,_fx=_kz_state()
 if max(_code)>KZLIM: _kz_fail(f'segment code over KZLIM: {_code}')
