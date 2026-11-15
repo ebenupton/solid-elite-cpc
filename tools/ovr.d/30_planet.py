@@ -189,7 +189,7 @@ LD (zah+1),HL
 LD L,(IX+15)
 LD H,(IX+16)
 LD (zChi+1),HL
-LD (zChi2+1),HL
+LD (zcu+1),HL
 ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
@@ -361,8 +361,8 @@ LD A,(zfu)
 CALL zdisp
 JR NC,zg5
 LD (zkUr+1),HL
-LD HL,0xDDB7
-LD A,0x7C
+LD HL,0x7CDD
+LD A,0xC6
 JR zg5a
 zg5:
 LD A,0xC3
@@ -391,17 +391,12 @@ LD C,A
 zkDr:
 CALL zrow_b
 zkU:
-OR A
 LD A,IXH
-z2C0:
-LD HL,0
-zChi2:
-LD BC,0
-SBC HL,BC
 zRU:
 ADD A,0
 LD C,A
-LD B,0
+zcu:
+LD HL,0
 zkUr:
 CALL zrow_b
 zkE:
@@ -434,7 +429,12 @@ zah:
 LD DE,0
 ADC HL,DE
 LD (zChi+1),HL
-LD (zChi2+1),HL
+EX DE,HL
+z2C0:
+LD HL,0
+OR A
+SBC HL,DE
+LD (zcu+1),HL
 zkCe:
 DEC IXH
 JP NZ,zk_top
