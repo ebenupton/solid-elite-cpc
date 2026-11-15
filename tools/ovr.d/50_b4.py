@@ -992,3 +992,255 @@ LD (122),A
 LD (0x78),A
 LD B,0
 RET''')
+
+# ---------------- LL91..LL88: XX18 rotation and the face visibility loop ----------------
+def fml(q):
+    """FMLTU: A = A*q/256 by logs (0 if either is 0).  q a register other than C, D, H, L.  Uses C, D (D=0 after)."""
+    z=_u('z'); d=_u('d')
+    return f'''OR A
+JR Z,{d}
+LD L,A
+LD A,{q}
+OR A
+JR Z,{d}
+LD H,HIGH(LB4_9200)
+LD C,(HL)
+DEC H
+LD D,(HL)
+INC H
+LD L,A
+LD A,(HL)
+ADD A,C
+DEC H
+LD A,(HL)
+ADC A,D
+LD D,0
+JR NC,{z}
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR {d}
+{z}:
+XOR A
+{d}:
+'''
+def _l38(res):
+    """LL38 on registers: R = IXL, S = IXH, Q = B, sign in A (already XORed with S) -> A = result."""
+    n=_u('n'); s=_u('s')
+    return f'''JP M,{n}
+LD A,B
+ADD A,IXL
+JR {s}
+{n}:
+LD A,IXL
+SUB B
+JR NC,{s}
+NEG
+LD L,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+LD A,L
+{s}:
+'''
+def _cp(pairs): return ''.join(f'LD A,({s})\nLD ({d}),A\n' for d,s in pairs)
+def _ovl(rq,qa,sa,sq):
+    """one LL38 of LL94 on memory operands: R = reg rq, S = (sq), Q = (qa), sign (sa); overflow -> bzfov"""
+    n=_u('n'); s=_u('s')
+    return f'''LD A,({sq})
+LD IXH,A
+LD A,({qa})
+LD B,A
+LD A,({sa})
+XOR IXH
+JP M,{n}
+LD A,B
+ADD A,{rq}
+JP C,bzfov
+JR {s}
+{n}:
+LD A,{rq}
+SUB B
+JR NC,{s}
+NEG
+LD B,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+LD A,B
+{s}:
+'''
+O('B4',0xAB07,0xAC5E,f'''LD A,C
+LD (0x7F),A
+{_cp(((0x4F,0x6C),(0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A)))}@C LB4_A8AC
+{_cp(((0x64,0x50),(0x66,0x51),(0x67,0x52),(0x69,0x53),(0x6A,0x54),(0x6C,0x55)))}LD HL,(0x36)
+PUSH HL
+LD DE,4
+ADD HL,DE
+LD C,(HL)
+LD E,13
+ADD HL,DE
+LD B,(HL)
+POP HL
+ADD HL,BC
+LD (0x3A),HL
+LD BC,0
+LD E,B
+bzf86:
+LD HL,(0x3A)
+ADD HL,DE
+LD A,(0x8D)
+LD C,A
+LD A,(HL)
+LD (0x51),A
+AND 0x1F
+CP C
+JR NC,bzf87
+LD A,E
+RRCA
+RRCA
+AND 0x3F
+LD C,A
+ADD A,0x14
+LD L,A
+LD H,0
+LD (HL),255
+LD A,255
+LD (0x1DD5),A
+LD A,E
+ADD A,4
+LD E,A
+JP bzf88
+bzf87:
+LD A,(0x51)
+ADD A,A
+LD (0x53),A
+ADD A,A
+LD (0x55),A
+INC HL
+LD A,(HL)
+LD (0x50),A
+INC HL
+LD A,(HL)
+LD (0x52),A
+INC HL
+LD A,(HL)
+LD (0x54),A
+INC E
+INC E
+INC E
+LD A,(0x7F)
+LD C,A
+CP 4
+JR C,bzf92
+{_cp(((0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A),(0x4F,0x6C)))}JP bzf89
+bzfov:
+LD HL,0x64
+SRL (HL)
+LD L,0x6A
+SRL (HL)
+LD L,0x67
+SRL (HL)
+LD C,1
+bzf92:
+LD A,(0x50)
+LD H,A
+LD A,(0x52)
+LD L,A
+LD A,(0x54)
+INC C
+bzf93:
+DEC C
+JR Z,bzf94
+SRL H
+SRL L
+SRL A
+JR bzf93
+bzf94:
+LD C,0xFF
+LD (122),A
+LD IYH,A
+LD A,H
+LD (0x4A),A
+LD A,L
+LD (0x4C),A
+{_ovl('IYH',0x6A,0x6C,0x55)}LD (0x4E),A
+LD A,IXH
+LD (0x4F),A
+LD A,(0x4A)
+LD IYH,A
+{_ovl('IYH',0x64,0x66,0x51)}LD (0x4A),A
+LD A,IXH
+LD (0x4B),A
+LD A,(0x4C)
+LD IYH,A
+{_ovl('IYH',0x67,0x69,0x53)}LD (0x4C),A
+LD A,IXH
+LD (0x4D),A
+LD A,B
+LD (121),A
+LD A,IYH
+LD (122),A
+LD A,IXH
+LD (123),A
+bzf89:
+LD A,C
+LD (12),A
+LD A,(0x50)
+LD B,A
+LD A,(0x4A)
+{fml('B')}LD IXL,A
+LD A,(0x51)
+LD HL,0x4B
+XOR (HL)
+LD IXH,A
+LD A,(0x52)
+LD B,A
+LD A,(0x4C)
+{fml('B')}LD B,A
+LD A,(0x53)
+LD HL,0x4D
+XOR (HL)
+XOR IXH
+{_l38(0)}LD IXL,A
+LD A,(0x54)
+LD B,A
+LD A,(0x4E)
+{fml('B')}LD B,A
+LD (121),A
+LD A,IXL
+LD (124),A
+LD (122),A
+LD A,(0x4F)
+LD HL,0x55
+XOR (HL)
+XOR IXH
+{_l38(0)}LD L,A
+LD A,IXH
+LD (123),A
+LD A,E
+RRCA
+RRCA
+AND 0x3F
+LD C,A
+ADD A,0x14
+LD H,0
+LD B,L
+LD L,A
+LD A,IXH
+OR A
+LD A,B
+JP M,bzf8a
+XOR A
+bzf8a:
+LD (HL),A
+LD B,0
+INC E
+bzf88:
+LD A,(0x8E)
+LD L,A
+LD A,E
+CP L
+JP C,bzf86
+SCF''')
