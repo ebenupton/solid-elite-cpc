@@ -288,6 +288,7 @@ bzsc5:
 LD A,246
 bzsc5b:
 LD (0x0CC8),A
+czsdf:
 LD A,4
 CALL zacc_tsb
 LD A,(0x85)
@@ -488,6 +489,195 @@ LD B,0
 LD D,0
 OR A
 RET
+czsdn:
+LD A,(0x85)
+LD C,A
+LD HL,LB4_821D
+ADD HL,BC
+LD A,(0x0CC5)
+AND 3
+OR (HL)
+LD C,A
+LD (0x0CB4),A
+LD A,(0x4D)
+LD L,A
+LD A,(0x0CC8)
+SUB L
+LD (0x0CC6),A
+LD A,(0x0CC8)
+CP 195
+JR NC,bzsc6n
+LD A,195
+bzsc6n:
+LD E,A
+RRCA
+RRCA
+AND 0x3E
+OR 0x40
+LD H,A
+LD A,(0x0CC5)
+AND 0xFC
+ADD A,A
+LD L,A
+JR NC,bzsc7n
+INC H
+bzsc7n:
+LD (0x0A),HL
+LD A,E
+AND 7
+LD E,A
+CALL bzcpc
+LD IX,LB4_8ADE
+ADD IX,BC
+LD D,2
+bzddln:
+BIT 0,E
+JR NZ,bzddon
+LD A,(IX-0x48)
+LD A,(IX+0)
+JR bzddnn
+bzddon:
+LD A,(IX-0x24)
+LD A,(IX+0x24)
+bzddnn:
+OR A
+JR Z,bzddzn
+INC L
+DEC L
+bzddzn:
+DEC D
+JR Z,bzdd9n
+DEC E
+JP P,bzddun
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR bzddln
+bzddun:
+LD A,H
+SUB 8
+LD H,A
+JR bzddln
+bzdd9n:
+LD A,(0x0CC6)
+OR A
+JR Z,bzsczn
+LD B,A
+LD A,C
+AND 3
+CP 3
+JR NZ,bzss1n
+LD HL,(0x0A)
+LD A,L
+ADD A,8
+LD L,A
+JR NC,bzss0n
+INC H
+bzss0n:
+LD (0x0A),HL
+bzss1n:
+LD HL,(0x0A)
+LD A,E
+PUSH BC
+CALL bzcpc
+POP BC
+LD A,B
+OR A
+JP M,bzsdnn
+DEC B
+JR Z,bzsu9n
+bzsupn:
+DEC E
+JP P,bzsu1n
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR bzsu2n
+bzsu1n:
+LD A,H
+SUB 8
+LD H,A
+bzsu2n:
+BIT 0,E
+LD A,(IX+0x48)
+JR Z,bzsu3n
+LD A,(IX+0x6C)
+bzsu3n:
+DJNZ bzsupn
+bzsu9n:
+LD A,(0x4D)
+DEC A
+JR bzscexn
+bzsczn:
+LD A,(0x0CC8)
+bzscexn:
+AND 7
+LD E,A
+LD C,0
+LD A,4
+CALL zacc_trb
+LD A,9
+LD B,0
+LD D,0
+SCF
+RET
+bzsdnn:
+INC E
+LD A,E
+CP 8
+JR NZ,bzsd1n
+LD E,0
+LD A,(0x0B)
+ADD A,2
+LD (0x0B),A
+LD A,L
+ADD A,64
+LD L,A
+LD A,H
+ADC A,0
+SUB 0x38
+LD H,A
+JR bzsd2n
+bzsd1n:
+LD A,H
+ADD A,8
+LD H,A
+bzsd2n:
+BIT 0,E
+LD A,(IX+0x48)
+JR Z,bzsd3n
+LD A,(IX+0x6C)
+bzsd3n:
+INC B
+JR NZ,bzsdnn
+LD A,(0x4D)
+INC A
+AND 7
+LD E,A
+LD C,0
+LD A,4
+CALL zacc_trb
+LD A,9
+LD B,0
+LD D,0
+OR A
+RET
 bzscx0:
 POP AF
 LD A,0
@@ -527,9 +717,176 @@ OR L
 LD L,A
 LD H,B
 LD B,0
-RET'''
+RET
+czspar:
+LD A,(0x9E)
+RLA
+LD A,(0x9D)
+JR NC,bzsc2p
+NEG
+bzsc2p:
+ADD A,125
+LD (0x0CC5),A
+AND 0xFE
+LD (0x0CC7),A
+LD A,(0xA3)
+SRL A
+SRL A
+LD H,A
+LD A,(0xA4)
+OR A
+LD A,H
+JP P,bzsc3p
+CPL
+SCF
+ADC A,35
+JR bzsc3bp
+bzsc3p:
+ADD A,35
+bzsc3bp:
+CPL
+LD (0x4D),A
+LD L,A
+LD A,(0xA0)
+SRL A
+LD H,A
+LD A,(0xA1)
+OR A
+LD A,H
+JP M,bzsc4p
+CPL
+SCF
+bzsc4p:
+ADC A,L
+JP P,bzsc5p
+CP 194
+JR NC,bzsc4cp
+LD A,194
+bzsc4cp:
+CP 247
+JR C,bzsc5bp
+bzsc5p:
+LD A,246
+bzsc5bp:
+LD (0x0CC8),A
+RET
+
+; ---- deferred erase.  MVEIT's first SCAN (czscan_e) only records the blip it would XOR away (valid, dX1, Y1,
+; Y2 at &CC9-&CCD, scratch: the native SCAN does not use dstab); its second SCAN (czscan_d) draws the new blip,
+; and when that is the same blip both XORs cancel: only the leftovers (SC, Y2, registers) are produced, by the
+; draw without screen writes or the bank switch-in.  Otherwise, and at MVD1, the old blip is drawn first.
+czscan_e:
+LD A,(0xBB)
+AND 0x10
+JR Z,czse0
+LD A,(0x85)
+LD C,A
+OR A
+JP M,czse0
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JR NZ,czse0
+CALL czspar
+LD A,(0x0CC5)
+LD (0x0CCA),A
+LD A,(0x0CC8)
+LD (0x0CCB),A
+LD A,(0x4D)
+LD (0x0CCD),A
+LD A,1
+LD (0x0CC9),A
+LD B,0
+LD D,0
+RET
+czse0:
+XOR A
+LD (0x0CC9),A
+LD B,A
+RET
+czscan_d:
+LD A,(0x0CC9)
+OR A
+JP Z,bzscan
+LD A,(0xBB)
+AND 0x10
+JR Z,czsd1
+LD A,(0x85)
+LD C,A
+OR A
+JP M,czsd1
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JR NZ,czsd1
+XOR A
+LD (0x0CC9),A
+CALL czspar
+LD A,(0x0CCA)
+LD HL,0x0CC5
+CP (HL)
+JR NZ,czsd2
+LD A,(0x0CCB)
+LD L,0xC8
+CP (HL)
+JR NZ,czsd2
+LD A,(0x0CCD)
+LD HL,0x4D
+CP (HL)
+JR NZ,czsd2
+LD B,0
+JP czsdn
+czsd2:
+LD HL,(0x0CC5)
+PUSH HL
+LD A,(0x0CC8)
+LD H,A
+LD A,(0x4D)
+LD L,A
+PUSH HL
+CALL czsold
+POP HL
+LD A,L
+LD (0x4D),A
+LD A,H
+LD (0x0CC8),A
+POP HL
+LD (0x0CC5),HL
+LD B,0
+JP czsdf
+czsd1:
+PUSH AF
+PUSH BC
+PUSH DE
+CALL czflush
+POP DE
+POP BC
+POP AF
+JP bzscan
+czflush:
+LD A,(0x0CC9)
+OR A
+RET Z
+czsold:
+XOR A
+LD (0x0CC9),A
+LD A,(0x0CCA)
+LD (0x0CC5),A
+LD A,(0x0CCB)
+LD (0x0CC8),A
+LD A,(0x0CCD)
+LD (0x4D),A
+LD B,0
+JP czsdf
+'''
 if _NSCAN: O("B4",0x8101,0x821D,"@J  bzscan")
-_SCC,_SCJ=("CALL bzscan","JP bzscan") if _NSCAN else ("@C LB4_8101","@J  LB4_8101")
+_SCC,_SCJ=("CALL czscan_e","JP czscan_d") if _NSCAN else ("@C LB4_8101","@J  LB4_8101")
 
 O('B4',0xB179,0xB416,f'''LD A,(0xBB)
 AND 0xA0
@@ -748,6 +1105,11 @@ OR 0x10
 LD (0xBB),A
 {_SCJ}
 bzMVD1:
+PUSH BC
+PUSH DE
+CALL czflush
+POP DE
+POP BC
 LD A,(0xBB)
 AND 0xEF
 LD (0xBB),A
