@@ -1,0 +1,544 @@
+# Native Z80 for map B4: ship movement (MVEIT), ship drawing (LL9 and helpers), dust, dials.
+# Exec'd with x6z's globals by link.py.  Local labels are prefixed bz.
+#
+# Conventions inside these routines: the multiplies run in the shadow set (EXX) with q in C'; QSL/QSH are the
+# quarter-square tables at LM_7000 (QS(n) = n*n/4, n = 0..511, lo bytes at +0, hi at +&200).
+# The 6502 temporaries (P, Q, R, S, T, T1, K2 ...) are stored with the values the 6502 leaves, because the gate
+# compares zero page at every main-loop iteration.
+for _a in (0x9100,0x9200,0x9300): refs['B4'].add(_a)
+refs['M'].add(0x7000)
+_bzn=[0]
+def _u(s):
+    _bzn[0]+=1; return f'bz{s}{_bzn[0]}'
+
+def m8(lo_store):
+    """A = a, C = q (current register set) -> A = hi(a*q), lo passed to lo_store with carry live. Uses DE, HL."""
+    l=_u('m')
+    return f'''LD E,A
+SUB C
+JR NC,{l}
+NEG
+{l}:
+LD L,A
+LD A,E
+ADD A,C
+LD E,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD D,A
+LD H,HIGH(LM_7000)
+LD A,(DE)
+SUB (HL)
+{lo_store}
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)'''
+
+def mu16(ahi,alo):
+    """MLTU2 in the shadow set (C = q): (P+2 P+1 P) = (ahi alo) * q; stores 12,13,14. Uses B, DE, HL, IYH."""
+    return f'''LD A,({ahi})
+{m8('LD B,A')}
+LD IYH,A
+LD A,({alo})
+{m8('LD (12),A')}
+ADD A,B
+LD (13),A
+LD A,IYH
+ADC A,0
+LD (14),A'''
+
+# ---------------- MVEIT .. MVT6 (B179-B416); MV40 stays compiled and rejoins at MV45 ----------------
+_fml=''
+for _nose,_co in ((166,0x9C),(168,0x9F),(170,0xA2)):
+    _s=_u('fs'); _x=_u('fx')
+    _fml+=f'''LD A,({_nose})
+AND 0x7F
+JR Z,{_s}
+EXX
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+ADD A,C
+DEC H
+LD A,(HL)
+ADC A,B
+JR NC,{_x}
+LD L,A
+INC H
+INC H
+LD A,(HL)
+EXX
+LD D,A
+LD A,({_nose})
+AND 0x80
+LD B,A
+LD HL,{_co}
+CALL bzmt1
+JR {_s}
+{_x}:
+EXX
+{_s}:
+'''
+
+def _mvs5(rat,pairs):
+    t=f'''LD A,({rat})
+AND 0x80
+LD (146),A
+LD A,({rat})
+AND 0x7F
+JR Z,{{done}}
+CP 0x7F
+SBC A,0
+LD HL,146
+OR (HL)
+LD ({rat}),A
+'''
+    for x,y in pairs: t+=f'LD C,{x}\nLD E,{y}\n@C LM_3CD0\n'
+    return t
+
+O('B4',0xB179,0xB416,f'''LD A,(0xBB)
+AND 0xA0
+JR NZ,bzMV30
+LD A,(0x84)
+LD HL,0x7D
+XOR (HL)
+AND 15
+JR NZ,bzMV3
+@C LB4_A6D6
+bzMV3:
+LD A,(0x85)
+LD C,A
+OR A
+@J M LB4_B416
+LD A,(0xBC)
+OR A
+JP P,bzMV30
+LD A,C
+CP 1
+JR Z,bzMV26
+LD A,(0x84)
+LD HL,0x7D
+XOR (HL)
+AND 7
+JR NZ,bzMV30
+bzMV26:
+SCF
+@C LM_7552
+bzMV30:
+@C LB4_8101
+LD A,(183)
+ADD A,A
+ADD A,A
+JP Z,bzq0
+EXX
+LD L,A
+LD H,HIGH(LB4_9200)
+LD C,(HL)
+DEC H
+LD B,(HL)
+EXX
+{_fml}bzq0:
+LD A,(183)
+LD HL,184
+ADD A,(HL)
+JP P,bzsp1
+XOR A
+bzsp1:
+LD HL,(54)
+LD DE,15
+ADD HL,DE
+CP (HL)
+JR C,bzsp2
+LD A,(HL)
+bzsp2:
+LD (183),A
+XOR A
+LD (184),A
+LD A,(71)
+EXX
+LD C,A
+{mu16(157,156)}
+EXX
+LD A,(73)
+LD HL,158
+XOR (HL)
+LD HL,0x9F
+CALL bzmt6
+LD (150),A
+LD HL,(13)
+LD (148),HL
+LD A,(67)
+EXX
+LD C,A
+{mu16(149,148)}
+EXX
+LD A,(150)
+LD HL,115
+XOR (HL)
+LD HL,0xA2
+CALL bzmt6
+LD (164),A
+LD HL,(13)
+LD (162),HL
+EXX
+{mu16(163,162)}
+EXX
+LD A,(150)
+LD (161),A
+LD HL,115
+XOR (HL)
+LD HL,164
+XOR (HL)
+JP P,bzMV43
+LD HL,(13)
+LD DE,(148)
+ADD HL,DE
+LD (159),HL
+JR bzMV44
+bzMV43:
+LD HL,(148)
+LD DE,(13)
+SCF
+SBC HL,DE
+LD (159),HL
+JR NC,bzMV44
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD (159),HL
+LD A,(161)
+XOR 0x80
+LD (161),A
+bzMV44:
+LD A,(71)
+EXX
+LD C,A
+{mu16(160,159)}
+EXX
+LD A,(72)
+LD HL,161
+XOR (HL)
+LD HL,0x9C
+CALL bzmt6
+LD (158),A
+LD HL,(13)
+LD (156),HL
+LD D,0
+LB4_B298:
+LD A,(117)
+LD (122),A
+LD D,A
+XOR A
+LD (123),A
+LD A,0x80
+LD (124),A
+LD B,A
+LD HL,0xA2
+CALL bzmt1
+LD B,0
+LD D,0
+LD A,(133)
+AND 0x81
+CP 0x81
+JR NZ,bzMV45b
+LD C,6
+SCF
+RET
+bzMV45b:
+LD E,9
+CALL bzmvs4
+LD E,15
+CALL bzmvs4
+LD E,21
+CALL bzmvs4
+LD A,(133)
+OR A
+JP P,bzhsp9
+LD A,(132)
+RRA
+JR NC,bzhsp9
+XOR A
+LD (146),A
+JP bzMV5
+bzhsp9:
+{_mvs5(186,((15,9),(17,11),(19,13))).replace('{done}','bzMV8')}bzMV8:
+{_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
+LB4_B30D:
+LD A,(0xBB)
+AND 0xA0
+JR NZ,bzMVD1
+LD A,(0xBB)
+OR 0x10
+LD (0xBB),A
+@J  LB4_8101
+bzMVD1:
+LD A,(0xBB)
+AND 0xEF
+LD (0xBB),A
+RET
+; MVT1 entry for SFS2 (A = 0 or &80, so S = 0): add R to the coordinate at INWK+X with sign A
+LB4_B325:
+ADD A,A
+LD A,0
+RRA
+LD (124),A
+LD B,A
+XOR A
+LD (123),A
+LD A,(122)
+LD D,A
+LD A,C
+ADD A,0x9C
+LD L,A
+LD H,0
+CALL bzmt1
+LD B,0
+LD D,0
+RET
+; bzmt1: 24-bit sign-magnitude (INWK+X .. +2) += sign B, magnitude D.  HL -> lo.  Keeps C, E.
+bzmt1:
+INC L
+INC L
+LD A,B
+XOR (HL)
+JP M,bzmtn
+DEC L
+DEC L
+LD A,(HL)
+ADD A,D
+LD (HL),A
+RET NC
+INC L
+INC (HL)
+RET NZ
+INC L
+INC (HL)
+LD A,(HL)
+OR B
+LD (HL),A
+RET
+bzmtn:
+DEC L
+DEC L
+LD A,(HL)
+SUB D
+LD (HL),A
+RET NC
+INC L
+LD A,(HL)
+SUB 1
+LD (HL),A
+RET NC
+INC L
+LD A,(HL)
+AND 0x7F
+SUB 1
+JR C,bzmtx
+OR 0x80
+XOR B
+LD (HL),A
+RET
+bzmtx:
+DEC L
+DEC L
+XOR A
+SUB (HL)
+LD (HL),A
+INC L
+LD A,0
+SBC A,(HL)
+LD (HL),A
+INC L
+LD A,1
+SBC A,0
+AND 0x7F
+OR B
+LD (HL),A
+RET
+; bzmt6 = MVT6: (P+2 P+1) +/-= coordinate at HL, sign A; returns the sign in A.  Uses C, DE.
+bzmt6:
+LD C,A
+LD E,(HL)
+INC L
+LD D,(HL)
+INC L
+XOR (HL)
+LD HL,(13)
+JP M,bzmt6n
+ADD HL,DE
+LD (13),HL
+LD A,C
+RET
+bzmt6n:
+EX DE,HL
+OR A
+SBC HL,DE
+JR C,bzmt6m
+LD (13),HL
+LD A,C
+XOR 0x80
+RET
+bzmt6m:
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD (13),HL
+LD A,C
+RET
+; bzmvs4 = MVS4 (Y = E): rotate the orientation pair by ALPHA then BETA.  Exit A = hi, X = lo as the 6502.
+LB4_B37A:
+bzmvs4:
+LD IX,0x9C
+ADD IX,DE
+LD A,(0x86)
+LD C,A
+AND 0x7F
+EXX
+LD C,A
+EXX
+LD A,C
+ADD A,A
+JR NZ,bzv4a
+LD A,(IX+3)
+CP 0x80
+JR NZ,bzv4b
+bzv4a:
+LD L,(IX+2)
+LD H,(IX+3)
+LD A,(IX+1)
+XOR 0x80
+CALL bzmad
+LD (IX+3),A
+LD (IX+2),L
+bzv4b:
+LD L,(IX+0)
+LD H,(IX+1)
+CALL bzmad
+LD (IX+1),A
+LD (IX+0),L
+LD A,(0x42)
+LD C,A
+AND 0x7F
+EXX
+LD C,A
+EXX
+LD A,C
+ADD A,A
+JR NZ,bzv4c
+LD A,(IX+3)
+CP 0x80
+JR NZ,bzv4d
+bzv4c:
+LD L,(IX+2)
+LD H,(IX+3)
+LD A,(IX+5)
+XOR 0x80
+CALL bzmad
+LD (IX+3),A
+LD (IX+2),L
+bzv4d:
+LD L,(IX+4)
+LD H,(IX+5)
+LD (122),HL
+CALL bzmad
+LD (IX+4),L
+LD (IX+5),A
+LD B,A
+LD A,C
+LD (121),A
+LD A,B
+LD C,L
+LD B,0
+RET
+; bzmad = MAD: (A L) = Q*a + (S R), sign-magnitude.  In A = a, H = S, L = R, C = Q, C' = Q AND &7F.
+; Stores P, T, T1 as the 6502.  Clobbers B, IYL, shadow DE HL B.  D = 0 on exit.
+bzmad:
+LD B,A
+LD A,C
+AND 0x7F
+JR Z,bzmd2
+LD A,B
+XOR C
+AND 0x80
+LD (124),A
+LD D,A
+LD A,B
+AND 0x7F
+EXX
+{m8('LD (12),A'+chr(10)+'LD IYL,A')}
+EXX
+OR D
+LD (6),A
+LD B,A
+XOR H
+JP M,bzmd8
+LD A,IYL
+ADD A,L
+LD L,A
+LD A,B
+ADC A,H
+OR D
+LD D,0
+RET
+bzmd8:
+LD A,L
+SUB IYL
+JR Z,bzmd8z
+LD D,A
+LD A,H
+SBC A,B
+JP P,bzmd8b
+bzmd8a:
+LD L,D
+LD D,A
+LD A,B
+AND 0x80
+XOR D
+LD D,0
+RET
+bzmd8z:
+LD D,A
+LD A,H
+SUB B
+CP 0x81
+JR NC,bzmd8a
+bzmd8b:
+LD A,B
+XOR 0x80
+LD D,A
+LD A,IYL
+SUB L
+LD L,A
+LD A,D
+SBC A,H
+LD D,A
+LD A,B
+AND 0x80
+XOR D
+LD D,0
+RET
+bzmd2:
+XOR A
+LD (12),A
+LD (6),A
+LD (124),A
+LD A,H
+OR A
+RET P
+AND 0x7F
+LD A,H
+RET NZ
+INC L
+DEC L
+RET NZ
+XOR A
+RET''')
