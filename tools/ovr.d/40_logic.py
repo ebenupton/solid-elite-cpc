@@ -214,96 +214,6 @@ LD A,(123)
 OR A
 RET''')
 
-# ---- MU5 + MULT3: 24-bit K = (P+1:P) * q, sign from R^Q. Only X and Y are live at the exit, and X must
-# end as low(P+T), the last TAX. zm3h: HL = A * B through the tables, s>=256 using the upper pages.
-O('M',0x7B86,0x7C5C,'''XOR A
-LD L,A
-LD H,A
-LD (86),HL
-LD (88),HL
-RET
-LM_7B96:
-LD (122),A
-LD A,(121)
-AND 127
-JR Z,LM_7B86
-LD (124),A
-LD B,A
-LD A,(122)
-AND 127
-LD HL,0
-CALL NZ,zm3h
-LD (88),HL
-LD A,(13)
-CALL zm3h
-LD A,L
-LD (87),A
-LD A,H
-LD HL,(88)
-ADD A,L
-LD L,A
-JR NC,zm3e
-INC H
-zm3e:
-LD (88),HL
-LD A,(12)
-CALL zm3h
-LD A,L
-LD (86),A
-LD A,H
-LD HL,87
-ADD A,(HL)
-LD (HL),A
-JR NC,zm3b
-LD HL,(88)
-INC HL
-LD (88),HL
-zm3b:
-LD A,(12)
-ADD A,B
-LD C,A
-LD B,0
-LD D,B
-LD A,(122)
-LD HL,121
-XOR (HL)
-AND 128
-LD L,89
-OR (HL)
-LD (HL),A
-RET
-zm3h:
-LD D,A
-ADD A,B
-LD L,A
-LD H,HIGH(LM_7000)
-JR NC,zm3a
-INC H
-zm3a:
-LD A,D
-SUB B
-JR NC,zm3c
-NEG
-zm3c:
-LD D,A
-LD C,(HL)
-INC H
-INC H
-LD A,(HL)
-LD L,D
-LD H,HIGH(LM_7000)
-LD D,A
-LD A,C
-SUB (HL)
-LD C,A
-INC H
-INC H
-LD A,D
-SBC A,(HL)
-LD H,A
-LD L,C
-RET''')
-
 # ---- FMLTU: A = alogh[log(A)+log(Q)]. Exits keep X = P. Entry carry survives both zero exits, so the
 # zero tests use INC/DEC. The FMLA operand slot is gone: the second log lookup is direct.
 O('M',0x7D3B,0x7D62,'''LD L,A
@@ -1129,6 +1039,129 @@ LD (151),A
 {_body}
 {_exit}
 {_rare}''')
+def _mulw(t):
+    # DE = A*B for any A (sums up to 510 use the upper table half). Clobbers A C H L.
+    return f'''LD C,A
+SUB B
+JR NC,{t}p
+NEG
+{t}p:
+LD E,A
+LD A,C
+ADD A,B
+LD L,A
+LD A,{_QS}
+ADC A,0
+LD H,A
+LD C,(HL)
+INC H
+INC H
+LD D,(HL)
+LD L,E
+LD H,{_QS}
+LD A,C
+SUB (HL)
+LD C,A
+INC H
+INC H
+LD A,D
+SBC A,(HL)
+LD D,A
+LD E,C'''
+
+# ---- MU5 + MULT3: K(3 2 1 0) = (|A| P+1 P) * |Q| with sign (A EOR Q) in K+3; R = A, T = |Q|. Three
+# inline quarter-square products with T in B. Exit as the 6502: X = low(P+T), Y kept, A = K+3, carry =
+# the carry out of K+1 (the BBC's last add). zm3h (HL = A*B, any A+B) stays for the stardust's rare path.
+O('M',0x7B86,0x7C5C,f'''XOR A
+LD L,A
+LD H,A
+LD (86),HL
+LD (88),HL
+RET
+LM_7B96:
+LD (122),A
+LD L,A
+LD A,(121)
+AND 127
+JR Z,LM_7B86
+LD (124),A
+LD B,A
+LD A,E
+LD (zm3y+1),A
+LD A,(12)
+ADD A,B
+LD (zm3x+1),A
+LD A,L
+AND 127
+{_mul('lzt1','B')}
+PUSH DE
+LD A,(13)
+{_mulw('lzt2')}
+PUSH DE
+LD A,(12)
+{_mulw('lzt3')}
+LD A,E
+LD (86),A
+POP HL
+LD C,D
+LD A,D
+ADD A,L
+LD (87),A
+LD A,H
+POP DE
+ADC A,E
+LD (88),A
+LD A,D
+ADC A,0
+LD D,A
+LD A,(122)
+LD HL,121
+XOR (HL)
+AND 128
+OR D
+LD (89),A
+LD A,(87)
+CP C
+LD A,(89)
+zm3x:
+LD C,0
+zm3y:
+LD E,0
+LD B,0
+LD D,B
+RET
+zm3h:
+LD D,A
+ADD A,B
+LD L,A
+LD H,HIGH(LM_7000)
+JR NC,zm3a
+INC H
+zm3a:
+LD A,D
+SUB B
+JR NC,zm3c
+NEG
+zm3c:
+LD D,A
+LD C,(HL)
+INC H
+INC H
+LD A,(HL)
+LD L,D
+LD H,HIGH(LM_7000)
+LD D,A
+LD A,C
+SUB (HL)
+LD C,A
+INC H
+INC H
+LD A,D
+SBC A,(HL)
+LD H,A
+LD L,C
+RET''')
+
 O('M',0x3A22,0x3A42)
 O('M',0x3A62,0x3AE4,'LM_3AC0:')
 
