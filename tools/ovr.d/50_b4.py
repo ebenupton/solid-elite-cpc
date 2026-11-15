@@ -1877,6 +1877,39 @@ LD A,H
 OR D
 OR B
 JR Z,bzv60
+CP 16
+JR C,bzv57s
+CP 128
+JR NC,czsh0
+CP 64
+JR NC,czsh1
+CP 32
+JR NC,czsh2
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
+czsh2:
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
+czsh1:
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
+czsh0:
+LD L,H
+LD E,D
+LD C,B
+LD H,0
+LD D,H
+LD B,H
+JR czsh9
 bzv57s:
 SRL D
 RR E
@@ -1886,6 +1919,7 @@ SRL H
 RR L
 SRL A
 JR NZ,bzv57s
+czsh9:
 LD (0x4A),DE
 LD (0x4D),BC
 bzv60:
