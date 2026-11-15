@@ -1889,88 +1889,136 @@ JR NZ,bzv57s
 LD (0x4A),DE
 LD (0x4D),BC
 bzv60:
+; H = 0 here (z fits a byte), L = Q, E = x, C = y.  log Q goes to IX for the two inline LL28s (LL61 when the
+; coordinate is >= Q).  R/U/widget are stored as the 6502 leaves them after the y division.
 LD A,L
 LD (0x7C),A
 LD (121),A
-LD A,H
+LD B,L
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD IXL,A
+DEC H
+LD A,(HL)
+LD IXH,A
+LD A,E
+CP B
+JR C,czx28
+XOR A
 LD (0x78),A
 LD A,E
-CP L
-JR C,bzv69
+PUSH BC
 CALL bzll61
-JR bzv69b
-bzv69:
-@C LB4_A862
-bzv69b:
+POP BC
+LD A,(0x78)
+LD D,A
+LD A,(122)
+JR czx3
+czx28:
+LD D,0
+OR A
+JR Z,czx3
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czx255
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czx3
+czx255:
+LD A,255
+czx3:
+LD E,A
 LD A,(0x8A)
 LD L,A
 LD H,1
 LD A,(0x4C)
 OR A
-JP M,bzv62
-LD A,(122)
+JP M,czx4
+LD A,E
 ADD A,128
 LD (HL),A
 INC L
-LD A,(0x78)
+LD A,D
 ADC A,0
 LD (HL),A
-JR bzv66
-bzv62:
-LD A,(122)
-LD B,A
+JR czx5
+czx4:
 LD A,128
-SUB B
+SUB E
 LD (HL),A
 INC L
-LD A,(0x78)
-LD B,A
 LD A,0
-SBC A,B
+SBC A,D
 LD (HL),A
-LD B,0
-bzv66:
+czx5:
 XOR A
 LD (0x78),A
-LD A,(0x4D)
-LD HL,121
-CP (HL)
-JR C,bzv67
+LD D,A
+LD A,C
+CP B
+JR C,czy28
 CALL bzll61
-JR bzv68
-bzv67:
-@C LB4_A862
-bzv68:
+LD A,(0x78)
+LD D,A
+LD A,(122)
+JR czy3
+czy28:
+LD (0x97),A
+OR A
+JR Z,czy2z
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czy255
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czy2z
+czy255:
+LD A,255
+czy2z:
+LD (122),A
+czy3:
+LD E,A
 LD A,(0x8A)
 ADD A,2
 LD L,A
 LD H,1
 LD A,(0x4F)
 OR A
-JP M,bzv70
-LD A,(122)
-LD B,A
+JP M,czy4
 LD A,96
-SUB B
+SUB E
 LD (HL),A
 INC L
-LD A,(0x78)
-LD B,A
 LD A,0
-SBC A,B
+SBC A,D
 LD (HL),A
-LD B,0
-LD C,L
-JR bzv50
-bzv70:
-LD A,(122)
+JR czy5
+czy4:
+LD A,E
 ADD A,96
 LD (HL),A
 INC L
-LD A,(0x78)
+LD A,D
 ADC A,0
 LD (HL),A
+czy5:
+LD BC,0
 LD C,L
+LD D,B
 bzv50:
 LD A,(0x8A)
 ADD A,4
