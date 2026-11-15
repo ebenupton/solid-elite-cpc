@@ -578,7 +578,7 @@ LD A,(IX+84)
 LD C,A
 lz_dl:
 CP 1
-JP C,lz_dvs
+JR C,lz_dvs0
 lz_lg:
 LD L,A
 LD H,HIGH(LB4_9200)
@@ -665,7 +665,19 @@ LD A,B
 AND 127
 mz_t:
 CP 0
-JP C,mz6z
+JP NC,mz6t
+EX DE,HL
+BIT 7,H
+JR Z,mz6d
+LD A,H
+CP 0x80
+JR NZ,mz6d
+LD A,L
+OR A
+JR NZ,mz6d
+LD H,A
+JR mz6d
+mz6t:
 lzm5s:
 SUB 0
 LD C,A
@@ -688,12 +700,31 @@ DEC H
 LD A,(HL)
 EX DE,HL
 BIT 7,H
-JP NZ,mz6n
+JR NZ,mz6n
 ADD A,A
 LD E,A
 LD D,0
 RL D
 ADD HL,DE
+JP mz6d
+mz6n:
+ADD A,A
+LD E,A
+LD D,0
+RL D
+RES 7,H
+SBC HL,DE
+JR C,mz6f
+JR Z,mz6f
+SET 7,H
+JR mz6d
+mz6f:
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
 mz6d:
 LD (IX+0),H
 LD (IX+21),L
@@ -720,7 +751,7 @@ LD L,H
 LD H,{_XS}
 LD A,(HL)
 OR A
-JP Z,lz_ks
+JR Z,lz_kst
 LD E,A
 LD (IX+42),C
 INC H
@@ -728,13 +759,13 @@ LD L,C
 LD A,(HL)
 LD B,A
 INC A
-JP Z,lz_ks
+JR Z,lz_kst
 LD A,(IX+84)
 CP 16
-JP C,lz_kc
+JR C,lz_kct
 INC B
 DEC B
-JP Z,lz_off
+JR Z,lz_offt
 CP 80
 LD A,2
 ADC A,0
@@ -751,7 +782,16 @@ DEC IX
 LD A,IXL
 CP 0xA0
 JP NZ,lz_body'''
-_exit='''EXX
+_exit='''JR lz_xx
+lz_kst:
+JP lz_ks
+lz_kct:
+JP lz_kc
+lz_offt:
+LD (IY+0),0
+JP lz_next
+lz_xx:
+EXX
 LD (122),DE
 EXX
 CALL lz_qq
@@ -830,38 +870,7 @@ SCF
 LD B,0
 LD DE,0
 RET'''
-_rare=f'''mz6n:
-ADD A,A
-LD E,A
-LD D,0
-RL D
-RES 7,H
-SBC HL,DE
-JR C,mz6f
-JR Z,mz6f
-SET 7,H
-JP mz6d
-mz6f:
-XOR A
-SUB L
-LD L,A
-SBC A,A
-SUB H
-LD H,A
-JP mz6d
-mz6z:
-EX DE,HL
-BIT 7,H
-JP Z,mz6d
-LD A,H
-CP 0x80
-JP NZ,mz6d
-LD A,L
-OR A
-JP NZ,mz6d
-LD H,A
-JP mz6d
-{_opp('mz4','C','mz_s1','mz4d')}
+_rare=f'''{_opp('mz4','C','mz_s1','mz4d')}
 {_opp('mz5','B','mz_s2','mz6')}
 mz_a0:
 LD A,D
@@ -1225,6 +1234,8 @@ JR lz_r
 lz_r0:
 XOR A
 JR lz_r
+lz_dvs0:
+JP lz_dvs
 LM_3919:
 LD IX,0x0BA0
 ADD IX,DE
