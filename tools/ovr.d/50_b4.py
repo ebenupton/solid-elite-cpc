@@ -1096,291 +1096,233 @@ RET
 
 # MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
 O('B4',0xB416,0xB4DD,'@J  bzmv40')
-_MVBODY+='''
-bzmv40:
-LD A,(0x86)
-XOR 0x80
-LD (121),A
-LD HL,(0x9C)
-LD (12),HL
-LD A,(0x9E)
-CALL bzm3
-LD C,3
-CALL bzmt3
-LD HL,(87)
-LD (148),HL
-LD (12),HL
-LD A,(0x42)
-LD (121),A
-LD A,(89)
-LD (150),A
-CALL bzm3
-LD C,6
-CALL bzmt3
-LD HL,(87)
-LD (12),HL
-LD (0xA2),HL
-LD A,(89)
-LD (0xA4),A
-XOR 0x80
-CALL bzm3
-LD A,(89)
-AND 0x80
-LD (124),A
-LD HL,150
-XOR (HL)
-JP M,bzmv1
-LD A,(86)
-LD HL,147
+# ---- MV40 (planet and sun move) redesigned: 24-bit x 7-bit products accumulated in DE from the symmetric
+# quarter-square table at HZ &DB00 (lo) / &DC00 (hi), H = its page throughout; m = |ALPHA| or |BETA| (<= 32) in B.
+# K (product) is K3:K2:K1 = D:E:C with its sign in IXH, K0 in IXL.  Only INWK and K2+1..3 (148-150, read back)
+# are stored; the 6502's P/Q/R/S/T/K leftovers are dead (overwritten before MLOOP).
+_TLB='HIGH(LHZ_DB00)'
+def _czmac(first):
+    # DE (+)= A*B, A <= 127, B <= 32; H = TL page in and out.  Uses L.
+    if first:
+        t='''ADD A,B
+LD L,A
+LD E,(HL)
+INC H
+LD D,(HL)
+'''
+    else:
+        t='''ADD A,B
+LD L,A
+LD A,E
 ADD A,(HL)
-LD A,(87)
-INC L
+LD E,A
+INC H
+LD A,D
 ADC A,(HL)
+LD D,A
+'''
+    return t+'''LD A,L
+SUB B
+SUB B
+LD L,A
+DEC H
+LD A,E
+SUB (HL)
+LD E,A
+INC H
+LD A,D
+SBC A,(HL)
+LD D,A
+DEC H
+'''
+_czn=[0]
+def _czl(s):
+    _czn[0]+=1; return f'cz{s}{_czn[0]}'
+def _cz8(src,first):
+    # DE (+)= (src)*B for a byte 0..255: a >= 128 is (a-128)*m + 128*m
+    b=_czl('b'); d=_czl('d')
+    return f'''LD A,({src})
+OR A
+JP M,{b}
+{_czmac(first)}JP {d}
+{b}:
+AND 0x7F
+{_czmac(first)}LD A,B
+RRCA
+LD L,A
+AND 0x80
+ADD A,E
+LD E,A
+LD A,L
+RES 7,A
+ADC A,D
+LD D,A
+{d}:
+'''
+def _czmul24(src,k0=False):
+    # (D:E:C:IXL) = |(src+2 src+1 src)| * B
+    return _cz8(src,True)+('LD A,E\nLD IXL,A\n' if k0 else '')+'''LD E,D
+LD D,0
+'''+_cz8(src+1,False)+'''LD C,E
+LD E,D
+LD D,0
+LD A,('''+str(src+2)+''')
+AND 0x7F
+'''+_czmac(False)
+def _czmvt3(c):
+    # (D:E:C) sign IXH  +=  coordinate at c (sign-magnitude, MVT3) -> D:E:C with sign in D
+    n=_czl('n'); g=_czl('g'); z=_czl('z')
+    return f'''LD A,({c+2})
+XOR IXH
+JP M,{n}
+LD A,({c})
+ADD A,C
+LD C,A
+LD A,({c+1})
+ADC A,E
+LD E,A
+LD A,({c+2})
+ADC A,D
+AND 0x7F
+OR IXH
+LD D,A
+JP {z}
+{n}:
+LD A,({c+2})
+AND 0x7F
+LD L,A
+LD A,({c})
+SUB C
+LD C,A
+LD A,({c+1})
+SBC A,E
+LD E,A
+LD A,L
+SBC A,D
+JR C,{g}
+LD D,A
+LD A,IXH
+XOR 0x80
+OR D
+LD D,A
+JP {z}
+{g}:
+LD D,A
+XOR A
+SUB C
+LD C,A
+LD A,0
+SBC A,E
+LD E,A
+LD A,0
+SBC A,D
+AND 0x7F
+OR IXH
+LD D,A
+{z}:
+'''
+def _czsign(rat,src_hi,flip):
+    # B = |rat|; IXH = B ? ((src_hi) ^ rat ^ flip) & 0x80 : 0
+    z=_czl('s')
+    return f'''LD A,({rat})
+AND 0x7F
+LD B,A
+JR Z,{z}
+LD A,({rat})
+LD L,A
+LD A,({src_hi})
+XOR L
+{"XOR 0x80" if flip else ""}
+AND 0x80
+{z}:
+LD IXH,A
+'''
+_MV40=f'''
+bzmv40:
+LD H,{_TLB}
+{_czsign(0x86,0x9E,True)}{_czmul24(0x9C)}{_czmvt3(0x9F)}LD A,C
+LD (148),A
+LD A,E
+LD (149),A
+LD A,D
+LD (150),A
+{_czsign(0x42,150,False)}{_czmul24(148)}{_czmvt3(0xA2)}LD A,C
+LD (0xA2),A
+LD A,E
+LD (0xA3),A
+LD A,D
+LD (0xA4),A
+{_czsign(0x42,0xA4,True)}{_czmul24(0xA2,True)}LD A,(150)
+XOR IXH
+JP M,czmv1
+LD A,(147)
+ADD A,IXL
+LD A,(148)
+ADC A,C
 LD (0x9F),A
-LD A,(88)
-INC L
-ADC A,(HL)
+LD A,(149)
+ADC A,E
 LD (0xA0),A
-LD A,(89)
-INC L
-ADC A,(HL)
-JR bzmv2
-bzmv1:
+LD A,(150)
+ADC A,D
+JP czmv2
+czmv1:
 LD A,(150)
 AND 0x7F
-LD D,A
-LD A,(89)
-AND 0x7F
-LD C,A
-LD A,(86)
-LD HL,147
-SUB (HL)
-LD A,(87)
-INC L
-SBC A,(HL)
-LD (0x9F),A
-LD A,(88)
-INC L
-SBC A,(HL)
-LD (0xA0),A
-LD A,C
-SBC A,D
-LD (12),A
-JR NC,bzmv2
-LD HL,(0x9F)
-XOR A
-SUB L
+LD IYL,A
+LD A,(147)
 LD L,A
-LD A,0
-SBC A,H
-LD H,A
-LD (0x9F),HL
-LD A,(12)
+LD A,IXL
+SUB L
+LD A,(148)
+LD L,A
+LD A,C
+SBC A,L
+LD C,A
+LD A,(149)
+LD L,A
+LD A,E
+SBC A,L
+LD E,A
+LD A,D
+SBC A,IYL
+JR NC,czmv3
 LD D,A
+XOR A
+SUB C
+LD C,A
+LD A,0
+SBC A,E
+LD E,A
 LD A,0
 SBC A,D
 OR 0x80
-bzmv2:
-LD HL,124
-XOR (HL)
+czmv3:
+LD L,A
+LD A,C
+LD (0x9F),A
+LD A,E
+LD (0xA0),A
+LD A,L
+XOR IXH
+czmv2:
 LD (0xA1),A
-LD A,(0x86)
-LD (121),A
-LD HL,(0x9F)
-LD (12),HL
-LD A,(0xA1)
-CALL bzm3
-LD C,0
-CALL bzmt3
-LD HL,(87)
-LD (0x9C),HL
-LD A,(89)
-LD (0x9E),A
-LD D,0
-JP LB4_B298
-bzm3z:
-XOR A
-LD L,A
-LD H,A
-LD (86),HL
-LD (88),HL
-RET
-bzm3:
-LD (122),A
-LD A,(121)
-AND 127
-JR Z,bzm3z
-LD (124),A
-LD B,A
-LD A,(122)
-AND 127
-LD HL,0
-CALL NZ,bzm3h
-LD (88),HL
-LD A,(13)
-CALL bzm3h
-LD A,L
-LD (87),A
-LD A,H
-LD HL,(88)
-ADD A,L
-LD L,A
-JR NC,bzm3e
-INC H
-bzm3e:
-LD (88),HL
-LD A,(12)
-CALL bzm3h
-LD A,L
+{_czsign(0x86,0xA1,False)}{_czmul24(0x9F,True)}{_czmvt3(0x9C)}LD A,IXL
 LD (86),A
-LD A,H
-LD HL,87
-ADD A,(HL)
-LD (HL),A
-JR NC,bzm3b
-LD HL,(88)
-INC HL
-LD (88),HL
-bzm3b:
-LD A,(12)
-ADD A,B
-LD C,A
-LD B,0
-LD D,B
-LD A,(122)
-LD HL,121
-XOR (HL)
-AND 128
-LD L,89
-OR (HL)
-LD (HL),A
-RET
-bzm3h:
-LD D,A
-ADD A,B
-LD L,A
-LD H,HIGH(LM_7000)
-JR NC,bzm3a
-INC H
-bzm3a:
-LD A,D
-SUB B
-JR NC,bzm3c
-NEG
-bzm3c:
-LD D,A
-LD C,(HL)
-INC H
-INC H
-LD A,(HL)
-LD L,D
-LD H,HIGH(LM_7000)
-LD D,A
 LD A,C
-SUB (HL)
-LD C,A
-INC H
-INC H
-LD A,D
-SBC A,(HL)
-LD H,A
-LD L,C
-RET
-bzmt3:
-LD A,C
-ADD A,156
-LD L,A
-LD H,0
-LD A,(89)
-LD (123),A
-LD D,A
-AND 128
-LD (124),A
-LD B,A
-INC L
-INC L
-XOR (HL)
-JP M,bzmv13
-DEC L
-DEC L
-LD A,(87)
-ADD A,(HL)
+LD (0x9C),A
 LD (87),A
-INC L
-LD A,(88)
-ADC A,(HL)
+LD A,E
+LD (0x9D),A
 LD (88),A
-INC L
 LD A,D
-ADC A,(HL)
-RES 7,A
-INC B
-DEC B
-JR Z,bzmt3a
-SET 7,A
-bzmt3a:
+LD (0x9E),A
 LD (89),A
 LD B,0
-LD D,B
-RET
-bzmv13:
-DEC L
-DEC L
-LD A,D
-AND 127
-LD (123),A
-LD A,(87)
-LD D,A
-LD A,(HL)
-SUB D
-LD (87),A
-INC L
-LD A,(88)
-LD D,A
-LD A,(HL)
-SBC A,D
-LD (88),A
-INC L
-LD A,(123)
-LD D,A
-LD A,(HL)
-RES 7,A
-SBC A,D
-SET 7,A
-INC B
-DEC B
-JR Z,bzmt3b
-RES 7,A
-bzmt3b:
-LD (89),A
-JR C,bzmt3c
-SCF
-LD B,0
-LD D,B
-RET
-bzmt3c:
-LD HL,87
-XOR A
-SUB (HL)
-LD (HL),A
-INC L
-LD A,0
-SBC A,(HL)
-LD (HL),A
-INC L
-LD A,0
-SBC A,(HL)
-RES 7,A
-INC B
-DEC B
-JR Z,bzmt3d
-SET 7,A
-bzmt3d:
-LD (HL),A
-CCF
-LD B,0
-LD D,B
-RET'''
+LD D,0
+JP LB4_B298'''
+
+_MVBODY+=_MV40
 
 # ---------------- leaf maths of the ship pipeline ----------------
 # TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
