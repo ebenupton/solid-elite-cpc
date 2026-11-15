@@ -1,0 +1,2332 @@
+# Frame layer (B6) and polygon window (A) native rewrites.  Label prefix fz.
+# B6 lives in one segment: plain JP/CALL inside B6 only.
+#
+# Zero page used by the frame layer (FZ = &D2..&E1): fz_p &D2, fz_q &D4, fz_n &DF, fz_t &E0, fz_u &E1.
+# Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR &1135, R_NDT &1133, R_NDB &1134.
+
+_fz_items={(i.map,i.addr) for i in items}
+def _fzO(mp,a,b,t=''):
+    assert (mp,a) in _fz_items and (mp,b) in _fz_items, ('fz override bounds',mp,hex(a),hex(b))
+    O(mp,a,b,t)
+for _a in (0xB419,0xB519,0x80BB,0x80BD,0x80BF,0x8B60,0x8B61): refs['B6'].add(_a)
+refs['M'].add(0x2295)
+
+# ---- f_sunrows / f_plrows / f_discspans / f_hwbuild
+# Rows R_NDT..R_NDB of a disc (centre cx16, cy16, radius r) into R_NDISCL/R.  n(k) = HW[k] (k = |row - cy|).
+# Rows cy-k and cy+k share n, so k runs once for both (the symmetric loop) and then once more for the rows
+# on one side only (the tail loop).  The 6502's "slow" path (the disc crosses the window's side) reduces to
+# thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
+# Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
+# shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
+_DS=f'''LD HL,(7647)
+LD DE,(7649)
+LD A,(LM_2295)
+LD BC,LB6_8B61
+EXX
+LD DE,LB6_B519
+JR fzds_go
+LB6_8938:
+LD HL,(LB6_80BB)
+LD DE,(LB6_80BD)
+LD A,(LB6_80BF)
+LD BC,LB6_8B60
+EXX
+LD DE,LB6_B419
+fzds_go:
+LD (fzv_tab),DE
+EXX
+LD (fzv_cx),HL
+LD (fzv_cy),DE
+LD (fzv_r),A
+LD H,B
+LD L,C
+CP (HL)
+JR Z,fzds_1
+LD (HL),A
+LD DE,(fzv_tab)
+CALL LB6_8B62
+fzds_1:
+LD HL,(fzv_cy)
+LD A,(fzv_r)
+LD C,A
+LD B,0
+OR A
+SBC HL,BC
+LD (0xD2),HL
+LD HL,(fzv_cy)
+ADD HL,BC
+LD (0xD4),HL
+LD A,H
+OR A
+JP M,fzds_none
+LD A,(0x0D)
+JR NZ,fzdx1
+CP L
+JR NC,fzdx2
+fzdx1:
+LD L,A
+LD (0xD4),A
+fzdx2:
+LD E,L
+LD HL,(0xD2)
+LD A,H
+OR A
+LD A,(0x0C)
+JP M,fzdx3
+JR NZ,fzds_none
+CP L
+JR C,fzdx4
+fzdx3:
+LD L,A
+LD (0xD2),A
+fzdx4:
+LD A,E
+CP L
+JR C,fzds_none
+LD (0x1134),A
+LD A,L
+LD (0x1133),A
+LD H,0
+LD DE,(fzv_cy)
+OR A
+SBC HL,DE
+LD (0xE0),HL
+LD A,(fzv_cx+1)
+OR A
+JR NZ,fzslow
+LD HL,fzv_r
+LD A,(fzv_cx)
+SUB (HL)
+JR C,fzslow
+LD HL,0x0A
+CP (HL)
+JR C,fzslow
+LD HL,fzv_r
+LD A,(fzv_cx)
+ADD A,(HL)
+JR C,fzslow
+LD HL,0x0B
+CP (HL)
+JR Z,fzfast
+JR NC,fzslow
+fzfast:
+LD A,(fzv_cx)
+LD (fzfs_c1+1),A
+LD (fzft_c1+1),A
+SCF
+RLA
+LD (fzfs_c2+1),A
+LD (fzft_c2+1),A
+LD HL,fzfs
+LD (fzk_sym+1),HL
+LD HL,fzft
+LD (fzk_tail+1),HL
+CALL fzrun
+LD B,0
+LD D,B
+RET
+fzds_none:
+LD A,1
+LD (0x1133),A
+XOR A
+LD (0x1134),A
+LD B,A
+LD D,A
+RET
+fzslow:
+LD A,(0xE1)
+OR A
+JP P,fzsl1
+LD A,(0xE0)
+NEG
+LD (0xE0),A
+fzsl1:
+LD HL,(fzv_cx)
+LD A,H
+INC A
+CP 3
+JP NC,fzsl_all
+LD A,L
+LD (fzgs_c1+1),A
+LD (fzgs_c2+1),A
+LD (fzgt_c1+1),A
+LD (fzgt_c2+1),A
+LD DE,(fzv_cx)
+LD A,(0x0A)
+LD L,A
+LD H,0
+OR A
+SBC HL,DE
+CALL fzclamp
+JP C,fzsl_all
+LD (fzgs_et+1),A
+LD (fzgt_et+1),A
+LD A,(0x0B)
+LD C,A
+LD B,0
+EX DE,HL
+PUSH HL
+OR A
+SBC HL,BC
+POP DE
+CALL fzclamp
+JP C,fzsl_all
+LD HL,fzgs_et+1
+CP (HL)
+JR C,fzsl2
+LD (fzgs_et+1),A
+LD (fzgt_et+1),A
+fzsl2:
+LD A,(0x0B)
+LD L,A
+LD H,0
+OR A
+SBC HL,DE
+CALL fzclamp
+LD (fzgs_bt+1),A
+LD (fzgt_bt+1),A
+LD HL,0x30+256*(fzgs_rc-fzgs_j1-2)
+LD BC,0x30+256*(fzgt_rc-fzgt_j1-2)
+JR NC,fzsl3
+LD HL,0x00FE
+LD B,H
+LD C,L
+fzsl3:
+LD (fzgs_j1),HL
+LD (fzgt_j1),BC
+LD A,(0x0A)
+LD C,A
+LD B,0
+LD H,D
+LD L,E
+OR A
+SBC HL,BC
+CALL fzclamp
+LD (fzgs_lt+1),A
+LD (fzgt_lt+1),A
+LD HL,0x30+256*(fzgs_lc-fzgs_j2-2)
+LD BC,0x30+256*(fzgt_lc-fzgt_j2-2)
+JR NC,fzsl4
+LD HL,0x00FE
+LD B,H
+LD C,L
+fzsl4:
+LD (fzgs_j2),HL
+LD (fzgt_j2),BC
+LD HL,fzgs
+LD (fzk_sym+1),HL
+LD HL,fzgt
+LD (fzk_tail+1),HL
+CALL fzrun
+fzsl_end:
+LD A,(0x1134)
+LD L,A
+LD H,0
+LD DE,(fzv_cy)
+OR A
+SBC HL,DE
+LD A,L
+BIT 7,H
+JR Z,fzsle1
+NEG
+fzsle1:
+LD HL,(fzv_tab)
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD A,(HL)
+LD (0xDF),A
+LD C,A
+LD A,(fzv_cx+1)
+OR A
+JR Z,fzsle9
+LD E,A
+LD A,(fzv_cx)
+ADD A,C
+LD L,A
+LD A,E
+ADC A,0
+JP M,fzsle8
+JR NZ,fzsle7
+LD A,(0x0A)
+LD H,A
+LD A,L
+CP H
+JR C,fzsle8
+fzsle7:
+LD A,(fzv_cx)
+SUB C
+LD L,A
+fzsle8:
+LD A,L
+LD (0xE0),A
+fzsle9:
+LD B,0
+LD D,B
+RET
+fzsl_all:
+LD A,(0x1133)
+LD C,A
+LD B,0x0F
+LD A,(0x1134)
+SUB C
+INC A
+LD E,A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+fzsla1:
+LD (HL),0
+LD A,255
+LD (BC),A
+INC L
+INC C
+DEC E
+JR NZ,fzsla1
+JR fzsl_end
+; HL signed -> A = max(HL,0) if HL < 256, carry clear; HL >= 256: carry set, A = 0
+fzclamp:
+LD A,H
+OR A
+JR NZ,fzcl1
+LD A,L
+RET
+fzcl1:
+RLA
+CCF
+LD A,0
+RET
+; ---- the row driver: T, B, cy16, table -> symmetric and tail loops (via fzk_sym, fzk_tail)
+fzrun:
+LD HL,(fzv_tab)
+LD A,(fzv_cy+1)
+OR A
+JR Z,fzr1
+JP M,fzr_a
+JP fzr_b
+fzr1:
+LD A,(0x1133)
+LD C,A
+LD A,(fzv_cy)
+CP C
+JR C,fzr_a
+LD B,A
+LD A,(0x1134)
+CP B
+JR C,fzr_b
+SUB B
+LD E,A
+LD A,B
+SUB C
+LD D,A
+CP E
+JR C,fzr2
+LD A,E
+fzr2:
+INC A
+PUSH DE
+EX DE,HL
+LD H,0x11
+LD L,A
+LD A,B
+ADD A,0x35
+LD C,A
+LD A,L
+LD L,B
+LD B,C
+EXX
+LD H,0x0F
+LD D,A
+LD A,(fzv_cy)
+LD E,A
+LD B,D
+LD D,A
+CALL fzk_sym
+EXX
+POP HL
+LD A,L
+SUB H
+RET Z
+JR C,fzr3
+EXX
+LD A,E
+EXX
+LD C,A
+LD A,(0x1134)
+INC A
+LD (fzgt_e+1),A
+LD (fzft_e+1),A
+LD A,0x2C
+CALL fzt_dir
+LD A,C
+JR fzt_go
+fzr3:
+EXX
+LD A,D
+EXX
+LD C,A
+LD A,(0x1133)
+DEC A
+LD (fzgt_e+1),A
+LD (fzft_e+1),A
+LD A,0x2D
+CALL fzt_dir
+LD A,C
+JR fzt_go
+fzr_a:
+LD A,(0x1133)
+LD C,A
+LD A,(fzv_cy)
+LD B,A
+LD A,C
+SUB B
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+EX DE,HL
+LD A,(0x1134)
+INC A
+LD (fzgt_e+1),A
+LD (fzft_e+1),A
+LD A,0x2C
+CALL fzt_dir
+LD A,C
+JR fzt_go
+fzr_b:
+LD A,(0x1134)
+LD C,A
+LD A,(fzv_cy)
+SUB C
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+EX DE,HL
+LD A,(0x1133)
+DEC A
+LD (fzgt_e+1),A
+LD (fzft_e+1),A
+LD A,0x2D
+CALL fzt_dir
+LD A,C
+fzt_go:
+LD C,A
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD B,0x0F
+fzk_tail:
+JP 0
+fzk_sym:
+JP 0
+fzt_dir:
+LD (fzgt_d1),A
+LD (fzft_d1),A
+SUB 0x20
+LD (fzgt_d2),A
+LD (fzft_d2),A
+RET
+; ---- fast loops (no clipping): R = cx + n, L = (2cx + 1) + NOT R
+fzfs:
+EXX
+LD A,(DE)
+fzfs_c1:
+ADD A,0
+LD L,B
+LD (HL),A
+LD L,C
+LD (HL),A
+CPL
+fzfs_c2:
+ADD A,0
+INC DE
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ fzfs
+RET
+fzft:
+LD A,(DE)
+fzft_c1:
+ADD A,0
+LD (HL),A
+CPL
+fzft_c2:
+ADD A,0
+LD (BC),A
+INC DE
+fzft_d1:
+INC L
+fzft_d2:
+INC C
+LD A,C
+fzft_e:
+CP 0
+JR NZ,fzft
+RET
+; ---- generic loops (clipped)
+fzgs:
+EXX
+LD A,(DE)
+fzgs_et:
+CP 0
+JR C,fzgs_em
+fzgs_bt:
+CP 0
+fzgs_j1:
+JR NC,fzgs_rc
+fzgs_c1:
+ADD A,0
+fzgs_rs:
+LD L,B
+LD (HL),A
+LD L,C
+LD (HL),A
+LD A,(DE)
+fzgs_lt:
+CP 0
+fzgs_j2:
+JR NC,fzgs_lc
+NEG
+fzgs_c2:
+ADD A,0
+fzgs_ls:
+INC DE
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ fzgs
+RET
+fzgs_rc:
+LD A,(0x0B)
+JR fzgs_rs
+fzgs_lc:
+LD A,(0x0A)
+JR fzgs_ls
+fzgs_em:
+XOR A
+LD L,B
+LD (HL),A
+LD L,C
+LD (HL),A
+DEC A
+JR fzgs_ls
+fzgt:
+LD A,(DE)
+fzgt_et:
+CP 0
+JR C,fzgt_em
+fzgt_bt:
+CP 0
+fzgt_j1:
+JR NC,fzgt_rc
+fzgt_c1:
+ADD A,0
+fzgt_rs:
+LD (HL),A
+LD A,(DE)
+fzgt_lt:
+CP 0
+fzgt_j2:
+JR NC,fzgt_lc
+NEG
+fzgt_c2:
+ADD A,0
+fzgt_ls:
+LD (BC),A
+INC DE
+fzgt_d1:
+INC L
+fzgt_d2:
+INC C
+LD A,C
+fzgt_e:
+CP 0
+JR NZ,fzgt
+RET
+fzgt_rc:
+LD A,(0x0B)
+JR fzgt_rs
+fzgt_lc:
+LD A,(0x0A)
+JR fzgt_ls
+fzgt_em:
+XOR A
+LD (HL),A
+DEC A
+JR fzgt_ls
+fzv_cx:
+DW 0
+fzv_cy:
+DW 0
+fzv_tab:
+DW 0
+fzv_r:
+DB 0'''
+_fzO('B6',0x88F2,0x8B5A,_DS)
+
+# f_hwbuild: A = r, DE = table: table[d] = x for d = 0..r (x walked down from r while x*x + d*d > r*r).
+# e (16-bit) in HL, 2d+1 in DE, 2x-1 in BC; shadow HL' = table pointer, D' = x, B' = r - d, C' = last step
+# (0 d, 1 x, 2 none) for the fz_t/fz_u the 6502 leaves.
+_fzO('B6',0x8B62,0x8BB7,'''PUSH DE
+EXX
+POP HL
+LD D,A
+LD B,A
+LD C,2
+EXX
+LD L,A
+LD H,0
+ADD HL,HL
+DEC HL
+LD B,H
+LD C,L
+LD HL,0
+LD DE,1
+fzhw1:
+EXX
+LD (HL),D
+INC HL
+LD A,B
+OR A
+JR Z,fzhw9
+DEC B
+LD C,0
+EXX
+OR A
+SBC HL,DE
+INC DE
+INC DE
+fzhw2:
+BIT 7,H
+JR Z,fzhw1
+ADD HL,BC
+DEC BC
+DEC BC
+EXX
+DEC D
+LD C,1
+EXX
+JR fzhw2
+fzhw9:
+LD A,C
+EXX
+LD (0xD2),HL
+CP 1
+JR Z,fzhwx
+JR NC,fzhwr
+EX DE,HL
+DEC HL
+DEC HL
+DEC HL
+LD (0xE0),HL
+fzhwr:
+LD B,0
+LD D,B
+RET
+fzhwx:
+INC BC
+INC BC
+LD (0xE0),BC
+LD B,0
+LD D,B
+RET''')
+
+# ---- text overlay: f_rowptr, f_text1, f_clipx, f_text2, f_glyph (B6 &9149-&9367)
+# F_TCH (24 bytes, bit 1 / 2 per buffer: changed), F_TMR (row has characters), F_TM (24 x 32 cells).
+# The screen is written in CPC layout directly: line l of text row r, column c = &4000 + l*&800 + r*64 + 2c.
+for _a in (0x8000,0x8001,0x8018,0xB3EA,0xB6FF,0x8240,0x8242,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
+refs['M'].add(0x229C); refs['M'].add(0x2C00)
+def _or24(base):
+    t=f'LD HL,({base})\nLD A,L\nOR H\n'
+    for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
+    return t
+_scan2=''.join(f'LD HL,(LB6_B3EA+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n' for k in range(11,-1,-1))
+_stubs=''.join(f'fzt_p{k}:\nLD BC,{2*k+1}\nJP fzt_pair\n' for k in range(12))
+_TX=_dum(lab('B6',0x927A+1),lab('B6',0x926D+1))+f'''LB6_9161:
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8240
+ADD HL,BC
+LD A,(HL)
+CP 192
+JR NC,fzt10
+LD E,A
+LD A,255
+LD (8),A
+XOR A
+LD (9),A
+DEC A
+CALL @FLM_2350@
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8242
+ADD HL,BC
+LD E,(HL)
+CALL @FLM_2350@
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8240
+ADD HL,BC
+LD (HL),255
+LD HL,LB6_8242
+ADD HL,BC
+LD (HL),0
+fzt10:
+XOR A
+LD (LB6_8198),A
+LD A,(LB6_8000)
+INC A
+LD (LB6_80F1),A
+XOR 3
+LD (LB6_80F2),A
+{_or24('LB6_8001')}LD HL,LB6_80F1
+AND (HL)
+RET Z
+LD BC,23
+fzt11:
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+AND (HL)
+CALL NZ,fzt_row1
+DEC C
+JP P,fzt11
+LD B,0
+LD D,B
+RET
+fzt_row1:
+LD A,C
+LD (0xDE),A
+CALL fzt_rowp
+LD E,31
+fzt12:
+LD HL,(fzv_rp)
+LD D,0
+ADD HL,DE
+LD A,(HL)
+OR A
+JP P,fzt17
+LD A,E
+LD (0xE1),A
+ADD A,A
+ADD A,A
+ADD A,A
+LD (8),A
+OR 7
+LD (9),A
+CALL fzt_clipx
+JR NC,fzt16
+LD A,(0xDE)
+ADD A,A
+ADD A,A
+ADD A,A
+LD E,A
+fzt13:
+LD A,E
+LD HL,0x0C
+CP (HL)
+JR C,fzt14
+INC L
+LD A,(HL)
+CP E
+JR C,fzt16
+PUSH DE
+LD B,0
+LD D,B
+CALL @FLM_2350@
+POP DE
+fzt14:
+INC E
+LD A,E
+AND 7
+JR NZ,fzt13
+fzt16:
+LD A,(0xE1)
+LD E,A
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F2)
+AND (HL)
+JR NZ,fzt17
+LD HL,(fzv_rp)
+LD D,0
+ADD HL,DE
+LD (HL),A
+fzt17:
+DEC E
+JP P,fzt12
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD HL,LB6_B3EA
+ADD HL,BC
+LD A,(HL)
+OR A
+RET NZ
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+XOR (HL)
+LD (HL),A
+RET
+fzt_rowp:
+LD A,(0xDE)
+LD L,A
+LD H,0
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD DE,LB6_B6FF
+ADD HL,DE
+LD (fzv_rp),HL
+RET
+fzt_clipx:
+LD A,(8)
+LD HL,0x0A
+CP (HL)
+JR NC,fztc1
+LD A,(HL)
+LD (8),A
+fztc1:
+LD A,(9)
+INC L
+CP (HL)
+JR C,fztc2
+LD A,(HL)
+LD (9),A
+fztc2:
+LD HL,8
+CP (HL)
+CCF
+RET
+LB6_921D:
+{_scan2}LD D,0
+RET
+{_stubs}fzt_pair:
+PUSH HL
+LD A,H
+OR A
+CALL NZ,fzt_row2
+POP HL
+DEC C
+LD A,L
+OR A
+RET Z
+fzt_row2:
+LD A,C
+LD (0xDE),A
+CALL fzt_rowp
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+AND (HL)
+JR Z,fzt2w
+XOR (HL)
+LD (HL),A
+XOR A
+LD (fzv_wl),A
+LD E,31
+JP fzt27
+fzt2w:
+LD A,C
+ADD A,A
+ADD A,A
+ADD A,A
+LD L,A
+LD C,A
+LD IX,0x11F5+96
+LD A,(LB6_8000)
+OR A
+JR Z,fzt2a
+LD IX,0x14F5+96
+fzt2a:
+ADD IX,BC
+LD H,0x1D
+LD DE,0x00FF
+LD A,(HL)
+OR A
+JR Z,fzt23_0
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_0
+LD E,A
+fzt23_0:
+LD A,(IX+96)
+OR A
+JR Z,fzt24_0
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-96)
+CP E
+JR NC,fzt24_0
+LD E,A
+fzt24_0:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_1
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_1
+LD E,A
+fzt23_1:
+LD A,(IX+97)
+OR A
+JR Z,fzt24_1
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-95)
+CP E
+JR NC,fzt24_1
+LD E,A
+fzt24_1:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_2
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_2
+LD E,A
+fzt23_2:
+LD A,(IX+98)
+OR A
+JR Z,fzt24_2
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-94)
+CP E
+JR NC,fzt24_2
+LD E,A
+fzt24_2:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_3
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_3
+LD E,A
+fzt23_3:
+LD A,(IX+99)
+OR A
+JR Z,fzt24_3
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-93)
+CP E
+JR NC,fzt24_3
+LD E,A
+fzt24_3:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_4
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_4
+LD E,A
+fzt23_4:
+LD A,(IX+100)
+OR A
+JR Z,fzt24_4
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-92)
+CP E
+JR NC,fzt24_4
+LD E,A
+fzt24_4:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_5
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_5
+LD E,A
+fzt23_5:
+LD A,(IX+101)
+OR A
+JR Z,fzt24_5
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-91)
+CP E
+JR NC,fzt24_5
+LD E,A
+fzt24_5:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_6
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_6
+LD E,A
+fzt23_6:
+LD A,(IX+102)
+OR A
+JR Z,fzt24_6
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-90)
+CP E
+JR NC,fzt24_6
+LD E,A
+fzt24_6:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_7
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_7
+LD E,A
+fzt23_7:
+LD A,(IX+103)
+OR A
+JR Z,fzt24_7
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-89)
+CP E
+JR NC,fzt24_7
+LD E,A
+fzt24_7:
+LD A,D
+OR A
+JR Z,fzt2x
+LD A,E
+RRCA
+RRCA
+RRCA
+AND 31
+LD (fzv_wl),A
+LD A,D
+RRCA
+RRCA
+RRCA
+AND 31
+LD E,A
+fzt27:
+LD HL,(fzv_rp)
+LD D,0
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,fzt28
+JP M,fzt28
+PUSH DE
+CALL fzt_glyph
+POP DE
+fzt28:
+LD A,(fzv_wl)
+CP E
+JR Z,fzt2x
+DEC E
+JP fzt27
+fzt2x:
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD D,B
+RET
+; f_glyph: A = character, E = column, (fz_i) = text row
+fzt_glyph:
+LD C,A
+LD A,(LM_229C)
+OR A
+JP P,fzgk
+PUSH BC
+PUSH DE
+LD A,(0xDE)
+ADD A,A
+ADD A,A
+ADD A,A
+LD L,A
+ADD A,7
+LD C,A
+LD A,L
+LD B,0
+LD D,B
+CALL @FLM_254C@
+POP DE
+POP BC
+fzgk:
+LD A,E
+DEC A
+CP 30
+SBC A,A
+LD (fzv_gm),A
+LD A,E
+OR A
+LD A,0xFF
+JR NZ,$+4
+LD A,0x33
+LD (fzgl_lm+1),A
+LD A,E
+CP 31
+LD A,0xFF
+JR NZ,$+4
+LD A,0xCC
+LD (fzgl_rm+1),A
+LD A,(0xDE)
+ADD A,A
+ADD A,A
+ADD A,A
+LD B,A
+LD HL,0x0C
+LD A,(HL)
+SUB B
+JR NC,$+3
+XOR A
+LD IXH,A
+INC L
+LD A,(HL)
+SUB B
+RET C
+CP 7
+JR C,$+4
+LD A,7
+INC A
+SUB IXH
+RET Z
+RET C
+LD IXL,A
+LD A,C
+SUB 32
+LD L,A
+LD H,0
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,IXH
+ADD A,L
+LD L,A
+LD BC,LM_2C00
+ADD HL,BC
+EX DE,HL
+LD A,(0xDE)
+LD H,A
+LD A,L
+LD L,0
+SRL H
+RR L
+SRL H
+RR L
+ADD A,A
+ADD A,L
+LD L,A
+LD A,IXH
+ADD A,A
+ADD A,A
+ADD A,A
+ADD A,0x40
+ADD A,H
+LD H,A
+LD A,(fzv_gm)
+OR A
+JR NZ,fzgm
+fzgl:
+LD A,(DE)
+INC E
+OR A
+JR Z,fzgl3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+fzgl_lm:
+AND 0xFF
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+fzgl_rm:
+AND 0xFF
+OR (HL)
+LD (HL),A
+DEC L
+fzgl3:
+LD A,H
+ADD A,8
+LD H,A
+DEC IXL
+JR NZ,fzgl
+LD B,0
+LD D,B
+RET
+fzgm:
+LD A,(DE)
+INC E
+OR A
+JR Z,fzgm3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+fzgm3:
+LD A,H
+ADD A,8
+LD H,A
+DEC IXL
+JR NZ,fzgm
+LD B,0
+LD D,B
+RET
+fzv_gm:
+DB 0
+fzv_rp:
+DW 0
+fzv_wl:
+DB 0'''
+_fzO('B6',0x9149,0x9367,_TX)
+
+# ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
+refs['B6'].add(0xB619)
+_fzO('B6',0x84A9,0x85A3,'PUSH BC\nPUSH DE\nLD HL,6\nLD DE,LB6_B619\n'+'LDI\n'*34+'LD L,0xD2\n'+'LDI\n'*16+'POP DE\nPOP BC')
+_fzO('B6',0x8626,0x8720,'PUSH BC\nPUSH DE\nLD HL,LB6_B619+34\nLD DE,0xD2\n'+'LDI\n'*16+'LD HL,LB6_B619\nLD E,6\n'+'LDI\n'*34+'POP DE\nPOP BC')
+
+# ---- L_REC: face levels for the ship being recorded (B6 &A8AE-&AA00, with l_dot and l_r32)
+# Ls[axis] = r32(h(axis) . LLT), h = INWK high bytes / 2 (signed); each visible face: level from n . Ls.
+# Dot products by quarter squares (QSL/QSH at LM_7000/LM_7200): fzl_dot sums over (IX+1..3) against the
+# patched b, into DE.
+for _a in (0x8019,0x8032,0x803E,0x9907): refs['B6'].add(_a)
+for _a in (0x2292,0x2293,0x2296,0x7000): refs['M'].add(_a)
+def _term(k):
+    return f'''LD A,(IX+{k+1})
+LD C,A
+fzl_p{k}:
+ADD A,0
+JP P,$+5
+NEG
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,E
+ADD A,(HL)
+LD E,A
+INC H
+INC H
+LD A,D
+ADC A,(HL)
+LD D,A
+LD A,C
+fzl_m{k}:
+SUB 0
+JP P,$+5
+NEG
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,E
+SUB (HL)
+LD E,A
+INC H
+INC H
+LD A,D
+SBC A,(HL)
+LD D,A
+'''
+def _setb(src):
+    return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
+def _axis(ax,off):
+    t=''
+    for i in range(3):
+        t+=f'LD A,({0x9C+off+2*i})\nLD C,A\nAND 0x7F\nSRL A\nBIT 7,C\nJR Z,$+4\nNEG\nLD (fzl_h+{i+1}),A\n'
+    return t+f'CALL fzl_dot\nCALL fzl_r32\nLD (fzl_ls+{ax}),A\n'
+_LREC=f'''LD A,(LM_2292)
+OR A
+RET Z
+PUSH BC
+PUSH DE
+{_setb('LM_2296')}LD IX,fzl_h
+{_axis(2,10)}{_axis(1,16)}{_axis(0,22)}{_setb('fzl_ls')}LD A,(LB6_8019)
+LD C,A
+LD B,0
+LD HL,LB6_8032
+ADD HL,BC
+LD E,(HL)
+LD HL,LB6_803E
+ADD HL,BC
+LD D,(HL)
+PUSH DE
+POP IY
+LD A,(LM_2293)
+ADD A,A
+LD L,A
+LD H,B
+LD BC,LB6_9907
+ADD HL,BC
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+PUSH HL
+POP IX
+LD A,(LM_2292)
+LD B,A
+fzl_f:
+LD A,(IY+0)
+OR A
+JR Z,fzl_f9
+CALL fzl_dot
+BIT 7,D
+LD A,0
+JR NZ,fzl_f4
+CALL fzl_r32
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+SCF
+ADC A,C
+INC A
+SRL A
+SRL A
+CP 32
+JR C,$+4
+LD A,31
+fzl_f4:
+OR 0x80
+LD C,A
+LD A,(IY+0)
+INC A
+LD A,C
+JR NZ,fzl_f5
+LD HL,0x1DD6
+OR (HL)
+fzl_f5:
+LD (IY+0),A
+fzl_f9:
+LD A,(IX+0)
+AND 15
+ADD A,4
+LD E,A
+LD D,0
+ADD IX,DE
+INC IY
+DJNZ fzl_f
+POP DE
+POP BC
+RET
+fzl_dot:
+LD DE,0
+{_term(0)}{_term(1)}{_term(2)}RET
+fzl_r32:
+LD HL,16
+ADD HL,DE
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,H
+RET
+fzl_h:
+DB 0,0,0,0
+fzl_ls:
+DB 0,0,0'''
+_fzO('B6',0xA8AE,0xAA10,_LREC)
+
+# ---- f_sight2 (B6 &93D4-&947B): overwritten? (bit 7 of R_WR or this buffer's R_DIRTYR on rows 76..117),
+# else redraw: two spans (T_SPAN) and the vertical arms, pixel 0 of byte column 32, in CPC layout.
+# f_sgs (frame_cold) comes back to fsg8 (Y = pair) or fsg3.
+for _a in (0x8000,0x9378,0x80C6): refs['B6'].add(_a)
+for _a in (0x2290,0x2302): refs['M'].add(_a)
+def _varm():
+    t=''
+    for y in list(range(76,86))+list(range(107,117)):
+        a=0x4000+(y&7)*0x800+(y>>3)*64+32
+        t+=f'LD HL,{a}\nLD A,(HL)\nAND 0x77\nOR C\nLD (HL),A\n'
+    return t
+_SG=f'''LD A,(LM_2290)
+OR A
+RET Z
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_9378
+ADD HL,BC
+LD A,(HL)
+OR A
+JP Z,LB6_940E
+LD E,96
+LD A,108
+LD C,148
+CALL LB6_93AE
+JP C,LB6_940E
+LD A,(LB6_8000)
+OR A
+LD A,0x13
+JR Z,$+4
+LD A,0x16
+LD (fzs_drh+1),A
+LD HL,0x1D4C
+LD A,(HL)
+'''+'INC L\nOR (HL)\n'*41+'''fzs_drh:
+LD H,0
+LD L,1
+'''+'OR (HL)\nINC L\n'*41+'''OR (HL)
+LD D,0
+LD E,41
+RET P
+fzs_2:
+LD A,(fzs_drh+1)
+LD H,A
+LD L,E
+LD A,(HL)
+INC L
+OR (HL)
+LD C,A
+LD A,E
+ADD A,0x4B
+LD L,A
+LD H,0x1D
+LD A,(HL)
+INC L
+OR (HL)
+OR C
+JP M,LB6_ACA3
+LB6_9406:
+DEC E
+DEC E
+JP P,fzs_2
+RET
+LB6_940E:
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_9378
+ADD HL,BC
+LD (HL),255
+LD A,(LB6_80C6)
+LD (6),A
+LD (7),A
+LD A,108
+LD (8),A
+LD A,117
+LD (9),A
+LD E,96
+CALL @FLM_2302@
+LD A,139
+LD (8),A
+LD A,148
+LD (9),A
+LD E,96
+CALL @FLM_2302@
+LD A,(LB6_80C6)
+AND 0x88
+LD C,A
+'''+_varm()+'''LD C,0
+LD D,C
+SCF
+RET'''
+_fzO('B6',0x93D4,0x9477,_SG)
+
+# ---- f_col (B6 &9017-&90B5): A = ramp (bit 7: fixed colour A AND 3), X = level -> R_COLE, R_COLO, R_COL2, R_COL3
+# w = LT_P[ramp][X] + 256 LT_P[ramp][32+X]; a = lo AND 31, c = hi >> 2, b = (hi AND 3) * 8 + lo >> 5;
+# row r = ((HL_r[a] EOR HL_r[c]) AND &F0) EOR HL_r[b], HL_r = LT_HL0 + 17r.  HL = HL0+a, IY = HL0+c, IX = HL0+b.
+for _a in (0xA611,0xA61A,0xA623,0xA8A7): refs['B6'].add(_a)
+def _crow(r,dst):
+    return f'LD A,(IY+{17*r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{17*r})\nLD ({dst}),A\n'+('ADD HL,BC\n' if r<3 else '')
+_COL=f'''AND 3
+LD L,A
+LD H,0
+LD BC,LB6_A8A7
+ADD HL,BC
+LD A,(HL)
+LD (6),A
+LD (7),A
+LD (0x0FC9),A
+LD (0x0FCA),A
+LD B,0
+RET
+LB6_9028:
+OR A
+JP M,LB6_9017
+LD L,A
+LD H,0
+LD DE,LB6_A611
+ADD HL,DE
+LD E,(HL)
+LD A,L
+ADD A,9
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD D,(HL)
+LD (OB6_904B),DE
+LD HL,32
+ADD HL,DE
+LD (OB6_9042),HL
+LB6_9042:
+LD HL,(OB6_9042)
+ADD HL,BC
+LD D,(HL)
+LD HL,(OB6_904B)
+ADD HL,BC
+LD E,(HL)
+LD A,D
+RRCA
+RRCA
+AND 0x3F
+LD C,A
+LD IY,LB6_A623
+ADD IY,BC
+LD A,E
+RLCA
+RLCA
+RLCA
+AND 7
+LD C,A
+LD A,D
+AND 3
+ADD A,A
+ADD A,A
+ADD A,A
+OR C
+LD C,A
+LD IX,LB6_A623
+ADD IX,BC
+LD A,E
+AND 31
+LD C,A
+LD HL,LB6_A623
+ADD HL,BC
+LD C,17
+{_crow(0,6)}{_crow(1,7)}{_crow(2,0x0FC9)}{_crow(3,0x0FCA)}LD D,B
+RET
+OB6_9042:
+DW 0
+OB6_904B:
+DW 0'''
+_fzO('B6',0x9017,0x90B5,_COL)
+
+# ---- f_ship's face loop (B6 &8E1C-&8EA5): fsh_skip, fsh_face, the vertex gather, fsh_next
+# fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
+for _a in (0x8DB8,0x8DB9): refs['B6'].add(_a)
+refs['M'].add(0x2378)
+_FSH='''LD HL,(0xDA)
+LD A,(HL)
+AND 15
+LD (0xDF),A
+JR fzsh_nx
+LB6_8E27:
+LD A,(LB6_8DB9)
+LD E,A
+LD HL,LB6_8DB8
+CP (HL)
+JP NC,LB6_8EA5
+LD HL,(0xD6)
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,LB6_8E1C
+LD (0xE0),A
+LD HL,(0xDA)
+LD A,(HL)
+AND 15
+LD (0xDF),A
+CP 3
+JR C,fzsh_nx
+LD (0x0FC8),A
+LD A,(0xE0)
+AND 31
+LD C,A
+LD A,(HL)
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+CALL LB6_9028
+LD HL,(0xDA)
+LD DE,4
+ADD HL,DE
+EX DE,HL
+LD A,(0xDF)
+LD B,A
+LD IX,0x0EC0
+LD H,1
+fzsh_v:
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (IX+0),A
+INC L
+LD A,(HL)
+LD (IX+16),A
+INC L
+LD A,(HL)
+LD (IX+32),A
+INC L
+LD A,(HL)
+LD (IX+48),A
+INC IX
+DJNZ fzsh_v
+LD D,B
+LD A,(0xE0)
+BIT 6,A
+JR Z,fzsh_dr
+CALL LB6_9577
+JR NC,fzsh_nx
+fzsh_dr:
+CALL @FLA_8000@
+fzsh_nx:
+LD A,(0xDF)
+ADD A,4
+LD HL,(0xDA)
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD (0xDA),HL
+LD HL,LB6_8DB9
+INC (HL)
+JP LB6_8E27'''
+_fzO('B6',0x8E1C,0x8EA5,_FSH)
+
+# ==== A: R_POLY's 8-bit phase A (A:8000-810E), r_e8 (A:823D-82E7), r_pcbd's left/right choice (A:810E-813B)
+# and its clip, trim, dirty rows and K mode call (A:816B-81EF).  Phase B (20_raster) follows at A:81EF.
+# Vertices R_PXL &EC0, R_PXH &ED0, R_PYL &EE0, R_PYH &EF0.  Edge tables r_ta = &1135 (chain A), r_tb = &0F00.
+# r_ystart &FCB, r_ylast &FCC, r_yend &FCD, r_xclip &FCE, r_cr1 &FCF.  The 16-bit path (r7_pf16) is unchanged.
+for _a in (0xAAC1,0x99AE,0x99AF,0x99B1): refs['B5'].add(_a)
+refs['M'].add(0x2566); refs['M'].add(0x229C)
+_PA='''LD A,(0x0FC8)
+OR A
+RET Z
+CP 17
+JR C,$+4
+LD A,16
+LD (LB5_AAC1),A
+LD (fzp_n1+1),A
+LD (fzp_n2+1),A
+LD B,A
+LD C,A
+LD HL,0x0ED0
+XOR A
+fzp_h1:
+OR (HL)
+INC L
+DJNZ fzp_h1
+LD L,0xF0
+LD B,C
+fzp_h2:
+OR (HL)
+INC L
+DJNZ fzp_h2
+OR A
+JR Z,fzp_8
+CALL LA_8525
+OR A
+RET Z
+JP LA_810E
+fzp_8:
+LD A,(0x0A)
+LD (fzp_cl+1),A
+LD A,(0x0B)
+INC A
+LD (0x0FCF),A
+LD (fzp_cr+1),A
+LD B,C
+LD A,C
+ADD A,0xDF
+LD L,A
+LD C,A
+LD H,0x0E
+LD D,(HL)
+LD E,D
+LD IXL,0
+fzp_sc:
+LD A,(HL)
+CP D
+JR NC,fzp_s1
+LD D,A
+LD C,L
+fzp_s1:
+CP E
+JR C,fzp_s2
+LD E,A
+fzp_s2:
+RES 5,L
+LD A,(HL)
+SET 5,L
+fzp_cl:
+CP 0
+JR C,fzp_s3
+fzp_cr:
+CP 0
+JR C,fzp_s4
+fzp_s3:
+INC IXL
+fzp_s4:
+DEC L
+DJNZ fzp_sc
+LD A,IXL
+LD (0x0FCE),A
+LD A,E
+LD (fzp_ym1+1),A
+LD (fzp_ym2+1),A
+LD A,D
+LD D,B
+LD HL,0x0C
+CP (HL)
+JR NC,$+3
+LD A,(HL)
+CP E
+RET NC
+INC L
+CP (HL)
+JR Z,fzp_y2
+RET NC
+fzp_y2:
+LD (0x0FCB),A
+LD (fzp_ys+1),A
+LD A,E
+DEC A
+CP (HL)
+JR C,$+3
+LD A,(HL)
+LD (0x0FCC),A
+INC A
+LD (0x0FCD),A
+LD (fzp_ye+1),A
+LD (fzp_ye2+1),A
+LD A,0x35
+LD (fzp_tlo+1),A
+LD A,0x11
+LD (fzp_thi+1),A
+LD A,C
+LD (fzp_top+1),A
+LD A,(fzp_n1+1)
+ADD A,0xE0
+LD (fzp_w1+1),A
+fzp_n1:
+LD B,0
+fzp_ca:
+LD L,C
+LD H,0x0E
+LD A,(HL)
+fzp_ym1:
+CP 0
+JR Z,fzp_cad
+DEC B
+JP M,fzp_cad
+LD A,C
+INC A
+fzp_w1:
+CP 0
+JR NZ,$+4
+LD A,0xE0
+LD E,A
+LD IYH,B
+LD IYL,A
+CALL fzp_e8
+LD B,IYH
+LD C,IYL
+JR fzp_ca
+fzp_cad:
+XOR A
+LD (fzp_tlo+1),A
+LD A,0x0F
+LD (fzp_thi+1),A
+fzp_top:
+LD C,0
+fzp_n2:
+LD B,0
+fzp_cb:
+LD L,C
+LD H,0x0E
+LD A,(HL)
+fzp_ym2:
+CP 0
+JP Z,LA_810E
+DEC B
+JP M,LA_810E
+LD A,C
+CP 0xE0
+JR NZ,fzp_cb1
+LD A,(fzp_w1+1)
+fzp_cb1:
+DEC A
+LD E,A
+LD IYH,B
+LD IYL,A
+CALL fzp_e8
+LD B,IYH
+LD C,IYL
+JR fzp_cb
+; ---- edge C = &E0+i0 -> E = &E0+i1 into the table, rows y0 .. min(y1, yend) - 1
+fzp_e8:
+LD H,0x0E
+LD L,E
+LD D,(HL)
+LD L,C
+LD A,(HL)
+CP D
+RET NC
+LD B,A
+LD A,D
+fzp_ye:
+CP 0
+JR C,$+4
+fzp_ye2:
+LD A,0
+LD IXL,A
+SUB B
+RET Z
+RET C
+LD IXH,A
+LD A,B
+fzp_ys:
+CP 0
+JP C,fzp_clp
+LD A,D
+SUB B
+LD D,A
+RES 5,L
+LD C,(HL)
+LD L,E
+RES 5,L
+LD E,(HL)
+LD A,B
+fzp_tlo:
+ADD A,0
+LD L,A
+fzp_thi:
+LD H,0
+LD A,E
+SUB C
+JR C,fzp_neg
+CP D
+JR NC,fzp_pdiv
+OR A
+JR Z,fzp_z0
+LD E,A
+XOR A
+JR fzp_shallow
+fzp_z0:
+LD E,A
+JR fzp_zl
+fzp_pdiv:
+CALL fzp_div
+LD A,E
+OR A
+LD A,B
+JR NZ,fzp_shallow
+LD E,B
+JR fzp_zl
+fzp_neg:
+NEG
+CP D
+JR NC,fzp_ndiv
+NEG
+ADD A,D
+LD E,A
+LD A,0xFF
+JR fzp_shallow
+fzp_ndiv:
+CALL fzp_div
+LD A,E
+OR A
+JR NZ,fzp_nr
+SUB B
+LD E,A
+JR fzp_zl
+fzp_nr:
+NEG
+ADD A,D
+LD E,A
+LD A,B
+CPL
+; A = a, E = b, D = dy, C = x0, HL = table + first row, IXH = rows
+fzp_shallow:
+LD (fzp_a+1),A
+LD A,E
+LD (fzp_b+1),A
+LD A,D
+LD (fzp_d+1),A
+LD E,0
+fzp_sh0:
+LD B,IXH
+LD A,C
+fzp_sh:
+LD (HL),A
+INC L
+LD D,A
+LD A,E
+fzp_b:
+SUB 0
+JR NC,$+5
+fzp_d:
+ADD A,0
+INC D
+LD E,A
+LD A,D
+fzp_a:
+ADD A,0
+DJNZ fzp_sh
+RET
+; zero b: E = a, C = x0
+fzp_zl:
+LD B,IXH
+LD A,C
+LD C,E
+fzp_lz:
+LD (HL),A
+INC L
+ADD A,C
+DJNZ fzp_lz
+RET
+; A / D -> B = quotient, E = remainder (A >= D > 0)
+fzp_div:
+LD E,A
+LD A,D
+CP 16
+JR C,fzp_dv2
+LD A,E
+LD B,0xFF
+fzp_dv1:
+INC B
+SUB D
+JR NC,fzp_dv1
+ADD A,D
+LD E,A
+RET
+fzp_dv2:
+LD B,E
+XOR A
+SLA B
+RLA
+CP D
+JR C,fzp_dv4
+SUB D
+INC B
+fzp_dv4:
+SLA B
+RLA
+CP D
+JR C,fzp_dv5
+SUB D
+INC B
+fzp_dv5:
+SLA B
+RLA
+CP D
+JR C,fzp_dv6
+SUB D
+INC B
+fzp_dv6:
+SLA B
+RLA
+CP D
+JR C,fzp_dv7
+SUB D
+INC B
+fzp_dv7:
+SLA B
+RLA
+CP D
+JR C,fzp_dv8
+SUB D
+INC B
+fzp_dv8:
+SLA B
+RLA
+CP D
+JR C,fzp_dv9
+SUB D
+INC B
+fzp_dv9:
+SLA B
+RLA
+CP D
+JR C,fzp_dv10
+SUB D
+INC B
+fzp_dv10:
+SLA B
+RLA
+CP D
+JR C,fzp_dv11
+SUB D
+INC B
+fzp_dv11:
+LD E,A
+RET
+; the edge starts above the window: r7_e8c from row ystart (C = &E0+i0, E = &E0+i1, IXL = end row)
+fzp_clp:
+LD A,(fzp_ys+1)
+CP IXL
+RET NC
+LD (0x17),A
+LD (0x23),A
+LD A,IXL
+LD (0x22),A
+LD HL,fzp_ys+1
+SUB (HL)
+LD IXH,A
+LD A,E
+SUB 0xE0
+LD (0x27),A
+LD A,C
+SUB 0xE0
+LD E,A
+LD B,0
+LD D,B
+PUSH IX
+PUSH IY
+CALL LA_850D
+POP IY
+POP IX
+LD B,A
+LD A,(fzp_ys+1)
+LD HL,fzp_tlo+1
+ADD A,(HL)
+LD L,A
+LD A,(fzp_thi+1)
+LD H,A
+LD A,C
+OR A
+JR NZ,fzp_c1
+LD E,B
+LD A,(0x20)
+LD C,A
+JP fzp_zl
+fzp_c1:
+LD A,B
+LD (fzp_a+1),A
+LD A,C
+LD (fzp_b+1),A
+LD A,(0x21)
+LD (fzp_d+1),A
+LD A,(0x20)
+LD C,A
+LD A,(0x1A)
+LD E,A
+JP fzp_sh0
+fzv_pt:
+DW 0'''
+_fzO('A',0x8000,0x810E,_PA)
+def _tcmp(r):   # Z/C from r_ta[r] - r_tb[r], r in E
+    return 'LD A,E\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nLD H,0x0F\nLD L,E\nCP (HL)\n'
+_PCB=f'''LD A,(0x0FCB)
+LD B,A
+LD A,(0x0FCC)
+ADD A,B
+RRA
+LD E,A
+{_tcmp('E')}JR C,fzq_al
+JR NZ,fzq_bl
+LD A,(0x0FCD)
+LD D,A
+LD E,B
+fzq_os:
+{_tcmp('E')}JR C,fzq_al
+JR NZ,fzq_bl
+INC E
+LD A,E
+CP D
+JR C,fzq_os
+LD B,0
+LD D,B
+RET
+fzq_al:
+LD C,0
+JR fzq_go
+fzq_bl:
+LD C,2
+fzq_go:
+LD B,0
+LD D,B
+JP LA_813B'''
+_fzO('A',0x810E,0x813B,_PCB)
+def _clamp(lab):
+    return f'''{lab}:
+LD A,(HL)
+CP C
+JR NC,$+3
+LD A,C
+CP D
+JR C,$+3
+LD A,D
+LD (HL),A
+INC L
+DJNZ {lab}
+'''
+_PCL=f'''LD A,(0x0FCE)
+OR A
+JR Z,fzq_nocl
+LD A,(0x0FCB)
+LD E,A
+LD A,(0x0FCD)
+SUB E
+LD B,A
+PUSH BC
+LD A,(0x0A)
+LD C,A
+LD A,(0x0FCF)
+LD D,A
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+{_clamp('fzq_c1')}POP BC
+LD L,E
+LD H,0x0F
+{_clamp('fzq_c2')}fzq_nocl:
+LD A,(0x0FCB)
+LD E,A
+LD A,(0x0FCD)
+LD D,A
+fzq_tt:
+{_tcmp('E')}JR NZ,fzq_tt1
+INC E
+LD A,E
+CP D
+JR C,fzq_tt
+LD B,0
+LD D,B
+RET
+fzq_tt1:
+LD A,E
+LD (0x0FCB),A
+LD A,(0x0FCC)
+LD E,A
+fzq_tb:
+{_tcmp('E')}JR NZ,fzq_tb1
+DEC E
+JR fzq_tb
+fzq_tb1:
+LD A,E
+LD (0x0FCC),A
+INC A
+LD (0x0FCD),A
+LD A,(LB5_99AE)
+LD C,A
+LD B,0
+LD HL,LB5_99AF
+ADD HL,BC
+LD A,(0x0FCB)
+CP (HL)
+JR NC,$+3
+LD (HL),A
+LD HL,LB5_99B1
+ADD HL,BC
+LD A,(0x0FCC)
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD D,0
+LD A,(LM_229C)
+OR A
+JP P,LA_81EF
+LD A,(OA_8388)
+CALL @FLM_2566@
+JP LA_81EF'''
+_fzO('A',0x816B,0x81EF,_PCL)
+# the old r_e8 is unused now (r7_pf16 uses only r_pzl1/r_psh1 after it)
+_fzO('A',0x823D,0x82E7,'RET')
+
+# ---- f_proj's fpj0 (B6 &9651-&970A): the ship's record (F_RP, MAXSH = 12 apart) into INWK 0-8 and XX16,
+# XX4, its levels into XX2, then LL42P through T_GAME
+for _a in (0xB28E,0x8056,0x8DB7,0x8DB8): refs['B6'].add(_a)
+_FPJ='CALL LB6_971F\nLD A,(LB6_8DB7)\nLD C,A\nLD B,0\nLD HL,LB6_B28E\nADD HL,BC\nLD DE,12\n'
+_FPJ+=''.join(f'LD A,(HL)\nLD ({0x9C+k}),A\nADD HL,DE\n' for k in range(9))
+_FPJ+=''.join(f'LD A,(HL)\nLD ({0x24+k}),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
+_FPJ+='''LD HL,LB6_8056
+ADD HL,BC
+LD A,(HL)
+LD (0x8D),A
+LD A,(LB6_8DB8)
+OR A
+JR Z,fzpj2
+LD C,A
+LD HL,(0xD6)
+LD DE,0x14
+LDIR
+LD E,A
+fzpj2:
+LD A,255
+LD (0x23),A
+XOR A
+LD (0xBB),A
+LD A,LOW(@FLB4_AC61@)
+LD C,HIGH(@FLB4_AC61@)
+CALL @FLM_23DD@
+RET'''
+_fzO('B6',0x9651,0x971E,_FPJ)
+
+# ---- F_SHIP (B6 &82EE-&8406): record the ship: INWK 0-8, XX16/XX0 into F_RP (12 apart), the levels' list
+# pointer F_DLP, type, face count, XX4, XX2 copied to the list, then L_REC and the next list pointer
+for _a in (0x81B4,0x8019,0x8062,0x801A,0x8026,0x8032,0x803E,0x8056,0xB28E): refs['B6'].add(_a)
+refs['HZ'].add(0xD29D)
+_FS='LD A,E\nLD (LB6_81B4),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B28E\nADD HL,BC\nLD DE,12\n'
+_FS+=''.join(f'LD A,({0x9C+k})\nLD (HL),A\nADD HL,DE\n' for k in range(9))
+_FS+=''.join(f'LD A,({0x24+k})\nLD (HL),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
+_FS+='''LD DE,(LB6_8062)
+LD HL,LB6_8032
+ADD HL,BC
+LD (HL),E
+LD HL,LB6_803E
+ADD HL,BC
+LD (HL),D
+LD A,(0x85)
+CP 2
+JR NZ,fzfs_0
+LD HL,(0x36)
+LD A,L
+CP LOW(LHZ_D29D)
+LD A,2
+JR NZ,fzfs_0
+LD A,H
+CP HIGH(LHZ_D29D)
+LD A,2
+JR NZ,fzfs_0
+LD A,33
+fzfs_0:
+LD (LM_2293),A
+LD HL,LB6_801A
+ADD HL,BC
+LD (HL),A
+LD A,(LM_2292)
+LD HL,LB6_8026
+ADD HL,BC
+LD (HL),A
+LD A,(0x8D)
+LD HL,LB6_8056
+ADD HL,BC
+LD (HL),A
+LD A,(LM_2292)
+OR A
+JR Z,fzfs_3
+PUSH DE
+LD C,A
+LD HL,0x14
+LDIR
+POP DE
+LD A,(LM_2293)
+CP 4
+JR NZ,fzfs_3
+LD A,1
+LD (DE),A
+fzfs_3:
+PUSH DE
+CALL LB6_A8AE
+POP HL
+LD A,(LM_2292)
+LD E,A
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD (LB6_8062),HL
+LD HL,LB6_8019
+INC (HL)
+fzfs_9:
+LD A,(LB6_81B4)
+LD E,A
+LD B,0
+LD D,B
+RET'''
+_fzO('B6',0x82EE,0x8406,_FS)
