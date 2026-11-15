@@ -1248,8 +1248,9 @@ SCF''')
 # ---------------- PIX1 / PIXEL2 (dust): MU8K inline; H_STAR / H_STAROFF record-mode paths inline ----------------
 # pxpat writes the pxr slot (LB4_893A): RET (201) in record mode, NOP (0) outside it.  In record mode H_STAR only
 # stores R_SY / R_SX / R_SS (low memory), so no far call is needed; outside it the far H_STAR / H_STAROFF run.
-OV.pop(('B4',0x892B),None); OV.pop(('B4',0x893B),None)
-O('B4',0x891C,0x8962,'''LD (6),A
+OV.pop(('B4',0x892B),None); OV.pop(('B4',0x893B),None); OV.pop(('B4',0x891C),None)
+_PIX=('''LB4_891C:
+LD (6),A
 LD B,A
 AND 0x80
 LD (124),A
@@ -1372,7 +1373,69 @@ LD HL,0x0FD0
 ADD HL,DE
 LD (HL),A
 SCF
-RET''')
+RET
+''')
+
+# ---------------- seg0 pack: B4 leaves called mostly from M, placed with SCR1 (B4:8100) so they share M's segment
+# (no far call).  Their own 6502 ranges are skipped.  DORND, cntr, FAROF/FAROF2 and PIX1/PIXEL2.
+refs['M'].add(0x2F16)
+for _r0,_r1 in ((0x891C,0x8962),(0x94B5,0x94CC),(0xA331,0xA33E)):
+    for _x in range(_r0,_r1):
+        _t=at['B4'].get(_x)
+        if _t is not None: SKIPIT.add(_t.idx)
+O('B4',0x8100,0x8101,'''RET
+bzXA08D:
+SCF
+CCF
+bzXA08E:
+LD A,(2)
+RLA
+LD C,A
+LD HL,4
+ADC A,(HL)
+LD (2),A
+LD (HL),C
+LD A,(3)
+LD C,A
+INC L
+ADC A,(HL)
+LD (3),A
+LD (HL),C
+RET
+LB4_94B5:
+LD A,(0x0871)
+INC A
+DEC A
+JR NZ,bzcn2
+LD A,(LM_2F16)
+INC A
+DEC A
+RET NZ
+bzcn2:
+BIT 7,C
+JR Z,bzcnb
+DEC C
+RET M
+bzcnb:
+INC C
+RET NZ
+DEC C
+RET
+LB4_A331:
+LD A,0xE0
+LB4_A333:
+LD HL,0x9D
+CP (HL)
+JR C,bzfa1
+LD L,0xA0
+CP (HL)
+JR C,bzfa1
+LD L,0xA3
+CP (HL)
+bzfa1:
+CCF
+RET
+'''+_PIX)
 
 # ---------------- DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent ----------------
 # Numerator normalised into P+2 (64..127) with P+1 in B; denominator to 8 bits in H; quotient by restoring
