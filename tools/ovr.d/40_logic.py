@@ -493,16 +493,17 @@ LD D,B
 RET''')
 
 # ---- Stardust, front view: STARS1 + STL1 + PIX1 + PIXEL2 + H_STAR as one native loop (record mode).
-# IX = SX+y (tables 21 apart: SX 0, SXL 21, SY 42, SYL 63, SZ 84, SZL 105). Coordinates are 16-bit
-# sign-magnitude words in HL; the 6502's ADD/MU8 is lzadd: same signs add raw (sign re-set), opposite
-# signs subtract magnitudes and take the sign of the larger, the term's sign on a tie (MU8's -0).
-# Products are exact quarter squares QS(m+k)-QS(|m-k|) (m <= 127, k <= 64), which also covers the
-# 6502's |A| < k fallbacks (mlqr, mlar, mlbr). Frame constants are patched into immediates by STARS1.
-# Per star only XX, (S R), Q, YY+1 and the tables are stored; the rest of the 6502's zero-page leftovers
-# (X1 Y1 ZZ T T1 YY P widget) are rebuilt from star 1 at the exit. With GFORCE set (pxr NOP, hstp BRA)
-# each star leaves through lz_fb to the compiled PIX1 / kill / PIXEL2 path at &39F4, which loops to
-# LM_3919 (which stores the old X1 Y1 ZZ and widget for that path first).
+# IX = SX+y (tables 21 apart: SX 0, SXL 21, SY 42, SYL 63, SZ 84, SZL 105), IY = R_SS+y (R_SX at +21).
+# Coordinates are 16-bit sign-magnitude words in HL; the 6502's ADD/MU8 is lzadd: same signs add raw
+# (sign re-set), opposite signs subtract magnitudes and take the sign of the larger, the term's sign on a
+# tie (MU8's -0). Products are exact quarter squares QS(m+k)-QS(|m-k|) (m <= 127, k <= 128), which also
+# covers the 6502's |A| < k fallbacks (mlqr, mlar, mlbr); q > 128 (DELTA >= z_hi) uses zm3h. Frame
+# constants are patched into immediates by STARS1. Per star only XX, (S R), Q and the tables are stored;
+# the other zero-page leftovers (X1 Y1 ZZ T T1 YY P widget) are rebuilt from star 1 at the exit. With
+# GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star leaves to the compiled
+# PIX1 / kill / PIXEL2 path at &39F4, which loops to LM_3919 (storing the old X1 Y1 ZZ and widget first).
 _QS='HIGH(LM_7000)'
+_OUT=[]
 def _mul(t,k):
     # DE = A*k, A = m in 0..127; k = 'B' or immediate (labels t+'s', t+'a'). Clobbers A C H L.
     s='SUB B' if k=='B' else f'{t}s:\nSUB 0'
@@ -556,136 +557,94 @@ LD L,B
 LD A,(HL)
 SBC A,C'''
 def _smadd(t):
-    # HL = HL (+) term: DE = magnitude, A bit 7 = sign. Keeps DE.
+    # HL = HL (+) term: DE = magnitude, A bit 7 = sign. DE is lost on the rare |term| >= |HL| path.
+    # Same signs: magnitude add, sign kept (a positive overflow into bit 15 stays, as the 6502's).
+    _OUT.append(f'''{t}o:
+LD A,H
+RES 7,H
+SBC HL,DE
+JR C,{t}f
+JR Z,{t}f
+AND 128
+OR H
+LD H,A
+JP {t}d
+{t}f:
+AND 128
+XOR 128
+LD E,A
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+OR E
+LD H,A
+JP {t}d''')
     return f'''{t}:
 XOR H
 JP M,{t}o
-BIT 7,H
-JR NZ,{t}n
+LD A,H
+AND 128
 ADD HL,DE
-JR {t}d
-{t}n:
-ADD HL,DE
-SET 7,H
-JR {t}d
-{t}o:
-BIT 7,H
-JR NZ,{t}q
-OR A
-SBC HL,DE
-JR C,{t}f
-JR NZ,{t}d
-{t}f:
-XOR A
-SUB L
-LD L,A
-SBC A,A
-SUB H
-LD H,A
-SET 7,H
-JR {t}d
-{t}q:
-RES 7,H
-OR A
-SBC HL,DE
-JR C,{t}g
-JR Z,{t}g
-SET 7,H
-JR {t}d
-{t}g:
-XOR A
-SUB L
-LD L,A
-SBC A,A
-SUB H
+OR H
 LD H,A
 {t}d:'''
 refs['M'].add(0x228F)
-O('M',0x38D2,0x39F4,f'''LM_3906:
-CALL LM_2FA3
-LD A,(117)
-LD (lz_dl+1),A
+_OUT.append('''lz_n7:
+RES 7,H
 OR A
-JR Z,lz_z0
-LD L,A
-LD H,HIGH(LB4_9100)
-LD A,(HL)
-LD (lz_lh+1),A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-LD (lz_ll+1),A
-LD HL,0x2669
-JR lz_z1
-lz_z0:
-LD HL,0x18+256*((lz_r0-lz_lg-2)&255)
-lz_z1:
-LD (lz_lg),HL
-LD A,(118)
-LD (lz_d4l+1),A
-LD A,(119)
-LD (lz_d4h+1),A
-LD A,(71)
-AND 31
-LD (lzm3s+1),A
-LD (lzm3a+1),A
-LD (lzm4s+1),A
-LD (lzm4a+1),A
-LD A,(67)
-AND 31
-LD (lzm5s+1),A
-LD (lzm5a+1),A
-LD A,(73)
-LD (lz_s1+1),A
-LD A,(72)
-LD (lz_s2+1),A
-LD A,(116)
-LD (lz_s3+1),A
-LD A,(66)
-XOR 128
-LD (lz_bs+1),A
-AND 127
-LD (lz_bm+1),A
-LD A,(227)
-LD E,A
-ADD A,0xA1
-LD (lz_dvf+1),A
-LD D,0
-LD A,(129)
-LD HL,LM_228F
-OR (HL)
-LD HL,lz_c1
-JR Z,lz_m0
-LD HL,lz_fb
-lz_m0:
-LD (lz_sw+1),HL
-JP NZ,LM_3919
-LD IX,0x0BA0
-ADD IX,DE
-JP lz_body
-lz_ff:
-LD A,255
-JR lz_r
-lz_r0:
+SBC HL,DE
+JR C,lz_f7
+JR Z,lz_f7
+SET 7,H
+JP lz_7d
+lz_f7:
 XOR A
-JR lz_r
-LM_3919:
-LD IX,0x0BA0
-ADD IX,DE
-LD A,(IX+0)
-LD (74),A
-LD A,(IX+42)
-LD (75),A
-LD A,(IX+84)
-LD (130),A
-LD C,A
-LD A,(117)
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+JP lz_7d
+lz_o8:
+LD A,L
 OR A
-JR Z,lz_body
-CP C
-JR NC,lz_body
-LD A,(lz_lh+1)
-LD (151),A
-lz_body:
+JR Z,lz_o8z
+LD A,H
+lz_b4:
+SUB 0
+JP P,lz_o8b
+lz_o8a:
+lz_b5:
+XOR 0
+LD H,A
+JP lz_8d
+lz_o8b:
+XOR A
+SUB L
+LD L,A
+lz_b6:
+LD A,0
+SBC A,H
+lz_b7:
+XOR 0
+LD H,A
+JP lz_8d
+lz_o8z:
+LD A,H
+lz_b8:
+SUB 0
+CP 0x81
+JR NC,lz_o8a
+lz_b9:
+LD A,0
+SUB H
+lz_b10:
+XOR 0
+LD H,A
+JP lz_8d''')
+_body=f'''lz_body:
 LD C,(IX+84)
 lz_dl:
 LD A,0
@@ -697,7 +656,8 @@ LD H,HIGH(LB4_9200)
 lz_ll:
 LD A,0
 CP (HL)
-LD H,HIGH(LB4_9100)
+DEC H
+ASSERT HIGH(LB4_9100)+1==HIGH(LB4_9200)
 lz_lh:
 LD A,0
 SBC A,(HL)
@@ -781,25 +741,28 @@ LD H,0
 ADD HL,HL
 lz_q1:
 EX DE,HL
-XOR A
-{_smadd('lzd3')}
+BIT 7,H
+JP NZ,lz_n7
+ADD HL,DE
+lz_7d:
 LD (IX+0),H
 LD (IX+21),L
 LD B,H
-lz_sw:
-JP lz_c1
 lz_c1:
 LD HL,(122)
-lz_bm:
-LD D,0
-LD E,0
-lz_bs:
-LD A,0
-{_smadd('lzd4')}
-LD (IX+63),L
 LD A,H
-LD (63),A
-LD C,A
+lz_b1:
+XOR 0
+JP M,lz_o8
+LD A,H
+lz_b2:
+ADD A,0
+lz_b3:
+OR 0
+LD H,A
+lz_8d:
+LD (IX+63),L
+LD C,H
 LD A,B
 AND 127
 CP 120
@@ -840,31 +803,27 @@ JP NC,lz_off
 CPL
 ADD A,0x61
 lz_p4:
+LD (IY+21),E
 LD C,A
-LD A,IXL
-ADD A,0x60
+LD A,IYL
+SUB 0xD0
 LD L,A
 LD H,0x11
 LD (HL),C
-ADD A,0xE5
-LD L,A
-LD H,0x0F
-LD (HL),E
-SUB 21
-LD L,A
 LD A,D
 CP 80
 LD A,2
 JR NC,lz_p5
 INC A
 lz_p5:
-LD (HL),A
+LD (IY+0),A
 lz_next:
+DEC IY
 DEC IX
 LD A,IXL
 CP 0xA0
-JP NZ,lz_body
-LD A,(lz_bs+1)
+JP NZ,lz_body'''
+_exit='''LD A,(lz_b2+1)
 LD (6),A
 LD A,(122)
 LD (62),A
@@ -886,7 +845,13 @@ LD B,A
 LD A,(0x0BF5)
 LD (130),A
 LD D,A
+lz_kf:
+LD A,0
+CP 0xA1
 LD A,(0x0BCB)
+JR Z,lz_x9
+LD (63),A
+lz_x9:
 LD (75),A
 OR A
 JP P,lz_x1
@@ -917,8 +882,7 @@ LD B,0
 LD DE,0
 RET
 lz_x2:
-LD A,(lz_bs+1)
-AND 128
+LD A,(lz_b3+1)
 LD (124),A
 LD A,B
 OR A
@@ -933,16 +897,15 @@ XOR A
 SCF
 LD B,0
 LD DE,0
-RET
-lz_off:
-LD A,IXL
-ADD A,0x30
-LD L,A
-LD H,0x0F
-LD (HL),0
+RET'''
+_rare='''lz_off:
+LD (IY+0),0
 JP lz_next
 lz_ks:
+LD A,C
+LD (63),A
 LD A,IXL
+LD (lz_kf+1),A
 SUB 0xA0
 LD E,A
 LD B,0
@@ -950,7 +913,10 @@ LD D,B
 SCF
 JR lz_k
 lz_kc:
+LD A,C
+LD (63),A
 LD A,IXL
+LD (lz_kf+1),A
 SUB 0xA0
 LD E,A
 LD B,0
@@ -1059,7 +1025,110 @@ LD H,(IX+0)
 LD L,(IX+21)
 ADD HL,DE
 LD (60),HL
-JP lz_st4''')
+JP lz_st4
+'''+'\n'.join(_OUT)
+O('M',0x38D2,0x39F4,f'''LM_3906:
+CALL LM_2FA3
+LD A,(117)
+LD (lz_dl+1),A
+OR A
+JR Z,lz_z0
+LD L,A
+LD H,HIGH(LB4_9100)
+LD A,(HL)
+LD (lz_lh+1),A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD (lz_ll+1),A
+LD HL,0x2669
+JR lz_z1
+lz_z0:
+LD HL,0x18+256*((lz_r0-lz_lg-2)&255)
+lz_z1:
+LD (lz_lg),HL
+LD A,(118)
+LD (lz_d4l+1),A
+LD A,(119)
+LD (lz_d4h+1),A
+LD A,(71)
+AND 31
+LD (lzm3s+1),A
+LD (lzm3a+1),A
+LD (lzm4s+1),A
+LD (lzm4a+1),A
+LD A,(67)
+AND 31
+LD (lzm5s+1),A
+LD (lzm5a+1),A
+LD A,(73)
+LD (lz_s1+1),A
+LD A,(72)
+LD (lz_s2+1),A
+LD A,(116)
+LD (lz_s3+1),A
+LD A,(66)
+LD (lz_b6+1),A
+LD (lz_b9+1),A
+XOR 128
+LD (lz_b1+1),A
+LD (lz_b2+1),A
+LD (lz_b4+1),A
+LD (lz_b8+1),A
+AND 128
+LD (lz_b3+1),A
+LD (lz_b5+1),A
+LD (lz_b7+1),A
+LD (lz_b10+1),A
+XOR A
+LD (lz_kf+1),A
+LD A,(227)
+LD E,A
+ADD A,0xA1
+LD (lz_dvf+1),A
+LD D,0
+LD A,(129)
+LD HL,LM_228F
+OR (HL)
+LD HL,0x7A2A
+LD A,0
+JR Z,lz_m0
+LD HL,0xC3+((lz_fb&255)<<8)
+LD A,lz_fb>>8
+lz_m0:
+LD (lz_c1),HL
+LD (lz_c1+2),A
+JP NZ,LM_3919
+LD IX,0x0BA0
+ADD IX,DE
+LD IY,0x0FD0
+ADD IY,DE
+JP lz_body
+lz_ff:
+LD A,255
+JR lz_r
+lz_r0:
+XOR A
+JR lz_r
+LM_3919:
+LD IX,0x0BA0
+ADD IX,DE
+LD A,(IX+0)
+LD (74),A
+LD A,(IX+42)
+LD (75),A
+LD A,(IX+84)
+LD (130),A
+LD C,A
+LD A,(117)
+OR A
+JR Z,lz_body
+CP C
+JR NC,lz_body
+LD A,(lz_lh+1)
+LD (151),A
+{_body}
+{_exit}
+{_rare}''')
 O('M',0x3A22,0x3A42)
 O('M',0x3A62,0x3AE4,'LM_3AC0:')
 
