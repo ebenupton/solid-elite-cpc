@@ -1162,6 +1162,145 @@ LD H,A
 LD L,C
 RET''')
 
+
+# ---- MVS5: rotate vectors INWK+X (a) and INWK+Y (b) by 1/16 rad: a' = a - |a|/512 (+) (b EOR RAT2)/16,
+# b' = b - |b|/512 (+) -(a EOR RAT2)/16, with ADD's exact sign-magnitude rules (lzvs). IY -> a, IX -> b.
+# Leftovers as the 6502: Q = X, (T1 P) = the second term, K(1 0) = a', (S R) = b - |b|/512, and T = the
+# term's sign whenever the 6502 fell back to ADD (opposite signs with a result below 256).
+def _mvsadd(t):
+    # HL (+) DE, A bit 7 = term sign; T is written on ADD's fallback cases
+    return f'''XOR H
+JP M,{t}o
+LD A,H
+AND 128
+ADD HL,DE
+OR H
+LD H,A
+JR {t}d
+{t}o:
+LD A,H
+RES 7,H
+SBC HL,DE
+JR C,{t}n
+JR Z,{t}n
+INC H
+DEC H
+JR Z,{t}s
+AND 128
+OR H
+LD H,A
+JR {t}d
+{t}s:
+AND 128
+LD H,A
+XOR 128
+LD (124),A
+JR {t}d
+{t}n:
+AND 128
+XOR 128
+LD (124),A
+LD E,A
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+OR E
+LD H,A
+{t}d:'''
+def _mvsbase():
+    return '''LD A,H
+AND 127
+RRA
+LD B,A
+LD A,L
+SUB B
+LD L,A
+JR NC,$+3
+DEC H'''
+O('M',0x3CA4,0x3DB3,f'''LM_3CD0:
+LD IX,0
+LD IY,0
+LD A,C
+LD (121),A
+ADD A,156
+LD IYL,A
+LD A,E
+ADD A,156
+LD IXL,A
+LD H,(IY+1)
+LD L,(IY+0)
+LD B,H
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,H
+LD (12),A
+LD A,B
+RRCA
+RRCA
+RRCA
+RRCA
+AND 7
+LD C,A
+LD A,(146)
+XOR B
+CPL
+AND 128
+OR C
+LD (6),A
+LD H,(IX+1)
+LD L,(IX+0)
+LD B,H
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD E,H
+LD A,B
+RRCA
+RRCA
+RRCA
+RRCA
+AND 7
+LD D,A
+LD A,(146)
+XOR B
+AND 128
+LD C,A
+LD H,(IY+1)
+LD L,(IY+0)
+{_mvsbase()}
+LD A,C
+{_mvsadd('lzv1')}
+LD (IY+0),L
+LD (IY+1),H
+LD (86),HL
+LD H,(IX+1)
+LD L,(IX+0)
+{_mvsbase()}
+LD (122),HL
+LD A,(12)
+LD E,A
+LD A,(6)
+LD C,A
+AND 127
+LD D,A
+LD A,C
+{_mvsadd('lzv2')}
+LD (IX+0),L
+LD (IX+1),H
+LD A,(121)
+LD C,A
+LD A,IXL
+SUB 156
+LD E,A
+LD B,0
+LD D,B
+RET''')
+
 O('M',0x3A22,0x3A42)
 O('M',0x3A62,0x3AE4,'LM_3AC0:')
 
