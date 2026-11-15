@@ -1,0 +1,535 @@
+# Native Z80 for the rest of the planet engine (map B7): pc_circ whole (gfx-merid.asm), with pc_rl, pc_unit,
+# pc_off, pc_sgn inline.  Labels here are prefixed vz.  Exec'd after 30_planet.py and 31_planet2.py.
+# B7 variables outside pc_circ that are read later: the record (wr, then its PCB slot), pc_tw/pc_tu, PC_N, pc_inv;
+# the helpers (pms_core, pc_mul, pc_sq, pm_fdiv) keep their memory interfaces (pv, pm_P, zero page pm_p).
+for _k in (0xA3B1,0xA3F8,0xA4EC,0xA68B,0xA6AF,0xA743,0xA7D6): OV.pop(('B7',_k),None)
+_v=lambda a:f'LB7_{a:04X}'
+for _a in (0xB182,0xB188,0xB18A,0xB18C,0xB18E,0xB194,0xB196,0xB198,0xB19A,0xB19C,0xB1A2,0xB1A4,0xB1A8,0xB1A9,0xB1AA,
+           0xB1AD,0xB1B5,0xB1B7,0xB1B8,0xB1B9,0xB1BA,0xB1BB,0xB1BC,0xB1E5,0xB1E6,0xB1E7,0xB1E8,0xB1E9,0xB1EF,0xB1F1,
+           0xB1F2,0xB1F4,0xB1F5,0xB1F7,0xB1F8,0xB1FA,0xB1FB,0xB203,0xB204,0xB205,0xB207,0xB208,0xB20A,0xB20E,0xB20F,
+           0xB211,0xB212,0xB215,0xB21A,0xB21B,0xB21C,0xB21E,0xB220,0xB221,0xB223,0xB225,0xB227,0xB228,0xB229,0xB22B,
+           0xB22D,0xB22F,0xB23B): refs['B7'].add(_a)
+PV,PV_HX,PV_HY,PV_D,PV_R,PV_CN,PV_RC,PV_R2,PV_DD=(_v(a) for a in (0xB182,0xB188,0xB18A,0xB18C,0xB18E,0xB194,0xB196,0xB198,0xB19A))
+PM_SG,PM_NZ,PM_SX,PM_SY,PM_INV,PM_A32,PM_X2,PM_Y2=(_v(a) for a in (0xB19C,0xB1A2,0xB1A8,0xB1A9,0xB1AA,0xB1AD,0xB1B5,0xB1B9))
+PC_T,PC_DNZ,PC_DN,PC_TB,PC_ST,PC_A9,PC_S9,PC_NN=(_v(a) for a in (0xB1E5,0xB1E6,0xB1E7,0xB1E8,0xB1E9,0xB1EF,0xB1F2,0xB1F5))
+WR=_v(0xB1FB)
+R_K0,R_S0,R_L0,R_C0,R_F,R_M1,R_M2=(_v(0xB1FB+o) for o in (8,12,13,15,19,22,23))
+PCB_O,PCN_,PCINV,PCBX,PCR,PCV,PCC,PCNEG,PCN,PCTW,PCTU,PCB_=(_v(a) for a in (0xB215,0xB21A,0xB21B,0xB21C,0xB220,0xB221,0xB227,0xB228,0xB229,0xB22B,0xB22F,0xB23B))
+O_D,O_HX,O_HY,O_R,O_T,O_V,O_CN,O_RC=10,6,8,12,14,16,18,20
+
+_t=f'''LD A,({PCN_})
+CP 3
+RET NC
+LD E,0
+'''
+for _i in range(3):      # pcl1: magnitudes >> 2, signs, non-zero flags
+    _t+=f"""LD HL,({PCV}+{2*_i})
+LD A,H
+LD C,A
+AND 0x7F
+LD H,A
+OR L
+JR Z,vzhl{_i}
+LD A,0x80
+vzhl{_i}:
+LD ({PM_NZ}+{2*_i}),A
+AND C
+LD ({PM_SG}+{2*_i}),A
+SRL H
+RR L
+SRL H
+RR L
+LD ({PV}+{2*_i}),HL
+LD A,H
+OR L
+OR E
+LD E,A
+"""
+_t+=f'''LD A,E
+LD ({PC_T}),A
+OR A
+RET Z
+CALL LB7_A80A
+LD HL,{PM_A32}
+LD DE,{WR}
+LD BC,8
+'''+'LDI\n'*8+f'''LD HL,({PCN})
+SRL H
+RR L
+LD ({PV_CN}),HL
+XOR A
+LD L,A
+LD H,A
+LD ({PC_A9}),HL
+LD ({PC_A9}+2),A
+LD A,({PCC})
+LD C,A
+LD A,({PCR})
+LD ({PV_R}),A
+CALL LB7_AC3A
+LD ({PV_D}),HL
+LD A,H
+OR L
+LD ({PC_DN}),A
+LD A,({PM_NZ}+2)
+RLCA
+AND 1
+LD ({PV_HY}),A
+LD A,H
+OR L
+JP Z,vzd0
+LD A,0x80
+LD ({PC_DNZ}),A
+LD A,({PM_INV})
+RRCA
+LD HL,{PCNEG}
+XOR (HL)
+AND 0x80
+LD ({PC_DN}),A
+LD C,0
+CALL vzunit
+LD ({PV_HX}),A
+LD C,2
+CALL vzunit
+LD ({PV_HY}),A
+LD BC,{O_D}
+LD DE,{O_HX}
+CALL LB7_A7E6
+LD A,({PM_SX})
+LD HL,({PCBX})
+CALL vzoff
+LD ({R_C0}),HL
+LD BC,{O_D}
+LD DE,{O_HY}
+CALL LB7_A7E6
+LD HL,(0x19)
+LD ({PM_Y2}+1),HL
+LD A,({PM_SY})
+LD HL,({PCBX}+2)
+CALL vzoff
+LD ({R_C0}+2),HL
+LD BC,{O_D}
+CALL LB7_A7FD
+LD HL,(0x1A)
+JR vzp5
+vzd0:
+LD ({PC_DNZ}),A
+LD HL,({PCBX})
+LD ({R_C0}),HL
+LD HL,({PCBX}+2)
+LD ({R_C0}+2),HL
+LD HL,0
+vzp5:
+LD ({PV_DD}),HL
+LD A,({PCR})
+LD C,A
+CALL LB7_AC3A
+LD ({PV_R2}),HL
+LD DE,({PV_DD})
+OR A
+SBC HL,DE
+LD ({PV_RC}),HL
+LD BC,{O_RC}
+LD DE,{O_T}
+CALL LB7_A7E6
+LD HL,0x18
+LD DE,{R_K0}
+LD BC,4
+LDI
+LDI
+LDI
+LDI
+LD HL,(0x1A)
+LD (0x20),HL
+CALL LB7_AC73
+LD C,A
+LD HL,(0x20)
+LD A,H
+OR A
+JR NZ,vzs1
+LD A,C
+CP L
+JR C,vzs1
+JR NZ,vzs2
+LD A,({R_K0}+1)
+CP 0x40
+JR C,vzs2
+vzs1:
+INC C
+vzs2:
+LD A,C
+LD ({R_S0}),A
+CALL LB7_AC3A
+LD E,C
+LD D,0
+OR A
+SBC HL,DE
+LD ({R_L0}),HL
+LD A,({PC_DNZ})
+OR A
+JP M,vzq
+LD HL,({PV_R2})
+JP vznm
+vzq:
+LD A,({PV_HX})
+LD C,A
+CALL LB7_AC3A
+PUSH HL
+LD A,({PV_HY})
+LD C,A
+CALL LB7_AC3A
+POP DE
+ADD HL,DE
+LD ({PM_X2}),HL
+LD A,0
+ADC A,A
+LD ({PM_X2}+2),A
+XOR A
+LD ({PM_X2}+3),A
+LD ({PM_Y2}),A
+LD ({PM_Y2}+3),A
+LD BC,4
+LD DE,0
+CALL LB7_A96E
+LD HL,(0x19)
+LD A,(0x1B)
+OR A
+LD A,(0x18)
+JR Z,vzn1
+LD HL,0xFFFF
+LD A,L
+vzn1:
+ADD A,A
+ADC HL,HL
+LD A,0
+ADC A,A
+LD ({PC_A9}+2),A
+LD ({PC_A9}),HL
+LD A,({PC_DN})
+LD HL,{PM_SY}
+XOR (HL)
+JP P,vzn2
+LD HL,({PC_A9})
+XOR A
+SUB L
+LD L,A
+LD A,0
+SBC A,H
+LD H,A
+LD ({PC_A9}),HL
+LD A,({PC_A9}+2)
+LD E,A
+LD A,0
+SBC A,E
+LD ({PC_A9}+2),A
+vzn2:
+LD HL,({PV_DD})
+LD ({PM_Y2}),HL
+XOR A
+LD ({PM_Y2}+2),A
+LD BC,4
+LD DE,0
+CALL LB7_A96E
+LD HL,(0x1A)
+LD A,H
+OR L
+JR NZ,vzn3
+LD HL,({PV_R2})
+LD DE,(0x18)
+OR A
+SBC HL,DE
+JR NC,vznm
+vzn3:
+LD HL,0
+vznm:
+LD ({PV_RC}),HL
+LD BC,{O_RC}
+LD DE,{O_V}
+CALL LB7_A7E6
+LD HL,(0x1A)
+LD (0x20),HL
+CALL LB7_AC73
+LD C,A
+LD HL,(0x20)
+LD A,H
+OR L
+LD HL,(0x18)
+OR H
+OR L
+ADD A,0xFF
+LD A,0
+ADC A,A
+LD ({PC_S9}),A
+LD A,C
+ADD A,A
+LD ({PC_S9}+1),A
+LD A,0
+ADC A,A
+LD ({PC_S9}+2),A
+LD BC,{O_HY}
+LD DE,{O_R}
+CALL LB7_A7E6
+LD HL,(0x18)
+LD DE,({PV_D})
+LD A,({PC_DN})
+OR A
+JP P,vzm1
+OR A
+SBC HL,DE
+LD E,0
+JR NC,vzm0
+INC E
+vzm0:
+LD L,1
+JR vzm4
+vzm1:
+EX DE,HL
+OR A
+SBC HL,DE
+LD L,0
+RL L
+LD E,0
+vzm4:
+LD A,L
+XOR E
+LD ({PC_TB}),A
+LD H,A
+LD A,({PM_SY})
+OR A
+JP P,vzm5
+LD E,L
+vzm5:
+LD A,E
+LD ({PC_T}),A
+OR A
+JR Z,vzm6
+LD A,3
+vzm6:
+LD ({R_F}),A
+LD ({PC_ST}),A
+LD A,({PC_DNZ})
+OR A
+JP P,vzm7
+BIT 0,H
+JR NZ,vzm7
+LD A,({PC_DN})
+LD HL,{PM_SX}
+XOR (HL)
+ADD A,A
+LD A,2
+JR NC,vzm8
+DEC A
+vzm8:
+LD ({R_M1}),A
+JR vzm9
+vzm7:
+LD A,({PM_SX})
+LD HL,{PM_SY}
+XOR (HL)
+ADD A,A
+LD A,2
+JR NC,vzma
+DEC A
+vzma:
+LD ({R_M1}),A
+XOR 3
+vzm9:
+LD ({R_M2}),A
+LD HL,({PC_A9})
+LD DE,({PC_S9})
+OR A
+SBC HL,DE
+LD ({PC_NN}),HL
+LD A,({PC_A9}+2)
+LD HL,{PC_S9}+2
+SBC A,(HL)
+LD ({PC_NN}+2),A
+LD HL,({PC_A9})
+ADD HL,DE
+LD ({PC_NN}+3),HL
+LD A,({PC_A9}+2)
+LD HL,{PC_S9}+2
+ADC A,(HL)
+LD ({PC_NN}+5),A
+'''
+for _i in range(2):      # pct1: the two thresholds
+    _m,_n=f'{R_M1}+{_i}',f'{PC_NN}+{3*_i}'
+    _t+=f"""LD A,({PC_ST})
+CPL
+LD HL,{_m}
+AND (HL)
+ADD A,0xFF
+LD HL,({_n})
+LD A,L
+ADC A,0xFF
+LD A,H
+ADC A,1
+LD L,A
+LD A,({_n}+2)
+ADC A,0
+LD H,A
+SRA H
+RR L
+LD DE,({PCBX}+2)
+ADD HL,DE
+LD ({PCTW}+{2*_i}),HL
+LD A,H
+OR A
+JP M,vztc0{_i}
+JR NZ,vztc1{_i}
+LD A,L
+CP 193
+JR C,vztc2{_i}
+vztc1{_i}:
+LD A,192
+JR vztc2{_i}
+vztc0{_i}:
+XOR A
+vztc2{_i}:
+LD ({_v(0xB20F)}+{_i}),A
+LD A,({PC_ST})
+LD HL,{_m}
+XOR (HL)
+LD ({PC_ST}),A
+"""
+_t+=f'''LD A,({R_F})
+LD C,A
+AND 1
+LD HL,{PM_INV}
+XOR (HL)
+LD HL,{PCINV}
+XOR (HL)
+LD (HL),A
+LD HL,({PC_S9})
+LD A,({PC_S9}+2)
+OR H
+OR L
+JR NZ,vzy2
+LD A,({R_M1})
+LD HL,{R_M2}
+XOR (HL)
+JR NZ,vzy2
+LD A,C
+CP 3
+JR NZ,vzy2
+LD D,0
+LD B,D
+RET
+vzy2:
+LD A,({PCN_})
+LD L,A
+INC A
+LD ({PCN_}),A
+LD A,L
+ADD A,A
+ADD A,A
+LD C,A
+LD B,0
+PUSH HL
+LD HL,{PCTU}
+ADD HL,BC
+EX DE,HL
+LD HL,{PCTW}
+LD BC,4
+LDI
+LDI
+LDI
+LDI
+POP HL
+LD H,B
+LD DE,{PCB_O}
+ADD HL,DE
+LD E,(HL)
+LD D,B
+LD HL,{PCB_}
+ADD HL,DE
+EX DE,HL
+LD HL,{WR}
+LD BC,24
+'''+'LDI\n'*24+f'''LD D,B
+RET
+vzunit:
+LD B,0
+LD HL,{PM_NZ}
+ADD HL,BC
+LD A,(HL)
+PUSH AF
+LD DE,{O_CN}
+CALL LB7_A7E6
+POP BC
+LD A,(0x1B)
+OR A
+LD A,255
+JR NZ,vzu9
+LD A,(0x1A)
+OR A
+JR NZ,vzu9
+LD A,B
+RLCA
+AND 1
+vzu9:
+LD B,0
+RET
+vzoff:
+LD BC,({PC_DN})
+XOR C
+LD DE,(0x19)
+LD C,0
+JP P,vzo1
+XOR A
+SUB E
+LD E,A
+LD A,0
+SBC A,D
+LD D,A
+SBC A,A
+LD C,A
+vzo1:
+LD A,E
+CP 0x80
+CCF
+LD A,D
+ADC A,L
+LD L,A
+LD A,C
+ADC A,H
+LD H,A
+LD B,0
+LD D,B
+RET'''
+O('B7',0xA3AA,0xA7E6,_t)
+
+
+# ---- the planet engine's scratch (Elite's &10-&26 on the BBC) moved to pm_zsave, so PF_HOOK need not save
+# and restore zero page: every routine PF_HOOK reaches is native (pc_circ, pms_core, pc_mul/pc_sq, the maths,
+# pf_tilt), and these are all the zero page references among them
+import re as _re
+_ZS='LB7_B1CE'
+def _rz(t):
+    t=_re.sub(r'\(0x(1[0-9A-F]|2[0-6])\)',lambda m:f'({_ZS}+{int(m[1],16)-16})',t)
+    return t.replace('LD HL,0x18\n',f'LD HL,{_ZS}+8\n')
+for _k in (0xA956,0xA80A,0xA7E6,0xAC73,0xA3AA):
+    _e,_tt=OV[('B7',_k)]; OV[('B7',_k)]=(_e,_rz(_tt))
+_e,_tt=OV[('B7',0xB484)]
+_sv='LD HL,0x10\nLD DE,LB7_B1CE\nLD BC,23\n'+'LDI\n'*23+'LD D,B'
+_rs='LD HL,LB7_B1CE\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23
+assert _tt.count(_sv)==1 and _tt.count(_rs)==1
+OV[('B7',0xB484)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
+
+# ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them
+O('B7c',0x860A,0x8631,'''LD HL,(0x5E)
+LD DE,(0x60)
+ADD HL,DE
+LD (0x5E),DE
+LD C,L
+LD A,H
+LD DE,(0x62)
+LD (0x60),DE
+ADD HL,DE
+LD (0x62),HL
+LD E,A
+LD D,0
+LD A,H
+INC A
+DEC A
+RET''')

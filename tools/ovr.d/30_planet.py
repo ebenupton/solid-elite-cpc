@@ -161,6 +161,27 @@ SBC A,A
 SUB (IX+18)
 LD H,A
 LD (zkdy+1),HL
+LD HL,(zyc)
+LD A,H
+OR A
+LD A,zkdg-zkdj-2
+LD H,zkug-zkuj-2
+JR NZ,zrf1
+LD A,L
+CP 254
+LD A,zkdg-zkdj-2
+LD H,zkug-zkuj-2
+JR NC,zrf1
+LD A,L
+LD (zkdj+3),A
+ADD A,2
+LD (zkuj+4),A
+XOR A
+LD H,A
+zrf1:
+LD (zkdj+1),A
+LD A,H
+LD (zkuj+1),A
 LD A,(IX+22)
 LD (zm1),A
 LD L,A
@@ -195,6 +216,9 @@ JR NZ,zr2
 INC A
 zr2:
 LD (tk+6),A
+LD A,0x40
+LD (zolu+1),A
+LD (zold+1),A
 XOR A
 LD (zpast),A
 LD (zK),A
@@ -214,6 +238,13 @@ ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
 LD (zs_s+1),A
+LD HL,zkb
+OR A
+JR Z,zrs0
+LD HL,zkb1
+zrs0:
+LD (zkbj+1),HL
+LD A,(IX+12)
 LD E,A
 LD A,(IX+11)
 SRL A
@@ -277,6 +308,7 @@ POP HL
 EXX
 LD A,E
 LD IXL,A
+EX AF,AF'
 LD IY,0
 LD A,C
 LD B,0
@@ -478,6 +510,10 @@ SUB E
 SUB C
 LD (zRU+1),A
 LD A,D
+zolu:
+CP 0x40
+JR Z,zxe
+LD (zolu+1),A
 ADD A,A
 JR NC,zxiu
 AND 6
@@ -503,8 +539,11 @@ LD HL,zkE
 LD (zkU+1),HL
 zxe:
 LD A,(zfd)
+zold:
+CP 0x40
+JP Z,zk_ent
+LD (zold+1),A
 LD D,A
-LD A,D
 ADD A,A
 JR NC,zxid
 AND 6
@@ -555,14 +594,15 @@ LD C,A
 LD A,B
 SBC A,H
 LD B,A
+zkbj:
 JP C,zkb
 zk_dl:
-LD A,IXL
+EX AF,AF'
 zK0:
 ADD A,0
-LD IXL,A
 ADC HL,DE
 JP C,zkc
+EX AF,AF'
 zkX:
 EXX
 zkC:
@@ -700,6 +740,7 @@ EXX
 zkret:
 JP zk_dl
 zkc:
+LD IXL,A
 LD A,1
 LD (zD3+1),A
 PUSH HL
@@ -805,6 +846,13 @@ zl4:
 LD (tk+7),A
 RET
 zkd:
+zkdj:
+JR zkdg
+SUB 0
+RET NC
+XOR A
+RET
+zkdg:
 LD L,A
 LD H,0
 zkdy:
@@ -816,6 +864,14 @@ JR NZ,zcl
 LD A,L
 RET
 zku:
+zkuj:
+JR zkug
+CPL
+ADD A,0
+RET C
+XOR A
+RET
+zkug:
 CPL
 LD L,A
 LD H,0xFF
@@ -930,40 +986,66 @@ RET NC
 LD E,A
 JP zput
 zrow_l:
-LD A,H
-OR A
-JR NZ,zrow_ls
-LD A,L
-SUB D
-JR C,zflip
-LD E,A
-JP zput
-zrow_r:
-LD A,H
-OR A
-JR NZ,zrow_rs
-LD A,L
-ADD A,D
-RET C
-LD E,A
-JP zput
-zrow_ls:
 LD A,L
 SUB D
 LD E,A
 LD A,H
 SBC A,0
-JR zp16
-zrow_rs:
+JR NZ,zrow_x
+LD H,0x0F
+LD L,C
+LD A,(HL)
+CP E
+JR NC,zflip
+LD A,L
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP E
+RET C
+LD H,0x0E
+LD L,C
+LD A,(HL)
+ADD A,A
+JP NZ,zpn
+INC (HL)
+LD HL,0x18B8
+ADD HL,BC
+LD (HL),E
+RET
+zrow_r:
 LD A,L
 ADD A,D
 LD E,A
 LD A,H
 ADC A,0
-zp16:
-OR A
+JR NZ,zrow_x
+LD H,0x0F
+LD L,C
+LD A,(HL)
+CP E
+JR NC,zflip
+LD A,L
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP E
+RET C
+LD H,0x0E
+LD L,C
+LD A,(HL)
+ADD A,A
+JP NZ,zpn
+INC (HL)
+LD HL,0x18B8
+ADD HL,BC
+LD (HL),E
+RET
+zrow_x:
 JP M,zflip
-RET NZ
+RET
 zput:
 LD H,0x0F
 LD L,C
@@ -1070,17 +1152,15 @@ O('B7',0xADA1,0xB181,_pfx(_ROWS))
 # ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8
 refs['B7'].add(0xB1B5); refs['B7'].add(0xB1CD); refs['M'].add(0x7000)
 def _divsteps():
-    # q = floor(U' 2^11 / V'), 12 steps, unrolled; C (the 17th bit of R) in, inverted quotient bits collected in B then C
-    o=[]; side=[]
+    # q = floor(U' 2^11 / V'), 12 steps, unrolled: DE = -V', the 17th bit of R in C, quotient bits by RLA (top 4 kept in B)
+    o=['XOR A','SUB E','LD E,A','SBC A,A','SUB D','LD D,A','OR A']; side=[]
     for i in range(12):
-        r='B' if i<4 else 'C'
-        o+=[f'JR C,zdb{i}','SBC HL,DE',f'JR NC,zds{i}','ADD HL,DE',f'zds{i}:',f'RL {r}']
+        o+=[f'JR C,zdb{i}','ADD HL,DE',f'JR C,zds{i}','SBC HL,DE',f'zds{i}:','RLA']
+        if i==3: o.append('LD B,A')
         if i<11: o.append('ADD HL,HL')
-        side+=[f'zdb{i}:','OR A','SBC HL,DE','OR A',f'JR zds{i}']
+        side+=[f'zdb{i}:','ADD HL,DE','SCF',f'JR zds{i}']
         if i==5:
-            o+=['JR NC,zdj1']+[] 
-            o=o[:-1]
-            o+=['JP zdj1' ]+side+['zdj1:']; side=[]
+            o+=['JP zdj1']+side+['zdj1:']; side=[]
     o+=['JP zdj2']+side+['zdj2:']
     return '\n'.join(o)
 _MATH=f'''CALL LB7_A96E
@@ -1169,13 +1249,10 @@ SUB C
 LD (zfeu2+1),A
 OR A
 {_divsteps()}
+LD L,A
 LD A,B
-CPL
 AND 15
 LD H,A
-LD A,C
-CPL
-LD L,A
 LD B,0
 LD D,0
 zfeu2:
@@ -1555,62 +1632,29 @@ RET
 LB7_ABDF:
 LD A,(0x10)
 LD C,A
-LD B,A
-SUB C
-JR NC,zqp7
-NEG
-zqp7:
-LD E,A
-LD A,B
-ADD A,C
+ADD A,A
 LD L,A
 LD A,HIGH(LM_7000)
-LD D,A
 ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
-SUB (HL)
-LD B,A
+LD E,(HL)
 INC H
 INC H
-INC D
-INC D
-LD A,(DE)
-SBC A,(HL)
-LD H,A
-LD L,B
-LD (0x18),HL
+LD D,(HL)
+LD (0x18),DE
 LD A,(0x11)
-LD C,A
 LD B,A
-SUB C
-JR NC,zqp8
-NEG
-zqp8:
-LD E,A
-LD A,B
-ADD A,C
+ADD A,A
 LD L,A
 LD A,HIGH(LM_7000)
-LD D,A
 ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
-SUB (HL)
-LD B,A
+LD E,(HL)
 INC H
 INC H
-INC D
-INC D
-LD A,(DE)
-SBC A,(HL)
-LD H,A
-LD L,B
-LD (0x1A),HL
-LD A,(0x10)
-LD B,A
+LD D,(HL)
+LD (0x1A),DE
+LD A,B
 SUB C
 JR NC,zqp9
 NEG
