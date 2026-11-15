@@ -3590,12 +3590,27 @@ JR czCDvl
 czCDv9:
 CP 64
 JR NC,czCDv14
+CP 16
+JR NC,dzdv2
 czCDvl:
 SLA B
 RLA
+SLA B
+RLA
 INC E
-CP 64
+INC E
+CP 16
 JR C,czCDvl
+dzdv2:
+CP 32
+JR NC,dzdv3
+SLA B
+RLA
+INC E
+dzdv3:
+SLA B
+RLA
+INC E
 czCDv14:
 LD IYH,A
 LD (14),A
