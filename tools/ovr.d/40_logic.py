@@ -1000,16 +1000,52 @@ LD B,0
 LD D,B
 OR A
 lz_k:
-CALL mzrnd
+LD HL,(4)
+EX DE,HL
+LD HL,(2)
+LD A,L
+RLA
+LD C,A
+ADC A,E
+LD L,A
+LD E,C
+LD A,H
+LD C,A
+ADC A,D
+LD H,A
+LD D,C
 SET 2,A
 LD (IX+42),A
-CALL mzrnd
+LD A,L
+RLA
+LD C,A
+ADC A,E
+LD L,A
+LD E,C
+LD A,H
+LD C,A
+ADC A,D
+LD H,A
+LD D,C
 SET 3,A
 LD (IX+0),A
-CALL mzrnd
+LD A,L
+RLA
+LD C,A
+ADC A,E
+LD L,A
+LD E,C
+LD A,H
+LD C,A
+ADC A,D
+LD H,A
+LD D,C
 SET 7,A
 SET 4,A
 LD (IX+84),A
+LD (2),HL
+EX DE,HL
+LD (4),HL
 LD D,A
 LD B,(IX+0)
 LD C,(IX+42)
@@ -1048,21 +1084,6 @@ LD A,2
 ADC A,0
 LD (IY+0),A
 JP lz_next
-mzrnd:
-LD A,(2)
-RLA
-LD C,A
-LD HL,4
-ADC A,(HL)
-LD (2),A
-LD (HL),C
-LD A,(3)
-LD C,A
-INC L
-ADC A,(HL)
-LD (3),A
-LD (HL),C
-RET
 lz_qq:
 LD A,(123)
 AND 127
