@@ -1102,6 +1102,93 @@ LD A,H
 LD C,A
 RET''')
 
+# NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
+_TIS='''LD E,A
+AND 0x7F
+LD HL,121
+CP (HL)
+JR NC,bznti4
+LD H,(HL)
+''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
+CPL
+AND 0x3F
+LD (124),A
+LD B,A
+SRL A
+ADC A,B
+BIT 7,E
+LD B,0
+RET Z
+OR 0x80
+RET
+bznti4:
+LD A,E
+AND 0x80
+OR 0x60
+RET'''
+O('B4',0xA438,0xA482,'''LD H,HIGH(LM_7000)
+LD A,(0x4A)
+AND 0x7F
+ADD A,A
+LD L,A
+LD C,(HL)
+INC H
+INC H
+LD B,(HL)
+DEC H
+DEC H
+LD A,(0x4B)
+AND 0x7F
+ADD A,A
+LD L,A
+LD A,(HL)
+ADD A,C
+LD C,A
+INC H
+INC H
+LD A,(HL)
+ADC A,B
+LD B,A
+DEC H
+DEC H
+LD A,(0x4C)
+AND 0x7F
+ADD A,A
+LD L,A
+LD A,(HL)
+LD (12),A
+ADD A,C
+LD C,A
+INC H
+INC H
+LD A,(HL)
+ADC A,B
+LD B,A
+LD (121),BC
+LD L,B
+LD H,0
+LD B,H
+LD DE,0x0040
+'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+LD (121),A
+XOR A
+LD (123),A
+LD (124),A
+LD D,A
+LD C,H
+LD A,(0x4A)
+CALL bznti
+LD (0x4A),A
+LD A,(0x4B)
+CALL bznti
+LD (0x4B),A
+LD A,(0x4C)
+CALL bznti
+LD (0x4C),A
+RET
+bznti:
+'''+_TIS)
+
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
 O('B4',0xA862,0xA88C,'''LD HL,121
 CP (HL)
