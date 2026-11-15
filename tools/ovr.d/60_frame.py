@@ -3269,17 +3269,21 @@ LD A,E
 LD (hzp_ymA+1),A
 LD (hzp_ymB+1),A
 LD A,D
-LD D,B          ; D = 0 (B is, after the DJNZ) for the RET NCs below: f_item's compiled fit8 adds DE as Y
 LD HL,0x0C
 CP (HL)
 JR NC,$+3
 LD A,(HL)
 CP E
-RET NC
+JR NC,hzp_r0
 INC L
 CP (HL)
 JR Z,gzp_y2
-RET NC
+JR C,gzp_y2
+; no rows in the window: B = D = 0 on the way out (f_item's compiled fit8 adds DE as Y)
+hzp_r0:
+LD B,0
+LD D,B
+RET
 gzp_y2:
 LD (0x0FCB),A
 LD IYL,A
