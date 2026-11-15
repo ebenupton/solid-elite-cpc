@@ -261,7 +261,11 @@ O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS+_dum('OB5d_88C0','OB5d_88C5'
 # Edge lists (raster_strips.asm): rzO/rzN[0] = left end, [1..3] boundaries, [4] = end after the right end;
 # k = max(counts) after the virtual boundary; edges 0..k then the right end (index k+1) through rzR{k}.
 # wmin/wmax of the strips in D'/E' (rzput).
-_BDX=[('LB5_9240','LB5_9540'),('LB5_90C0','LB5_93C0'),('LB5_9180','LB5_9480')]
+# The old boundaries per buffer (r_bdx0..2, BBC &9240/&90C0/&9180, buffer 1 at +&300) are relaid out inside the same
+# six pages: r_bdx0 and r_bdx1 page-aligned at +&100 / +&200 (buffer 1 +&400 / +&500), r_bdx2 in the 64-byte tails
+# after the 192-row tables: row r at page (+&000 or +&300) + (r >> 6), low byte &C0 + (r AND 63).  r_bdn stays.
+# Only native code reads or writes them (_bdx, r_bstore in 22).
+_BDX=[('LB5_9000+0x100','LB5_9000+0x400'),('LB5_9000+0x200','LB5_9000+0x500'),None]
 _NDX=_NDXT[:3]
 for _a in (0x9240,0x9540,0x90C0,0x93C0,0x9180,0x9480,0x9000,0x9300,0x99C3,0x99C4,0x99BB,0x99BC,0xAAC3,0xAAD3,0xB5BF,0x963B,0x9600,0xABC7,0xABC8,0xABCB,0xABCC): refs['B5'].add(_a)
 _rzn=[0]
@@ -269,8 +273,13 @@ def _nm():
     _rzn[0]+=1; return f'rzx{_rzn[0]}'
 def _bdx(i,op='LD A,(HL)'):
     # HL = r_bdx<i>[row] (B = 0, C = row), then op
-    n=_nm(); rzslot(n+'+1',f'HIGH({_BDX[i][0]})',f'HIGH({_BDX[i][1]})')
-    return f'DB 0x21\n{n}:\nDW {_BDX[i][0]}\nADD HL,BC\n{op}\n'
+    # (keeps A and the flags; B need not be 0)
+    n=_nm()
+    if i<2:
+        rzslot(n+'+1',f'HIGH({_BDX[i][0]})',f'HIGH({_BDX[i][1]})')
+        return f'{n}:\nLD H,HIGH({_BDX[i][0]})\nLD L,C\n{op}\n'
+    rzslot(n+'+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
+    return f'PUSH AF\nLD A,C\nRLCA\nRLCA\nAND 3\n{n}:\nADD A,HIGH(LB5_9000)\nLD H,A\nLD A,C\nOR 0xC0\nLD L,A\nPOP AF\n{op}\n'
 def _bdn():
     n=_nm(); rzslot(n+'+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
     return f'{n}:\nLD H,HIGH(LB5_9000)\n'

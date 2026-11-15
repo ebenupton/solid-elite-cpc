@@ -1059,6 +1059,53 @@ _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD 
 assert 'tzr_cr+1' in _SZMT
 O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
 
+# ---- r_bstore: Y = row (keeps X, Y): BDN / BDX := NDN / NDX, the relaid-out r_bdx (see 21's _BDX).  The r_dbm
+# patch still stores the BBC layout's high bytes into OB5_964C/9652/9658: dummies now.
+rzslot('tzbs0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
+rzslot('tzbs1+1','HIGH(LB5_9000+0x200)','HIGH(LB5_9000+0x500)')
+rzslot('tzbs2+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
+O('B5',0x963B,0x9662,"""LD H,0x0E
+LD L,E
+LD A,(HL)
+ADD A,A
+CP 8
+JR NC,tzbs_u
+LD A,(HL)
+OB5_9646:
+LD H,HIGH(LB5_9000)
+LD (HL),A
+LD H,0x18
+LD A,(HL)
+tzbs0:
+LD H,HIGH(LB5_9000+0x100)
+LD (HL),A
+LD H,0x19
+LD A,(HL)
+tzbs1:
+LD H,HIGH(LB5_9000+0x200)
+LD (HL),A
+LD H,0x1A
+LD A,(HL)
+PUSH AF
+LD A,E
+RLCA
+RLCA
+AND 3
+tzbs2:
+ADD A,HIGH(LB5_9000)
+LD H,A
+LD A,E
+OR 0xC0
+LD L,A
+POP AF
+LD (HL),A
+RET
+tzbs_u:
+OB5_965E:
+LD H,HIGH(LB5_9000)
+LD (HL),0x40
+RET
+"""+_dum('OB5_964C','OB5_9652','OB5_9658'))
 # ---- R_SETBUF again: drop the slots whose code was replaced above, then re-emit (keep last)
 _szdef=set()
 for (_m,_a),(_b,_t) in OV.items():
