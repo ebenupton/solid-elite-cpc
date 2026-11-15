@@ -1244,3 +1244,132 @@ LD A,E
 CP L
 JP C,bzf86
 SCF''')
+
+# ---------------- PIX1 / PIXEL2 (dust): MU8K inline; H_STAR / H_STAROFF record-mode paths inline ----------------
+# pxpat writes the pxr slot (LB4_893A): RET (201) in record mode, NOP (0) outside it.  In record mode H_STAR only
+# stores R_SY / R_SX / R_SS (low memory), so no far call is needed; outside it the far H_STAR / H_STAROFF run.
+OV.pop(('B4',0x892B),None); OV.pop(('B4',0x893B),None)
+O('B4',0x891C,0x8962,'''LD (6),A
+LD B,A
+AND 0x80
+LD (124),A
+LD HL,123
+XOR (HL)
+JP M,bzpxk
+LD A,(122)
+LD HL,12
+ADD A,(HL)
+LD C,A
+LD A,(123)
+ADC A,B
+LD HL,124
+OR (HL)
+JR bzpxst
+bzpxk:
+LD A,(122)
+LD HL,12
+SUB (HL)
+LD C,A
+JR Z,bzpxkz
+LD A,(123)
+SBC A,B
+JP P,bzpxkb
+bzpxka:
+LD HL,124
+XOR (HL)
+JR bzpxst
+bzpxkz:
+LD A,(123)
+SUB B
+CP 0x81
+JR NC,bzpxka
+bzpxkb:
+LD A,B
+XOR 0x80
+LD B,A
+LD A,(12)
+LD HL,122
+SUB (HL)
+LD C,A
+LD A,B
+LD HL,123
+SBC A,(HL)
+LD HL,124
+XOR (HL)
+bzpxst:
+LD (63),A
+LD A,C
+LD HL,0x0BDF
+ADD HL,DE
+LD (HL),A
+LD B,0
+LD A,(LB4_893A)
+OR A
+LD A,C
+RET NZ
+JR bzpx2
+LB4_893A:
+DB 201
+LB4_893B:
+bzpx2:
+LD A,(74)
+OR A
+JP P,bzpx21
+XOR 127
+INC A
+bzpx21:
+XOR 128
+LD C,A
+LD A,(75)
+OR A
+JP P,bzpx23
+AND 127
+CP 96
+JR NC,bzpxoff
+CPL
+ADD A,1
+LD (124),A
+CPL
+ADC A,97
+JR bzpxs2
+bzpx23:
+CP 96
+JR NC,bzpxoff
+LD (124),A
+CPL
+ADD A,97
+bzpxs2:
+LD B,A
+LD A,(LB4_893A)
+OR A
+LD A,B
+LD B,0
+@J Z LM_2838
+LD H,0x11
+LD L,E
+LD (HL),A
+LD HL,0x0FE5
+ADD HL,DE
+LD (HL),C
+LD HL,0x0FD0
+ADD HL,DE
+LD A,(0x82)
+LD C,A
+CP 80
+LD A,2
+JR NC,bzpxs3
+INC A
+bzpxs3:
+LD (HL),A
+CCF
+RET
+bzpxoff:
+LD A,(LB4_893A)
+OR A
+@J Z LM_285F
+XOR A
+LD HL,0x0FD0
+ADD HL,DE
+LD (HL),A
+SCF
+RET''')
