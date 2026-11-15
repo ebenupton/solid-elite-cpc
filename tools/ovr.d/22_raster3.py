@@ -334,14 +334,14 @@ LD D,A
 LD B,0x0F
 LD A,(BC)
 CP (IX+0x60)
-JR NZ,szm_ch
+JR NZ,szm_spc
 LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
 LD A,(HL)
 CP (IX-0x60)
-JR NZ,szm_ch
+JR NZ,szm_spc
 LD B,0
 {_ndx(0)}{_bdx(0,'CP (HL)')}JR NZ,szm_chb
 LD A,D
@@ -354,20 +354,104 @@ JP C,szm_nx
 {_ndx(2)}{_bdx(2,'CP (HL)')}JP Z,szm_nx
 szm_chb:
 LD B,0
+LD A,D
+CP 4
+JP C,szq1s
+JP Z,szq2s
 CALL rzq
+JP szm_rl
+szm_spc:
+LD B,0
+LD A,D
+CP 4
+JP C,szq1c
+JP Z,szq2c
+CALL rzp
 JP szm_rl
 szm_ch:
 LD B,0
 CALL rzp
 JP szm_rl
 '''
+# ---- szq: two-colour row, the same count c (1, 2) and colour, both spans there.  The new edges in the shadow set
+# (N0 = left end, N1..Nc boundaries, N(c+1) = the end after the right end), the old boundaries in IYH / IYL, the old
+# ends read from IX as they are reached; the strips (in order, so WL = the first's x0, WR = the last's x1, kept in
+# H' / L') through szw in the main set.  span: the ends may have moved (else only the boundaries did).
+def _szq(c,span):
+    p=f'szq{c}{"c" if span else "s"}'
+    N=['B','C','D','E'][:c+2]
+    OI=['IYH','IYL']
+    def col(sg):
+        if sg<0 or sg>c: return 'LD D,0\n'
+        return f'LD A,(szc{sg&1})\nLD D,A\n'
+    t=f"""{p}:
+LD A,C
+LD (szqrow+1),A
+{_SZBASE}BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+LD B,0x0E
+LD A,(BC)
+LD B,0
+RLA
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD (szc0),HL
+"""
+    t+=('LD B,0x0F\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
+    for j in range(1,c+1):
+        t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+f'LD (HL),A\nLD {OI[j-1]},E\n'
+    t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
+    t+=f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n'
+    for j in (range(0,c+2) if span else range(1,c+1)):
+        Nj=N[j]
+        if j==0: t+='LD A,(IX+0x60)\nLD (IX+0x60),B\n'
+        elif j==c+1: t+='LD A,(IX-0x60)\nINC A\n'
+        else: t+=f'LD A,{OI[j-1]}\n'
+        t+=f"CP {Nj}\nJR Z,{p}_n{j}\nJR NC,{p}_l{j}\n"
+        if j>=1: t+=f"CP {N[j-1]}\nJR NC,$+3\nLD A,{N[j-1]}\nCP {Nj}\nJR NC,{p}_n{j}\n"
+        t+=f"CP H\nJR NC,$+3\nLD H,A\nEXX\nLD C,A\nEXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\nJR {p}_n{j}\n"
+        t+=f"{p}_l{j}:\n"
+        if j<=c: t+=f"CP {N[j+1]}\nJR C,$+3\nLD A,{N[j+1]}\nCP {Nj}\nJR Z,{p}_n{j}\n"
+        t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\nCP H\nJR NC,$+3\nLD H,A\nEXX\nLD C,A\n{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
+    if span: t+=f'LD A,{N[c+1]}\nDEC A\nLD (IX-0x60),A\n'
+    t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
+    return t
+_SZQ=_szq(1,True)+_szq(1,False)+_szq(2,True)+_szq(2,False)+"""szq_wr:
+szqrow:
+LD C,0
+LD B,0x1D
+LD (BC),A
+LD B,0x10
+LD A,H
+LD (BC),A
+szq_x:
+EXX
+LD A,(szqrow+1)
+LD C,A
+LD B,0
+JP szm_nx
+szcae:
+DB 0,0
+szcao:
+DB 0,0
+szc0:
+DB 0
+szc1:
+DB 0
+"""
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_lp').replace('(rzm0_e+1)','(szm_e+1)')
 _SZMT=_SZMT.replace('LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\nLD (sz_cl+1),A\nLD (sz_cl2+1),A\n')
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\nLD (sz_cr+1),A\n')
 assert 'sz_cl2+1' in _SZMT and 'sz_cr+1' in _SZMT
-O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_SZMT+_SZW+_dum(*_RZOLD))
+_SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(14)\nLD (szcae),A\nLD A,(0x17F6)\nLD (szcae+1),A\nLD A,(15)\nLD (szcao),A\nLD A,(0x17F7)\nLD (szcao+1),A\nLD A,(11)\nLD (rz2_cr+1),A\n',1)
+assert 'szcao+1' in _SZMT
+O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
 
 # ---- R_SETBUF again: drop the slots whose code was replaced above, then re-emit (keep last)
 _szdef=set()
@@ -375,3 +459,9 @@ for (_m,_a),(_b,_t) in OV.items():
     for _l in _re.findall(r'^\s*([A-Za-z_][A-Za-z0-9_]*):',_t,_re.M): _szdef.add(_l)
 rzbuf[:]=[e for e in rzbuf if e[0].split('+')[0] in _szdef]
 O('B5',0x9662,0x976A,_rzsetbuf())
+import os as _os
+if _os.environ.get('SZDUMP'):
+    with open(_os.environ['SZDUMP'],'w') as _f:
+        for (_m,_a),(_b,_t) in OV.items():
+            _f.write(f'@ {_m} {_a:04X} {_b:04X}\n')
+            for _l in _re.findall(r'^\s*([A-Za-z_][A-Za-z0-9_]*):',_t,_re.M): _f.write(_l+'\n')
