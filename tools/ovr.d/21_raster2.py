@@ -613,6 +613,57 @@ RET
 _RZQ=f'''rzq:
 LD A,C
 LD (23),A
+LD A,D
+CP 2
+JP NZ,rzq_g
+LD L,C
+LD HL,{_NDX[0]}
+ADD HL,BC
+LD E,(HL)
+{_bdx(0)}LD (HL),E
+LD D,A
+LD B,0x0E
+LD A,(BC)
+LD B,0
+LD H,A
+LD L,C
+LD A,D
+CP E
+JR C,rzq1r
+LD C,E
+DEC A
+LD E,A
+LD A,H
+XOR 0x80
+LD H,A
+JR rzq1c
+rzq1r:
+LD C,D
+DEC E
+rzq1c:
+BIT 0,L
+JR NZ,rzq1o
+BIT 7,H
+LD A,(14)
+JR Z,rzq1d
+LD A,(0x17F6)
+JR rzq1d
+rzq1o:
+BIT 7,H
+LD A,(15)
+JR Z,rzq1d
+LD A,(0x17F7)
+rzq1d:
+LD D,A
+LD A,E
+OR A
+JP Z,zspan_y
+LD H,0x1D
+LD (HL),E
+LD H,0x10
+LD (HL),C
+JP zspan_y
+rzq_g:
 LD IYL,C
 LD A,D
 RRCA
@@ -650,7 +701,7 @@ LD E,A
 LD L,C
 {_bdn()}LD D,(HL)
 CP D
-JR NZ,rzp_df
+JP NZ,rzp_df
 ADD A,A
 JR NZ,rzp_sc
 LD A,C
@@ -674,13 +725,40 @@ LD B,0
 JP rz2
 rzp_sc:
 RRCA
-LD (rzok),A
-LD (rznk),A
+LD IYH,A
 LD B,0
-CALL rzld
-LD B,0x0E
+PUSH DE
+{_ldc()}LD A,(IX+0x60)
+LD (rzO),A
+LD B,0x0F
 LD A,(BC)
-JP rzp_cs
+LD (rzN),A
+LD B,0
+LD A,IYH
+LD E,A
+LD D,B
+LD HL,rzO+1
+ADD HL,DE
+LD A,(IX-0x60)
+INC A
+LD (HL),A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+INC A
+LD HL,rzN+1
+ADD HL,DE
+LD (HL),A
+POP DE
+LD A,E
+CALL rzcol
+EXX
+LD DE,0xFF00
+EXX
+CALL rze0
+JP rzpst
 rzp_df:
 LD A,D
 CP 0x40
@@ -878,7 +956,7 @@ def _rzsetbuf():
     t0=''.join(f'LD A,{v0}\nLD ({n}),A\n' for n,v0,v1 in rzbuf)
     t1=''.join(f'LD A,{v1}\nLD ({n}),A\n' for n,v0,v1 in rzbuf)
     return ('AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_patch('B5',0x966A,0x9767)+
-            'LD A,C\nOR A\nJR NZ,rzsb1\n'+t0+'JP LB5_97FE\nrzsb1:\n'+t1+'JP LB5_97FE\n')
+            'LD A,C\nOR A\nJP NZ,rzsb1\n'+t0+'JP LB5_97FE\nrzsb1:\n'+t1+'JP LB5_97FE\n')
 
 # (keep last: every rzslot above must exist before this)
 O('B5',0x9662,0x976A,_rzsetbuf())
