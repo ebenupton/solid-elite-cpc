@@ -359,16 +359,14 @@ LD A,D
 CP 4
 JP C,szq1s
 JP Z,szq2s
-CALL rzq
-JP szm_rl
+JP szq3s
 szm_spc:
 LD B,0
 LD A,D
 CP 4
 JP C,szq1c
 JP Z,szq2c
-CALL rzp
-JP szm_rl
+JP szq3c
 szm_ch:
 LD E,A
 LD D,(HL)
@@ -381,8 +379,10 @@ JP szg
 # H' / L') through szw in the main set.  span: the ends may have moved (else only the boundaries did).
 def _szq(c,span):
     p=f'szq{c}{"c" if span else "s"}'
-    N=['B','C','D','E'][:c+2]
-    OI=['IYH','IYL']
+    N=['B','C','D','E','H'][:c+2]
+    OI=['IYH','IYL','(szo3)']
+    if c<3: WL='CP H\nJR NC,$+3\nLD H,A\nEXX\nLD C,A\n'
+    else: WL='EXX\nLD C,A\nLD HL,szwl3\nCP (HL)\nJR NC,$+3\nLD (HL),A\n'
     def col(sg):
         if sg<0 or sg>c: return 'LD D,0\n'
         return f'LD A,(szc{sg&1})\nLD D,A\n'
@@ -405,9 +405,9 @@ LD (szc0),HL
 """
     t+=('LD B,0x0F\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
     for j in range(1,c+1):
-        t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+f'LD (HL),A\nLD {OI[j-1]},E\n'
+        t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
     t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
-    t+=f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n'
+    t+=(f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n' if c<3 else 'LD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n')
     if span: t+=f'{p}_go:\n'
     for j in (range(0,c+2) if span else range(1,c+1)):
         Nj=N[j]
@@ -416,14 +416,19 @@ LD (szc0),HL
         else: t+=f'LD A,{OI[j-1]}\n'
         t+=f"CP {Nj}\nJR Z,{p}_n{j}\nJR NC,{p}_l{j}\n"
         if j>=1: t+=f"CP {N[j-1]}\nJR NC,$+3\nLD A,{N[j-1]}\nCP {Nj}\nJR NC,{p}_n{j}\n"
-        t+=f"CP H\nJR NC,$+3\nLD H,A\nEXX\nLD C,A\nEXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\nJR {p}_n{j}\n"
+        t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\nJR {p}_n{j}\n"
         t+=f"{p}_l{j}:\n"
         if j<=c: t+=f"CP {N[j+1]}\nJR C,$+3\nLD A,{N[j+1]}\nCP {Nj}\nJR Z,{p}_n{j}\n"
-        t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\nCP H\nJR NC,$+3\nLD H,A\nEXX\nLD C,A\n{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
+        t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\n"+WL+f"{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
     if span: t+=f'LD A,{N[c+1]}\nDEC A\nLD (IX-0x60),A\n'
+    if c==3: t+='LD A,(szwl3)\nLD H,A\n'
     t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
     return t
-_SZQ=_szq(1,True)+_szq(1,False)+_szq(2,True)+_szq(2,False)+"""szq_wr:
+_SZQ=_szq(1,True)+_szq(1,False)+_szq(2,True)+_szq(2,False)+_szq(3,True)+_szq(3,False)+"""szo3:
+DB 0
+szwl3:
+DB 0
+szq_wr:
 szqrow:
 LD C,0
 LD B,0x1D
