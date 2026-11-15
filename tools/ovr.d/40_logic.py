@@ -795,21 +795,17 @@ LD (IX+0),H
 LD (IX+21),L
 lz_c1:
 EXX
-LD H,D
-LD L,E
-LD A,H
+LD A,D
 lz_b1:
 XOR 0x80
 JP M,lz_o8
-LD A,H
+LD A,D
 lz_b2:
 ADD A,0x80
 lz_b3:
 OR 0x80
-LD H,A
+LD (IX+63),E
 lz_8d:
-LD (IX+63),L
-LD A,H
 EXX
 LD C,A
 LD L,H
@@ -1197,6 +1193,8 @@ POP DE
 EXX
 JP lz_st4
 lz_o8:
+LD H,D
+LD L,E
 LD A,L
 OR A
 JR Z,lz_o8z
@@ -1207,8 +1205,7 @@ JP P,lz_o8b
 lz_o8a:
 lz_b5:
 XOR 0x80
-LD H,A
-JP lz_8d
+JP lz_o8t
 lz_o8b:
 XOR A
 SUB L
@@ -1218,8 +1215,7 @@ LD A,0
 SBC A,H
 lz_b7:
 XOR 0x80
-LD H,A
-JP lz_8d
+JP lz_o8t
 lz_o8z:
 LD A,H
 lz_b8:
@@ -1231,7 +1227,9 @@ LD A,0
 SUB H
 lz_b10:
 XOR 0x80
+lz_o8t:
 LD H,A
+LD (IX+63),L
 JP lz_8d
 mzthr:
 DB {','.join(map(str,_thr))}'''
@@ -1367,8 +1365,8 @@ LD D,0
 LD A,(129)
 LD HL,LM_228F
 OR (HL)
-LD HL,0x62D9
-LD A,0x6B
+LD HL,0x7AD9
+LD A,0xEE
 JR Z,lz_m0
 LD HL,0xC3+((lz_fb&255)<<8)
 LD A,lz_fb>>8
