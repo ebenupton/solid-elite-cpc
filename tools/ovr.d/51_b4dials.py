@@ -13,22 +13,22 @@ LD C,0x3F
 CALL bzqpzw
 LD A,(117)
 CP 33
-JR C,cqk4
+JR C,czCQk4
 LD A,32
-cqk4:
+czCQk4:
 LD D,A
 CP 28
 LD A,1
-JR C,cql3
+JR C,czCQl3
 LD A,E
-cql3:
+czCQl3:
 LD HL,LB4_8F9F+8
 CP (HL)
-JR NZ,cqc2
+JR NZ,czCQc2
 LD A,(LB4_8F8F+8)
 CP D
-JR Z,cqn1
-cqc2:
+JR Z,czCQn1
+czCQc2:
 LD HL,29088
 LD (0x0A),HL
 LD A,28
@@ -41,71 +41,71 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn1:
+czCQn1:
 LD A,(71)
 SRL A
 LD B,A
 LD A,(72)
 OR A
 LD A,15
-JP M,cqdr1
+JP M,czCQdr1
 SUB B
-JR cqdr2
-cqdr1:
+JR czCQdr2
+czCQdr1:
 ADD A,B
-cqdr2:
+czCQdr2:
 LD B,0
 CP 31
-JR C,cqk6
+JR C,czCQk6
 LD A,30
-cqk6:
+czCQk6:
 LD D,A
 LD A,(LB4_8F8F+9)
 CP D
-JR Z,cqn5
+JR Z,czCQn5
 LD HL,29600
 LD (0x0A),HL
 LD A,D
 CALL bzqdil2
-cqn5:
+czCQn5:
 LD A,(67)
 OR A
 LD A,(0x42)
-JR Z,cqdr3
+JR Z,czCQdr3
 DEC A
-cqdr3:
+czCQdr3:
 AND 0x80
 LD (0x7C),A
 LD A,(67)
 OR A
-JR Z,cqdp1
+JR Z,czCQdp1
 ADD A,A
 DEC A
-cqdp1:
+czCQdp1:
 LD B,A
 LD A,(0x42)
 OR A
 LD A,15
-JP M,cqdp2
+JP M,czCQdp2
 ADD A,B
-JR cqdp3
-cqdp2:
+JR czCQdp3
+czCQdp2:
 SUB B
-cqdp3:
+czCQdp3:
 LD B,0
 CP 31
-JR C,cqk8
+JR C,czCQk8
 LD A,30
-cqk8:
+czCQk8:
 LD D,A
 LD A,(LB4_8F8F+10)
 CP D
-JR Z,cqn7
+JR Z,czCQn7
 LD HL,30112
 LD (0x0A),HL
 LD A,D
 CALL bzqdil2
-cqn7:
+czCQn7:
 LD C,0x23
 CALL bzqpzw
 XOR A
@@ -126,52 +126,52 @@ SRL A
 SRL A
 LD HL,0x4D
 LD B,4
-cqen1:
+czCQen1:
 SUB 16
-JR C,cqen2
+JR C,czCQen2
 LD (HL),16
 DEC L
-DJNZ cqen1
-JR cqen3
-cqen2:
+DJNZ czCQen1
+JR czCQen3
+czCQen2:
 ADD A,16
 LD (HL),A
-cqen3:
+czCQen3:
 LD (0x79),A
 LD A,(0xD7)
 SRL A
 LD HL,0x0CC4
 LD B,4
-cqen4:
+czCQen4:
 SUB 32
-JR C,cqen5
+JR C,czCQen5
 LD (HL),32
 DEC L
-DJNZ cqen4
-JR cqen6
-cqen5:
+DJNZ czCQen4
+JR czCQen6
+czCQen5:
 ADD A,32
 LD (HL),A
-cqen6:
+czCQen6:
 LD B,0
 LD A,(0x0CC1)
 CP 33
-JR C,cqk12
+JR C,czCQk12
 LD A,32
-cqk12:
+czCQk12:
 LD D,A
 CP 6
 LD A,E
-JR C,cql11
+JR C,czCQl11
 LD A,0
-cql11:
+czCQl11:
 LD HL,LB4_8F9F+11
 CP (HL)
-JR NZ,cqc10
+JR NZ,czCQc10
 LD A,(LB4_8F8F+11)
 CP D
-JR Z,cqn9
-cqc10:
+JR Z,czCQn9
+czCQc10:
 LD HL,30624
 LD (0x0A),HL
 LD A,6
@@ -184,25 +184,25 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn9:
+czCQn9:
 LD A,(0x0CC2)
 CP 33
-JR C,cqk16
+JR C,czCQk16
 LD A,32
-cqk16:
+czCQk16:
 LD D,A
 CP 6
 LD A,E
-JR C,cql15
+JR C,czCQl15
 LD A,0
-cql15:
+czCQl15:
 LD HL,LB4_8F9F+12
 CP (HL)
-JR NZ,cqc14
+JR NZ,czCQc14
 LD A,(LB4_8F8F+12)
 CP D
-JR Z,cqn13
-cqc14:
+JR Z,czCQn13
+czCQc14:
 LD HL,31136
 LD (0x0A),HL
 LD A,6
@@ -215,25 +215,25 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn13:
+czCQn13:
 LD A,(0x0CC3)
 CP 33
-JR C,cqk20
+JR C,czCQk20
 LD A,32
-cqk20:
+czCQk20:
 LD D,A
 CP 6
 LD A,E
-JR C,cql19
+JR C,czCQl19
 LD A,0
-cql19:
+czCQl19:
 LD HL,LB4_8F9F+13
 CP (HL)
-JR NZ,cqc18
+JR NZ,czCQc18
 LD A,(LB4_8F8F+13)
 CP D
-JR Z,cqn17
-cqc18:
+JR Z,czCQn17
+czCQc18:
 LD HL,31648
 LD (0x0A),HL
 LD A,6
@@ -246,25 +246,25 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn17:
+czCQn17:
 LD A,(0x0CC4)
 CP 33
-JR C,cqk24
+JR C,czCQk24
 LD A,32
-cqk24:
+czCQk24:
 LD D,A
 CP 6
 LD A,E
-JR C,cql23
+JR C,czCQl23
 LD A,0
-cql23:
+czCQl23:
 LD HL,LB4_8F9F+14
 CP (HL)
-JR NZ,cqc22
+JR NZ,czCQc22
 LD A,(LB4_8F8F+14)
 CP D
-JR Z,cqn21
-cqc22:
+JR Z,czCQn21
+czCQc22:
 LD HL,32160
 LD (0x0A),HL
 LD A,6
@@ -277,28 +277,28 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn21:
+czCQn21:
 LD A,(213)
 SRL A
 SRL A
 SRL A
 CP 33
-JR C,cqk28
+JR C,czCQk28
 LD A,32
-cqk28:
+czCQk28:
 LD D,A
 CP 6
 LD A,E
-JR C,cql27
+JR C,czCQl27
 LD A,0
-cql27:
+czCQl27:
 LD HL,LB4_8F9F+0
 CP (HL)
-JR NZ,cqc26
+JR NZ,czCQc26
 LD A,(LB4_8F8F+0)
 CP D
-JR Z,cqn25
-cqc26:
+JR Z,czCQn25
+czCQc26:
 LD HL,28704
 LD (0x0A),HL
 LD A,6
@@ -311,28 +311,28 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn25:
+czCQn25:
 LD A,(214)
 SRL A
 SRL A
 SRL A
 CP 33
-JR C,cqk32
+JR C,czCQk32
 LD A,32
-cqk32:
+czCQk32:
 LD D,A
 CP 6
 LD A,E
-JR C,cql31
+JR C,czCQl31
 LD A,0
-cql31:
+czCQl31:
 LD HL,LB4_8F9F+1
 CP (HL)
-JR NZ,cqc30
+JR NZ,czCQc30
 LD A,(LB4_8F8F+1)
 CP D
-JR Z,cqn29
-cqc30:
+JR Z,czCQn29
+czCQc30:
 LD HL,29216
 LD (0x0A),HL
 LD A,6
@@ -345,22 +345,22 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn29:
+czCQn29:
 LD A,(0x0C41)
 SRL A
 CP 33
-JR C,cqk36
+JR C,czCQk36
 LD A,32
-cqk36:
+czCQk36:
 LD D,A
 LD A,2
 LD HL,LB4_8F9F+2
 CP (HL)
-JR NZ,cqc34
+JR NZ,czCQc34
 LD A,(LB4_8F8F+2)
 CP D
-JR Z,cqn33
-cqc34:
+JR Z,czCQn33
+czCQc34:
 LD HL,29728
 LD (0x0A),HL
 LD A,6
@@ -373,7 +373,7 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn33:
+czCQn33:
 LD C,0x3F
 CALL bzqpzw
 LD A,(2164)
@@ -381,22 +381,22 @@ SRL A
 SRL A
 SRL A
 CP 33
-JR C,cqk40
+JR C,czCQk40
 LD A,32
-cqk40:
+czCQk40:
 LD D,A
 CP 22
 LD A,1
-JR C,cql39
+JR C,czCQl39
 LD A,E
-cql39:
+czCQl39:
 LD HL,LB4_8F9F+3
 CP (HL)
-JR NZ,cqc38
+JR NZ,czCQc38
 LD A,(LB4_8F8F+3)
 CP D
-JR Z,cqn37
-cqc38:
+JR Z,czCQn37
+czCQc38:
 LD HL,30240
 LD (0x0A),HL
 LD A,22
@@ -409,28 +409,28 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn37:
+czCQn37:
 LD A,(2169)
 SRL A
 SRL A
 SRL A
 CP 33
-JR C,cqk44
+JR C,czCQk44
 LD A,32
-cqk44:
+czCQk44:
 LD D,A
 CP 22
 LD A,1
-JR C,cql43
+JR C,czCQl43
 LD A,E
-cql43:
+czCQl43:
 LD HL,LB4_8F9F+4
 CP (HL)
-JR NZ,cqc42
+JR NZ,czCQc42
 LD A,(LB4_8F8F+4)
 CP D
-JR Z,cqn41
-cqc42:
+JR Z,czCQn41
+czCQc42:
 LD HL,30752
 LD (0x0A),HL
 LD A,22
@@ -443,24 +443,24 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn41:
+czCQn41:
 LD A,(3105)
 SRL A
 SRL A
 SRL A
 CP 33
-JR C,cqk48
+JR C,czCQk48
 LD A,32
-cqk48:
+czCQk48:
 LD D,A
 LD A,3
 LD HL,LB4_8F9F+5
 CP (HL)
-JR NZ,cqc46
+JR NZ,czCQc46
 LD A,(LB4_8F8F+5)
 CP D
-JR Z,cqn45
-cqc46:
+JR Z,czCQn45
+czCQc46:
 LD HL,31264
 LD (0x0A),HL
 LD A,240
@@ -473,7 +473,7 @@ LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
-cqn45:
+czCQn45:
 LD HL,0x7C20
 LD (0x0A),HL
 LD A,0x0F
@@ -815,19 +815,19 @@ O('B4',0x8FAF,0x9061,'RET')
 # both XORs cancel and only DOT's leftovers are produced (X1 Y1 COL from the triple, SC/SCH X Y AF cached).
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
-O('B4',0x9997,0x99A5,"@J  cycomp")
-O('B4',0x99F7,0x99FA,'''LD A,(cycfl)
+O('B4',0x9997,0x99A5,"@J  czCYcomp")
+O('B4',0x99F7,0x99FA,'''LD A,(czCYcfl)
 OR A
-JR Z,cyd2
+JR Z,czCYd2
 LD HL,(0x0C82)
-LD DE,(cycxy)
+LD DE,(czCYcxy)
 OR A
 SBC HL,DE
-JR NZ,cyd1
+JR NZ,czCYd1
 LD A,(0x2F00)
-LD HL,cyccc
+LD HL,czCYccc
 CP (HL)
-JR NZ,cyd1
+JR NZ,czCYd1
 LD (0x11),A
 LD B,A
 LD A,(0x0C82)
@@ -835,30 +835,30 @@ LD (0x4A),A
 LD A,B
 CP 0x0F
 LD A,(0x0C83)
-JR NZ,cyd0
+JR NZ,czCYd0
 DEC A
-cyd0:
+czCYd0:
 LD (0x4B),A
-LD HL,(cycsc)
+LD HL,(czCYcsc)
 LD (0x0A),HL
-LD A,(cycvc)
+LD A,(czCYcvc)
 LD C,A
-LD A,(cycve)
+LD A,(czCYcve)
 LD E,A
 LD B,0
 LD D,B
-LD HL,(cycaf)
+LD HL,(czCYcaf)
 PUSH HL
 POP AF
 RET
-cyd1:
+czCYd1:
 LD HL,(0x0C82)
 PUSH HL
 LD A,(0x2F00)
 PUSH AF
-LD HL,(cycxy)
+LD HL,(czCYcxy)
 LD (0x0C82),HL
-LD A,(cyccc)
+LD A,(czCYccc)
 LD (0x2F00),A
 LD B,0
 LD D,0
@@ -867,48 +867,48 @@ POP AF
 LD (0x2F00),A
 POP HL
 LD (0x0C82),HL
-cyd2:
+czCYd2:
 LD B,0
 LD D,0
 @C LB4_89CB
 PUSH AF
 LD A,C
-LD (cycvc),A
+LD (czCYcvc),A
 LD A,E
-LD (cycve),A
+LD (czCYcve),A
 POP HL
-LD (cycaf),HL
+LD (czCYcaf),HL
 PUSH HL
 LD HL,(0x0A)
-LD (cycsc),HL
+LD (czCYcsc),HL
 LD HL,(0x0C82)
-LD (cycxy),HL
+LD (czCYcxy),HL
 LD A,(0x2F00)
-LD (cyccc),A
+LD (czCYccc),A
 LD B,0
 LD D,0
 POP AF
 RET
-cycomp:
+czCYcomp:
 LD HL,(0x0C82)
-LD DE,(cycxy)
+LD DE,(czCYcxy)
 OR A
 SBC HL,DE
-JR NZ,cyc1
+JR NZ,czCYc1
 LD A,(0x2F00)
-LD HL,cyccc
+LD HL,czCYccc
 CP (HL)
-JR NZ,cyc1
+JR NZ,czCYc1
 LD A,1
-LD (cycfl),A
-JR cyc2
-cyc1:
+LD (czCYcfl),A
+JR czCYc2
+czCYc1:
 XOR A
-LD (cycfl),A
+LD (czCYcfl),A
 LD B,A
 LD D,A
 @C LB4_89CB
-cyc2:
+czCYc2:
 LD B,0
 LD D,0
 LD A,(0x0850)
@@ -916,17 +916,17 @@ OR A
 @J NZ LB4_99D0
 @C LB4_A3F1
 @J  LB4_99D3
-cycxy:
+czCYcxy:
 DW 0xFFFF
-cyccc:
+czCYccc:
 DB 0xFF
-cycfl:
+czCYcfl:
 DB 0
-cycsc:
+czCYcsc:
 DW 0
-cycvc:
+czCYcvc:
 DB 0
-cycve:
+czCYcve:
 DB 0
-cycaf:
+czCYcaf:
 DW 0''')

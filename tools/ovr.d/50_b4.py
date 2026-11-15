@@ -85,7 +85,7 @@ EXX
 
 _cv5n=[0]
 def _cv5l(t):
-    _cv5n[0]+=1; return f'cv{t}{_cv5n[0]}'
+    _cv5n[0]+=1; return f'czCV{t}{_cv5n[0]}'
 def _cv5sr(hi,lo):   # (hi lo) raw -= |hi| >> 1 (never borrows through the sign)
     q=_cv5l('r')
     return f"""LD A,{hi}
@@ -3463,125 +3463,125 @@ LD E,0xF9
 LD HL,(12)
 LD B,H
 AND 0x7F
-JR NZ,cdv9
+JR NZ,czCDv9
 LD A,B
 OR A
-JP M,cdv9b
+JP M,czCDv9b
 LD A,L
 OR 1
 LD B,A
 LD A,H
 LD E,1
-JR cdv9
-cdv9b:
+JR czCDv9
+czCDv9b:
 XOR A
-JR cdvl
-cdv9:
+JR czCDvl
+czCDv9:
 CP 64
-JR NC,cdv14
-cdvl:
+JR NC,czCDv14
+czCDvl:
 SLA B
 RLA
 INC E
 CP 64
-JR C,cdvl
-cdv14:
+JR C,czCDvl
+czCDv14:
 LD IYH,A
 LD (14),A
 LD A,(0xA4)
 AND 0x7F
-JR NZ,cdv6a
+JR NZ,czCDv6a
 LD A,(0xA3)
 OR A
-JP M,cdv14z
+JP M,czCDv14z
 LD H,A
 LD A,(0xA2)
 OR 1
 LD L,A
 XOR A
-cdv6:
+czCDv6:
 DEC E
 SLA L
 RL H
 RL A
-JR Z,cdv6
-JR cdv6b0
-cdv14z:
+JR Z,czCDv6
+JR czCDv6b0
+czCDv14z:
 DEC E
-JR cdv9q
-cdv6a:
+JR czCDv9q
+czCDv6a:
 LD L,A
 LD A,(0xA3)
 LD H,A
 LD A,L
-cdv6b0:
+czCDv6b0:
 SRL A
-JR Z,cdv6c
-cdv6b:
+JR Z,czCDv6c
+czCDv6b:
 RR H
 INC E
 SRL A
-JR NZ,cdv6b
-cdv6c:
+JR NZ,czCDv6b
+czCDv6c:
 LD A,H
 RRA
-cdv9q:
+czCDv9q:
 LD B,A
 LD A,IYH
 ADD A,A
 CP B
-JR C,cdq0
+JR C,czCDq0
 SUB B
-cdq0:
+czCDq0:
 RL L
 ADD A,A
-JP C,cdo1
+JP C,czCDo1
 CP B
-JR C,cdq1
+JR C,czCDq1
 SUB B
-cdq1:
+czCDq1:
 RL L
 ADD A,A
-JP C,cdo2
+JP C,czCDo2
 CP B
-JR C,cdq2
+JR C,czCDq2
 SUB B
-cdq2:
+czCDq2:
 RL L
 ADD A,A
-JP C,cdo3
+JP C,czCDo3
 CP B
-JR C,cdq3
+JR C,czCDq3
 SUB B
-cdq3:
+czCDq3:
 RL L
 ADD A,A
-JP C,cdo4
+JP C,czCDo4
 CP B
-JR C,cdq4
+JR C,czCDq4
 SUB B
-cdq4:
+czCDq4:
 RL L
 ADD A,A
-JP C,cdo5
+JP C,czCDo5
 CP B
-JR C,cdq5
+JR C,czCDq5
 SUB B
-cdq5:
+czCDq5:
 RL L
 ADD A,A
-JP C,cdo6
+JP C,czCDo6
 CP B
-JR C,cdq6
+JR C,czCDq6
 SUB B
-cdq6:
+czCDq6:
 RL L
 ADD A,A
-JP C,cdo7
+JP C,czCDo7
 CP B
-JR C,cdq7
+JR C,czCDq7
 SUB B
-cdq7:
+czCDq7:
 RL L
 LD A,L
 CPL
@@ -3591,19 +3591,19 @@ XOR A
 LD (0x57),A
 LD (0x58),A
 BIT 7,E
-JP Z,cdv12
+JP Z,czCDv12
 LD (0x59),A
 LD A,L
 LD H,B
 LD L,B
 LD D,B
-cdvl8:
+czCDvl8:
 ADD A,A
 RL L
 RL H
 RL D
 INC E
-JR NZ,cdvl8
+JR NZ,czCDvl8
 LD (0x56),A
 LD (0x57),HL
 LD A,IYL
@@ -3611,48 +3611,48 @@ OR D
 LD (0x59),A
 LD D,0
 RET
-cdv12:
+czCDv12:
 LD A,E
 OR A
 LD A,L
-JR Z,cdv13
-cdvl10:
+JR Z,czCDv13
+czCDvl10:
 SRL A
 DEC E
-JR NZ,cdvl10
-cdv13:
+JR NZ,czCDvl10
+czCDv13:
 LD (0x56),A
 LD A,IYL
 LD (0x59),A
 RET
-cdo1:
+czCDo1:
 SUB B
 OR A
-JP cdq1
-cdo2:
+JP czCDq1
+czCDo2:
 SUB B
 OR A
-JP cdq2
-cdo3:
+JP czCDq2
+czCDo3:
 SUB B
 OR A
-JP cdq3
-cdo4:
+JP czCDq3
+czCDo4:
 SUB B
 OR A
-JP cdq4
-cdo5:
+JP czCDq4
+czCDo5:
 SUB B
 OR A
-JP cdq5
-cdo6:
+JP czCDq5
+czCDo6:
 SUB B
 OR A
-JP cdq6
-cdo7:
+JP czCDq6
+czCDo7:
 SUB B
 OR A
-JP cdq7
+JP czCDq7
 ''')
 
 # LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
@@ -3978,11 +3978,11 @@ LD A,(0x59)
 AND 0x7F
 LD HL,0x58
 OR (HL)
-JR NZ,cps21
+JR NZ,czCPS21
 LD A,(0x57)
 LD C,A
 CP 4
-JR NC,cps4
+JR NC,czCPS4
 LD A,(0x59)
 OR A
 RET P
@@ -3996,8 +3996,8 @@ ADC A,0
 LD C,A
 OR A
 RET
-cps4:
+czCPS4:
 XOR A
-cps21:
+czCPS21:
 SCF
 RET''')
