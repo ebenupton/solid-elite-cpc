@@ -1981,6 +1981,274 @@ ADD HL,BC
 LD (0x3A),HL
 LD BC,0
 LD E,B
+LD A,(0x7F)
+CP 4
+JP C,bzf86
+; ---- XX17 >= 4: XX15 is XX18 for every face, so its logs and signs are patched in once (czfa/czfb/czfs) and
+; each face costs three log products (face normal x |XX18|) and two LL38s.  BC walks the face table, H = logL
+; page, D = alogh page; the shadow set holds fb (B'), S (C'), R (D') and HL' = &XX2[face].  IY = the last
+; visible face (+1), 0 if none: XX15 = XX18 and the XX12 leftovers are rebuilt from it at the end.
+LD H,HIGH(LB4_9200)
+LD A,(100)
+LD L,A
+OR A
+JR Z,czfl00
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czfl00:
+LD (czfa0+1),A
+LD A,L
+LD (czfb0+1),A
+LD A,(102)
+LD (czfs0+1),A
+LD A,(103)
+LD L,A
+OR A
+JR Z,czfl01
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czfl01:
+LD (czfa1+1),A
+LD A,L
+LD (czfb1+1),A
+LD A,(105)
+LD (czfs1+1),A
+LD A,(106)
+LD L,A
+OR A
+JR Z,czfl02
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czfl02:
+LD (czfa2+1),A
+LD A,L
+LD (czfb2+1),A
+LD A,(108)
+LD (czfs2+1),A
+LD A,(0x8D)
+LD (czfxx4+1),A
+LD A,(0x8E)
+ADD A,3
+RRCA
+RRCA
+AND 0x3F
+JR NZ,czfq1
+INC A
+czfq1:
+ADD A,0x14
+LD (czfend+1),A
+LD BC,(0x3A)
+LD D,HIGH(LB4_9300)
+LD IY,0
+EXX
+LD HL,0x14
+EXX
+czfl:
+LD A,(BC)
+INC BC
+EXX
+LD B,A
+AND 0x1F
+czfxx4:
+CP 0
+JP C,czfinv
+EXX
+LD IYL,C
+LD IYH,B
+LD A,(BC)
+INC BC
+OR A
+JR Z,czfd0
+LD L,A
+LD A,(HL)
+czfa0:
+ADD A,0
+DEC H
+LD A,(HL)
+INC H
+czfb0:
+ADC A,0
+JR NC,czfz0
+LD E,A
+LD A,(DE)
+JR czfd0
+czfz0:
+XOR A
+czfd0:
+EXX
+LD D,A
+LD A,B
+czfs0:
+XOR 0
+LD C,A
+EXX
+LD A,(BC)
+INC BC
+OR A
+JR Z,czfd1
+LD L,A
+LD A,(HL)
+czfa1:
+ADD A,0
+DEC H
+LD A,(HL)
+INC H
+czfb1:
+ADC A,0
+JR NC,czfz1
+LD E,A
+LD A,(DE)
+JR czfd1
+czfz1:
+XOR A
+czfd1:
+EXX
+LD E,A
+LD A,B
+ADD A,A
+czfs1:
+XOR 0
+XOR C
+JP M,czfn1
+LD A,D
+ADD A,E
+LD D,A
+JR czfe1
+czfn1:
+LD A,D
+SUB E
+JR NC,czfw1
+NEG
+LD D,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czfe1
+czfw1:
+LD D,A
+czfe1:
+EXX
+LD A,(BC)
+INC BC
+OR A
+JR Z,czfd2
+LD L,A
+LD A,(HL)
+czfa2:
+ADD A,0
+DEC H
+LD A,(HL)
+INC H
+czfb2:
+ADC A,0
+JR NC,czfz2
+LD E,A
+LD A,(DE)
+JR czfd2
+czfz2:
+XOR A
+czfd2:
+EXX
+LD E,A
+LD A,B
+ADD A,A
+ADD A,A
+czfs2:
+XOR 0
+XOR C
+JP M,czfn2
+LD A,D
+ADD A,E
+LD D,A
+JR czfe2
+czfn2:
+LD A,D
+SUB E
+JR NC,czfw2
+NEG
+LD D,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czfe2
+czfw2:
+LD D,A
+czfe2:
+LD A,D
+BIT 7,C
+JR NZ,czfst
+XOR A
+czfst:
+LD (HL),A
+czfnx:
+INC L
+LD A,L
+czfend:
+CP 0
+EXX
+JP C,czfl
+JP czfx
+czfinv:
+LD (HL),255
+LD A,255
+LD (0x1DD5),A
+EXX
+INC BC
+INC BC
+INC BC
+EXX
+JP czfnx
+czfx:
+DEC BC
+DEC BC
+DEC BC
+DEC BC
+LD A,(BC)
+LD (0x51),A
+LD A,IYH
+OR A
+JR Z,czfx1
+LD A,(IY-1)
+ADD A,A
+LD (0x53),A
+ADD A,A
+LD (0x55),A
+LD A,(IY+0)
+LD (0x50),A
+LD A,(IY+1)
+LD (0x52),A
+LD A,(IY+2)
+LD (0x54),A
+LD A,(100)
+LD (74),A
+LD A,(102)
+LD (75),A
+LD A,(103)
+LD (76),A
+LD A,(105)
+LD (77),A
+LD A,(106)
+LD (78),A
+LD A,(108)
+LD (79),A
+czfx1:
+EXX
+LD A,L
+EXX
+SUB 0x14
+ADD A,A
+ADD A,A
+LD E,A
+LD BC,0
+LD D,B
+SCF
+JP LB4_AC5E
 bzf86:
 LD HL,(0x3A)
 ADD HL,DE
