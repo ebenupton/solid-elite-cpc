@@ -2975,7 +2975,14 @@ gzp_div:
 LD D,A
 LD A,C
 CP 16
+JR NC,gzp_dv0
+ADD A,A
+ADD A,A
+ADD A,A
+CP D
 JR C,gzp_dv2
+JR Z,gzp_dv2
+gzp_dv0:
 LD A,D
 LD D,0xFF
 gzp_dv1:
