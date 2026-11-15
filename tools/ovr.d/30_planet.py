@@ -216,6 +216,9 @@ JR NZ,zr2
 INC A
 zr2:
 LD (tk+6),A
+LD A,0x40
+LD (zolu+1),A
+LD (zold+1),A
 XOR A
 LD (zpast),A
 LD (zK),A
@@ -506,6 +509,10 @@ SUB E
 SUB C
 LD (zRU+1),A
 LD A,D
+zolu:
+CP 0x40
+JR Z,zxe
+LD (zolu+1),A
 ADD A,A
 JR NC,zxiu
 AND 6
@@ -531,8 +538,11 @@ LD HL,zkE
 LD (zkU+1),HL
 zxe:
 LD A,(zfd)
+zold:
+CP 0x40
+JP Z,zk_ent
+LD (zold+1),A
 LD D,A
-LD A,D
 ADD A,A
 JR NC,zxid
 AND 6
