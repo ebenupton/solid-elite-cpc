@@ -1156,17 +1156,15 @@ O('B7',0xADA1,0xB181,_pfx(_ROWS))
 # ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8
 refs['B7'].add(0xB1B5); refs['B7'].add(0xB1CD); refs['M'].add(0x7000)
 def _divsteps():
-    # q = floor(U' 2^11 / V'), 12 steps, unrolled; C (the 17th bit of R) in, inverted quotient bits collected in B then C
-    o=[]; side=[]
+    # q = floor(U' 2^11 / V'), 12 steps, unrolled: DE = -V', the 17th bit of R in C, quotient bits by RLA (top 4 kept in B)
+    o=['XOR A','SUB E','LD E,A','SBC A,A','SUB D','LD D,A','OR A']; side=[]
     for i in range(12):
-        r='B' if i<4 else 'C'
-        o+=[f'JR C,zdb{i}','SBC HL,DE',f'JR NC,zds{i}','ADD HL,DE',f'zds{i}:',f'RL {r}']
+        o+=[f'JR C,zdb{i}','ADD HL,DE',f'JR C,zds{i}','SBC HL,DE',f'zds{i}:','RLA']
+        if i==3: o.append('LD B,A')
         if i<11: o.append('ADD HL,HL')
-        side+=[f'zdb{i}:','OR A','SBC HL,DE','OR A',f'JR zds{i}']
+        side+=[f'zdb{i}:','ADD HL,DE','SCF',f'JR zds{i}']
         if i==5:
-            o+=['JR NC,zdj1']+[] 
-            o=o[:-1]
-            o+=['JP zdj1' ]+side+['zdj1:']; side=[]
+            o+=['JP zdj1']+side+['zdj1:']; side=[]
     o+=['JP zdj2']+side+['zdj2:']
     return '\n'.join(o)
 _MATH=f'''CALL LB7_A96E
@@ -1255,13 +1253,10 @@ SUB C
 LD (zfeu2+1),A
 OR A
 {_divsteps()}
+LD L,A
 LD A,B
-CPL
 AND 15
 LD H,A
-LD A,C
-CPL
-LD L,A
 LD B,0
 LD D,0
 zfeu2:
