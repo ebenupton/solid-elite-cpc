@@ -18,7 +18,10 @@ refs['M'].add(0x2295)
 # thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
 # Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
-_DS=f'''LD HL,(7647)
+_DS=f'''XOR A
+LD (gzdc_v),A
+LD (gzdc_pl),A
+LD HL,(7647)
 LD DE,(7649)
 LD A,(LM_2295)
 LD BC,LB6_8B61
@@ -26,6 +29,10 @@ EXX
 LD DE,LB6_B519
 JR fzds_go
 LB6_8938:
+CALL gzdc_chk
+RET Z
+LD A,1
+LD (gzdc_pl),A
 LD HL,(LB6_80BB)
 LD DE,(LB6_80BD)
 LD A,(LB6_80BF)
@@ -122,17 +129,13 @@ LD (fzk_sym+1),HL
 LD HL,fzft
 LD (fzk_tail+1),HL
 CALL fzrun
-LD B,0
-LD D,B
-RET
+JP gzdc_end
 fzds_none:
 LD A,1
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-LD B,A
-LD D,A
-RET
+JP gzdc_end
 fzslow:
 LD A,(0xE1)
 OR A
@@ -253,9 +256,96 @@ fzsle8:
 LD A,L
 LD (0xE0),A
 fzsle9:
+JP gzdc_end
+; ---- the planet's rows are kept while nothing else writes the row tables (the sun, f_disc2's emptying,
+; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB and the
+; zero page the computation leaves (fz_p, fz_q, fz_n, fz_t, fz_u)
+gzdc_chk:
+LD A,(gzdc_v)
+OR A
+JR Z,gzdc_m
+LD HL,LB6_80BB
+LD DE,gzdc_key
+LD B,5
+gzdc_c1:
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_m
+INC HL
+INC DE
+DJNZ gzdc_c1
+LD HL,0x0A
+LD B,4
+gzdc_c2:
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_m
+INC HL
+INC DE
+DJNZ gzdc_c2
+LD HL,(gzdc_o)
+LD (0x1133),HL
+LD HL,(gzdc_o+2)
+LD (0xD2),HL
+LD HL,(gzdc_o+4)
+LD (0xD4),HL
+LD A,(gzdc_o+6)
+LD (0xDF),A
+LD HL,(gzdc_o+7)
+LD (0xE0),HL
+LD D,B
+XOR A
+RET
+gzdc_m:
+LD B,0
+LD D,B
+OR 1
+RET
+gzdc_end:
+LD A,(gzdc_pl)
+OR A
+JR Z,gzdc_e9
+XOR A
+LD (gzdc_pl),A
+LD A,(LM_229C)
+OR A
+JP M,gzdc_e9
+LD A,1
+LD (gzdc_v),A
+LD HL,LB6_80BB
+LD DE,gzdc_key
+LDI
+LDI
+LDI
+LDI
+LDI
+LD HL,0x0A
+LDI
+LDI
+LDI
+LDI
+LD HL,(0x1133)
+LD (gzdc_o),HL
+LD HL,(0xD2)
+LD (gzdc_o+2),HL
+LD HL,(0xD4)
+LD (gzdc_o+4),HL
+LD A,(0xDF)
+LD (gzdc_o+6),A
+LD HL,(0xE0)
+LD (gzdc_o+7),HL
+gzdc_e9:
 LD B,0
 LD D,B
 RET
+gzdc_v:
+DB 0
+gzdc_pl:
+DB 0
+gzdc_key:
+DS 9
+gzdc_o:
+DS 9
 fzsl_all:
 LD A,(0x1133)
 LD C,A
@@ -276,7 +366,7 @@ INC L
 INC C
 DEC E
 JR NZ,fzsla1
-JR fzsl_end
+JP fzsl_end
 ; HL signed -> A = max(HL,0) if HL < 256, carry clear; HL >= 256: carry set, A = 0
 fzclamp:
 LD A,H
@@ -2031,12 +2121,14 @@ JR Z,gzsh_dr
 CALL LB6_9577
 JR NC,gzsh_pop
 gzsh_dr:
+XOR A
+LD (gzdc_v),A
 CALL @FLA_8000@
 gzsh_pop:
 POP HL
 POP DE
 POP BC
-JR gzsh_nx'''
+JP gzsh_nx'''
 _fzO('B6',0x8E1C,0x8EA5,_FSH)
 
 # ==== A: R_POLY's 8-bit phase A (A:8000-810E), r_e8 (A:823D-82E7), r_pcbd's left/right choice (A:810E-813B)

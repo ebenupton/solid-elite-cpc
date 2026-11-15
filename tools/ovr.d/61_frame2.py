@@ -37,6 +37,11 @@ INC HL
 INC HL
 LD A,(HL)
 LD (gzwc_dr+2),A
+LD A,(LM_229C)
+OR A
+RET P
+XOR A
+LD (gzdc_v),A
 RET''')
 
 # ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
@@ -355,3 +360,107 @@ LD D,B
 LD E,0xFF
 SCF
 RET''')
+
+# ---- f_disc2 (B6 &8BB7-&8C37): the second disc, then empty the rows the last frame's second disc had
+# (R_S2T..R_S2B of this buffer) outside the new one; T_DISCROWS with carry set.  Emptying rows ends the
+# planet rows' keep (gzdc_v).
+_gzO('B6',0x8BB7,0x8C37,'''LD A,(LB6_88D3)
+OR A
+JR Z,gzd29
+DEC A
+JR Z,gzd21
+LD A,5
+LD (6),A
+LD A,0x5A
+LD (7),A
+@C LB6_8938
+JR gzd22
+gzd21:
+LD A,0xFF
+LD (6),A
+LD A,0xFA
+LD (7),A
+@C LB6_88F2
+gzd22:
+XOR A
+LD (gzdc_v),A
+LD A,(LB6_8000)
+LD C,A
+LD HL,0x1117
+ADD HL,BC
+LD A,(HL)
+LD HL,0x1134
+CP (HL)
+JR NC,$+3
+LD A,(HL)
+LD (0xE0),A
+LD D,A
+LD HL,0x1115
+ADD HL,BC
+LD E,(HL)
+LD A,(0x1133)
+CP E
+JR NC,$+3
+LD E,A
+gzd24:
+LD A,E
+LD HL,0x1133
+CP (HL)
+JR NC,gzd26
+LD A,D
+CP E
+JR C,gzd27
+LD H,0x0F
+LD L,E
+LD (HL),0xFF
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD (HL),0
+INC E
+JR NZ,gzd24
+gzd26:
+LD A,(0x1134)
+LD E,A
+gzd2a:
+LD A,E
+CP D
+JR NC,gzd27
+INC E
+LD H,0x0F
+LD L,E
+LD (HL),0xFF
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD (HL),0
+JR gzd2a
+gzd27:
+LD D,0
+SCF
+@C LM_22EF
+RET
+gzd29:
+LD A,(LB6_8000)
+LD C,A
+LD HL,0x1115
+ADD HL,BC
+LD A,(HL)
+INC A
+RET Z
+LD A,0xFF
+LD (0x1133),A
+XOR A
+LD (0x1134),A
+JR gzd22''')
+# f_enter uses F_HW as scratch: the planet rows' keep ends
+_gzO('B6',0x8769,0x876B,'XOR A\nLD (gzdc_v),A\nLD A,64')
+
+# R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
+_gzpi='XOR A\nLD (gzdc_v),A\n'
+_gzO('B6',0x9003,0x9006,_gzpi+'@C LM_2378')
+_gzO('B6',0xAAB8,0xAABB,_gzpi+'@C LM_2378')
+_gzO('B6',0xAAEE,0xAAF1,_gzpi+'@J  LM_2378')
+_gzO('B6',0xB288,0xB28B,'LD (0x0FC8),A\n'+_gzpi)
