@@ -18,10 +18,11 @@ LD A,(HL)
 LD E,A
 OR A
 JP P,zmalw1
-EX AF,AF'
-JP LM_3162
+LD DE,(56)
+JR zmalw2
 zmalw1:
 LD D,4
+zmalw2:
 LD HL,156
 PUSH BC
 {_LDI37}POP BC
@@ -45,13 +46,12 @@ LD A,(HL)
 LD E,A
 OR A
 JP P,zmalc1
-EX AF,AF'
-SCF
-CCF
-JP LM_3121
+LD HL,(56)
+JR zmalc2
 zmalc1:
 LD H,4
 LD L,E
+zmalc2:
 LD DE,156
 PUSH BC
 {_LDI37}POP BC
