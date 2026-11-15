@@ -1682,7 +1682,136 @@ LD ({sgn_dst}),A
 {a}:
 LD ({dst}),HL
 '''
-O('B4',0xACA8,0xAE74,f'''bzv48:
+O('B4',0xACA8,0xAE74,f'''; per ship (LL48 entry): the logs and sign bytes of the 9 XX16 entries are patched into czv51 (0 -> log 0, so its
+; products come out 0 as the 6502's BEQ makes them).
+LD H,HIGH(LB4_9200)
+LD A,(36)
+LD L,A
+OR A
+JR Z,czk0z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk0z:
+LD (czk0a+1),A
+LD A,L
+LD (czk0b+1),A
+LD A,(37)
+LD (czk0s+1),A
+LD A,(38)
+LD L,A
+OR A
+JR Z,czk1z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk1z:
+LD (czk1a+1),A
+LD A,L
+LD (czk1b+1),A
+LD A,(39)
+LD (czk1s+1),A
+LD A,(40)
+LD L,A
+OR A
+JR Z,czk2z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk2z:
+LD (czk2a+1),A
+LD A,L
+LD (czk2b+1),A
+LD A,(41)
+LD (czk2s+1),A
+LD A,(42)
+LD L,A
+OR A
+JR Z,czk3z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk3z:
+LD (czk3a+1),A
+LD A,L
+LD (czk3b+1),A
+LD A,(43)
+LD (czk3s+1),A
+LD A,(44)
+LD L,A
+OR A
+JR Z,czk4z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk4z:
+LD (czk4a+1),A
+LD A,L
+LD (czk4b+1),A
+LD A,(45)
+LD (czk4s+1),A
+LD A,(46)
+LD L,A
+OR A
+JR Z,czk5z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk5z:
+LD (czk5a+1),A
+LD A,L
+LD (czk5b+1),A
+LD A,(47)
+LD (czk5s+1),A
+LD A,(48)
+LD L,A
+OR A
+JR Z,czk6z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk6z:
+LD (czk6a+1),A
+LD A,L
+LD (czk6b+1),A
+LD A,(49)
+LD (czk6s+1),A
+LD A,(50)
+LD L,A
+OR A
+JR Z,czk7z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk7z:
+LD (czk7a+1),A
+LD A,L
+LD (czk7b+1),A
+LD A,(51)
+LD (czk7s+1),A
+LD A,(52)
+LD L,A
+OR A
+JR Z,czk8z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk8z:
+LD (czk8a+1),A
+LD A,L
+LD (czk8b+1),A
+LD A,(53)
+LD (czk8s+1),A
+bzv48:
 LD A,E
 LD (0x7F),A
 LD HL,(0x3A)
@@ -1720,7 +1849,7 @@ ADD A,A
 LD (0x4D),A
 ADD A,A
 LD (0x4F),A
-@C LB4_A8AC
+CALL czv51
 {_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD HL,(0xA2)
 LD A,(0x54)
 LD E,A
@@ -1856,6 +1985,354 @@ JP C,bzv48
 SCF
 bzv72:
 @J  LB4_AE74
+; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
+; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
+czv51:
+LD H,HIGH(LB4_9200)
+LD A,(74)
+LD L,A
+OR A
+JR Z,czl4a
+LD C,(HL)
+DEC H
+LD B,(HL)
+INC H
+JR czm4a
+czl4a:
+LD C,A
+LD B,A
+czm4a:
+LD A,(76)
+LD L,A
+OR A
+JR Z,czl4c
+LD E,(HL)
+DEC H
+LD D,(HL)
+INC H
+JR czm4c
+czl4c:
+LD E,A
+LD D,A
+czm4c:
+LD A,(0x4E)
+LD L,A
+OR A
+JR Z,czl4e
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czl4e:
+LD IXL,A
+LD A,L
+LD IXH,A
+INC H
+EXX
+LD A,(0x4B)
+LD D,A
+LD A,(0x4D)
+LD E,A
+LD A,(0x4F)
+LD H,A
+EXX
+LD A,C
+czk0a:
+ADD A,0
+LD A,B
+czk0b:
+ADC A,0
+JR NC,czk0z0
+LD L,A
+LD A,(HL)
+JR czk0d
+czk0z0:
+XOR A
+czk0d:
+EXX
+LD B,A
+LD A,D
+czk0s:
+XOR 0
+LD C,A
+EXX
+LD A,E
+czk1a:
+ADD A,0
+LD A,D
+czk1b:
+ADC A,0
+JR NC,czk1z0
+LD L,A
+LD A,(HL)
+JR czk1d
+czk1z0:
+XOR A
+czk1d:
+EXX
+LD L,A
+LD A,E
+czk1s:
+XOR 0
+XOR C
+JP M,czr0n
+LD A,B
+ADD A,L
+LD B,A
+JR czr0d
+czr0n:
+LD A,B
+SUB L
+JR NC,czr0w
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr0d
+czr0w:
+LD B,A
+czr0d:
+EXX
+LD A,IXL
+czk2a:
+ADD A,0
+LD A,IXH
+czk2b:
+ADC A,0
+JR NC,czk2z0
+LD L,A
+LD A,(HL)
+JR czk2d
+czk2z0:
+XOR A
+czk2d:
+EXX
+LD L,A
+LD A,H
+czk2s:
+XOR 0
+XOR C
+JP M,czq0n
+LD A,B
+ADD A,L
+JR czq0d
+czq0n:
+LD A,B
+SUB L
+JR NC,czq0d
+NEG
+LD L,A
+LD A,C
+XOR 0x80
+LD C,A
+LD A,L
+czq0d:
+LD (80),A
+LD A,C
+LD (81),A
+EXX
+LD A,C
+czk3a:
+ADD A,0
+LD A,B
+czk3b:
+ADC A,0
+JR NC,czk3z0
+LD L,A
+LD A,(HL)
+JR czk3d
+czk3z0:
+XOR A
+czk3d:
+EXX
+LD B,A
+LD A,D
+czk3s:
+XOR 0
+LD C,A
+EXX
+LD A,E
+czk4a:
+ADD A,0
+LD A,D
+czk4b:
+ADC A,0
+JR NC,czk4z0
+LD L,A
+LD A,(HL)
+JR czk4d
+czk4z0:
+XOR A
+czk4d:
+EXX
+LD L,A
+LD A,E
+czk4s:
+XOR 0
+XOR C
+JP M,czr1n
+LD A,B
+ADD A,L
+LD B,A
+JR czr1d
+czr1n:
+LD A,B
+SUB L
+JR NC,czr1w
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr1d
+czr1w:
+LD B,A
+czr1d:
+EXX
+LD A,IXL
+czk5a:
+ADD A,0
+LD A,IXH
+czk5b:
+ADC A,0
+JR NC,czk5z0
+LD L,A
+LD A,(HL)
+JR czk5d
+czk5z0:
+XOR A
+czk5d:
+EXX
+LD L,A
+LD A,H
+czk5s:
+XOR 0
+XOR C
+JP M,czq1n
+LD A,B
+ADD A,L
+JR czq1d
+czq1n:
+LD A,B
+SUB L
+JR NC,czq1d
+NEG
+LD L,A
+LD A,C
+XOR 0x80
+LD C,A
+LD A,L
+czq1d:
+LD (82),A
+LD A,C
+LD (83),A
+EXX
+LD A,C
+czk6a:
+ADD A,0
+LD A,B
+czk6b:
+ADC A,0
+JR NC,czk6z0
+LD L,A
+LD A,(HL)
+JR czk6d
+czk6z0:
+XOR A
+czk6d:
+EXX
+LD B,A
+LD A,D
+czk6s:
+XOR 0
+LD C,A
+EXX
+LD A,E
+czk7a:
+ADD A,0
+LD A,D
+czk7b:
+ADC A,0
+JR NC,czk7z0
+LD L,A
+LD A,(HL)
+JR czk7d
+czk7z0:
+XOR A
+czk7d:
+EXX
+LD L,A
+LD A,E
+czk7s:
+XOR 0
+XOR C
+JP M,czr2n
+LD A,B
+ADD A,L
+LD B,A
+JR czr2d
+czr2n:
+LD A,B
+SUB L
+JR NC,czr2w
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr2d
+czr2w:
+LD B,A
+czr2d:
+EXX
+LD A,IXL
+czk8a:
+ADD A,0
+LD A,IXH
+czk8b:
+ADC A,0
+JR NC,czk8z0
+LD L,A
+LD A,(HL)
+JR czk8d
+czk8z0:
+XOR A
+czk8d:
+EXX
+LD L,A
+LD A,H
+czk8s:
+XOR 0
+XOR C
+JP M,czq2n
+LD A,B
+ADD A,L
+JR czq2d
+czq2n:
+LD A,B
+SUB L
+JR NC,czq2d
+NEG
+LD L,A
+LD A,C
+XOR 0x80
+LD C,A
+LD A,L
+czq2d:
+LD (84),A
+LD A,C
+LD (85),A
+EXX
+LD A,(0x54)
+LD (122),A
+LD A,(0x55)
+LD (123),A
+LD A,(0x4E)
+LD (121),A
+LD BC,0
+LD D,B
+RET
 ; bzll61 = LL61: R (and U) = 256*A/Q for A >= Q, by halving A until A < Q, LL28, and doubling back.
 bzll61:
 LD HL,121
