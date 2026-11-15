@@ -96,8 +96,8 @@ LD HL,146
 OR (HL)
 LD ({rat}),A
 '''
-    for x,y in pairs: t+=f'LD C,{x}\nLD E,{y}\nCALL bzmvs5\n'
-    return t
+    for x,y in pairs: t+=f'LD IX,{0x9C+x}\nCALL czv5{"m" if y<x else "p"}\n'
+    return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
 # the 6502 leaves them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
@@ -1332,6 +1332,121 @@ LD D,0
 JP LB4_B298'''
 
 _MVBODY+=_MV40
+
+# czv5m / czv5p = MVS5 with IX = &x, y at IX-6 / IX+6: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512)
+# - x/16, sign-magnitude with M's ADD rules (a tie takes the added term's sign).  The two adds always have
+# opposite kinds: t = (x ^ y ^ RAT2) & &80 = 0 makes x' a same-sign add and y' a magnitude subtract, t = &80
+# the reverse.  a = |x|>>4 in IY, b = |y|>>4 in HL.  K = x' as the 6502 leaves it; P/T1/R/S/Q are dead.
+def _czv5(nm,dy):
+    def sr(hi,lo):   # (hi lo) raw -= |hi| >> 1 (never borrows through the sign)
+        q=_czl('r')
+        return f"""LD A,{hi}
+AND 0x7E
+RRCA
+CPL
+SCF
+ADC A,{lo}
+LD {lo},A
+JR C,{q}
+DEC {hi}
+{q}:
+"""
+    def sh4(hi,lo):   # HL = |hi lo| >> 4
+        return f"""LD A,{lo}
+XOR {hi}
+AND 0xF0
+XOR {hi}
+RRCA
+RRCA
+RRCA
+RRCA
+LD L,A
+LD A,{hi}
+RRCA
+RRCA
+RRCA
+RRCA
+AND 7
+LD H,A
+"""
+    def sub(off):   # base raw HL (sign from the original at IX+off+1) minus term magnitude DE -> IX+off
+        n=_czl('n'); z=_czl('z')
+        return f"""RES 7,H
+OR A
+SBC HL,DE
+JR C,{n}
+JR Z,{n}
+LD A,(IX+{off+1})
+AND 0x80
+OR H
+JP {z}
+{n}:
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD A,(IX+{off+1})
+AND 0x80
+XOR 0x80
+OR H
+{z}:
+LD (IX+{off+1}),A
+LD (IX+{off}),L
+"""
+    def addsame():   # HL = term magnitude + DE base raw (carry out sets the sign again)
+        q=_czl('c')
+        return f"""ADD HL,DE
+JR NC,{q}
+SET 7,H
+{q}:
+"""
+    t1=f'{nm}t'
+    return f"""{nm}:
+LD E,(IX+0)
+LD D,(IX+1)
+LD C,(IX+{dy})
+LD B,(IX+{dy+1})
+{sh4('D','E')}LD IYH,A
+LD A,L
+LD IYL,A
+LD (12),A
+LD A,(146)
+XOR D
+CPL
+AND 0x80
+OR IYH
+LD (6),A
+{sh4('B','C')}LD A,(146)
+XOR D
+XOR B
+JP M,{t1}
+{sr('D','E')}{addsame()}LD (IX+0),L
+LD (IX+1),H
+LD (86),HL
+LD H,B
+LD L,C
+{sr('H','L')}LD E,IYL
+LD D,IYH
+{sub(dy)}RET
+{t1}:
+EX DE,HL
+{sr('H','L')}{sub(0)}LD (87),A
+LD A,L
+LD (86),A
+{sr('B','C')}LD A,IYL
+LD L,A
+LD A,IYH
+LD H,A
+LD D,B
+LD E,C
+{addsame()}LD (IX+{dy}),L
+LD (IX+{dy+1}),H
+RET
+"""
+_MVBODY+='\n'+_czv5('czv5m',-6)+_czv5('czv5p',6)
+
 
 # ---------------- leaf maths of the ship pipeline ----------------
 # TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
