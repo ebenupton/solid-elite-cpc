@@ -579,12 +579,7 @@ LD C,6
 SCF
 RET
 bzMV45b:
-LD E,9
-CALL bzmvs4
-LD E,15
-CALL bzmvs4
-LD E,21
-CALL bzmvs4
+CALL czv4
 LD A,(133)
 OR A
 JP P,bzhsp9
@@ -862,235 +857,6 @@ INC L
 DEC L
 RET NZ
 XOR A
-RET
-; bzmvs5 = MVS5 (X = C, Y = E): rotate the pair by 1/16, x' = x*(1-1/512) +/- y/16, y' likewise.
-; IX = INWK+X, IY = INWK+Y.  Leftovers Q, P, T1, K, K+1, R, S (and T from ADD) as the 6502.
-bzmvs5:
-LD A,C
-LD (121),A
-LD IX,0x9C
-ADD IX,BC
-LD IY,0x9C
-ADD IY,DE
-LD A,(146)
-LD D,A
-LD L,(IX+0)
-LD A,(IX+1)
-XOR D
-XOR 0x80
-LD H,A
-CALL bzsh4
-LD A,L
-LD (12),A
-LD A,H
-LD (6),A
-LD L,(IY+0)
-LD A,(IY+1)
-XOR D
-LD H,A
-CALL bzsh4
-LD (86),HL
-LD A,(IX+1)
-LD H,A
-AND 0x7F
-SRL A
-LD B,A
-LD A,(IX+0)
-SUB B
-LD L,A
-JR NC,bzv5r
-DEC H
-bzv5r:
-LD (122),HL
-LD A,(87)
-XOR H
-JP M,bzv5a
-LD A,(86)
-ADD A,L
-LD (86),A
-LD (IX+0),A
-LD A,(87)
-ADC A,H
-JR NC,bzv5w
-OR 0x80
-JR bzv5w
-bzv5a:
-LD A,H
-XOR 0x80
-LD D,A
-LD A,(86)
-LD B,A
-LD A,L
-SUB B
-LD (86),A
-LD (IX+0),A
-LD A,(87)
-LD B,A
-LD A,D
-SBC A,B
-JR C,bzv5x
-JR Z,bzv5x
-BIT 7,B
-JR NZ,bzv5w
-OR 0x80
-bzv5w:
-LD (87),A
-LD (IX+1),A
-bzv5h:
-LD A,(IY+1)
-LD H,A
-AND 0x7F
-SRL A
-LD B,A
-LD A,(IY+0)
-SUB B
-LD L,A
-JR NC,bzv5r2
-DEC H
-bzv5r2:
-LD (122),HL
-LD A,(6)
-XOR H
-JP M,bzv5d
-LD A,(12)
-ADD A,L
-LD (IY+0),A
-LD A,(6)
-ADC A,H
-JR NC,bzv5y
-OR 0x80
-bzv5y:
-LD (IY+1),A
-LD B,0
-LD D,0
-RET
-bzv5d:
-LD A,H
-XOR 0x80
-LD D,A
-LD A,(12)
-LD B,A
-LD A,L
-SUB B
-LD (IY+0),A
-LD A,(6)
-LD B,A
-LD A,D
-SBC A,B
-JR C,bzv5s
-JR Z,bzv5s
-BIT 7,B
-JR NZ,bzv5y
-OR 0x80
-JR bzv5y
-bzv5s:
-LD A,(6)
-CALL bzadd
-LD (IY+1),A
-LD (IY+0),L
-LD B,0
-RET
-bzv5x:
-LD A,(86)
-LD B,A
-LD A,L
-SUB B
-LD D,A
-LD A,(12)
-PUSH AF
-LD A,(6)
-PUSH AF
-LD A,D
-LD (12),A
-LD A,(87)
-CALL bzadd
-LD (87),A
-LD (IX+1),A
-LD A,L
-LD (86),A
-LD (IX+0),A
-POP AF
-LD (6),A
-POP AF
-LD (12),A
-JP bzv5h
-; bzsh4: H:L sign-magnitude >> 4 as MVS5's LSR/ROR x3, CMP #16, AND #15, ROR, ROR.
-bzsh4:
-LD A,L
-XOR H
-AND 0xF0
-XOR H
-RRCA
-RRCA
-RRCA
-RRCA
-LD L,A
-LD A,H
-RRCA
-RRCA
-RRCA
-RRCA
-AND 0x07
-BIT 7,H
-JR Z,bzsh4a
-OR 0x80
-bzsh4a:
-LD H,A
-RET
-; bzadd = ADD: (A L) = (A P) + (S R), A = T1, P in (12), H = S, L = R (also in (122)).  Writes T1, T.  D = 0 after.
-bzadd:
-LD (6),A
-LD B,A
-AND 0x80
-LD (124),A
-LD D,A
-LD A,B
-XOR H
-JP M,bzad8
-LD A,(12)
-ADD A,L
-LD L,A
-LD A,B
-ADC A,H
-OR D
-LD D,0
-RET
-bzad8:
-LD A,(12)
-LD D,A
-LD A,L
-SUB D
-LD L,A
-JR Z,bzad8z
-LD A,H
-SBC A,B
-JP P,bzad8b
-bzad8a:
-LD D,A
-LD A,(124)
-XOR D
-LD D,0
-RET
-bzad8z:
-LD A,H
-SUB B
-CP 0x81
-JR NC,bzad8a
-bzad8b:
-LD A,B
-XOR 0x80
-LD B,A
-LD A,(122)
-LD L,A
-LD A,D
-SUB L
-LD L,A
-LD A,B
-SBC A,H
-LD D,A
-LD A,(124)
-XOR D
-LD D,0
 RET
 ''' + _SCAN
 
@@ -1446,6 +1212,102 @@ LD (IX+{dy+1}),H
 RET
 """
 _MVBODY+='\n'+_czv5('czv5m',-6)+_czv5('czv5p',6)
+
+# czv4: MVS4 for the three orientation vectors (INWK+9, +15, +21), all alpha MADs then all beta MADs (the vectors
+# are independent).  MAD: DE (sign-magnitude target) += |a|*m with sign (a ^ ms), M's ADD rules (a tie takes the
+# product's sign); products from the symmetric QS table (H = its page; m = |ALPHA| <= 32 or |BETA| <= 8 in B,
+# ms in C).  m = 0: each MAD just turns -0 into +0.  P/T1/T/R/S/Q leftovers are dead.
+def _czmad():
+    d=_czl('d'); e=_czl('e'); g=_czl('g'); n=_czl('n'); t=_czl('t'); u=_czl('u'); v=_czl('v')
+    msub='ADD A,B\nLD L,A\nLD A,E\nSUB (HL)\nLD E,A\nINC H\nLD A,D\nSBC A,(HL)\nLD D,A\nLD A,L\nSUB B\nSUB B\nLD L,A\nDEC H\nLD A,E\nADD A,(HL)\nLD E,A\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\nDEC H\n'
+    return f"""LD L,A
+XOR D
+XOR C
+JP M,{d}
+LD A,L
+AND 0x7F
+{_czmac(False)}JP {e}
+{d}:
+LD A,L
+AND 0x7F
+BIT 7,D
+JR NZ,{g}
+{msub}LD A,D
+OR A
+JP M,{n}
+JR NZ,{e}
+OR E
+JR NZ,{e}
+LD D,0x80
+JP {e}
+{n}:
+XOR A
+SUB E
+LD E,A
+SBC A,A
+SUB D
+OR 0x80
+LD D,A
+JP {e}
+{g}:
+RES 7,D
+{msub}LD A,D
+OR A
+JP M,{t}
+JR NZ,{u}
+OR E
+JR Z,{e}
+{u}:
+SET 7,D
+JP {e}
+{t}:
+XOR A
+SUB E
+LD E,A
+SBC A,A
+SUB D
+LD D,A
+{e}:
+"""
+def _czv4():
+    t="""czv4:
+LD H,"""+_TLB+"""
+LD A,(0x86)
+AND 0x7F
+JP Z,czv4az
+LD B,A
+LD A,(0x86)
+AND 0x80
+LD C,A
+"""
+    for b in (0xA5,0xAB,0xB1):
+        t+=f'LD DE,({b+2})\nLD A,({b+1})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b})\n'+_czmad()+f'LD ({b}),DE\n'
+    t+='JP czv4b\nczv4az:\n'
+    for b in (0xA5,0xAB,0xB1):
+        z=_czl('z')
+        for o in (2,0):
+            z=_czl('z')
+            t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
+    t+="""czv4b:
+LD A,(0x42)
+AND 0x7F
+JP Z,czv4bz
+LD B,A
+LD A,(0x42)
+AND 0x80
+LD C,A
+"""
+    for b in (0xA5,0xAB,0xB1):
+        t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+_czmad()+f'LD ({b+4}),DE\n'
+    t+='LD B,0\nLD D,0\nRET\nczv4bz:\n'
+    for b in (0xA5,0xAB,0xB1):
+        z=_czl('z')
+        for o in (2,4):
+            z=_czl('z')
+            t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
+    t+='LD B,0\nLD D,0\nRET\n'
+    return t
+_MVBODY+='\n'+_czv4()
 
 
 # ---------------- leaf maths of the ship pipeline ----------------
