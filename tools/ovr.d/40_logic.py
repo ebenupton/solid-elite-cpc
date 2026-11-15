@@ -1645,3 +1645,69 @@ zsq0:
 LD C,A
 XOR A
 RET''')
+
+# ---- SOINT (interrupt sound update), channels 2..0 with IX -> SOFLG+Y (SOCNT +3, SOVOL +6, SOVCH +9,
+# SOPR +12, SOFRCH +15, SOFRQ +18). SOUS1 stays the compiled chip write. IX is saved: this runs in IRQs.
+for _a in (0x297F,0x2982,0x2F21,0x2A85): refs['M'].add(_a)
+O('M',0x2A24,0x2A85,'''PUSH IX
+LD IX,LM_2A85+2
+LD E,2
+zso8:
+LD A,(IX+0)
+OR A
+JR Z,zso3
+JP M,zso4z
+LD A,(IX+15)
+OR A
+JR Z,zso5
+JR zso4
+zso4z:
+XOR A
+zso4:
+ADD A,(IX+18)
+LD (IX+18),A
+PUSH AF
+ADD A,A
+ADD A,A
+AND 15
+LD HL,LM_297F
+ADD HL,DE
+OR (HL)
+CALL LM_2987
+POP AF
+SRL A
+SRL A
+CALL LM_2987
+zso5:
+LD C,E
+LD A,(IX+0)
+OR A
+JP M,zso6
+DEC (IX+3)
+JR Z,zsok
+LD A,(IX+3)
+AND (IX+9)
+JR NZ,zso3
+DEC (IX+6)
+JR NZ,zso1
+zsok:
+XOR A
+LD (IX+0),A
+LD (IX+12),A
+JR zsou3
+zso6:
+SRL (IX+0)
+zso1:
+LD A,(LM_2F21)
+ADD A,(IX+6)
+zsou3:
+LD HL,LM_2982
+ADD HL,DE
+XOR (HL)
+CALL LM_2987
+zso3:
+DEC IX
+DEC E
+JP P,zso8
+POP IX
+RET''')
