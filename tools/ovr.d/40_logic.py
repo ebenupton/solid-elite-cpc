@@ -1501,3 +1501,147 @@ LD E,255
 LD D,0
 LD A,(17)
 LD C,A''')
+
+# ---- DVID4 (+DVID4z, DVdiv): (P R) = 256*A/Q. A >= Q: 8 restoring-division steps on (A P) = 2A, the
+# 6502's 8-bit compares and dropped ROL A carries included, P = quotient; then R from the remainder by
+# logs (DVID4z, which also sets widget). Carry and X on exit follow the 6502 paths.
+def _dvstep(last=False):
+    return 'CP B\nJR C,$+3\nSUB B\nCCF\nRL L'+('' if last else '\nRLA')
+O('M',0x7ECC,0x7F4C,f'''LD L,A
+XOR A
+LD (12),A
+LD A,(121)
+LD B,A
+LD A,L
+CP B
+JR NC,LM_7EF5
+CCF
+LM_7ED2:
+LD C,A
+INC A
+DEC A
+JR Z,LM_7EED
+LD A,(121)
+LD B,A
+LD L,C
+LD H,HIGH(LB4_9100)
+LD D,(HL)
+LD A,D
+LD (151),A
+INC H
+LD A,(HL)
+LD L,B
+CP (HL)
+DEC H
+LD A,D
+SBC A,(HL)
+LD C,B
+LD B,0
+LD D,B
+JR NC,LM_7EF0
+LD L,A
+LD H,HIGH(LB4_9300)
+LD A,(HL)
+LD (122),A
+OR A
+RET
+LM_7EED:
+LD (122),A
+LD B,0
+RET
+LM_7EF0:
+LD A,255
+LD (122),A
+OR A
+SCF
+RET
+LM_7EF5:
+ADD A,A
+LD L,A
+LD A,0
+RLA
+{_dvstep()}
+{_dvstep()}
+{_dvstep()}
+{_dvstep()}
+{_dvstep()}
+{_dvstep()}
+{_dvstep()}
+{_dvstep(True)}
+LD H,A
+LD A,L
+LD (12),A
+LD A,H
+LD B,0
+JP LM_7ED2''')
+
+# ---- MLTU2: (A P+1 P) = (A ~P) * Q (entry -2 sets Q = X first). Leaves X = Q-P-1 and Y = |255-P-Q|,
+# the 6502's last TAX/TAY, and the carry of the final ADC #0.
+O('M',0x7D62,0x7DD8,f'''LD L,A
+LD A,C
+LD (121),A
+LD A,L
+LM_7D64:
+LD (13),A
+LD A,(121)
+LD B,A
+LD A,(12)
+LD L,A
+ADD A,B
+JR C,zm2a
+CPL
+JR zm2b
+zm2a:
+INC A
+zm2b:
+LD IXL,A
+LD A,B
+SUB L
+DEC A
+LD IXH,A
+LD A,(13)
+{_mulw('lzu1')}
+PUSH DE
+LD A,(12)
+CPL
+{_mulw('lzu2')}
+LD A,E
+LD (12),A
+POP HL
+LD A,L
+ADD A,D
+LD (13),A
+LD A,H
+ADC A,0
+LD E,IXL
+LD C,IXH
+LD B,0
+LD D,B
+RET''')
+
+# ---- SQUA / SQUA2: (A P) = A^2 = QS(2A), T = A-1, X = 0, C clear; A = 0 gives 0 as MU1.
+O('M',0x7CAB,0x7CD0,'''AND 127
+LM_7CAD:
+LD (12),A
+OR A
+JR Z,zsq0
+DEC A
+LD (124),A
+INC A
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,(HL)
+LD (12),A
+INC H
+INC H
+LD A,(HL)
+LD C,0
+OR A
+RET
+zsq0:
+LD C,A
+XOR A
+RET''')
