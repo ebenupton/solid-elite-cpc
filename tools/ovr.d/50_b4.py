@@ -43,7 +43,7 @@ def mu16(ahi,alo):
 {m8('LD B,A')}
 LD IYH,A
 LD A,({alo})
-{m8('LD (12),A')}
+{m8('')}
 ADD A,B
 LD (13),A
 LD A,IYH
