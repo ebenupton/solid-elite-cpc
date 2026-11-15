@@ -4,6 +4,10 @@
 # Zero page used by the frame layer (FZ = &D2..&E1): fz_p &D2, fz_q &D4, fz_n &DF, fz_t &E0, fz_u &E1.
 # Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR &1135, R_NDT &1133, R_NDB &1134.
 
+_fz_items={(i.map,i.addr) for i in items}
+def _fzO(mp,a,b,t=''):
+    assert (mp,a) in _fz_items and (mp,b) in _fz_items, ('fz override bounds',mp,hex(a),hex(b))
+    O(mp,a,b,t)
 for _a in (0xB419,0xB519,0x80BB,0x80BD,0x80BF,0x8B60,0x8B61): refs['B6'].add(_a)
 refs['M'].add(0x2295)
 
@@ -577,12 +581,12 @@ fzv_tab:
 DW 0
 fzv_r:
 DB 0'''
-O('B6',0x88F2,0x8B5A,_DS)
+_fzO('B6',0x88F2,0x8B5A,_DS)
 
 # f_hwbuild: A = r, DE = table: table[d] = x for d = 0..r (x walked down from r while x*x + d*d > r*r).
 # e (16-bit) in HL, 2d+1 in DE, 2x-1 in BC; shadow HL' = table pointer, D' = x, B' = r - d, C' = last step
 # (0 d, 1 x, 2 none) for the fz_t/fz_u the 6502 leaves.
-O('B6',0x8B62,0x8BB7,'''PUSH DE
+_fzO('B6',0x8B62,0x8BB7,'''PUSH DE
 EXX
 POP HL
 LD D,A
@@ -1062,4 +1066,150 @@ fzv_rp:
 DW 0
 fzv_wl:
 DB 0'''
-O('B6',0x9149,0x9367,_TX)
+_fzO('B6',0x9149,0x9367,_TX)
+
+# ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
+refs['B6'].add(0xB619)
+_fzO('B6',0x84A9,0x85A3,'PUSH BC\nPUSH DE\nLD HL,6\nLD DE,LB6_B619\n'+'LDI\n'*34+'LD L,0xD2\n'+'LDI\n'*16+'POP DE\nPOP BC')
+_fzO('B6',0x8626,0x8720,'PUSH BC\nPUSH DE\nLD HL,LB6_B619+34\nLD DE,0xD2\n'+'LDI\n'*16+'LD HL,LB6_B619\nLD E,6\n'+'LDI\n'*34+'POP DE\nPOP BC')
+
+# ---- L_REC: face levels for the ship being recorded (B6 &A8AE-&AA00, with l_dot and l_r32)
+# Ls[axis] = r32(h(axis) . LLT), h = INWK high bytes / 2 (signed); each visible face: level from n . Ls.
+# Dot products by quarter squares (QSL/QSH at LM_7000/LM_7200): fzl_dot sums over (IX+1..3) against the
+# patched b, into DE.
+for _a in (0x8019,0x8032,0x803E,0x9907): refs['B6'].add(_a)
+for _a in (0x2292,0x2293,0x2296,0x7000): refs['M'].add(_a)
+def _term(k):
+    return f'''LD A,(IX+{k+1})
+LD C,A
+fzl_p{k}:
+ADD A,0
+JP P,$+5
+NEG
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,E
+ADD A,(HL)
+LD E,A
+INC H
+INC H
+LD A,D
+ADC A,(HL)
+LD D,A
+LD A,C
+fzl_m{k}:
+SUB 0
+JP P,$+5
+NEG
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,E
+SUB (HL)
+LD E,A
+INC H
+INC H
+LD A,D
+SBC A,(HL)
+LD D,A
+'''
+def _setb(src):
+    return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
+def _axis(ax,off):
+    t=''
+    for i in range(3):
+        t+=f'LD A,({0x9C+off+2*i})\nLD C,A\nAND 0x7F\nSRL A\nBIT 7,C\nJR Z,$+4\nNEG\nLD (fzl_h+{i+1}),A\n'
+    return t+f'CALL fzl_dot\nCALL fzl_r32\nLD (fzl_ls+{ax}),A\n'
+_LREC=f'''LD A,(LM_2292)
+OR A
+RET Z
+PUSH BC
+PUSH DE
+{_setb('LM_2296')}LD IX,fzl_h
+{_axis(2,10)}{_axis(1,16)}{_axis(0,22)}{_setb('fzl_ls')}LD A,(LB6_8019)
+LD C,A
+LD B,0
+LD HL,LB6_8032
+ADD HL,BC
+LD E,(HL)
+LD HL,LB6_803E
+ADD HL,BC
+LD D,(HL)
+PUSH DE
+POP IY
+LD A,(LM_2293)
+ADD A,A
+LD L,A
+LD H,B
+LD BC,LB6_9907
+ADD HL,BC
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+PUSH HL
+POP IX
+LD A,(LM_2292)
+LD B,A
+fzl_f:
+LD A,(IY+0)
+OR A
+JR Z,fzl_f9
+CALL fzl_dot
+BIT 7,D
+LD A,0
+JR NZ,fzl_f4
+CALL fzl_r32
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+SCF
+ADC A,C
+INC A
+SRL A
+SRL A
+CP 32
+JR C,$+4
+LD A,31
+fzl_f4:
+OR 0x80
+LD C,A
+LD A,(IY+0)
+INC A
+LD A,C
+JR NZ,fzl_f5
+LD HL,0x1DD6
+OR (HL)
+fzl_f5:
+LD (IY+0),A
+fzl_f9:
+LD A,(IX+0)
+AND 15
+ADD A,4
+LD E,A
+LD D,0
+ADD IX,DE
+INC IY
+DJNZ fzl_f
+POP DE
+POP BC
+RET
+fzl_dot:
+LD DE,0
+{_term(0)}{_term(1)}{_term(2)}RET
+fzl_r32:
+LD HL,16
+ADD HL,DE
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,H
+RET
+fzl_h:
+DB 0,0,0,0
+fzl_ls:
+DB 0,0,0'''
+_fzO('B6',0xA8AE,0xAA10,_LREC)
+
