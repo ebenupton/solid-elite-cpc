@@ -1118,6 +1118,459 @@ JP rzsp_nx
 '''
 O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:])
 
+# ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
+_OV=0xABBF
+_v=lambda o: f'LB5_{_OV+o:04X}'
+for _o in range(4,40): refs['B5'].add(_OV+_o)
+refs['B5'].add(0xAACB)
+_goL,_goR,_gdL,_gdR,_gnL,_gnR,_giL,_giR,_gwmn,_gwmx,_gdcol,_gcA,_gcB,_gsegs=[_v(o) for o in (4,5,6,7,8,9,10,11,12,13,14,35,36,38)]
+def _p16(v0,v1):
+    n=_nm(); rzslot(n+'+1',f'HIGH({v0})',f'HIGH({v1})')
+    return f'DB 0x21\n{n}:\nDW {v0}\nADD HL,BC\n'
+def _slp():
+    n=_nm(); rzslot(n+'+1','0x14','0x17')
+    return f'LD A,C\nADD A,0x35\nLD L,A\n{n}:\nLD H,0x14\n'
+_RZG=f'''LD A,E
+LD (23),A
+LD C,E
+LD A,255
+LD ({_gwmn}),A
+XOR A
+LD ({_gwmx}),A
+LD ({_gsegs}),A
+BIT 0,C
+LD A,(14)
+JR Z,rzg_c1
+LD A,(15)
+rzg_c1:
+LD ({_gdcol}),A
+LD A,(LB5_AACB)
+OR A
+JR Z,rzg_dn
+LD A,({_gdcol})
+LD ({_gcA}),A
+BIT 0,C
+LD A,(0x17F6)
+JR Z,rzg_c2
+LD A,(0x17F7)
+rzg_c2:
+LD ({_gcB}),A
+LD B,0x0E
+LD A,(BC)
+LD B,0
+LD L,C
+{_bdn()}CP (HL)
+JR NZ,rzg_sg
+ADD A,A
+JR NZ,rzg_sg
+LD A,({_gcA})
+JR NC,rzg_c3
+LD A,({_gcB})
+rzg_c3:
+LD ({_gdcol}),A
+JR rzg_dn
+rzg_sg:
+LD A,1
+LD ({_gsegs}),A
+rzg_dn:
+{_slp()}LD A,(HL)
+LD ({_goL}),A
+{_p16('0x1375','0x1675')}LD A,(HL)
+LD ({_goR}),A
+{_p16('0x11F5','0x14F5')}LD A,(HL)
+LD ({_gdL}),A
+{_p16('0x12B5','0x15B5')}LD A,(HL)
+LD ({_gdR}),A
+LD A,(10)
+LD D,A
+LD B,0x0F
+LD A,(BC)
+LD B,0
+CP D
+JR NC,rzg_n1
+LD A,D
+rzg_n1:
+LD ({_gnL}),A
+LD D,A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(11)
+CP (HL)
+JR C,rzg_n2
+LD A,(HL)
+rzg_n2:
+LD ({_gnR}),A
+CP D
+JR NC,rzg_n3
+LD A,255
+LD ({_gnL}),A
+XOR A
+LD ({_gnR}),A
+rzg_n3:
+LD A,({_goR})
+LD HL,{_goL}
+CP (HL)
+JR C,rzg_ie
+LD A,({_gdR})
+LD HL,{_gdL}
+CP (HL)
+JR C,rzg_iw
+LD HL,{_goL}
+CP (HL)
+JR C,rzg_iw
+LD A,({_goR})
+LD HL,{_gdL}
+CP (HL)
+JR C,rzg_iw
+LD A,({_gdL})
+LD HL,{_goL}
+SUB (HL)
+JR NC,rzg_t1
+XOR A
+rzg_t1:
+LD E,A
+LD A,({_goR})
+LD HL,{_gdR}
+SUB (HL)
+JR NC,rzg_t2
+XOR A
+rzg_t2:
+CP E
+JR Z,rzg_us
+JR C,rzg_us
+LD A,({_gdR})
+INC A
+LD ({_giL}),A
+LD A,({_goR})
+LD ({_giR}),A
+JR rzg_id
+rzg_us:
+LD A,E
+OR A
+JR Z,rzg_ie
+LD A,({_goL})
+LD ({_giL}),A
+LD A,({_gdL})
+DEC A
+LD ({_giR}),A
+JR rzg_id
+rzg_iw:
+LD A,({_goL})
+LD ({_giL}),A
+LD A,({_goR})
+LD ({_giR}),A
+JR rzg_id
+rzg_ie:
+LD A,255
+LD ({_giL}),A
+XOR A
+LD ({_giR}),A
+rzg_id:
+LD HL,LB5_AAC3
+LD E,(HL)
+LD (HL),0
+LD A,({_gsegs})
+OR A
+JR Z,rzg_dc0
+LD D,0
+LD A,E
+OR A
+JR Z,rzg_wh
+LD HL,({_gnL})
+PUSH HL
+LD A,({_gdL})
+LD HL,{_gnL}
+CP (HL)
+JR C,rzg_s1
+LD (HL),A
+rzg_s1:
+LD A,({_gdR})
+INC HL
+CP (HL)
+JR NC,rzg_s2
+LD (HL),A
+rzg_s2:
+LD A,(23)
+LD E,A
+CALL LB5d_8781
+POP HL
+LD ({_gnL}),HL
+JR rzg_nd
+rzg_wh:
+LD A,(23)
+LD E,A
+CALL LB5d_8781
+JR rzg_nd
+rzg_dc0:
+LD A,({_gnR})
+LD HL,{_gnL}
+CP (HL)
+JR C,rzg_nd
+LD A,({_giR})
+LD HL,{_giL}
+CP (HL)
+JR C,rzg_fu
+LD HL,{_gnL}
+CP (HL)
+JR C,rzg_fu
+LD A,({_gnR})
+LD HL,{_giL}
+CP (HL)
+JR C,rzg_fu
+LD A,({_gnL})
+CP (HL)
+JR NC,rzg_d2
+LD C,A
+LD A,(HL)
+DEC A
+LD E,A
+LD A,({_gdcol})
+LD D,A
+CALL rzdw
+rzg_d2:
+LD A,({_giR})
+LD HL,{_gnR}
+CP (HL)
+JR NC,rzg_nd
+INC A
+LD C,A
+LD E,(HL)
+LD A,({_gdcol})
+LD D,A
+CALL rzdw
+JR rzg_nd
+rzg_fu:
+LD A,({_gnL})
+LD C,A
+LD A,({_gnR})
+LD E,A
+LD A,({_gdcol})
+LD D,A
+CALL rzdw
+rzg_nd:
+XOR A
+LD (22),A
+LD A,({_goR})
+LD HL,{_goL}
+CP (HL)
+JR C,rzg_oe
+LD A,({_gdR})
+LD HL,{_gdL}
+CP (HL)
+JR C,rzg_de
+LD A,({_goR})
+INC A
+LD HL,{_gdL}
+CP (HL)
+JR C,rzg_sep
+LD A,({_gdR})
+INC A
+LD HL,{_goL}
+CP (HL)
+JR C,rzg_sep
+LD A,({_goL})
+LD HL,{_gdL}
+CP (HL)
+JR C,rzg_m1
+LD A,(HL)
+rzg_m1:
+LD C,A
+LD A,({_goR})
+LD HL,{_gdR}
+CP (HL)
+JR NC,rzg_m2
+LD A,(HL)
+rzg_m2:
+LD E,A
+CALL rzbmn
+JR rzg_fin
+rzg_sep:
+LD A,({_gdL})
+LD C,A
+LD A,({_gdR})
+LD E,A
+CALL rzbmn
+rzg_de:
+LD A,({_goL})
+LD C,A
+LD A,({_goR})
+LD E,A
+CALL rzbmn
+JR rzg_fin
+rzg_oe:
+LD A,({_gdR})
+LD HL,{_gdL}
+CP (HL)
+JR C,rzg_fin
+LD C,(HL)
+LD E,A
+CALL rzbmn
+rzg_fin:
+LD A,(23)
+LD C,A
+LD B,0
+{_slp()}LD A,({_gnL})
+LD (HL),A
+{_p16('0x1375','0x1675')}LD A,({_gnR})
+LD (HL),A
+{_p16('0x11F5','0x14F5')}LD (HL),255
+{_p16('0x12B5','0x15B5')}LD (HL),0
+LD A,(LB5_AACB)
+OR A
+JR Z,rzg_nb
+LD E,C
+LD D,0
+CALL LB5_963B
+rzg_nb:
+LD A,({_gwmx})
+LD L,C
+LD H,0x1D
+LD (HL),A
+OR A
+JR Z,rzg_nw
+LD A,({_gwmn})
+LD H,0x10
+LD (HL),A
+LD HL,LB5_99BB
+LD A,C
+CP (HL)
+JR NC,rzg_w1
+LD (HL),A
+rzg_w1:
+INC HL
+CP (HL)
+JR C,rzg_nw
+LD (HL),A
+rzg_nw:
+LD E,C
+LD D,0
+LD B,0
+RET
+; rzbmn: black on [C, E] minus [nL, nR]
+rzbmn:
+LD D,0
+LD A,({_gnR})
+LD HL,{_gnL}
+CP (HL)
+JR C,rzdw
+CP C
+JR C,rzdw
+LD A,E
+CP (HL)
+JR C,rzdw
+LD A,C
+CP (HL)
+JR NC,rzbm2
+PUSH DE
+LD A,(HL)
+DEC A
+LD E,A
+CALL rzdw
+POP DE
+rzbm2:
+LD A,({_gnR})
+CP E
+RET NC
+INC A
+LD C,A
+LD D,0
+; rzdw: r_dw natively: pixels C..E in colour D, wmin/wmax, R_XL/R_XR
+rzdw:
+LD A,C
+LD (8),A
+LD A,E
+LD (9),A
+LD A,({_gwmn})
+CP C
+JR C,rzdw1
+LD A,C
+LD ({_gwmn}),A
+rzdw1:
+LD A,({_gwmx})
+CP E
+JR NC,rzdw2
+LD A,E
+LD ({_gwmx}),A
+rzdw2:
+LD A,(23)
+LD L,A
+JP zspan_y
+'''
+O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_RZG+_dum('OB5d_8A47','OB5d_8C0B','OB5d_8A4D','OB5d_8C10','OB5d_8A3B','OB5d_8C00','OB5d_8A41','OB5d_8C06','OB5d_8A23'))
+
+# ---- r_segw: the new span r_nL..r_nR segment by segment in r_cA/r_cB (row RZ_Y).  E = segment start,
+# D = its colour, IYH = boundary count.
+def _sgb(i):
+    return f'''LD A,IYH
+CP {i+1}
+JP C,rzsg_last
+LD HL,{[0x18B8,0x1978,0x1A38,0x1AF8][i]}
+ADD HL,BC
+LD A,(HL)
+LD HL,{_gnL}
+CP (HL)
+JR Z,rzsg_f{i}
+JR C,rzsg_f{i}
+INC HL
+CP (HL)
+JR Z,rzsg_s{i}
+JP NC,rzsg_last
+rzsg_s{i}:
+CP E
+JR Z,rzsg_f{i}
+PUSH AF
+PUSH DE
+DEC A
+LD C,E
+LD E,A
+CALL rzdw
+POP DE
+POP AF
+LD E,A
+LD A,(23)
+LD C,A
+LD B,0
+rzsg_f{i}:
+LD A,D
+rzsg_x{i}:
+XOR 0
+LD D,A
+'''
+_RZSG=f'''LD A,({_gnR})
+LD HL,{_gnL}
+CP (HL)
+RET C
+LD E,(HL)
+LD A,(23)
+LD C,A
+LD B,0x0E
+LD A,(BC)
+LD B,0
+LD L,A
+AND 0x7F
+LD IYH,A
+LD A,({_gcA})
+LD H,A
+LD A,({_gcB})
+XOR H
+{''.join(f'LD (rzsg_x{i}+1),A{chr(10)}' for i in range(4))}XOR H
+BIT 7,L
+JR NZ,rzsg_c
+LD A,H
+rzsg_c:
+LD D,A
+{''.join(_sgb(i) for i in range(4))}rzsg_last:
+LD A,D
+LD (22),A
+LD C,E
+LD A,({_gnR})
+LD E,A
+JP rzdw
+'''
+O('B5d',0x8781,0x880C,'; zrl via zspan\n'+_RZSG)
+
 # ---- R_SETBUF: 20_raster.py's operand patching, then this file's per-buffer slots
 def _rzsetbuf():
     t0=''.join(f'LD A,{v0}\nLD ({n}),A\n' for n,v0,v1 in rzbuf)
