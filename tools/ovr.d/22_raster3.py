@@ -362,7 +362,6 @@ LD H,0x11
 LD A,(HL)
 CP (IX-0x60)
 JR NZ,szm_spc
-LD B,0
 {_ndx(0)}{_bdx(0,'CP (HL)')}JP NZ,tz_b1
 LD A,D
 CP 4
@@ -724,7 +723,6 @@ LD A,L
 LD L,H
 LD H,A
 PUSH HL
-LD B,0
 {_ndx(0)}LD IYH,A
 {_bdx(0,'LD E,(HL)')}LD (HL),A
 {_ndx(1)}LD IYL,A
@@ -1057,7 +1055,9 @@ _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(14)\nLD (szcae),A\nLD 
 assert 'szcao+1' in _SZMT
 _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
 assert 'tzr_cr+1' in _SZMT
-O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
+# peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
+_tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
+O('B5d',0x822F,0x83FE,_tzt)
 
 # ---- r_bstore: Y = row (keeps X, Y): BDN / BDX := NDN / NDX, the relaid-out r_bdx (see 21's _BDX).  The r_dbm
 # patch still stores the BBC layout's high bytes into OB5_964C/9652/9658: dummies now.
