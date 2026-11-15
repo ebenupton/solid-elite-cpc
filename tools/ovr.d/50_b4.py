@@ -542,3 +542,214 @@ DEC L
 RET NZ
 XOR A
 RET''')
+
+# ---------------- leaf maths of the ship pipeline ----------------
+# TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
+O('B4',0xA75C,0xA7AD,'''LD E,A
+AND 0x7F
+LD HL,121
+CP (HL)
+JR NC,bzti4
+LD H,(HL)
+''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
+CPL
+AND 0x3F
+LD (124),A
+LD B,A
+SRL A
+ADC A,B
+BIT 7,E
+LD B,0
+RET Z
+OR 0x80
+RET
+bzti4:
+LD A,E
+AND 0x80
+OR 0x60
+RET''')
+
+# LL5: Q = SQRT(R Q), bit-pair method on HL = (remainder : incoming bits), root in D.  Exit A = X = remainder,
+# Y = 0, T = S = 0 as the 6502.
+_sq='OR A\nSBC HL,DE\nJR NC,$+3\nADD HL,DE\nCCF\nRL D\nADD HL,HL\nADD HL,HL\n'
+O('B4',0xA828,0xA862,'''LD HL,(121)
+LD C,L
+LD L,H
+LD H,0
+LD DE,0x0040
+'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+LD (121),A
+XOR A
+LD (123),A
+LD (124),A
+LD D,A
+LD E,A
+LD A,H
+LD C,A
+RET''')
+
+# LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
+O('B4',0xA862,0xA88C,'''LD HL,121
+CP (HL)
+JR NC,bzll2
+LD (0x97),A
+OR A
+JR Z,bzllfx
+LD D,A
+LD C,(HL)
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD L,C
+SUB (HL)
+DEC H
+LD L,D
+LD A,(HL)
+LD L,C
+SBC A,(HL)
+LD D,0
+JR NC,bzll2
+LD C,A
+LD L,A
+INC H
+INC H
+LD A,(HL)
+LD (122),A
+RET
+bzllfx:
+LD C,A
+LD (122),A
+RET
+bzll2:
+LD A,255
+LD (122),A
+RET''')
+
+# LL38: (S A) = (S R) + (A Q) sign-magnitude, carry = overflow.
+O('B4',0xA88C,0xA8AC,'''LD HL,123
+XOR (HL)
+JP M,bzl39
+LD A,(121)
+LD HL,122
+ADD A,(HL)
+RET
+bzl39:
+LD A,(122)
+LD HL,121
+SUB (HL)
+RET NC
+NEG
+LD L,A
+LD A,(123)
+XOR 0x80
+LD (123),A
+LD A,L
+RET''')
+
+# LL51: XX12 = XX16 (3 rows) . XX15, by logs.  x,y logs in BC, DE; z logs in BC'.  R in IXL, S in IXH.
+def _fm(rh,rl):
+    z=_u('z'); d=_u('d')
+    return f'''OR A
+JR Z,{d}
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+ADD A,{rl}
+DEC H
+LD A,(HL)
+ADC A,{rh}
+JR NC,{z}
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR {d}
+{z}:
+XOR A
+{d}:
+'''
+def _lg(src,rh,rl):
+    s=_u('g')
+    return f'''LD A,({src})
+LD L,A
+LD H,HIGH(LB4_9200)
+LD {rl},(HL)
+DEC H
+LD {rh},(HL)
+OR A
+JR NZ,{s}
+LD {rh},A
+LD {rl},A
+{s}:
+'''
+_t=_lg(0x4A,'B','C')+_lg(0x4C,'D','E')+'EXX\n'+_lg(0x4E,'B','C')+'EXX\n'
+for _i in range(3):
+    _b=0x24+6*_i; n1=_u('n'); r1=_u('r'); s1=_u('s'); n2=_u('n'); o2=_u('o')
+    _t+=f'''LD A,({_b})
+{_fm('B','C')}LD IXL,A
+LD A,(0x4B)
+LD HL,{_b+1}
+XOR (HL)
+LD IXH,A
+LD A,({_b+2})
+{_fm('D','E')}LD IYL,A
+LD A,(0x4D)
+LD HL,{_b+3}
+XOR (HL)
+XOR IXH
+JP M,{n1}
+LD A,IYL
+ADD A,IXL
+LD IXL,A
+JR {s1}
+{n1}:
+LD A,IXL
+SUB IYL
+JR NC,{r1}
+NEG
+LD IXL,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+JR {s1}
+{r1}:
+LD IXL,A
+{s1}:
+LD A,({_b+4})
+EXX
+{_fm('B','C')}EXX
+LD IYL,A
+LD A,(0x4F)
+LD HL,{_b+5}
+XOR (HL)
+XOR IXH
+JP M,{n2}
+LD A,IYL
+ADD A,IXL
+JR {o2}
+{n2}:
+LD A,IXL
+SUB IYL
+JR NC,{o2}
+NEG
+LD L,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+LD A,L
+{o2}:
+LD ({0x50+2*_i}),A
+LD A,IXH
+LD ({0x51+2*_i}),A
+'''
+O('B4',0xA8AC,0xA92D,_t+'''LD A,IXL
+LD (122),A
+LD A,IXH
+LD (123),A
+LD BC,0
+LD DE,0x79
+LD A,(0x4E)
+LD (121),A
+OR A
+RET''')
+O('B4',0xA93F,0xA9D9,'RET')
