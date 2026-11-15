@@ -2096,3 +2096,20 @@ RET
 zhv2:
 RES 0,(HL)
 RET''')
+
+# ---- MAL3e's first test: INWK+31 AND &A0 OR INWK+1 OR INWK+4 OR INWK+7, non-zero -> MA65 (JMP MA26).
+# The 6502 AND/ORA keep the carry: F rides in AF' (both exits restore it; LDA follows each).
+O('M',0x316C,0x3178,'''EX AF,AF'
+LD A,(187)
+AND 160
+LD HL,157
+OR (HL)
+LD L,160
+OR (HL)
+LD L,163
+OR (HL)
+JR Z,zmal3x
+EX AF,AF'
+JP LM_3217
+zmal3x:
+EX AF,AF\'''')
