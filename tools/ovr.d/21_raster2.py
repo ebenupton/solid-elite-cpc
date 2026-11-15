@@ -1231,7 +1231,7 @@ DEC D
 JR Z,rzsp_1
 INC L
 AND (HL)
-JR Z,rzsp_sl
+JP Z,rzsp_split
 DEC D
 LD D,A
 JR Z,rzsp_2
@@ -1264,37 +1264,6 @@ AND (HL)
 LD D,A
 CALL rzsp_pr
 JP rzsp_nx
-; one row: B = y, D = mask, E = x (keeps B, C, D, E)
-rzsp_pr:
-LD L,B
-LD H,HIGH zrl
-LD A,E
-RRCA
-RRCA
-AND 63
-OR (HL)
-INC H
-LD H,(HL)
-LD L,A
-LD A,(HL)
-OR A
-RET NZ
-rzsp_col:
-LD A,0
-AND D
-LD (HL),A
-LD (IY+0),L
-LD (IY+1),H
-LD A,D
-CPL
-LD (IY+2),A
-LD (IY+3),0xFF
-INC IY
-INC IY
-INC IY
-INC IY
-INC IXL
-RET
 rzsp_sl:
 LD (zsp_r),IY
 LD A,IXL
@@ -1329,6 +1298,95 @@ LD IY,(zsp_r)
 LD A,(zsp_k)
 LD IXL,A
 JP rzsp_nx
+; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
+; its byte is wholly black (r_strow's split case).  D = size - 1.
+rzsp_split:
+DEC D
+JR Z,rzsp_sp1
+LD A,B
+LD HL,rzsp_c3+1
+CP (HL)
+JP NC,rzsp_sl
+CALL rzsp_ps
+INC B
+rzsp_sp1:
+CALL rzsp_ps
+JP rzsp_nx
+rzsp_ps:
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD D,0xFF
+LD A,(HL)
+OR A
+JR NZ,rzsp_ps1
+LD A,(rzsp_col+1)
+AND 0x11
+LD (HL),A
+LD D,0xEE
+rzsp_ps1:
+INC L
+LD A,(HL)
+OR A
+LD A,0xFF
+JR NZ,rzsp_ps2
+LD A,(rzsp_col+1)
+AND 0x88
+LD (HL),A
+LD A,0x77
+rzsp_ps2:
+DEC L
+LD (IY+3),A
+AND D
+INC A
+RET Z
+LD (IY+0),L
+LD (IY+1),H
+LD (IY+2),D
+INC IY
+INC IY
+INC IY
+INC IY
+INC IXL
+RET
+; one row: B = y, D = mask, E = x (keeps B, C, D, E)
+rzsp_pr:
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+RET NZ
+rzsp_col:
+LD A,0
+AND D
+LD (HL),A
+LD (IY+0),L
+LD (IY+1),H
+LD A,D
+CPL
+LD (IY+2),A
+LD (IY+3),0xFF
+INC IY
+INC IY
+INC IY
+INC IY
+INC IXL
+RET
 '''
 O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:])
 
