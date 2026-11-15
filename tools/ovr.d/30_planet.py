@@ -308,6 +308,7 @@ POP HL
 EXX
 LD A,E
 LD IXL,A
+EX AF,AF'
 LD IY,0
 LD A,C
 LD B,0
@@ -596,12 +597,12 @@ LD B,A
 zkbj:
 JP C,zkb
 zk_dl:
-LD A,IXL
+EX AF,AF'
 zK0:
 ADD A,0
-LD IXL,A
 ADC HL,DE
 JP C,zkc
+EX AF,AF'
 zkX:
 EXX
 zkC:
@@ -739,6 +740,7 @@ EXX
 zkret:
 JP zk_dl
 zkc:
+LD IXL,A
 LD A,1
 LD (zD3+1),A
 PUSH HL
