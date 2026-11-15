@@ -3595,3 +3595,60 @@ LD A,(0xA4)
 LD (0x6C),A
 LD BC,0x00FF
 LD DE,0x00FE''')
+
+# PROJ (9B3F-9B77) with PLS6 inline as czpls6: K3 = 128 + x/z, K4 = 96 - y/z (DVID3B2 native).  Exits as the
+# 6502's: C set with A = (K+3 & &7F) | K+2 (off) or A = 0, X = K+1 (K+1 >= 4); C clear with A = K4+1, X = K+1.
+O('B4',0x9B3F,0x9B77,'''LD HL,(0x9C)
+LD (12),HL
+LD A,(0x9E)
+CALL czpls6
+RET C
+LD A,(0x56)
+ADD A,0x80
+LD (0x14),A
+LD A,C
+ADC A,0
+LD (0x15),A
+LD HL,(0x9F)
+LD (12),HL
+LD A,(0xA1)
+XOR 0x80
+CALL czpls6
+RET C
+LD A,(0x56)
+ADD A,0x60
+LD (0x22),A
+LD A,C
+ADC A,0
+LD (0x23),A
+OR A
+RET
+czpls6:
+CALL LB4_9418
+LD A,(0x59)
+AND 0x7F
+LD HL,0x58
+OR (HL)
+JR NZ,cps21
+LD A,(0x57)
+LD C,A
+CP 4
+JR NC,cps4
+LD A,(0x59)
+OR A
+RET P
+LD A,(0x56)
+CPL
+ADD A,1
+LD (0x56),A
+LD A,C
+CPL
+ADC A,0
+LD C,A
+OR A
+RET
+cps4:
+XOR A
+cps21:
+SCF
+RET''')
