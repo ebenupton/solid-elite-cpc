@@ -2934,47 +2934,266 @@ gzp_f8:
 LD A,(0x0FC8)
 LD (LB5_AAC1),A
 LD C,A
-; the scan (C = n): D = ymin, E = ymax, C = top (the last of the minima), IXL = vertices outside CL..CR
+; the scan (C = n), unrolled (entered at vertex n - 1, downwards): D = ymin, E = ymax, C = top (the last of the
+; minima), IXL = vertices outside CL..CR (B = CL, C = CR + 1 - CL or 0)
 gzp_8:
-LD A,(0x0A)
-LD (gzp_cl+1),A
-LD A,(0x0B)
-INC A
-LD (gzp_cr+1),A
 LD A,C
 ADD A,0xDF
-LD B,C
+LD IYL,A
 LD L,A
-LD C,A
 LD H,0x0E
 LD D,(HL)
 LD E,D
+LD A,C
+ADD A,A
+ADD A,LOW (hzsc_t-2)
+LD L,A
+ADC A,HIGH (hzsc_t-2)
+SUB L
+LD H,A
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+LD A,(0x0A)
+LD B,A
+LD A,(0x0B)
+INC A
+SUB B
+JR NC,$+3
+XOR A
+LD C,A
 LD IXL,0
-gzp_sc:
-LD A,(HL)
-CP D
-JR NC,gzp_s1
-LD D,A
-LD C,L
-gzp_s1:
-CP E
-JR C,gzp_s2
-LD E,A
-gzp_s2:
-RES 5,L
-LD A,(HL)
-SET 5,L
-gzp_cl:
-CP 0
-JR C,gzp_s3
-gzp_cr:
-CP 0
-JR C,gzp_s4
-gzp_s3:
+JP (HL)
+hzsc_xo:
 INC IXL
-gzp_s4:
-DEC L
-DJNZ gzp_sc
+RET
+hzsc_t:
+DW hzsc_0
+DW hzsc_1
+DW hzsc_2
+DW hzsc_3
+DW hzsc_4
+DW hzsc_5
+DW hzsc_6
+DW hzsc_7
+DW hzsc_8
+DW hzsc_9
+DW hzsc_10
+DW hzsc_11
+DW hzsc_12
+DW hzsc_13
+DW hzsc_14
+DW hzsc_15
+hzsc_15:
+LD A,(3823)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,239
+CP E
+JR C,$+3
+LD E,A
+LD A,(3791)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_14:
+LD A,(3822)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,238
+CP E
+JR C,$+3
+LD E,A
+LD A,(3790)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_13:
+LD A,(3821)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,237
+CP E
+JR C,$+3
+LD E,A
+LD A,(3789)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_12:
+LD A,(3820)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,236
+CP E
+JR C,$+3
+LD E,A
+LD A,(3788)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_11:
+LD A,(3819)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,235
+CP E
+JR C,$+3
+LD E,A
+LD A,(3787)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_10:
+LD A,(3818)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,234
+CP E
+JR C,$+3
+LD E,A
+LD A,(3786)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_9:
+LD A,(3817)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,233
+CP E
+JR C,$+3
+LD E,A
+LD A,(3785)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_8:
+LD A,(3816)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,232
+CP E
+JR C,$+3
+LD E,A
+LD A,(3784)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_7:
+LD A,(3815)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,231
+CP E
+JR C,$+3
+LD E,A
+LD A,(3783)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_6:
+LD A,(3814)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,230
+CP E
+JR C,$+3
+LD E,A
+LD A,(3782)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_5:
+LD A,(3813)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,229
+CP E
+JR C,$+3
+LD E,A
+LD A,(3781)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_4:
+LD A,(3812)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,228
+CP E
+JR C,$+3
+LD E,A
+LD A,(3780)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_3:
+LD A,(3811)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,227
+CP E
+JR C,$+3
+LD E,A
+LD A,(3779)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_2:
+LD A,(3810)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,226
+CP E
+JR C,$+3
+LD E,A
+LD A,(3778)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_1:
+LD A,(3809)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,225
+CP E
+JR C,$+3
+LD E,A
+LD A,(3777)
+SUB B
+CP C
+CALL NC,hzsc_xo
+hzsc_0:
+LD A,(3808)
+CP D
+JR NC,$+6
+LD D,A
+LD IYL,224
+CP E
+JR C,$+3
+LD E,A
+LD A,(3776)
+SUB B
+CP C
+CALL NC,hzsc_xo
+LD C,IYL
 LD A,(LB5_AAC1)
 ADD A,0xE0
 ; entry from f_ship's face loop with the scan done there: D, E, C, IXL as above, A = &E0 + n
