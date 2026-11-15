@@ -99,6 +99,325 @@ LD ({rat}),A
     for x,y in pairs: t+=f'LD C,{x}\nLD E,{y}\nCALL bzmvs5\n'
     return t
 
+# SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
+# the 6502 leaves them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
+# bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
+refs['B4'].add(0x8ADE); refs['B4'].add(0x821D); refs['M'].add(0x37B8)
+_NSCAN=True
+_SCAN='''bzscan:
+PUSH AF
+LD A,(0xBB)
+AND 0x10
+JP Z,bzscx0
+LD A,(0x85)
+LD C,A
+OR A
+JP M,bzscx1
+LD HL,LM_37B8
+ADD HL,BC
+LD A,(HL)
+LD (0x11),A
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JP NZ,bzscx2
+POP AF
+LD A,(0x9E)
+RLA
+LD A,(0x9D)
+JR NC,bzsc2
+NEG
+bzsc2:
+ADD A,125
+LD (0x0CC5),A
+AND 0xFE
+LD (0x4A),A
+LD A,(0xA3)
+SRL A
+SRL A
+LD H,A
+LD A,(0xA4)
+OR A
+LD A,H
+JP P,bzsc3
+CPL
+SCF
+ADC A,35
+JR bzsc3b
+bzsc3:
+ADD A,35
+bzsc3b:
+CPL
+LD (0x4D),A
+LD L,A
+LD A,(0xA0)
+SRL A
+LD H,A
+LD A,(0xA1)
+OR A
+LD A,H
+JP M,bzsc4
+CPL
+SCF
+bzsc4:
+ADC A,L
+JP P,bzsc5
+CP 194
+JR NC,bzsc4c
+LD A,194
+bzsc4c:
+CP 247
+JR C,bzsc5b
+bzsc5:
+LD A,246
+bzsc5b:
+LD (0x4B),A
+LD A,4
+CALL zacc_tsb
+LD A,(0x85)
+LD C,A
+LD HL,LB4_821D
+ADD HL,BC
+LD A,(0x0CC5)
+AND 3
+OR (HL)
+LD C,A
+LD (0x0CB4),A
+LD A,(0x4D)
+LD L,A
+LD A,(0x4B)
+SUB L
+LD (0x0CC6),A
+LD A,(0x4B)
+CP 195
+JR NC,bzsc6
+LD A,195
+bzsc6:
+LD E,A
+RRCA
+RRCA
+AND 0x3E
+OR 0x40
+LD H,A
+LD A,(0x0CC5)
+AND 0xFC
+ADD A,A
+LD L,A
+JR NC,bzsc7
+INC H
+bzsc7:
+LD (0x0A),HL
+LD A,E
+AND 7
+LD E,A
+CALL bzcpc
+LD IX,LB4_8ADE
+ADD IX,BC
+LD D,2
+bzddl:
+BIT 0,E
+JR NZ,bzddo
+LD A,(IX-0x48)
+XOR (HL)
+LD (HL),A
+LD A,(IX+0)
+JR bzddn
+bzddo:
+LD A,(IX-0x24)
+XOR (HL)
+LD (HL),A
+LD A,(IX+0x24)
+bzddn:
+OR A
+JR Z,bzddz
+INC L
+XOR (HL)
+LD (HL),A
+DEC L
+bzddz:
+DEC D
+JR Z,bzdd9
+DEC E
+JP P,bzddu
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR bzddl
+bzddu:
+LD A,H
+SUB 8
+LD H,A
+JR bzddl
+bzdd9:
+LD A,(0x0CC6)
+OR A
+JR Z,bzscz
+LD B,A
+LD A,C
+AND 3
+CP 3
+JR NZ,bzss1
+LD HL,(0x0A)
+LD A,L
+ADD A,8
+LD L,A
+JR NC,bzss0
+INC H
+bzss0:
+LD (0x0A),HL
+bzss1:
+LD HL,(0x0A)
+LD A,E
+PUSH BC
+CALL bzcpc
+POP BC
+LD A,B
+OR A
+JP M,bzsdn
+DEC B
+JR Z,bzsu9
+bzsup:
+DEC E
+JP P,bzsu1
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR bzsu2
+bzsu1:
+LD A,H
+SUB 8
+LD H,A
+bzsu2:
+BIT 0,E
+LD A,(IX+0x48)
+JR Z,bzsu3
+LD A,(IX+0x6C)
+bzsu3:
+XOR (HL)
+LD (HL),A
+DJNZ bzsup
+bzsu9:
+LD A,(0x4D)
+DEC A
+JR bzscex
+bzscz:
+LD A,(0x4B)
+bzscex:
+AND 7
+LD E,A
+LD C,0
+LD A,4
+CALL zacc_trb
+LD A,9
+LD B,0
+LD D,0
+SCF
+RET
+bzsdn:
+INC E
+LD A,E
+CP 8
+JR NZ,bzsd1
+LD E,0
+LD A,(0x0B)
+ADD A,2
+LD (0x0B),A
+LD A,L
+ADD A,64
+LD L,A
+LD A,H
+ADC A,0
+SUB 0x38
+LD H,A
+JR bzsd2
+bzsd1:
+LD A,H
+ADD A,8
+LD H,A
+bzsd2:
+BIT 0,E
+LD A,(IX+0x48)
+JR Z,bzsd3
+LD A,(IX+0x6C)
+bzsd3:
+XOR (HL)
+LD (HL),A
+INC B
+JR NZ,bzsdn
+LD A,(0x4D)
+INC A
+AND 7
+LD E,A
+LD C,0
+LD A,4
+CALL zacc_trb
+LD A,9
+LD B,0
+LD D,0
+OR A
+RET
+bzscx0:
+POP AF
+LD A,0
+RET
+bzscx1:
+POP AF
+LD A,0x10
+RET
+bzscx2:
+LD L,A
+POP AF
+LD A,L
+RET
+bzcpc:
+ADD A,A
+ADD A,A
+ADD A,A
+LD B,A
+LD A,H
+RRCA
+RRCA
+RRCA
+LD H,A
+AND 0x1F
+ADD A,0x38
+ADD A,B
+LD B,A
+LD A,L
+RRCA
+RRCA
+RRCA
+AND 0x1F
+LD L,A
+LD A,H
+AND 0xE0
+OR L
+LD L,A
+LD H,B
+LD B,0
+RET'''
+if _NSCAN: O("B4",0x8101,0x821D,"@J  bzscan")
+_SCC,_SCJ=("CALL bzscan","JP bzscan") if _NSCAN else ("@C LB4_8101","@J  LB4_8101")
+
 O('B4',0xB179,0xB416,f'''LD A,(0xBB)
 AND 0xA0
 JR NZ,bzMV30
@@ -128,7 +447,7 @@ bzMV26:
 SCF
 @C LM_7552
 bzMV30:
-@C LB4_8101
+{_SCC}
 LD A,(183)
 ADD A,A
 ADD A,A
@@ -276,7 +595,7 @@ JR NZ,bzMVD1
 LD A,(0xBB)
 OR 0x10
 LD (0xBB),A
-@J  LB4_8101
+{_SCJ}
 bzMVD1:
 LD A,(0xBB)
 AND 0xEF
@@ -770,7 +1089,8 @@ LD D,A
 LD A,(124)
 XOR D
 LD D,0
-RET''')
+RET
+''' + _SCAN)
 
 # MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
 O('B4',0xB416,0xB4DD,'''LD A,(0x86)
