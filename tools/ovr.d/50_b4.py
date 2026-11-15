@@ -1791,10 +1791,9 @@ RET''')
 # NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
 _TIS='''LD E,A
 AND 0x7F
-LD HL,121
-CP (HL)
+CP D
 JR NC,bznti4
-LD H,(HL)
+LD H,D
 ''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
 CPL
 AND 0x3F
@@ -1920,7 +1919,6 @@ XOR A
 LD B,A
 LD (123),A
 LD (124),A
-LD D,A
 LD A,(0x4A)
 '''+_TIS.replace('bznti4','bznti40').replace('RET Z','JR Z,bzntz0').replace('OR 0x80\nRET','OR 0x80\nJR bzntz0').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz0:
@@ -1933,6 +1931,7 @@ LD A,(0x4C)
 '''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz2:
 LD (0x4C),A
+LD D,0
 RET
 dzSQT:
 '''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
