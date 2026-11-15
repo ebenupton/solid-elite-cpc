@@ -283,6 +283,7 @@ static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t 
 static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
 static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
+static uint32_t *profc;   /* PROFCNT=file: M1 opcode fetches per (segment, pc) (a prefixed instruction counts at each prefix byte) */
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
     if(playmode&&pki<pkn&&(long)(ticks/4000)>=pkt[pki]){ int c=pkc[pki]; if(c>=0) cpc_key_down(&cpc,c); else cpc_key_up(&cpc,-c); pki++; }
@@ -330,6 +331,7 @@ static void dbg(void *ud,uint64_t pins){
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
         curkey=pc; curseg=pc>=0xC000?((cpc.ga.ram_config>>3)&7):0;
+        if(profc) profc[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
@@ -447,6 +449,7 @@ int main(int argc,char**argv){
         while(q&&*q){ long t=strtol(q,&q,10); q++; int c=*q++; if(*q==':'){ q++; long h=strtol(q,&q,10); pkt[pkn]=t;pkc[pkn++]=c; pkt[pkn]=t+h;pkc[pkn++]=-c; } if(*q==',')q++; } }
     if(getenv("WCODE")) wcode=1; if(getenv("INV")) invchk=1;
     if(getenv("PROF")) profs=calloc(8*65536,4);
+    if(getenv("PROFCNT")) profc=calloc(8*65536,4);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
     if(getenv("WATCH")) watch=strtol(getenv("WATCH"),0,16);
     if(getenv("CMP")){
@@ -485,6 +488,7 @@ int main(int argc,char**argv){
     while(!stopped&&us<lim){cpc_exec(&cpc,1000);us+=1000;}
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
+    if(profc){FILE*f=fopen(getenv("PROFCNT"),"wb"); fwrite(profc,4,8*65536,f); fclose(f);}
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}
     fprintf(stderr,"crtc r4=%d r6=%d r7=%d r12=%02x row=%d\n",cpc.crtc.reg[4],cpc.crtc.reg[6],cpc.crtc.reg[7],cpc.crtc.reg[12],cpc.crtc.r_ctr);
     fprintf(stderr,"end: iter %d tt100 %d emulated %.2fs pc=%04x cfg=%02x sp=%04x\n",iter,tt100,ticks/4e6,cpc.cpu.pc,cpc.ga.ram_config,cpc.cpu.sp);

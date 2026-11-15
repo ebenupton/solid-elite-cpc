@@ -6,8 +6,28 @@ from x6z import *
 import x6z
 import glob
 RTX=[]
-exec(open(ROOT+'tools/ovr.py').read())
-for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')): exec(open(f_).read())
+# origin markers for tools/z80flow (comments only): where each override / RTX block was defined
+def _ovsite():
+    f=sys._getframe(2); inner=outer=None
+    while f is not None:
+        fn=f.f_code.co_filename
+        if '/ovr.d/' in fn or fn.endswith('/ovr.py'):
+            if inner is None and not (fn.endswith('/ovr.py') and f.f_code.co_name=='O'): inner=(os.path.basename(fn),f.f_lineno)
+            outer=(os.path.basename(fn),f.f_lineno)
+        f=f.f_back
+    return inner or outer or ('?',0),outer or ('?',0)
+OVSITE={}
+class _OVRec(dict):
+    def __setitem__(s,k,v):
+        OVSITE[k]=_ovsite(); dict.__setitem__(s,k,v)
+OV=x6z.OV=_OVRec(OV)
+RTXSITE=[]
+class _RTXRec(list):
+    def append(s,v):
+        RTXSITE.append(_ovsite()[0]); list.append(s,v)
+RTX=_RTXRec()
+exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
+for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')): exec(compile(open(f_).read(),f_,'exec'))
 # layout robustness testing: KZPAD="B5:B800:600,M:2644:-1" pads override (map,start) with n never-executed bytes
 for _n,_s in enumerate(filter(None,os.environ.get('KZPAD','').split(','))):
     _m,_a,_k=_s.split(':'); _a=int(_a,16); _k=int(_k)
@@ -34,6 +54,28 @@ for rnd in range(2):
     joinset.clear(); deflab.clear()
     allc={};emit={}
     for mp in ORDER: allc[mp],emit[mp]=emit_map(mp)
+# z80flow origin markers (comments, no code): after an override's labels '; @ovr file:line map:start-end',
+# after other labels inside compiled code '; @x map:addr' (so a piece split at any label keeps its origin)
+_LBL=re.compile(r'^L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4}):$')
+for mp in ORDER:
+    for c_ in allc[mp]:
+        if c_.kind!='code': continue
+        o_=[]; cur_=None
+        for l_ in c_.lines:
+            o_.append(l_)
+            if not l_.endswith(':') or l_.startswith(' '): continue
+            m_=_LBL.match(l_)
+            if m_:
+                k_=(m_[1],int(m_[2],16))
+                if k_ in OV:
+                    (f1,n1),(f2,n2)=OVSITE.get(k_,(('?',0),('?',0)))
+                    cur_=('ovr',f'; @ovr {f1}:{n1} {k_[0]}:{k_[1]:04X}-{OV[k_][0]:04X} top {f2}:{n2}',k_[0],k_[1],OV[k_][0])
+                    o_.append(cur_[1]); continue
+                if cur_ and cur_[0]=='ovr' and cur_[2]==k_[0] and cur_[3]<=k_[1]<cur_[4]:
+                    o_.append(cur_[1]); continue
+                cur_=('x',f'; @x {k_[0]}:{k_[1]:04X}'); continue
+            if cur_: o_.append(cur_[1])
+        c_.lines=o_
 # leftover refs: emit trailing/unlinked gap data
 extra=[]
 for mp in ORDER:
@@ -123,7 +165,8 @@ for grp in GROUPS:
 # platform code (keyboard, sound...) lives in the emptiest segment
 if RTX:
     p_=Chunk('code','M',0); p_.lines=[]
-    for blk in RTX:
+    for blk,(sf_,sl_) in zip(RTX,RTXSITE):
+        p_.lines.append(f'; @rtx {sf_}:{sl_}')
         for ln in blk.split('\n'):
             if not ln.strip() or ln.strip().startswith(';'): continue
             ln=ln.split(';')[0].rstrip()
