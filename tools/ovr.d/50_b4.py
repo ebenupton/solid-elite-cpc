@@ -96,7 +96,7 @@ LD HL,146
 OR (HL)
 LD ({rat}),A
 '''
-    for x,y in pairs: t+=f'LD C,{x}\nLD E,{y}\n@C LM_3CD0\n'
+    for x,y in pairs: t+=f'LD C,{x}\nLD E,{y}\nCALL bzmvs5\n'
     return t
 
 O('B4',0xB179,0xB416,f'''LD A,(0xBB)
@@ -541,6 +541,520 @@ INC L
 DEC L
 RET NZ
 XOR A
+RET
+; bzmvs5 = MVS5 (X = C, Y = E): rotate the pair by 1/16, x' = x*(1-1/512) +/- y/16, y' likewise.
+; IX = INWK+X, IY = INWK+Y.  Leftovers Q, P, T1, K, K+1, R, S (and T from ADD) as the 6502.
+bzmvs5:
+LD A,C
+LD (121),A
+LD IX,0x9C
+ADD IX,BC
+LD IY,0x9C
+ADD IY,DE
+LD A,(146)
+LD D,A
+LD L,(IX+0)
+LD A,(IX+1)
+XOR D
+XOR 0x80
+LD H,A
+CALL bzsh4
+LD A,L
+LD (12),A
+LD A,H
+LD (6),A
+LD L,(IY+0)
+LD A,(IY+1)
+XOR D
+LD H,A
+CALL bzsh4
+LD (86),HL
+LD A,(IX+1)
+LD H,A
+AND 0x7F
+SRL A
+LD B,A
+LD A,(IX+0)
+SUB B
+LD L,A
+JR NC,bzv5r
+DEC H
+bzv5r:
+LD (122),HL
+LD A,(87)
+XOR H
+JP M,bzv5a
+LD A,(86)
+ADD A,L
+LD (86),A
+LD (IX+0),A
+LD A,(87)
+ADC A,H
+JR NC,bzv5w
+OR 0x80
+JR bzv5w
+bzv5a:
+LD A,H
+XOR 0x80
+LD D,A
+LD A,(86)
+LD B,A
+LD A,L
+SUB B
+LD (86),A
+LD (IX+0),A
+LD A,(87)
+LD B,A
+LD A,D
+SBC A,B
+JR C,bzv5x
+JR Z,bzv5x
+BIT 7,B
+JR NZ,bzv5w
+OR 0x80
+bzv5w:
+LD (87),A
+LD (IX+1),A
+bzv5h:
+LD A,(IY+1)
+LD H,A
+AND 0x7F
+SRL A
+LD B,A
+LD A,(IY+0)
+SUB B
+LD L,A
+JR NC,bzv5r2
+DEC H
+bzv5r2:
+LD (122),HL
+LD A,(6)
+XOR H
+JP M,bzv5d
+LD A,(12)
+ADD A,L
+LD (IY+0),A
+LD A,(6)
+ADC A,H
+JR NC,bzv5y
+OR 0x80
+bzv5y:
+LD (IY+1),A
+LD B,0
+LD D,0
+RET
+bzv5d:
+LD A,H
+XOR 0x80
+LD D,A
+LD A,(12)
+LD B,A
+LD A,L
+SUB B
+LD (IY+0),A
+LD A,(6)
+LD B,A
+LD A,D
+SBC A,B
+JR C,bzv5s
+JR Z,bzv5s
+BIT 7,B
+JR NZ,bzv5y
+OR 0x80
+JR bzv5y
+bzv5s:
+LD A,(6)
+CALL bzadd
+LD (IY+1),A
+LD (IY+0),L
+LD B,0
+RET
+bzv5x:
+LD A,(86)
+LD B,A
+LD A,L
+SUB B
+LD D,A
+LD A,(12)
+PUSH AF
+LD A,(6)
+PUSH AF
+LD A,D
+LD (12),A
+LD A,(87)
+CALL bzadd
+LD (87),A
+LD (IX+1),A
+LD A,L
+LD (86),A
+LD (IX+0),A
+POP AF
+LD (6),A
+POP AF
+LD (12),A
+JP bzv5h
+; bzsh4: H:L sign-magnitude >> 4 as MVS5's LSR/ROR x3, CMP #16, AND #15, ROR, ROR.
+bzsh4:
+LD A,L
+XOR H
+AND 0xF0
+XOR H
+RRCA
+RRCA
+RRCA
+RRCA
+LD L,A
+LD A,H
+RRCA
+RRCA
+RRCA
+RRCA
+AND 0x07
+BIT 7,H
+JR Z,bzsh4a
+OR 0x80
+bzsh4a:
+LD H,A
+RET
+; bzadd = ADD: (A L) = (A P) + (S R), A = T1, P in (12), H = S, L = R (also in (122)).  Writes T1, T.  D = 0 after.
+bzadd:
+LD (6),A
+LD B,A
+AND 0x80
+LD (124),A
+LD D,A
+LD A,B
+XOR H
+JP M,bzad8
+LD A,(12)
+ADD A,L
+LD L,A
+LD A,B
+ADC A,H
+OR D
+LD D,0
+RET
+bzad8:
+LD A,(12)
+LD D,A
+LD A,L
+SUB D
+LD L,A
+JR Z,bzad8z
+LD A,H
+SBC A,B
+JP P,bzad8b
+bzad8a:
+LD D,A
+LD A,(124)
+XOR D
+LD D,0
+RET
+bzad8z:
+LD A,H
+SUB B
+CP 0x81
+JR NC,bzad8a
+bzad8b:
+LD A,B
+XOR 0x80
+LD B,A
+LD A,(122)
+LD L,A
+LD A,D
+SUB L
+LD L,A
+LD A,B
+SBC A,H
+LD D,A
+LD A,(124)
+XOR D
+LD D,0
+RET''')
+
+# MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
+O('B4',0xB416,0xB4DD,'''LD A,(0x86)
+XOR 0x80
+LD (121),A
+LD HL,(0x9C)
+LD (12),HL
+LD A,(0x9E)
+CALL bzm3
+LD C,3
+CALL bzmt3
+LD HL,(87)
+LD (148),HL
+LD (12),HL
+LD A,(0x42)
+LD (121),A
+LD A,(89)
+LD (150),A
+CALL bzm3
+LD C,6
+CALL bzmt3
+LD HL,(87)
+LD (12),HL
+LD (0xA2),HL
+LD A,(89)
+LD (0xA4),A
+XOR 0x80
+CALL bzm3
+LD A,(89)
+AND 0x80
+LD (124),A
+LD HL,150
+XOR (HL)
+JP M,bzmv1
+LD A,(86)
+LD HL,147
+ADD A,(HL)
+LD A,(87)
+INC L
+ADC A,(HL)
+LD (0x9F),A
+LD A,(88)
+INC L
+ADC A,(HL)
+LD (0xA0),A
+LD A,(89)
+INC L
+ADC A,(HL)
+JR bzmv2
+bzmv1:
+LD A,(150)
+AND 0x7F
+LD D,A
+LD A,(89)
+AND 0x7F
+LD C,A
+LD A,(86)
+LD HL,147
+SUB (HL)
+LD A,(87)
+INC L
+SBC A,(HL)
+LD (0x9F),A
+LD A,(88)
+INC L
+SBC A,(HL)
+LD (0xA0),A
+LD A,C
+SBC A,D
+LD (12),A
+JR NC,bzmv2
+LD HL,(0x9F)
+XOR A
+SUB L
+LD L,A
+LD A,0
+SBC A,H
+LD H,A
+LD (0x9F),HL
+LD A,(12)
+LD D,A
+LD A,0
+SBC A,D
+OR 0x80
+bzmv2:
+LD HL,124
+XOR (HL)
+LD (0xA1),A
+LD A,(0x86)
+LD (121),A
+LD HL,(0x9F)
+LD (12),HL
+LD A,(0xA1)
+CALL bzm3
+LD C,0
+CALL bzmt3
+LD HL,(87)
+LD (0x9C),HL
+LD A,(89)
+LD (0x9E),A
+LD D,0
+JP LB4_B298
+bzm3z:
+XOR A
+LD L,A
+LD H,A
+LD (86),HL
+LD (88),HL
+RET
+bzm3:
+LD (122),A
+LD A,(121)
+AND 127
+JR Z,bzm3z
+LD (124),A
+LD B,A
+LD A,(122)
+AND 127
+LD HL,0
+CALL NZ,bzm3h
+LD (88),HL
+LD A,(13)
+CALL bzm3h
+LD A,L
+LD (87),A
+LD A,H
+LD HL,(88)
+ADD A,L
+LD L,A
+JR NC,bzm3e
+INC H
+bzm3e:
+LD (88),HL
+LD A,(12)
+CALL bzm3h
+LD A,L
+LD (86),A
+LD A,H
+LD HL,87
+ADD A,(HL)
+LD (HL),A
+JR NC,bzm3b
+LD HL,(88)
+INC HL
+LD (88),HL
+bzm3b:
+LD A,(12)
+ADD A,B
+LD C,A
+LD B,0
+LD D,B
+LD A,(122)
+LD HL,121
+XOR (HL)
+AND 128
+LD L,89
+OR (HL)
+LD (HL),A
+RET
+bzm3h:
+LD D,A
+ADD A,B
+LD L,A
+LD H,HIGH(LM_7000)
+JR NC,bzm3a
+INC H
+bzm3a:
+LD A,D
+SUB B
+JR NC,bzm3c
+NEG
+bzm3c:
+LD D,A
+LD C,(HL)
+INC H
+INC H
+LD A,(HL)
+LD L,D
+LD H,HIGH(LM_7000)
+LD D,A
+LD A,C
+SUB (HL)
+LD C,A
+INC H
+INC H
+LD A,D
+SBC A,(HL)
+LD H,A
+LD L,C
+RET
+bzmt3:
+LD A,C
+ADD A,156
+LD L,A
+LD H,0
+LD A,(89)
+LD (123),A
+LD D,A
+AND 128
+LD (124),A
+LD B,A
+INC L
+INC L
+XOR (HL)
+JP M,bzmv13
+DEC L
+DEC L
+LD A,(87)
+ADD A,(HL)
+LD (87),A
+INC L
+LD A,(88)
+ADC A,(HL)
+LD (88),A
+INC L
+LD A,D
+ADC A,(HL)
+RES 7,A
+INC B
+DEC B
+JR Z,bzmt3a
+SET 7,A
+bzmt3a:
+LD (89),A
+LD B,0
+LD D,B
+RET
+bzmv13:
+DEC L
+DEC L
+LD A,D
+AND 127
+LD (123),A
+LD A,(87)
+LD D,A
+LD A,(HL)
+SUB D
+LD (87),A
+INC L
+LD A,(88)
+LD D,A
+LD A,(HL)
+SBC A,D
+LD (88),A
+INC L
+LD A,(123)
+LD D,A
+LD A,(HL)
+RES 7,A
+SBC A,D
+SET 7,A
+INC B
+DEC B
+JR Z,bzmt3b
+RES 7,A
+bzmt3b:
+LD (89),A
+JR C,bzmt3c
+SCF
+LD B,0
+LD D,B
+RET
+bzmt3c:
+LD HL,87
+XOR A
+SUB (HL)
+LD (HL),A
+INC L
+LD A,0
+SBC A,(HL)
+LD (HL),A
+INC L
+LD A,0
+SBC A,(HL)
+RES 7,A
+INC B
+DEC B
+JR Z,bzmt3d
+SET 7,A
+bzmt3d:
+LD (HL),A
+CCF
+LD B,0
+LD D,B
 RET''')
 
 # ---------------- leaf maths of the ship pipeline ----------------
