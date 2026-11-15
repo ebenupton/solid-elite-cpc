@@ -5,6 +5,12 @@
 # Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR &1135, R_NDT &1133, R_NDB &1134.
 
 _fz_items={(i.map,i.addr) for i in items}
+# hz: a T_ trampoline's target called straight (one far hop, not two), leaving tA (= the routine's A) and &F4
+# (= GFXBANK) as tback does; carry kept on the way in, N/Z from A on the way out (as tback's LDA)
+refs['M'].add(0x22A4)
+def _hzT(bank,target,save=True):
+    t=('LD (LM_22A4),A\n' if save else '')+f'LD A,{bank}\nLD (0xF4),A\n'+('LD A,(LM_22A4)\n' if save else '')
+    return t+f'@C {target}\nLD (LM_22A4),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22A4)\nINC A\nDEC A\n'
 def _fzO(mp,a,b,t=''):
     assert (mp,a) in _fz_items and (mp,b) in _fz_items, ('fz override bounds',mp,hex(a),hex(b))
     O(mp,a,b,t)

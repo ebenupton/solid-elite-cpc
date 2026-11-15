@@ -286,8 +286,7 @@ LD (0x0F),A
 @C LB6_8938
 @C LB6_947B
 OR A
-@C LM_22EF
-RET
+'''+_hzT(5,'LB5d_8000')+'''RET
 gzds6:
 LD A,0xFF
 LD (0x0E),A
@@ -296,15 +295,13 @@ LD (0x0F),A
 @C LB6_88F2
 @C LB6_9477
 OR A
-@C LM_22EF
-RET
+'''+_hzT(5,'LB5d_8000')+'''RET
 gzds9:
 LD A,1
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-@C LM_22EF
-RET''')
+'''+_hzT(5,'LB5d_8000')+'''RET''')
 _gzO('B6',0x88D4,0x88F2,'''gz_dd:
 LD A,(LB6_8000)
 LD HL,LB6_8842
@@ -366,7 +363,7 @@ RET''')
 # planet rows' keep (gzdc_v).
 _gzO('B6',0x8BB7,0x8C37,'''LD A,(LB6_88D3)
 OR A
-JR Z,gzd29
+JP Z,gzd29
 DEC A
 JR Z,gzd21
 LD A,5
@@ -440,8 +437,7 @@ JR gzd2a
 gzd27:
 LD D,0
 SCF
-@C LM_22EF
-RET
+'''+_hzT(5,'LB5d_8000')+'''RET
 gzd29:
 LD A,(LB6_8000)
 LD C,A
@@ -454,7 +450,7 @@ LD A,0xFF
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-JR gzd22''')
+JP gzd22''')
 # f_enter uses F_HW as scratch: the planet rows' keep ends
 _gzO('B6',0x8769,0x876B,'XOR A\nLD (gzdc_v),A\nLD A,64')
 
