@@ -910,14 +910,101 @@ LD C,A
 LD B,0
 JP szm_nx
 tzl:
-LD A,E
-CP (IX-0x60)
-JP NZ,sz1_d
 LD A,D
 tzl_cl:
 CP 0
 JP C,sz1_d
 LD A,E
+CP (IX-0x60)
+JP Z,tzl_1
+tzl_cr:
+LD A,0
+CP E
+JP C,sz1_d
+LD H,(IX-0x60)
+LD L,(IX+0x60)
+LD A,E
+CP D
+JP C,sz1_d
+LD A,H
+CP L
+JP C,sz1_d
+CP D
+JP C,sz1_d
+LD A,E
+CP L
+JP C,sz1_d
+LD (IX-0x60),E
+LD (IX+0x60),D
+LD A,E
+CP H
+JR NC,$+3
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+CP L
+JR C,$+3
+LD A,L
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,H
+LD IYH,A
+LD A,L
+LD IYL,A
+LD A,D
+EXX
+LD D,A
+EXX
+{_SZBASE}{_szcol()}EXX
+LD E,A
+EXX
+LD A,E
+CP IYH
+JR C,tzb_rb
+LD A,IYH
+INC A
+LD C,A
+EXX
+LD A,E
+EXX
+LD D,A
+CALL szw
+JR tzb_l
+tzb_rb:
+INC A
+LD C,A
+LD A,IYH
+LD E,A
+LD D,0
+CALL szw
+tzb_l:
+EXX
+LD A,D
+EXX
+CP IYL
+JR NC,tzb_lb
+LD C,A
+LD A,IYL
+DEC A
+LD E,A
+EXX
+LD A,E
+EXX
+LD D,A
+CALL szw
+JP tz_rw
+tzb_lb:
+DEC A
+LD E,A
+LD A,IYL
+LD C,A
+LD D,0
+CALL szw
+JP tz_rw
+tzl_1:
 LD L,(IX+0x60)
 CP D
 JP C,sz1_d
@@ -968,7 +1055,7 @@ _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\n
 assert 'sz_cl2+1' in _SZMT and 'sz_cr+1' in _SZMT
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(14)\nLD (szcae),A\nLD A,(0x17F6)\nLD (szcae+1),A\nLD A,(15)\nLD (szcao),A\nLD A,(0x17F7)\nLD (szcao+1),A\nLD A,(11)\nLD (rz2_cr+1),A\n',1)
 assert 'szcao+1' in _SZMT
-_SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
+_SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
 assert 'tzr_cr+1' in _SZMT
 O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
 
