@@ -1830,20 +1830,7 @@ LD A,(0x7F)
 LD E,A
 LD HL,(0x3A)
 ADD HL,DE
-LD A,(HL)
-LD (0x4A),A
-INC HL
-LD A,(HL)
-LD (0x4C),A
-INC HL
-LD A,(HL)
-LD (0x4E),A
-LD A,(0x7C)
-LD (0x4B),A
-ADD A,A
-LD (0x4D),A
-ADD A,A
-LD (0x4F),A
+EX DE,HL
 CALL czv51
 {_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD HL,(0xA2)
 LD A,(0x54)
@@ -2065,8 +2052,11 @@ bzv72:
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
 czv51:
+; DE -> the vertex (x, y, z); XX15 is not stored (the caller overwrites all of it); Q = z as the 6502 leaves it.
 LD H,HIGH(LB4_9200)
-LD A,(74)
+LD A,(DE)
+INC DE
+INC DE
 LD L,A
 OR A
 JR Z,czl4a
@@ -2079,7 +2069,21 @@ czl4a:
 LD C,A
 LD B,A
 czm4a:
-LD A,(76)
+LD A,(DE)
+DEC DE
+LD (121),A
+LD L,A
+OR A
+JR Z,czl4e
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czl4e:
+LD IXL,A
+LD A,L
+LD IXH,A
+LD A,(DE)
 LD L,A
 OR A
 JR Z,czl4c
@@ -2092,25 +2096,13 @@ czl4c:
 LD E,A
 LD D,A
 czm4c:
-LD A,(0x4E)
-LD L,A
-OR A
-JR Z,czl4e
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
-czl4e:
-LD IXL,A
-LD A,L
-LD IXH,A
 INC H
 EXX
-LD A,(0x4B)
+LD A,(0x7C)
 LD D,A
-LD A,(0x4D)
+ADD A,A
 LD E,A
-LD A,(0x4F)
+ADD A,A
 LD H,A
 EXX
 LD A,C
@@ -2405,8 +2397,6 @@ LD A,(0x54)
 LD (122),A
 LD A,(0x55)
 LD (123),A
-LD A,(0x4E)
-LD (121),A
 LD BC,0
 LD D,B
 RET
