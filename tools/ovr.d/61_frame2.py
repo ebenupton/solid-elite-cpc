@@ -3,7 +3,7 @@ _gz_items={(i.map,i.addr) for i in items}
 def _gzO(mp,a,b,t=''):
     assert (mp,a) in _gz_items and (mp,b) in _gz_items, ('gz override bounds',mp,hex(a),hex(b))
     O(mp,a,b,t)
-for _a in (0x8000,0x8019,0x8062,0x8064,0x8095,0x80BA,0x80BF,0x81B4,0x8842,0x88D2,0x88D3,0x9855,0xB416,0xB64B):
+for _a in (0x801A,0x80BB,0x80BD,0x80C0,0x847B,0x847C,0xA5CD,0xA5EF,0xB28E,0x8000,0x8019,0x8062,0x8064,0x8095,0x80BA,0x80BF,0x81B4,0x8842,0x88D2,0x88D3,0x9855,0xB416,0xB64B):
     refs['B6'].add(_a)
 for _a in (0x2291,0x2294,0x2295): refs['M'].add(_a)
 
@@ -32,11 +32,208 @@ LD C,A
 LD HL,LB6_8842
 ADD HL,BC
 LD A,(HL)
-LD (OB6_93CD+1),A
+LD (gzwc_dl+2),A
 INC HL
 INC HL
 LD A,(HL)
-LD (OB6_93C2+1),A
+LD (gzwc_dr+2),A
+RET''')
+
+# ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
+_gzO('B6',0x93AE,0x93D4,'''LD (0xE0),A
+LD B,A
+LD A,C
+LD (0xE1),A
+LD H,0x1D
+LD L,E
+LD A,(HL)
+OR A
+JR Z,gzwc2
+CP B
+JR C,gzwc2
+LD H,0x10
+LD A,C
+CP (HL)
+JR NC,gzwc9
+gzwc2:
+gzwc_dr:
+LD HL,0x12B5
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,gzwc8
+CP B
+JR C,gzwc8
+gzwc_dl:
+LD HL,0x11F5
+ADD HL,DE
+LD A,C
+CP (HL)
+JR NC,gzwc9
+gzwc8:
+LD B,0
+OR A
+RET
+gzwc9:
+LD B,0
+SCF
+RET''')
+
+# ---- f_flt (B6 &B190-&B1C8): the sun's flare (T_FLARE with this buffer's dirty tables), then f_text2
+_gzO('B6',0xB190,0xB1C8,'''LD A,(LM_2294)
+OR A
+JR Z,gzft9
+LD A,(0x0877)
+LD HL,0x1DE0
+OR (HL)
+LD L,0xE2
+OR (HL)
+JR NZ,gzft9
+LD A,(0x1DDF)
+OR A
+JR Z,gzft9
+XOR 0x80
+LD (0x10),A
+LD A,(0x1DE1)
+CP 0xC0
+JR NC,gzft9
+SUB 0x60
+LD (0x11),A
+LD A,(gzwc_dl+2)
+LD C,A
+LD A,(gzwc_dr+2)
+LD E,A
+LD A,(LB6_88D3)
+SRL A
+RRA
+LD (0x1DE3),A
+@C LM_231D
+gzft9:
+@J  LB6_921D''')
+
+# ---- F_PLANET (B6 &8442-&849C, F_PLZH/L data kept): record the planet (TYPE even) or the sun
+_gzO('B6',0x8442,0x847B,'''LD A,(0x85)
+RRA
+JP C,LB6_847D
+LD HL,(0x14)
+LD (LB6_80BB),HL
+LD HL,(0x22)
+LD (LB6_80BD),HL
+LD A,(0x56)
+LD (LB6_80BF),A
+LD A,(0x85)
+LD (LB6_80C0),A
+LD A,(0xA4)
+OR A
+JR Z,$+4
+LD A,0xFF
+LD HL,0xA3
+OR (HL)
+LD (LB6_847B),A
+LD A,(0xA2)
+LD (LB6_847C),A
+LD A,0xFF
+LD (LB6_80BA),A
+OR A
+RET''')
+_gzO('B6',0x847D,0x849C,'''LD HL,(0x14)
+LD (0x1DDF),HL
+LD HL,(0x22)
+LD (0x1DE1),HL
+LD A,(0x56)
+LD (LM_2295),A
+LD A,0xFF
+LD (LM_2294),A
+OR A
+SCF
+RET''')
+
+# ---- f_sdot (B6 &8D2D-&8DB7): ship X as a dot: x = 128 +- 256 F_RP0/Z, y = 96 -+ 256 F_RP3/Z (fsd_div: HL / DE)
+_gzO('B6',0x8D2D,0x8DB7,'''LD IX,LB6_B28E
+ADD IX,BC
+LD E,(IX+72)
+LD D,(IX+84)
+LD (0x20),DE
+LD L,(IX+0)
+LD H,(IX+12)
+CALL gzsd_div
+BIT 7,(IX+24)
+JR NZ,gzsq1
+XOR 0x80
+JP P,gzsq9
+JR gzsq2
+gzsq1:
+CPL
+ADD A,0x81
+JR NC,gzsq9
+gzsq2:
+LD (0x25),A
+LD L,(IX+36)
+LD H,(IX+48)
+CALL gzsd_div
+BIT 7,(IX+60)
+JR NZ,gzsq3
+CPL
+ADD A,0x61
+JR NC,gzsq9
+JR gzsq4
+gzsq3:
+ADD A,0x60
+JR C,gzsq9
+CP 0xBE
+JR NC,gzsq9
+gzsq4:
+LD (0x24),A
+LD D,0
+LD HL,LB6_801A
+ADD HL,BC
+LD E,(HL)
+LD HL,LB6_A5CD
+ADD HL,DE
+LD A,(HL)
+LD (6),A
+LD HL,LB6_A5EF
+ADD HL,DE
+LD A,(HL)
+LD (7),A
+LD A,(0x25)
+LD C,A
+LD A,(0x24)
+LD E,A
+LD A,3
+@C LM_23A6
+RET
+gzsq9:
+LB6_8D6B:
+LD D,0
+RET
+; HL / DE -> A = 8-bit quotient (the 6502's restoring loop with a sentinel bit), (0x22) = remainder low, (0x24) = A
+gzsd_div:
+LD A,1
+gzsd1:
+ADD HL,HL
+JR C,gzsd3
+SBC HL,DE
+JR NC,gzsd2
+ADD HL,DE
+OR A
+RLA
+JR NC,gzsd1
+JR gzsd4
+gzsd3:
+OR A
+SBC HL,DE
+gzsd2:
+SCF
+RLA
+JR NC,gzsd1
+gzsd4:
+LD (0x24),A
+LD B,A
+LD A,L
+LD (0x22),A
+LD A,B
+LD B,0
 RET''')
 
 # ---- f_discs (B6 &884A-&88D2) and f_discdirty (B6 &88D4-&88F2)
