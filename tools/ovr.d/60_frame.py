@@ -1595,7 +1595,7 @@ ADD A,H
 LD H,A
 LD A,(fzv_gm)
 OR A
-JR NZ,fzgm
+JR NZ,gzgu
 fzgl:
 LD A,(DE)
 INC E
@@ -1663,6 +1663,227 @@ ADD A,8
 LD H,A
 DEC IXL
 JR NZ,fzgm
+LD B,0
+LD D,B
+RET
+; a whole unmasked glyph (8 lines): unrolled
+gzgu:
+LD A,IXL
+CP 8
+JP NZ,fzgm
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu0
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu0:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu1
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu1:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu2
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu2:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu3:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu4
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu4:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu5
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu5:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu6
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu6:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzgu7
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzgu7:
 LD B,0
 LD D,B
 RET
