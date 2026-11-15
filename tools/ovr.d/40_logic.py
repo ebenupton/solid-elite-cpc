@@ -998,17 +998,34 @@ LD (3),A
 LD (HL),C
 RET
 lz_qq:
-LD A,(lzm5s+1)
-LD B,A
 LD A,(123)
 AND 127
 JR Z,lz_qz
-CALL zm3h
+LD C,A
+LD A,(lzm5s+1)
+LD B,A
+LD A,C
+SUB B
+LD E,A
+ADD A,B
+ADD A,B
+LD D,A
+LD L,A
+LD H,{_TL}
+LD A,(HL)
+LD L,E
+CP (HL)
+INC H
+LD C,(HL)
+LD L,D
+LD A,(HL)
+SBC A,C
+LD C,A
 LD A,(123)
 lz_s3:
 XOR 0
 AND 128
-OR H
+OR C
 lz_qz:
 LD (121),A
 RET
