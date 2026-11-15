@@ -655,6 +655,8 @@ def _or24(base):
     t=f'LD HL,({base})\nLD A,L\nOR H\n'
     for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
     return t
+_scan2=''.join(f'LD HL,(LB6_B3EA+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n' for k in range(11,-1,-1))
+_stubs=''.join(f'fzt_p{k}:\nLD BC,{2*k+1}\nJP fzt_pair\n' for k in range(12))
 _TX=_dum(lab('B6',0x927A+1),lab('B6',0x926D+1))+f'''LB6_9161:
 LD A,(LB6_8000)
 LD C,A
@@ -818,19 +820,18 @@ CP (HL)
 CCF
 RET
 LB6_921D:
-{_or24('LB6_B3EA')}RET Z
-LD BC,23
-fzt21:
-LD HL,LB6_B3EA
-ADD HL,BC
-LD A,(HL)
+{_scan2}LD D,0
+RET
+{_stubs}fzt_pair:
+PUSH HL
+LD A,H
 OR A
 CALL NZ,fzt_row2
+POP HL
 DEC C
-JP P,fzt21
-LD B,0
-LD D,B
-RET
+LD A,L
+OR A
+RET Z
 fzt_row2:
 LD A,C
 LD (0xDE),A
