@@ -3022,145 +3022,209 @@ RET
 # ---------------- DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent ----------------
 # Numerator normalised into P+2 (64..127) with P+1 in B; denominator to 8 bits in H; quotient by restoring
 # division with the 254 sentinel kept inverted in D (the Z80 carry after CP/SUB is the inverted quotient bit).
+# DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent (0 on exit, as the 6502 leaves it).
+# Numerator normalised into 64..127 (A) with P+1 in B; denominator to 8 bits; the 8 quotient bits by an
+# unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; P+2 is
+# stored, the 6502's P+1/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
 O('B4',0x9400,0x94B5,'''LB4_9418:
 LD E,A
-LD HL,0xA4
-XOR (HL)
+LD A,(0xA4)
+XOR E
 AND 0x80
-LD (124),A
-LD A,(HL)
-LD (123),A
-LD A,(0xA3)
-LD (122),A
+LD IYL,A
 LD A,E
 LD E,0xF9
-LD HL,13
-LD B,(HL)
+LD HL,(12)
+LD B,H
 AND 0x7F
-JR NZ,bzdv9
+JR NZ,cdv9
 LD A,B
 OR A
-JP M,bzdv9b
-LD A,(12)
+JP M,cdv9b
+LD A,L
 OR 1
 LD B,A
-LD A,(HL)
+LD A,H
 LD E,1
-JR bzdv9
-bzdv9b:
+JR cdv9
+cdv9b:
 XOR A
-JR bzdvl
-bzdv9:
+JR cdvl
+cdv9:
 CP 64
-JR NC,bzdv14
-bzdvl:
+JR NC,cdv14
+cdvl:
 SLA B
 RLA
 INC E
 CP 64
-JR C,bzdvl
-bzdv14:
+JR C,cdvl
+cdv14:
+LD IYH,A
 LD (14),A
-LD A,B
-LD (13),A
-LD A,(123)
+LD A,(0xA4)
 AND 0x7F
-JR NZ,bzdv6a
-LD A,(122)
+JR NZ,cdv6a
+LD A,(0xA3)
 OR A
-JP M,bzdv14z
+JP M,cdv14z
 LD H,A
 LD A,(0xA2)
 OR 1
 LD L,A
 XOR A
-bzdv6:
+cdv6:
 DEC E
 SLA L
 RL H
 RL A
-JR Z,bzdv6
-JR bzdv6b0
-bzdv14z:
+JR Z,cdv6
+JR cdv6b0
+cdv14z:
 DEC E
-JR bzdv9q
-bzdv6a:
+JR cdv9q
+cdv6a:
 LD L,A
-LD A,(122)
+LD A,(0xA3)
 LD H,A
 LD A,L
-bzdv6b0:
+cdv6b0:
 SRL A
-JR Z,bzdv6c
-bzdv6b:
+JR Z,cdv6c
+cdv6b:
 RR H
 INC E
 SRL A
-JR NZ,bzdv6b
-bzdv6c:
+JR NZ,cdv6b
+cdv6c:
 LD A,H
 RRA
-bzdv9q:
-LD (121),A
+cdv9q:
 LD B,A
-LD D,1
-LD A,(14)
+LD A,IYH
 ADD A,A
-bzl31b:
 CP B
-JR C,bzl31c
+JR C,cdq0
 SUB B
-bzl31c:
-RL D
-JR C,bzl312
-bzl31n:
+cdq0:
+RL L
 ADD A,A
-JR NC,bzl31b
+JP C,cdo1
+CP B
+JR C,cdq1
 SUB B
-OR A
-RL D
-JR NC,bzl31n
-bzl312:
-LD A,D
+cdq1:
+RL L
+ADD A,A
+JP C,cdo2
+CP B
+JR C,cdq2
+SUB B
+cdq2:
+RL L
+ADD A,A
+JP C,cdo3
+CP B
+JR C,cdq3
+SUB B
+cdq3:
+RL L
+ADD A,A
+JP C,cdo4
+CP B
+JR C,cdq4
+SUB B
+cdq4:
+RL L
+ADD A,A
+JP C,cdo5
+CP B
+JR C,cdq5
+SUB B
+cdq5:
+RL L
+ADD A,A
+JP C,cdo6
+CP B
+JR C,cdq6
+SUB B
+cdq6:
+RL L
+ADD A,A
+JP C,cdo7
+CP B
+JR C,cdq7
+SUB B
+cdq7:
+RL L
+LD A,L
 CPL
-LD L,A
-LD (122),A
 LD B,0
+LD L,A
 XOR A
-LD D,A
 LD (0x57),A
 LD (0x58),A
 BIT 7,E
-JR Z,bzdv12
+JP Z,cdv12
 LD (0x59),A
 LD A,L
-LD H,D
-LD L,D
-bzdvl8:
+LD H,B
+LD L,B
+LD D,B
+cdvl8:
 ADD A,A
 RL L
 RL H
 RL D
 INC E
-JR NZ,bzdvl8
+JR NZ,cdvl8
 LD (0x56),A
 LD (0x57),HL
-LD A,(124)
+LD A,IYL
 OR D
 LD (0x59),A
 LD D,0
 RET
-bzdv12:
+cdv12:
 LD A,E
 OR A
 LD A,L
-JR Z,bzdv13
-bzdvl10:
+JR Z,cdv13
+cdvl10:
 SRL A
 DEC E
-JR NZ,bzdvl10
-bzdv13:
+JR NZ,cdvl10
+cdv13:
 LD (0x56),A
-LD A,(124)
+LD A,IYL
 LD (0x59),A
-RET''')
+RET
+cdo1:
+SUB B
+OR A
+JP cdq1
+cdo2:
+SUB B
+OR A
+JP cdq2
+cdo3:
+SUB B
+OR A
+JP cdq3
+cdo4:
+SUB B
+OR A
+JP cdq4
+cdo5:
+SUB B
+OR A
+JP cdq5
+cdo6:
+SUB B
+OR A
+JP cdq6
+cdo7:
+SUB B
+OR A
+JP cdq7
+''')
