@@ -229,7 +229,7 @@ JP M,bzscx1
 LD HL,LM_37B8
 ADD HL,BC
 LD A,(HL)
-LD (0x11),A
+LD (0x0CCC),A
 LD A,(0x9D)
 LD HL,0xA0
 OR (HL)
@@ -247,7 +247,7 @@ bzsc2:
 ADD A,125
 LD (0x0CC5),A
 AND 0xFE
-LD (0x4A),A
+LD (0x0CC7),A
 LD A,(0xA3)
 SRL A
 SRL A
@@ -287,7 +287,7 @@ JR C,bzsc5b
 bzsc5:
 LD A,246
 bzsc5b:
-LD (0x4B),A
+LD (0x0CC8),A
 LD A,4
 CALL zacc_tsb
 LD A,(0x85)
@@ -301,10 +301,10 @@ LD C,A
 LD (0x0CB4),A
 LD A,(0x4D)
 LD L,A
-LD A,(0x4B)
+LD A,(0x0CC8)
 SUB L
 LD (0x0CC6),A
-LD A,(0x4B)
+LD A,(0x0CC8)
 CP 195
 JR NC,bzsc6
 LD A,195
@@ -433,7 +433,7 @@ LD A,(0x4D)
 DEC A
 JR bzscex
 bzscz:
-LD A,(0x4B)
+LD A,(0x0CC8)
 bzscex:
 AND 7
 LD E,A
