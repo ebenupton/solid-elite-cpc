@@ -645,3 +645,420 @@ LD (0xE0),BC
 LD B,0
 LD D,B
 RET''')
+
+# ---- text overlay: f_rowptr, f_text1, f_clipx, f_text2, f_glyph (B6 &9149-&9367)
+# F_TCH (24 bytes, bit 1 / 2 per buffer: changed), F_TMR (row has characters), F_TM (24 x 32 cells).
+# The screen is written in CPC layout directly: line l of text row r, column c = &4000 + l*&800 + r*64 + 2c.
+for _a in (0x8000,0x8001,0x8018,0xB3EA,0xB6FF,0x8240,0x8242,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
+refs['M'].add(0x229C); refs['M'].add(0x2C00)
+def _or24(base):
+    t=f'LD HL,({base})\nLD A,L\nOR H\n'
+    for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
+    return t
+_TX=_dum(lab('B6',0x927A+1),lab('B6',0x926D+1))+f'''LB6_9161:
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8240
+ADD HL,BC
+LD A,(HL)
+CP 192
+JR NC,fzt10
+LD E,A
+LD A,255
+LD (8),A
+XOR A
+LD (9),A
+DEC A
+CALL @FLM_2350@
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8242
+ADD HL,BC
+LD E,(HL)
+CALL @FLM_2350@
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8240
+ADD HL,BC
+LD (HL),255
+LD HL,LB6_8242
+ADD HL,BC
+LD (HL),0
+fzt10:
+XOR A
+LD (LB6_8198),A
+LD A,(LB6_8000)
+INC A
+LD (LB6_80F1),A
+XOR 3
+LD (LB6_80F2),A
+{_or24('LB6_8001')}LD HL,LB6_80F1
+AND (HL)
+RET Z
+LD BC,23
+fzt11:
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+AND (HL)
+CALL NZ,fzt_row1
+DEC C
+JP P,fzt11
+LD B,0
+LD D,B
+RET
+fzt_row1:
+LD A,C
+LD (0xDE),A
+CALL fzt_rowp
+LD E,31
+fzt12:
+LD HL,(fzv_rp)
+LD D,0
+ADD HL,DE
+LD A,(HL)
+OR A
+JP P,fzt17
+LD A,E
+LD (0xE1),A
+ADD A,A
+ADD A,A
+ADD A,A
+LD (8),A
+OR 7
+LD (9),A
+CALL fzt_clipx
+JR NC,fzt16
+LD A,(0xDE)
+ADD A,A
+ADD A,A
+ADD A,A
+LD E,A
+fzt13:
+LD A,E
+LD HL,0x0C
+CP (HL)
+JR C,fzt14
+INC L
+LD A,(HL)
+CP E
+JR C,fzt16
+PUSH DE
+LD B,0
+LD D,B
+CALL @FLM_2350@
+POP DE
+fzt14:
+INC E
+LD A,E
+AND 7
+JR NZ,fzt13
+fzt16:
+LD A,(0xE1)
+LD E,A
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F2)
+AND (HL)
+JR NZ,fzt17
+LD HL,(fzv_rp)
+LD D,0
+ADD HL,DE
+LD (HL),A
+fzt17:
+DEC E
+JP P,fzt12
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD HL,LB6_B3EA
+ADD HL,BC
+LD A,(HL)
+OR A
+RET NZ
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+XOR (HL)
+LD (HL),A
+RET
+fzt_rowp:
+LD A,(0xDE)
+LD L,A
+LD H,0
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD DE,LB6_B6FF
+ADD HL,DE
+LD (fzv_rp),HL
+RET
+fzt_clipx:
+LD A,(8)
+LD HL,0x0A
+CP (HL)
+JR NC,fztc1
+LD A,(HL)
+LD (8),A
+fztc1:
+LD A,(9)
+INC L
+CP (HL)
+JR C,fztc2
+LD A,(HL)
+LD (9),A
+fztc2:
+LD HL,8
+CP (HL)
+CCF
+RET
+LB6_921D:
+{_or24('LB6_B3EA')}RET Z
+LD BC,23
+fzt21:
+LD HL,LB6_B3EA
+ADD HL,BC
+LD A,(HL)
+OR A
+CALL NZ,fzt_row2
+DEC C
+JP P,fzt21
+LD B,0
+LD D,B
+RET
+fzt_row2:
+LD A,C
+LD (0xDE),A
+CALL fzt_rowp
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+AND (HL)
+JR Z,fzt2w
+XOR (HL)
+LD (HL),A
+XOR A
+LD (fzv_wl),A
+LD E,31
+JR fzt27
+fzt2w:
+LD A,C
+ADD A,A
+ADD A,A
+ADD A,A
+LD L,A
+LD C,A
+LD IX,0x11F5+96
+LD A,(LB6_8000)
+OR A
+JR Z,fzt2a
+LD IX,0x14F5+96
+fzt2a:
+ADD IX,BC
+LD H,0x1D
+LD DE,0x00FF
+LD B,8
+fzt22:
+LD A,(HL)
+OR A
+JR Z,fzt23
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23
+LD E,A
+fzt23:
+LD A,(IX+96)
+OR A
+JR Z,fzt24
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-96)
+CP E
+JR NC,fzt24
+LD E,A
+fzt24:
+INC L
+INC IX
+DJNZ fzt22
+LD A,D
+OR A
+JR Z,fzt2x
+LD A,E
+RRCA
+RRCA
+RRCA
+AND 31
+LD (fzv_wl),A
+LD A,D
+RRCA
+RRCA
+RRCA
+AND 31
+LD E,A
+fzt27:
+LD HL,(fzv_rp)
+LD D,0
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,fzt28
+JP M,fzt28
+PUSH DE
+CALL fzt_glyph
+POP DE
+fzt28:
+LD A,(fzv_wl)
+CP E
+JR Z,fzt2x
+DEC E
+JR fzt27
+fzt2x:
+LD A,(0xDE)
+LD C,A
+LD B,0
+LD D,B
+RET
+; f_glyph: A = character, E = column, (fz_i) = text row
+fzt_glyph:
+LD C,A
+LD A,(LM_229C)
+OR A
+JP P,fzgk
+PUSH BC
+PUSH DE
+LD A,(0xDE)
+ADD A,A
+ADD A,A
+ADD A,A
+LD L,A
+ADD A,7
+LD C,A
+LD A,L
+LD B,0
+LD D,B
+CALL @FLM_254C@
+POP DE
+POP BC
+fzgk:
+LD A,E
+OR A
+LD A,0xFF
+JR NZ,$+4
+LD A,0x33
+LD (fzgl_lm+1),A
+LD A,E
+CP 31
+LD A,0xFF
+JR NZ,$+4
+LD A,0xCC
+LD (fzgl_rm+1),A
+LD A,(0xDE)
+ADD A,A
+ADD A,A
+ADD A,A
+LD B,A
+LD HL,0x0C
+LD A,(HL)
+SUB B
+JR NC,$+3
+XOR A
+LD IXH,A
+INC L
+LD A,(HL)
+SUB B
+RET C
+CP 7
+JR C,$+4
+LD A,7
+INC A
+SUB IXH
+RET Z
+RET C
+LD IXL,A
+LD A,C
+SUB 32
+LD L,A
+LD H,0
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,IXH
+ADD A,L
+LD L,A
+LD BC,LM_2C00
+ADD HL,BC
+EX DE,HL
+LD A,(0xDE)
+LD H,A
+LD A,L
+LD L,0
+SRL H
+RR L
+SRL H
+RR L
+ADD A,A
+ADD A,L
+LD L,A
+LD A,IXH
+ADD A,A
+ADD A,A
+ADD A,A
+ADD A,0x40
+ADD A,H
+LD H,A
+fzgl:
+LD A,(DE)
+INC E
+OR A
+JR Z,fzgl3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+fzgl_lm:
+AND 0xFF
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+fzgl_rm:
+AND 0xFF
+OR (HL)
+LD (HL),A
+DEC L
+fzgl3:
+LD A,H
+ADD A,8
+LD H,A
+DEC IXL
+JR NZ,fzgl
+LD B,0
+LD D,B
+RET
+fzv_rp:
+DW 0
+fzv_wl:
+DB 0'''
+O('B6',0x9149,0x9367,_TX)
