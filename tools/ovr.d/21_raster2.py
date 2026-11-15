@@ -1174,7 +1174,7 @@ O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
 O('B5d',0x83FE,0x84E6,'; zrl via zspan\nLB5d_8434:\nLD (22),A\nLB5d_8436:\nLD A,(22)\nJP zspan\n')
 O('B5d',0x8501,0x8781,'; zrl via zspan\n'+_RZQ+_RZP)
 
-# ---- R_STARPLOT: fast path native here (IY = record pointer, IXL = record count); 20's zstrow for the rest
+# ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest
 _i0=_STAR.index('LB5_B869:'); _i1=_STAR.index('zstrow:')
 _RZSP=f'''LB5_B869:
 LD A,(10)
@@ -1190,13 +1190,17 @@ INC A
 LD (rzsp_cb+1),A
 LD A,({_SCOL})
 LD (rzsp_col+1),A
-LD IXL,0
-LD IY,zsrec0
 LD A,(LB5_99AE)
 OR A
+LD HL,zsrec0
 JR Z,rzsp_0
-LD IY,zsrec1
+LD HL,zsrec1
 rzsp_0:
+LD (uzsp_b+1),HL
+PUSH HL
+EXX
+POP HL
+EXX
 LD A,({_SN})
 OR A
 JP Z,rzsp_x
@@ -1259,14 +1263,31 @@ rzsp_n:
 CP 0
 JP C,rzsp_l
 rzsp_x:
+CALL uzsp_k
+PUSH AF
+LD HL,LB5_99B7
 LD A,(LB5_99AE)
 LD E,A
 LD D,0
-LD HL,LB5_99B7
 ADD HL,DE
-LD A,IXL
+POP AF
 LD (HL),A
 LD B,D
+RET
+; A = the record count: (HL' - base) / 4 (clobbers DE')
+uzsp_k:
+EXX
+PUSH HL
+uzsp_b:
+LD DE,0
+OR A
+SBC HL,DE
+LD A,L
+POP HL
+EXX
+RRCA
+RRCA
+AND 63
 RET
 rzsp_1:
 AND (HL)
@@ -1274,10 +1295,12 @@ LD D,A
 CALL rzsp_pr
 JP rzsp_nx
 rzsp_sl:
-LD (zsp_r),IY
-LD A,IXL
-LD (zsp_k),A
 PUSH BC
+CALL uzsp_k
+LD (zsp_k),A
+EXX
+LD (zsp_r),HL
+EXX
 LD A,C
 ADD A,{_SS&255}
 LD L,A
@@ -1303,9 +1326,9 @@ JR Z,rzsp_s9
 CALL zstrow
 rzsp_s9:
 POP BC
-LD IY,(zsp_r)
-LD A,(zsp_k)
-LD IXL,A
+EXX
+LD HL,(zsp_r)
+EXX
 JP rzsp_nx
 ; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
 ; its byte is wholly black (r_strow's split case).  D = size - 1.
@@ -1352,18 +1375,28 @@ LD (HL),A
 LD A,0x77
 rzsp_ps2:
 DEC L
-LD (IY+3),A
+PUSH AF
 AND D
 INC A
-RET Z
-LD (IY+0),L
-LD (IY+1),H
-LD (IY+2),D
-INC IY
-INC IY
-INC IY
-INC IY
-INC IXL
+JR Z,uzps_n
+POP AF
+PUSH HL
+PUSH DE
+EXX
+POP DE
+POP BC
+LD (HL),C
+INC HL
+LD (HL),B
+INC HL
+LD (HL),D
+INC HL
+LD (HL),A
+INC HL
+EXX
+RET
+uzps_n:
+POP AF
 RET
 ; one row: B = y, D = mask, E = x (keeps B, C, D, E)
 rzsp_pr:
@@ -1384,17 +1417,20 @@ rzsp_col:
 LD A,0
 AND D
 LD (HL),A
-LD (IY+0),L
-LD (IY+1),H
 LD A,D
 CPL
-LD (IY+2),A
-LD (IY+3),0xFF
-INC IY
-INC IY
-INC IY
-INC IY
-INC IXL
+PUSH HL
+EXX
+POP BC
+LD (HL),C
+INC HL
+LD (HL),B
+INC HL
+LD (HL),A
+INC HL
+LD (HL),0xFF
+INC HL
+EXX
 RET
 '''
 O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:])
