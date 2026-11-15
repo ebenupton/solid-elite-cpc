@@ -25,13 +25,25 @@ rt=open(ROOT+'src/rt.asm').read()
 _r=json.load(open(SNAPDIR+'init.regs.json'))
 rt=rt.replace("    LD BC,0\n    LD DE,0\n    JP ztt170",f"    LD BC,{_r['x']}\n    LD DE,{_r['y']}\n    LD A,{_r['a']}\n    JP ztt170")
 def Lb(mp,a): return f'L{mp}_{a:04X}'
-eq=[('zhvsync',far_of(Lb('M',0x2618),-99)),('zsoint',far_of(Lb('M',0x2A24),-99)),('ztt170',far_of(Lb('B7c',0x930F),-99))]
+eq=[('ztt170',far_of(Lb('B7c',0x930F),-99))]
+# the vsync interrupt's two game calls: map their segment(s) directly instead of two global far calls
+def _zirqcall():
+    o=['zirqcall:','  LD A,(zcfg)','  PUSH AF']; cur=None
+    for t in (Lb('M',0x2618),Lb('M',0x2A24)):
+        sg=owner_of[t].seg
+        if sg is not None and sg!=cur:
+            o+=['  LD A,(zcfg)','  AND 7',f'  OR {segbits(sg)}','  LD (zcfg),A','  LD B,0x7F','  OUT (C),A','  LD B,0']; cur=sg
+        o+=[f'  CALL {t}']
+    if cur is None: o+=['  POP AF','  RET']
+    else: o+=['  POP AF','  LD HL,zcfg','  XOR (HL)','  AND 0xF8','  XOR (HL)','  LD (HL),A','  LD B,0x7F','  OUT (C),A','  RET']
+    return o
 zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
 segbits=lambda k:0xC0|(k<<3)
 for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
+thunks+=_zirqcall()
 for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zcfg)','  PUSH AF','  AND 7',f'  OR {segbits(k)}',
     '  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']

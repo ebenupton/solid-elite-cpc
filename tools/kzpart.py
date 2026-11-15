@@ -199,6 +199,9 @@ if os.path.exists(_cw):
         a_=_lab2u.get(p_[1]); b_=_lab2u.get(p_[2])
         if a_ is None or b_ is None or a_==b_: continue
         _W[(a_,b_)]+=float(p_[0]); _W[(b_,a_)]+=float(p_[0])
+# the vsync interrupt calls these two back to back (link_tail zirqcall): one segment switch if together
+_a,_b=_lab2u.get('LM_2618'),_lab2u.get('LM_2A24')
+if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=6.4; _W[(_b,_a)]+=6.4
 _adj=_kc.defaultdict(dict)
 for (a_,b_),w_ in _W.items(): _adj[a_][b_]=w_
 _NS=len(segs)

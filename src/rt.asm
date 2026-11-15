@@ -120,8 +120,7 @@ zirqv1:
     LD D,0
     LD A,(zvscan1)
     LD (0x5C),A
-    CALL zhvsync
-    CALL zsoint
+    CALL zirqcall       ; zhvsync then zsoint, one segment switch (made by link_tail.py)
 zirq9:
     EXX
     POP BC
