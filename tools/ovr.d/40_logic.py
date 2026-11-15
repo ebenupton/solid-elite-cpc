@@ -734,13 +734,13 @@ LD H,D
 LD L,E
 LD A,H
 lz_b1:
-XOR 0
+XOR 0x80
 JP M,lz_o8
 LD A,H
 lz_b2:
-ADD A,0
+ADD A,0x80
 lz_b3:
-OR 0
+OR 0x80
 LD H,A
 lz_8d:
 LD (IX+63),L
@@ -1083,11 +1083,11 @@ OR A
 JR Z,lz_o8z
 LD A,H
 lz_b4:
-SUB 0
+SUB 0x80
 JP P,lz_o8b
 lz_o8a:
 lz_b5:
-XOR 0
+XOR 0x80
 LD H,A
 JP lz_8d
 lz_o8b:
@@ -1098,20 +1098,20 @@ lz_b6:
 LD A,0
 SBC A,H
 lz_b7:
-XOR 0
+XOR 0x80
 LD H,A
 JP lz_8d
 lz_o8z:
 LD A,H
 lz_b8:
-SUB 0
+SUB 0x80
 CP 0x81
 JR NC,lz_o8a
 lz_b9:
 LD A,0
 SUB H
 lz_b10:
-XOR 0
+XOR 0x80
 LD H,A
 JP lz_8d
 mzthr:
@@ -1119,6 +1119,10 @@ DB {','.join(map(str,_thr))}'''
 O('M',0x38D2,0x39F4,f'''LM_3906:
 CALL LM_2FA3
 LD A,(117)
+mzl_d:
+CP 0xFF
+JR Z,lz_z2
+LD (mzl_d+1),A
 LD C,A
 INC A
 LD (lz_dl+1),A
@@ -1138,6 +1142,7 @@ lz_z0:
 LD HL,0x18+256*((lz_r0-lz_lg-2)&255)
 lz_z1:
 LD (lz_lg),HL
+lz_z2:
 LD HL,(118)
 LD A,L
 LD (lz_d4l+1),A
@@ -1145,6 +1150,11 @@ LD A,H
 LD (lz_d4h+1),A
 LD A,(71)
 AND 31
+mzl_a:
+CP 0xFF
+JR Z,mzs_a2
+LD (mzl_a+1),A
+OR A
 JR Z,mzs_a0
 LD (mz4a+1),A
 LD (mz4c+1),A
@@ -1164,22 +1174,40 @@ LD A,HIGH(mz_a0)
 mzs_a1:
 LD (lz_st4),HL
 LD (lz_st4+2),A
-LD A,(73)
+mzs_a2:
+LD HL,(72)
+LD A,L
+mzl_s2:
+CP 1
+JR NZ,mzs_s0
+LD A,H
+mzl_s1:
+CP 1
+JR Z,mzs_s1
+mzs_s0:
+LD (mzl_s2+1),HL
+LD A,H
+LD (mzl_s1+1),A
 LD (mz_s1+1),A
 LD (mz_s1b+1),A
 LD (mz_s1d+1),A
 LD (mz_s1a+1),A
 XOR 128
 LD (mz_s1c+1),A
-LD A,(72)
+LD A,L
 LD (mz_s2+1),A
 LD (mz_s2b+1),A
 LD (mz_s2d+1),A
 LD (mz_s2a+1),A
 XOR 128
 LD (mz_s2c+1),A
+mzs_s1:
 LD A,(67)
 AND 31
+mzl_b:
+CP 0xFF
+JR Z,mzs_b1
+LD (mzl_b+1),A
 LD (lzm5s+1),A
 LD E,A
 ADD A,A
@@ -1189,9 +1217,14 @@ LD HL,mzthr
 ADD HL,DE
 LD A,(HL)
 LD (mz_t+1),A
+mzs_b1:
 LD A,(116)
 LD (lz_s3+1),A
 LD A,(66)
+mzl_e:
+CP 0
+JR Z,mzs_e1
+LD (mzl_e+1),A
 LD (lz_b6+1),A
 LD (lz_b9+1),A
 XOR 128
@@ -1204,6 +1237,7 @@ LD (lz_b3+1),A
 LD (lz_b5+1),A
 LD (lz_b7+1),A
 LD (lz_b10+1),A
+mzs_e1:
 XOR A
 LD (lz_kf+1),A
 LD A,(227)
