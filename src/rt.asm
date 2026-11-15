@@ -48,7 +48,12 @@ kzirqc:
     IN A,(C)
     RRA
     JR C,zirqv
-    POP BC              ; not the vsync one yet: look again next time
+    LD A,(zirqm)        ; not the vsync one yet: look again next time,
+    INC A               ; unless the chain has lost its frame (zirqrs)
+    LD (zirqm),A
+    CP 8
+    JP NC,zirqrs
+    POP BC
     JR zirqx
 ; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
 zirq1:
@@ -95,6 +100,8 @@ zirq5:
     POP BC
     JR zirqx
 zirqv:
+    XOR A
+    LD (zirqm),A
     LD A,LOW zirq1
     LD (zirqj),A
     LD BC,0xBC0C        ; next view's start: the front buffer
@@ -173,6 +180,29 @@ zvid1:
     RET
 
 zcrtc: DB 63,32,42,0x8E,38,0,24,34,0,7,0,0,0x30,0
+; kzirqc has missed vsync 8 times running (a frame has 6 interrupts, one of them in vsync): the chain has slipped.
+; With interrupts off for long (the disc code, zdos, keeps them off for most of a second) it can stop in the
+; dashboard setting (R4=14 R7=10: 120-line frames, in which no interrupt ever lands in vsync) or section A's (R7=255,
+; no vsync at all) and the game would hang in WSCAN. Back to the boot frame (R4=38 R6=24 R7=34, 312 lines, as zstart):
+; an interrupt lands in its vsync and kzirqc goes on as usual
+zirqrs:
+    XOR A
+    LD (zirqm),A
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD26
+    OUT (C),C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD18
+    OUT (C),C
+    LD BC,0xBC07
+    OUT (C),C
+    LD BC,0xBD22
+    OUT (C),C
+    POP BC
+    JP zirqx
+zirqm: DB 0
 ; ---- ACCCON.  zcfg = the gate array RAM byte in force: 0xC0 | segment<<3 | 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF

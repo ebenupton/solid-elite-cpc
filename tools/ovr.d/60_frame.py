@@ -2793,6 +2793,7 @@ LD A,E
 LD (gzp_ym1+1),A
 LD (gzp_ym2+1),A
 LD A,D
+LD D,B          ; D = 0 (B is, after the DJNZ) for the RET NCs below: f_item's compiled fit8 adds DE as Y
 LD HL,0x0C
 CP (HL)
 JR NC,$+3

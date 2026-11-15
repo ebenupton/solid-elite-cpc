@@ -74,10 +74,17 @@ static void a_note(void*c,const char*s){ if(aev) fprintf(aev,"# %s\n",s); }
    zirq5 -> kzirqc) loses all but one of them and slips: the CRTC can be left in the dashboard setting (R4=14, R7=10:
    120-line frames, 2*52+16) with kzirqc waiting for an interrupt inside vsync, which never comes again, so DL is never
    set and the game hangs in WSCAN (the DELAY after a save). A port bug, not the harness's; so that agent sessions can go
-   on, in AGENT mode (unless DISCFIX=0) the harness redoes what zstart does when the disc code switches the motor off
+   on, in AGENT mode with DISCFIX=1 the harness redoes what zstart does when the disc code switches the motor off
    (zmotoff: every way out of zdos, just before its EI): the boot CRTC frame (R4=38 R6=24 R7=34, 312 lines) and the chain
    at kzirqc, which then finds the next vsync and goes on as usual. Only the vsync timing changes: game state doesn't
-   depend on it (WSCAN only waits) */
+   depend on it (WSCAN only waits). The game now resynchronises itself (rt.asm zirqrs: after 8 interrupts without vsync
+   kzirqc restores the boot frame), so this workaround is off by default: DISCFIX=1 turns it on */
+/* REPLAY=events.txt (with AGENT=iters AOUT=dir): no player; the keys, DKS5 answers and joystick values recorded by an agent
+   session are fed back at the same reads, so a session replays deterministically on another build (tools/replay.sh) */
+static bool stopped; static int iter; static FILE *arep=0; static char arl[1024];
+static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]=='#') continue; if(arl[0]==t) return arl+1;
+        fprintf(stderr,"REPLAY: event mismatch: want %c got %s",t,arl); stopped=true; return 0; }
+    fprintf(stderr,"REPLAY: events ended\n"); stopped=true; return 0; }
 static uint16_t A_ZMOTOFF, A_ZIRQJ, A_KZIRQC, A_GSTASH; static int discfix=0; static long ndisc=0;
 static void crtc_w(int r,int v){ uint64_t p=MC6845_CS; MC6845_SET_DATA(p,r); mc6845_iorq(&cpc.crtc,p); p=MC6845_CS|MC6845_RS; MC6845_SET_DATA(p,v); mc6845_iorq(&cpc.crtc,p); }
 static unsigned symval(const char *out,const char *name){ char p[700],ln[256]; snprintf(p,sizeof p,"%selite.sym",out); FILE*f=fopen(p,"r"); unsigned v=0;
@@ -181,7 +188,9 @@ static void hook(int id){
     switch(id){
     case H_RDK:{
 #ifdef AGENT
-        if(amode){ int ks[64],n=0; for(int i=0;i<128;i++) if(akey[i]&&n<60) ks[n++]=i; ardk++; fprintf(aev,"K"); for(int i=0;i<n;i++) fprintf(aev," %x",ks[i]); fputc(10,aev); fillkl(ks,n); break; }
+        if(amode){ int ks[64],n=0;
+            if(arep){ const char*q=a_next('K'); while(q){ char*e; long v=strtol(q,&e,16); if(e==q||n>=60) break; ks[n++]=(int)v; q=e; } }
+            else for(int i=0;i<128;i++) if(akey[i]&&n<60) ks[n++]=i; ardk++; fprintf(aev,"K"); for(int i=0;i<n;i++) fprintf(aev," %x",ks[i]); fputc(10,aev); fillkl(ks,n); break; }
 #endif
         int c=nextev(); if(c!='K'){die("event mismatch K"); fprintf(stderr,"got %s",evline); return;}
         int keys[32],n=0; char *p=evline+1; 
@@ -190,7 +199,9 @@ static void hook(int id){
         break;}
     case H_DKS5:{
 #ifdef AGENT
-        if(amode){ int k=z->a; int d=akey[k&127]; fprintf(aev,"D %x %d\n",k,d?1:0); z->c=d?(k|0x80):k; break; }
+        if(amode){ int k=z->a; int d=akey[k&127];
+            if(arep){ const char*q=a_next('D'); unsigned kk=0,dd=0; if(q) sscanf(q,"%x %u",&kk,&dd);
+                if(q&&kk!=(unsigned)k){ fprintf(stderr,"REPLAY: DKS5 key %x want %x at iter %d\n",k,kk,iter); stopped=true; } d=dd; } fprintf(aev,"D %x %d\n",k,d?1:0); z->c=d?(k|0x80):k; break; }
 #endif
         int c=nextev(); if(c!='D'){die("event mismatch D"); fprintf(stderr,"got %s",evline); return;}
         unsigned key,d; sscanf(evline+1,"%x %u",&key,&d);
@@ -218,12 +229,13 @@ static void hook(int id){
         lastTT=ticks;lastTTiter=iter;tt100++; break;}
     case H_JOY0: case H_JOY1:{
 #ifdef AGENT
-        if(amode){ int ch=id==H_JOY1; int v=(aval[ch]>>8)&255; fprintf(aev,"J %d %x\n",ch,v); cpc.ram[0][0xCA7+ch]=v; }
+        if(amode){ int ch=id==H_JOY1; int v=(aval[ch]>>8)&255;
+            if(arep){ const char*q=a_next('J'); int c2=0; unsigned vv=0x80; if(q) sscanf(q,"%d %x",&c2,&vv); v=vv; } fprintf(aev,"J %d %x\n",ch,v); cpc.ram[0][0xCA7+ch]=v; }
 #endif
         break;}
     case H_MLOOP:{
 #ifdef AGENT
-        if(amode){ fprintf(aev,"M %d\n",iter);
+        if(amode){ fprintf(aev,"M %d\n",iter); if(arep) a_next('M');
             static uint8_t b[65536]; int o=0; for(int r=0;r<nreg;r++) for(int i=0;i<reg_n[r];i++){ uint8_t v=zrd(reg_z[r]+i); uint16_t ba=reg_b[r]+i;
                 if(ba==0x36||ba==0x37){ unsigned p16=zrd(0x36)|zrd(0x37)<<8; if(p16>=A_XX21&&p16<A_XX21+0x1800){p16=p16-A_XX21+0x8000; v=ba==0x36?p16&255:p16>>8;} }
                 b[o++]=v; }
@@ -237,6 +249,8 @@ static void hook(int id){
               if(getenv("ADUMP")&&iter==atoi(getenv("ADUMP"))){ char q[700]; snprintf(q,sizeof q,"%s/cpc.buf.%d",getenv("AOUT"),iter);
                   FILE*f=fopen(q,"wb"); fwrite(t1,1,0x3000,f); fwrite(t3,1,0x3E00,f); fclose(f); }   /* both buffers, BBC layout */
               fprintf(asc,"%d %s %s\n",iter,o0,o1); }
+            if(cmpfrom>=0&&iter==cmpfrom) cmpon=1;
+            if(getenv("TRACEIT")&&iter==atoi(getenv("TRACEIT"))) trace=atol(getenv("TRACEN"));
             iter++; if(iter>=maxit) stopped=true; break; }
 #endif
         int c=nextev(); if(c!='M'){die("event mismatch M");fprintf(stderr,"got %s",evline);return;}
@@ -273,7 +287,7 @@ static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
     if(playmode&&pki<pkn&&(long)(ticks/4000)>=pkt[pki]){ int c=pkc[pki]; if(c>=0) cpc_key_down(&cpc,c); else cpc_key_up(&cpc,-c); pki++; }
 #ifdef AGENT
-    if(amode&&ticks>=anext){ anext+=80000;
+    if(amode&&!arep&&ticks>=anext){ anext+=80000;
         memcpy(aview,cpc.ram[0],0x1F13);
         for(int r=0;r<nreg;r++){ if(!strcmp(reg_name[r],"UP")) for(int i=0;i<reg_n[r];i++) aview[0x2E00+i]=zrd(reg_z[r]+i);
             if(!strcmp(reg_name[r],"NA%")) for(int i=0;i<reg_n[r];i++) aview[0x359A+i]=zrd(reg_z[r]+i); }
@@ -450,11 +464,13 @@ int main(int argc,char**argv){
         snprintf(q,sizeof q,"%s/events.txt",D); aev=fopen(q,"w"); snprintf(q,sizeof q,"%s/snaps.bin",D); asn=fopen(q,"wb"); snprintf(q,sizeof q,"%s/screens.txt",D); asc=fopen(q,"w");
         setenv("FORCE_SOLID","1",1);
         cq_reset(); memset(&aio,0,sizeof aio); memcpy(aview,cpc.ram[0],0x1F13); aio.ram=aview; aio.hold=a_hold; aio.tap=a_tap; aio.analogue=a_an; aio.log=a_log; aio.note=a_note; aio.machine=3;
-        player_init(&aio); evf=0; snf=0; scf=0;
+        if(getenv("REPLAY")){ arep=fopen(getenv("REPLAY"),"r"); if(!arep){ fprintf(stderr,"no %s\n",getenv("REPLAY")); exit(1); } }
+        else player_init(&aio);
+        evf=0; snf=0; scf=0;
         A_GSTASH=symval(OUT,"LM_2299"); if(getenv("AGATE")) agate=atoi(getenv("AGATE"));
         A_ZMOTOFF=symval(OUT,"zmotoff"); A_ZIRQJ=symval(OUT,"zirqj"); A_KZIRQC=symval(OUT,"kzirqc");
-        discfix=!(getenv("DISCFIX")&&!atoi(getenv("DISCFIX"))) && A_ZMOTOFF && A_ZIRQJ && A_KZIRQC;
-        if(!discfix) fprintf(stderr,"(no disc fix: zmotoff %x zirqj %x kzirqc %x)\n",A_ZMOTOFF,A_ZIRQJ,A_KZIRQC); }
+        discfix=getenv("DISCFIX")&&atoi(getenv("DISCFIX")) && A_ZMOTOFF && A_ZIRQJ && A_KZIRQC;
+        if(getenv("DISCFIX")&&atoi(getenv("DISCFIX"))&&!discfix) fprintf(stderr,"(no disc fix: zmotoff %x zirqj %x kzirqc %x)\n",A_ZMOTOFF,A_ZIRQJ,A_KZIRQC); }
 #endif
     if(getenv("DISK")){ size_t dn; void*dd=slurp(getenv("DISK"),&dn); if(!cpc_insert_disc(&cpc,(chips_range_t){dd,dn})) fprintf(stderr,"bad disc\n"); }
     /* start */

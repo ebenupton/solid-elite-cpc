@@ -118,21 +118,30 @@ AND 7
 LD H,A
 """
 def _cv5sub(sgn):   # base raw HL (its sign from sgn: a register, or 'AF' = saved in A') minus magnitude DE
-    n=_cv5l('n'); z=_cv5l('z')
+    # Where the 6502's MVS5 takes its rare path (|base| - |term| < 256: mvs5r/mvs5sm redo the sum with ADD) ADD
+    # leaves T = the term's sign (the opposite of the base's): stored here, as nothing overwrites T before MLOOP
+    # in the charts and other views (QQ11 <> 0)
+    n=_cv5l('n'); z=_cv5l('z'); p=_cv5l('p')
     if sgn=='AF':
         ga="EX AF,AF'"; gb=ga
+        ts="EX AF,AF'\nXOR 0x80\nLD (0x7C),A\nXOR 0x80\nEX AF,AF'\n"
     else:
         ga=f'LD A,{sgn}\nAND 0x80'; gb=ga
+        ts=f'LD A,{sgn}\nAND 0x80\nXOR 0x80\nLD (0x7C),A\n'
     return f"""RES 7,H
 OR A
 SBC HL,DE
 JR C,{n}
 JR Z,{n}
+LD A,H
+OR A
+JR NZ,{p}
+{ts}{p}:
 {ga}
 OR H
 JP {z}
 {n}:
-XOR A
+{ts}XOR A
 SUB L
 LD L,A
 SBC A,A
@@ -158,7 +167,12 @@ OR IYH
 LD (6),A
 """ if last else ''
     k='LD (86),HL\n' if last else ''
-    return f"""LD DE,({x})
+    # and Q = X, (S R) = (1 - 1/512) * y before the sum (the 6502's second half): in flight LL9 overwrites them, but
+    # in the charts and other views (QQ11 <> 0) MLOOP sees them
+    q=f'LD A,{x-0x9C}\nLD (0x79),A\n' if last else ''
+    rsh='LD (0x7A),HL\n' if last else ''
+    rsb='LD (0x7A),BC\n' if last else ''
+    return f"""{q}LD DE,({x})
 LD BC,({y})
 {_cv5sh4('D','E')}LD IYH,A
 LD A,L
@@ -174,7 +188,7 @@ SET 7,H
 LD ({x}),HL
 {k}LD H,B
 LD L,C
-{_cv5sr('H','L')}LD E,IYL
+{_cv5sr('H','L')}{rsh}LD E,IYL
 LD D,IYH
 {_cv5sub('B')}LD ({y}),HL
 JP {e}
@@ -184,7 +198,7 @@ LD A,H
 AND 0x80
 EX AF,AF'
 {_cv5sr('H','L')}{_cv5sub('AF')}LD ({x}),HL
-{k}{_cv5sr('B','C')}LD A,IYL
+{k}{_cv5sr('B','C')}{rsb}LD A,IYL
 LD L,A
 LD A,IYH
 LD H,A
@@ -213,7 +227,9 @@ LD ({rat}),A
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
-# the 6502 leaves them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
+# the 6502 leaves them.  COL, X1 and Y1 are left as each 6502 SCAN call leaves them (COL once TYPE passes, X1/Y1 once
+# the blip is near; the working copies are at &CC5-&CCC): in flight LL9 overwrites them, but in the charts and other
+# non-space views (QQ11 <> 0) nothing does and MLOOP sees them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
 # bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
 refs['B4'].add(0x8ADE); refs['B4'].add(0x821D); refs['M'].add(0x37B8)
 _NSCAN=True
@@ -230,6 +246,7 @@ LD HL,LM_37B8
 ADD HL,BC
 LD A,(HL)
 LD (0x0CCC),A
+LD (0x11),A
 LD A,(0x9D)
 LD HL,0xA0
 OR (HL)
@@ -248,6 +265,7 @@ ADD A,125
 LD (0x0CC5),A
 AND 0xFE
 LD (0x0CC7),A
+LD (0x4A),A
 LD A,(0xA3)
 SRL A
 SRL A
@@ -288,6 +306,7 @@ bzsc5:
 LD A,246
 bzsc5b:
 LD (0x0CC8),A
+LD (0x4B),A
 czsdf:
 LD A,4
 CALL zacc_tsb
@@ -729,6 +748,7 @@ ADD A,125
 LD (0x0CC5),A
 AND 0xFE
 LD (0x0CC7),A
+LD (0x4A),A
 LD A,(0xA3)
 SRL A
 SRL A
@@ -769,6 +789,7 @@ bzsc5p:
 LD A,246
 bzsc5bp:
 LD (0x0CC8),A
+LD (0x4B),A
 RET
 
 ; ---- deferred erase.  MVEIT's first SCAN (czscan_e) only records the blip it would XOR away (valid, dX1, Y1,
@@ -783,6 +804,10 @@ LD A,(0x85)
 LD C,A
 OR A
 JP M,czse0
+LD HL,LM_37B8
+ADD HL,BC
+LD A,(HL)
+LD (0x11),A
 LD A,(0x9D)
 LD HL,0xA0
 OR (HL)
@@ -1704,6 +1729,8 @@ LD D,A
 """
 def _czv4():
     t="""czv4:
+LD HL,(0xB5)
+LD (czv4rs),HL
 LD H,"""+_TLB+"""
 LD A,(0x86)
 AND 0x7F
@@ -1732,13 +1759,55 @@ LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
         t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+_czmad()+f'LD ({b+4}),DE\n'
-    t+='LD B,0\nLD D,0\nRET\nczv4bz:\n'
+    t+='JP czv4x\nczv4bz:\n'
     for b in (0xA5,0xAB,0xB1):
         z=_czl('z')
         for o in (2,4):
             z=_czl('z')
             t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
-    t+='LD B,0\nLD D,0\nRET\n'
+    # In flight LL9 overwrites the MAD leftovers; in the charts and other views (QQ11 <> 0) MLOOP sees them, so there
+    # they are made as the 6502's last MAD (MVS4's mvs4d on INWK+21) leaves them: Q = BETA, (S R) = INWK+25/26 before
+    # it, and with m = |BETA| <> 0, T = sign(INWK+24 ^ BETA), (T1 P) = m * |INWK+24| with T1 |= T; m = 0: P = T1 = T = 0
+    t+='''czv4x:
+LD A,(0x81)
+OR A
+JR NZ,czv4l
+LD B,0
+LD D,0
+RET
+czv4l:
+LD A,(0x42)
+LD (0x79),A
+LD HL,(czv4rs)
+LD (0x7A),HL
+AND 0x7F
+LD HL,0
+JR Z,czv4l2
+LD B,A
+LD A,(0xB4)
+AND 0x7F
+LD E,A
+LD D,0
+czv4l1:
+ADD HL,DE
+DJNZ czv4l1
+LD A,(0x42)
+LD E,A
+LD A,(0xB4)
+XOR E
+AND 0x80
+czv4l2:
+LD (0x7C),A
+OR H
+LD (0x06),A
+LD A,L
+LD (0x0C),A
+LD B,0
+LD D,0
+RET
+czv4rs:
+DW 0
+'''
     return t
 _MVBODY+='\n'+_czv4()
 
