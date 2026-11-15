@@ -8,6 +8,12 @@ import glob
 RTX=[]
 exec(open(ROOT+'tools/ovr.py').read())
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')): exec(open(f_).read())
+# layout robustness testing: KZPAD="B5:B800:600,M:2644:-1" pads override (map,start) with n never-executed bytes
+for _n,_s in enumerate(filter(None,os.environ.get('KZPAD','').split(','))):
+    _m,_a,_k=_s.split(':'); _a=int(_a,16); _k=int(_k)
+    _b,_t=OV[(_m,_a)]
+    OV[(_m,_a)]=(_b,f'JP kz2pad{_n}\n'+''.join('DB '+','.join(['0']*min(16,_k-i))+'\n' for i in range(0,_k,16))+f'kz2pad{_n}:\n'+_t)
+    print('KZPAD',_m,hex(_a),_k)
 print('liveness',liveness())
 stack_audit()
 _u={x for x,d,e in stack_pops}
@@ -215,7 +221,7 @@ for c in fixed:
     if c.mp=='M' and c.addr==0x2C00:
         AREAS[4][2].append((0x2C00,c)); continue
     ok_=place(c)
-    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size)
+    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
@@ -297,3 +303,8 @@ print('pass1 ok')
 PREV=dict(sym)
 far=set(); cnt[0]=0; locfar.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
+# fail loudly: the gate must not run on a partial layout
+_bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
+if _bad or any(k.startswith('undefined') or k.startswith('NO ROOM') for k in warn):
+    print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
+    sys.exit(2)
