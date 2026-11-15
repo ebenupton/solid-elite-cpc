@@ -1145,6 +1145,314 @@ assert 'tzr_cr+1' in _SZMT
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
 O('B5d',0x822F,0x83FE,_tzt)
 
+# ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
+# (B'/C'), dirty extent (D'/E'), the intact piece (H'/L') in the shadow set, the new span in D/E and in r_nL/r_nR
+# (r_segw and rzbmn read them), dcol in IYH, segs in IYL (IY saved: rzp's callers keep the row in IYL).  rzbmn / rzdw / r_segw as before.
+def _tzb(ra,rb):
+    # from the shadow context: rzbmn(C = shadow ra, E = shadow rb); returns in the main context
+    return f'LD A,{ra}\nEXX\nLD C,A\nEXX\nLD A,{rb}\nEXX\nLD E,A\nCALL rzbmn\n'
+_TZDG=f"""PUSH IY
+LD A,E
+LD (23),A
+LD C,E
+LD A,255
+LD ({_gwmn}),A
+XOR A
+LD ({_gwmx}),A
+LD B,A
+LD IYL,A
+BIT 0,C
+LD A,(14)
+JR Z,$+5
+LD A,(15)
+LD IYH,A
+LD A,(LB5_AACB)
+OR A
+JR Z,tzdg_dn
+LD A,IYH
+LD ({_gcA}),A
+BIT 0,C
+LD A,(0x17F6)
+JR Z,$+5
+LD A,(0x17F7)
+LD ({_gcB}),A
+LD H,0x0E
+LD L,C
+LD A,(HL)
+{_bdn()}CP (HL)
+JR NZ,tzdg_sg
+ADD A,A
+JR NZ,tzdg_sg
+JR NC,tzdg_dn
+LD A,({_gcB})
+LD IYH,A
+JR tzdg_dn
+tzdg_sg:
+LD IYL,1
+tzdg_dn:
+{_slp()}LD A,(HL)
+EXX
+LD B,A
+EXX
+{_p16('0x1375','0x1675')}LD A,(HL)
+EXX
+LD C,A
+EXX
+{_p16('0x11F5','0x14F5')}LD A,(HL)
+EXX
+LD D,A
+EXX
+{_p16('0x12B5','0x15B5')}LD A,(HL)
+EXX
+LD E,A
+EXX
+LD A,(10)
+LD D,A
+LD H,0x0F
+LD L,C
+LD A,(HL)
+CP D
+JR C,$+3
+LD D,A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(11)
+CP (HL)
+JR C,$+3
+LD A,(HL)
+LD E,A
+CP D
+JR NC,tzdg_n3
+LD D,255
+LD E,0
+tzdg_n3:
+LD A,D
+LD ({_gnL}),A
+LD A,E
+LD ({_gnR}),A
+EXX
+LD A,C
+CP B
+JR C,tzi_e
+LD A,E
+CP D
+JR C,tzi_w
+CP B
+JR C,tzi_w
+LD A,C
+CP D
+JR C,tzi_w
+LD A,D
+SUB B
+JR NC,$+3
+XOR A
+LD H,A
+LD A,C
+SUB E
+JR NC,$+3
+XOR A
+CP H
+JR Z,tzi_l
+JR C,tzi_l
+LD A,E
+INC A
+LD H,A
+LD L,C
+JR tzi_x
+tzi_l:
+LD A,H
+OR A
+JR Z,tzi_e
+LD H,B
+LD A,D
+DEC A
+LD L,A
+JR tzi_x
+tzi_w:
+LD H,B
+LD L,C
+JR tzi_x
+tzi_e:
+LD HL,0xFF00
+tzi_x:
+EXX
+LD HL,LB5_AAC3
+LD A,(HL)
+LD (HL),0
+LD H,A
+LD A,IYL
+OR A
+JR Z,tzdg_dc0
+LD A,H
+OR A
+JR Z,tzdg_wh
+PUSH DE
+EXX
+LD A,D
+EXX
+CP D
+JR C,$+3
+LD D,A
+LD A,D
+LD ({_gnL}),A
+EXX
+LD A,E
+EXX
+CP E
+JR NC,$+3
+LD E,A
+LD A,E
+LD ({_gnR}),A
+LD A,(23)
+LD E,A
+CALL LB5d_8781
+POP DE
+LD A,D
+LD ({_gnL}),A
+LD A,E
+LD ({_gnR}),A
+JP tzdg_nd
+tzdg_wh:
+LD A,(23)
+LD E,A
+CALL LB5d_8781
+JP tzdg_nd
+tzdg_dc0:
+LD A,E
+CP D
+JP C,tzdg_nd
+EXX
+LD A,L
+CP H
+EXX
+JR C,tzdg_full
+EXX
+LD A,L
+EXX
+CP D
+JR C,tzdg_full
+LD A,E
+EXX
+CP H
+EXX
+JR C,tzdg_full
+LD A,D
+EXX
+CP H
+LD A,H
+EXX
+JR NC,tzdg_d2
+DEC A
+LD C,D
+LD E,A
+LD A,IYH
+LD D,A
+CALL rzdw
+tzdg_d2:
+LD A,({_gnR})
+LD E,A
+EXX
+LD A,L
+EXX
+CP E
+JR NC,tzdg_nd
+INC A
+LD C,A
+LD A,IYH
+LD D,A
+CALL rzdw
+JR tzdg_nd
+tzdg_full:
+LD C,D
+LD A,IYH
+LD D,A
+CALL rzdw
+tzdg_nd:
+XOR A
+LD (22),A
+EXX
+LD A,C
+CP B
+JR C,tzb_oe
+LD A,E
+CP D
+JR C,tzb_de
+LD A,C
+INC A
+CP D
+JR C,tzb_sep
+LD A,E
+INC A
+CP B
+JR C,tzb_sep
+LD A,B
+CP D
+JR C,$+3
+LD A,D
+LD H,A
+LD A,C
+CP E
+JR NC,$+3
+LD A,E
+LD L,A
+{_tzb('H','L')}JR tzb_fin
+tzb_sep:
+{_tzb('D','E')}EXX
+tzb_de:
+{_tzb('B','C')}JR tzb_fin
+tzb_oe:
+LD A,E
+CP D
+EXX
+JR C,tzb_fin
+EXX
+{_tzb('D','E')}tzb_fin:
+LD A,(23)
+LD C,A
+LD B,0
+{_slp()}LD A,({_gnL})
+LD (HL),A
+{_p16('0x1375','0x1675')}LD A,({_gnR})
+LD (HL),A
+{_p16('0x11F5','0x14F5')}LD (HL),255
+{_p16('0x12B5','0x15B5')}LD (HL),0
+LD A,(LB5_AACB)
+OR A
+JR Z,tzb_nb
+LD E,C
+LD D,0
+CALL LB5_963B
+tzb_nb:
+LD A,({_gwmx})
+LD L,C
+LD H,0x1D
+LD (HL),A
+OR A
+JR Z,tzb_nw
+LD A,({_gwmn})
+LD H,0x10
+LD (HL),A
+LD HL,LB5_99BB
+LD A,C
+CP (HL)
+JR NC,$+3
+LD (HL),A
+INC HL
+CP (HL)
+JR C,tzb_nw
+LD (HL),A
+tzb_nw:
+LD E,C
+LD D,0
+LD B,0
+POP IY
+RET
+"""
+_i=_RZG.index('; rzbmn: black on')
+O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_TZDG+_RZG[_i:]+_dum('OB5d_8A47','OB5d_8C0B','OB5d_8A4D','OB5d_8C10','OB5d_8A3B','OB5d_8C00','OB5d_8A41','OB5d_8C06','OB5d_8A23'))
+
 # ---- r_bstore: Y = row (keeps X, Y): BDN / BDX := NDN / NDX, the relaid-out r_bdx (see 21's _BDX).  The r_dbm
 # patch still stores the BBC layout's high bytes into OB5_964C/9652/9658: dummies now.
 rzslot('tzbs0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
