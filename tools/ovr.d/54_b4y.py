@@ -1,7 +1,7 @@
 # Native Z80 for B4, round 3 (label prefix dz): the compass chain and other leftovers.
 
 # SPS1 (A3F1-A400): K3 = the planet's coordinates (K%+1,2 / 4,5 / 7,8) as magnitude and sign (SPS3 x3), fused
-# with TAS2: the magnitudes go straight into TAS2's registers (HL, BC, DE; W in HL') and its loop; only the sign
+# with TAS2: the magnitudes go straight into TAS2's registers (HL, BC, DE; W in IX) and its loop; only the sign
 # bytes are stored here (TAS2 stores the shifted magnitudes).  X and Y are dead (TAS2 rewrites C and E).
 O('B4',0xA3F1,0xA400,'''LD HL,(0x401)
 LD A,H
@@ -25,15 +25,11 @@ LD A,L
 OR C
 OR E
 OR 1
-EXX
-LD L,A
-EXX
+LD IXL,A
 LD A,H
 OR B
 OR D
-EXX
-LD H,A
-EXX
+LD IXH,A
 JP bzta1''')
 
 
