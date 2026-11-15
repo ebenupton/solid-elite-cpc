@@ -1937,8 +1937,10 @@ _fzO('B6',0x9149,0x9367,_TX)
 
 # ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
 refs['B6'].add(0xB619)
-_fzO('B6',0x84A9,0x85A3,'PUSH BC\nPUSH DE\nLD HL,6\nLD DE,LB6_B619\n'+'LDI\n'*34+'LD L,0xD2\n'+'LDI\n'*16+'POP DE\nPOP BC')
-_fzO('B6',0x8626,0x8720,'PUSH BC\nPUSH DE\nLD HL,LB6_B619+34\nLD DE,0xD2\n'+'LDI\n'*16+'LD HL,LB6_B619\nLD E,6\n'+'LDI\n'*34+'POP DE\nPOP BC')
+# kept on the Z80 stack instead (LD HL,(zp) / PUSH HL; POP HL / LD (zp),HL): F_FRAME's body between is balanced
+_hzw=list(range(6,0x28,2))+list(range(0xD2,0xE2,2))
+_fzO('B6',0x84A9,0x85A3,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
+_fzO('B6',0x8626,0x8720,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
 
 # ---- L_REC: face levels for the ship being recorded (B6 &A8AE-&AA00, with l_dot and l_r32)
 # Ls[axis] = r32(h(axis) . LLT), h = INWK high bytes / 2 (signed); each visible face: level from n . Ls.
