@@ -420,7 +420,7 @@ _SCC,_SCJ=("CALL bzscan","JP bzscan") if _NSCAN else ("@C LB4_8101","@J  LB4_810
 
 O('B4',0xB179,0xB416,f'''LD A,(0xBB)
 AND 0xA0
-JR NZ,bzMV30
+@J NZ bzMV30
 LD A,(0x84)
 LD HL,0x7D
 XOR (HL)
@@ -434,7 +434,7 @@ OR A
 @J M LB4_B416
 LD A,(0xBC)
 OR A
-JP P,bzMV30
+@J P bzMV30
 LD A,C
 CP 1
 JR Z,bzMV26
@@ -442,11 +442,20 @@ LD A,(0x84)
 LD HL,0x7D
 XOR (HL)
 AND 7
-JR NZ,bzMV30
+@J NZ bzMV30
 bzMV26:
 SCF
 @C LM_7552
-bzMV30:
+@J  bzMV30
+LB4_B325:
+@J  bzmtx1
+LB4_B30D:
+@J  bzMV5
+LB4_B37A:
+@J  bzmvs4''')
+# MVEIT's body lives with the lighting code (52_b4light.py appends it there): the entry above stays a small
+# unit the partitioner may bind to TACTICS (which drops its caller's frame) without dragging the body along.
+_MVBODY=f'''bzMV30:
 {_SCC}
 LD A,(183)
 ADD A,A
@@ -588,7 +597,7 @@ JP bzMV5
 bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13))).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
-LB4_B30D:
+;
 LD A,(0xBB)
 AND 0xA0
 JR NZ,bzMVD1
@@ -602,7 +611,7 @@ AND 0xEF
 LD (0xBB),A
 RET
 ; MVT1 entry for SFS2 (A = 0 or &80, so S = 0): add R to the coordinate at INWK+X with sign A
-LB4_B325:
+bzmtx1:
 ADD A,A
 LD A,0
 RRA
@@ -714,7 +723,7 @@ LD (13),HL
 LD A,C
 RET
 ; bzmvs4 = MVS4 (Y = E): rotate the orientation pair by ALPHA then BETA.  Exit A = hi, X = lo as the 6502.
-LB4_B37A:
+;
 bzmvs4:
 LD IX,0x9C
 ADD IX,DE
@@ -1090,10 +1099,13 @@ LD A,(124)
 XOR D
 LD D,0
 RET
-''' + _SCAN)
+''' + _SCAN
 
 # MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
-O('B4',0xB416,0xB4DD,'''LD A,(0x86)
+O('B4',0xB416,0xB4DD,'@J  bzmv40')
+_MVBODY+='''
+bzmv40:
+LD A,(0x86)
 XOR 0x80
 LD (121),A
 LD HL,(0x9C)
@@ -1375,7 +1387,7 @@ LD (HL),A
 CCF
 LD B,0
 LD D,B
-RET''')
+RET'''
 
 # ---------------- leaf maths of the ship pipeline ----------------
 # TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
@@ -1497,17 +1509,18 @@ LD (124),A
 LD D,A
 LD C,H
 LD A,(0x4A)
-CALL bznti
+'''+_TIS.replace('bznti4','bznti40').replace('RET Z','JR Z,bzntz0').replace('OR 0x80\nRET','OR 0x80\nJR bzntz0').replace('OR 0x60\nRET','OR 0x60')+'''
+bzntz0:
 LD (0x4A),A
 LD A,(0x4B)
-CALL bznti
+'''+_TIS.replace('bznti4','bznti41').replace('RET Z','JR Z,bzntz1').replace('OR 0x80\nRET','OR 0x80\nJR bzntz1').replace('OR 0x60\nRET','OR 0x60')+'''
+bzntz1:
 LD (0x4B),A
 LD A,(0x4C)
-CALL bznti
+'''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60')+'''
+bzntz2:
 LD (0x4C),A
-RET
-bznti:
-'''+_TIS)
+RET''')
 
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
 O('B4',0xA862,0xA88C,'''LD HL,121
@@ -2169,7 +2182,7 @@ SCF''')
 # ---------------- PIX1 / PIXEL2 (dust): MU8K inline; H_STAR / H_STAROFF record-mode paths inline ----------------
 # pxpat writes the pxr slot (LB4_893A): RET (201) in record mode, NOP (0) outside it.  In record mode H_STAR only
 # stores R_SY / R_SX / R_SS (low memory), so no far call is needed; outside it the far H_STAR / H_STAROFF run.
-OV.pop(('B4',0x892B),None); OV.pop(('B4',0x893B),None); OV.pop(('B4',0x891C),None)
+# (PIX1/PIXEL2: the M stardust loop owns them now; 40_logic's overrides stand)
 _PIX=('''LB4_891C:
 LD (6),A
 LD B,A
@@ -2299,64 +2312,7 @@ RET
 
 # ---------------- seg0 pack: B4 leaves called mostly from M, placed with SCR1 (B4:8100) so they share M's segment
 # (no far call).  Their own 6502 ranges are skipped.  DORND, cntr, FAROF/FAROF2 and PIX1/PIXEL2.
-refs['M'].add(0x2F16)
-for _r0,_r1 in ((0x891C,0x8962),(0x94B5,0x94CC),(0xA331,0xA33E)):
-    for _x in range(_r0,_r1):
-        _t=at['B4'].get(_x)
-        if _t is not None: SKIPIT.add(_t.idx)
-O('B4',0x8100,0x8101,'''RET
-bzXA08D:
-SCF
-CCF
-bzXA08E:
-LD A,(2)
-RLA
-LD C,A
-LD HL,4
-ADC A,(HL)
-LD (2),A
-LD (HL),C
-LD A,(3)
-LD C,A
-INC L
-ADC A,(HL)
-LD (3),A
-LD (HL),C
-RET
-LB4_94B5:
-LD A,(0x0871)
-INC A
-DEC A
-JR NZ,bzcn2
-LD A,(LM_2F16)
-INC A
-DEC A
-RET NZ
-bzcn2:
-BIT 7,C
-JR Z,bzcnb
-DEC C
-RET M
-bzcnb:
-INC C
-RET NZ
-DEC C
-RET
-LB4_A331:
-LD A,0xE0
-LB4_A333:
-LD HL,0x9D
-CP (HL)
-JR C,bzfa1
-LD L,0xA0
-CP (HL)
-JR C,bzfa1
-LD L,0xA3
-CP (HL)
-bzfa1:
-CCF
-RET
-'''+_PIX)
+# (seg0 pack dropped: with the partitioner it bound the M stardust into one oversized unit)
 
 # ---------------- DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent ----------------
 # Numerator normalised into P+2 (64..127) with P+1 in B; denominator to 8 bits in H; quotient by restoring

@@ -58,3 +58,7 @@ OR (HL)
 LD (0x4C),A
 LD B,0
 LD D,0''')
+
+# H_MVS4 (M:7F4C) is dead: its only caller (B4:B2B8) is inside the native MVEIT, which inlines it.  Its
+# JMP MV5 would otherwise bind M's unit to MVEIT's entry for the partitioner.
+O('M',0x7F4C,0x7F5F,'RET')

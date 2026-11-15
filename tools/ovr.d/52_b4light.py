@@ -128,4 +128,5 @@ RET
 bzlvz:
 LD H,A
 LD L,A
-RET''')
+RET
+'''+_MVBODY)
