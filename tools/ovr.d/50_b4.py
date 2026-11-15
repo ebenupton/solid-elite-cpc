@@ -1221,38 +1221,47 @@ OR IXH
 LD D,A
 {z}:
 '''
-def _czsign(rat,src_hi,flip):
-    # B = |rat|; IXH = B ? ((src_hi) ^ rat ^ flip) & 0x80 : 0
-    z=_czl('s')
-    return f'''LD A,({rat})
+def _czstep(rat,src,flip,coord,k0=False):
+    # B = |rat|; K = |src| * B with sign IXH = ((src+2) ^ rat ^ flip) & 0x80, then (if coord) MVT3 with coord.
+    # rat = 0 gives K = 0, sign 0, so MVT3 returns the coordinate unchanged: load it instead.
+    z=_czl('s'); d=_czl('e')
+    if coord is not None:
+        zc=f'LD A,({coord})\nLD C,A\nLD A,({coord+1})\nLD E,A\nLD A,({coord+2})\nLD D,A\n'+('XOR A\nLD IXL,A\n' if k0 else '')
+        tail=_czmvt3(coord)
+    else:
+        zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
+        tail=''
+    fl='XOR 0x80\n' if flip else ''
+    return f"""LD A,({rat})
 AND 0x7F
 LD B,A
-JR Z,{z}
+JP Z,{z}
 LD A,({rat})
 LD L,A
-LD A,({src_hi})
+LD A,({src+2})
 XOR L
-{"XOR 0x80" if flip else ""}
-AND 0x80
-{z}:
+{fl}AND 0x80
 LD IXH,A
-'''
+{_czmul24(src,k0)}{tail}JP {d}
+{z}:
+{zc}{d}:
+"""
 _MV40=f'''
 bzmv40:
 LD H,{_TLB}
-{_czsign(0x86,0x9E,True)}{_czmul24(0x9C)}{_czmvt3(0x9F)}LD A,C
+{_czstep(0x86,0x9C,True,0x9F)}LD A,C
 LD (148),A
 LD A,E
 LD (149),A
 LD A,D
 LD (150),A
-{_czsign(0x42,150,False)}{_czmul24(148)}{_czmvt3(0xA2)}LD A,C
+{_czstep(0x42,148,False,0xA2)}LD A,C
 LD (0xA2),A
 LD A,E
 LD (0xA3),A
 LD A,D
 LD (0xA4),A
-{_czsign(0x42,0xA4,True)}{_czmul24(0xA2,True)}LD A,(150)
+{_czstep(0x42,0xA2,True,None,True)}LD A,(150)
 XOR IXH
 JP M,czmv1
 LD A,(147)
@@ -1307,7 +1316,7 @@ LD A,L
 XOR IXH
 czmv2:
 LD (0xA1),A
-{_czsign(0x86,0xA1,False)}{_czmul24(0x9F,True)}{_czmvt3(0x9C)}LD A,IXL
+{_czstep(0x86,0x9F,False,0x9C,True)}LD A,IXL
 LD (86),A
 LD A,C
 LD (0x9C),A
