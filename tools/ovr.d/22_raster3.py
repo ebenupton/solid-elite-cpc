@@ -369,9 +369,10 @@ JP Z,szq2c
 CALL rzp
 JP szm_rl
 szm_ch:
+LD E,A
+LD D,(HL)
 LD B,0
-CALL rzp
-JP szm_rl
+JP szg
 '''
 # ---- szq: two-colour row, the same count c (1, 2) and colour, both spans there.  The new edges in the shadow set
 # (N0 = left end, N1..Nc boundaries, N(c+1) = the end after the right end), the old boundaries in IYH / IYL, the old
@@ -406,6 +407,7 @@ LD (szc0),HL
         t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+f'LD (HL),A\nLD {OI[j-1]},E\n'
     t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
     t+=f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n'
+    if span: t+=f'{p}_go:\n'
     for j in (range(0,c+2) if span else range(1,c+1)):
         Nj=N[j]
         if j==0: t+='LD A,(IX+0x60)\nLD (IX+0x60),B\n'
@@ -434,6 +436,24 @@ LD A,(szqrow+1)
 LD C,A
 LD B,0
 JP szm_nx
+szg_rz:
+LD B,0
+CALL rzp
+JP szm_rl
+szgok:
+DB 0
+szgnk:
+DB 0
+szgv:
+DB 0
+szgcf:
+DB 0
+szgk:
+DB 0
+szgO:
+DS 4
+szgN:
+DS 8
 szcae:
 DB 0,0
 szcao:
@@ -443,6 +463,162 @@ DB 0
 szc1:
 DB 0
 """
+# ---- szg: two-colour row whose count or left colour changed (C = row, B = 0, D = BDN, E = NDN).  The edge lists
+# are made alike (raster_strips.asm: a virtual boundary at the left end of the list with fewer if the colours there
+# differ, then padding with the end) into szgO / szgN, then szq's chain for k = 1, 2.  Anything else: rzp.
+_SZG=f'''szg:
+LD A,D
+CP 0x40
+JP Z,szg_rz
+LD A,(IX+0x60)
+INC A
+JP Z,szg_rz
+LD B,0x0F
+LD A,(BC)
+LD B,0
+INC A
+JP Z,szg_rz
+LD A,E
+AND 7
+LD L,A
+CP 3
+JP NC,szg_rz
+LD A,D
+AND 3
+LD H,A
+CP 3
+JP NC,szg_rz
+LD (szgok),A
+LD A,L
+LD (szgnk),A
+LD A,D
+XOR E
+RLA
+JR C,szg_cd
+XOR A
+LD (szgv),A
+LD A,E
+JR szg_kk
+szg_cd:
+LD A,H
+CP L
+JR NC,szg_vn
+INC H
+LD A,1
+LD (szgv),A
+LD A,E
+JR szg_kk
+szg_vn:
+LD A,L
+CP 2
+JP NC,szg_rz
+INC L
+LD A,2
+LD (szgv),A
+LD A,D
+szg_kk:
+LD (szgcf),A
+LD A,L
+CP H
+JR NC,$+3
+LD A,H
+LD (szgk),A
+LD L,C
+{_bdn()}LD (HL),E
+LD A,C
+LD (szqrow+1),A
+{_SZBASE}BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+LD A,(szgcf)
+RLA
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD (szc0),HL
+LD DE,szgO
+LD A,(szgv)
+CP 1
+JR NZ,szg_o0
+LD A,(IX+0x60)
+LD (DE),A
+INC DE
+szg_o0:
+LD A,(szgok)
+OR A
+JR Z,szg_o2
+{_bdx(0,'LD A,(HL)')}LD (DE),A
+INC DE
+LD A,(szgok)
+CP 2
+JR C,szg_o2
+{_bdx(1,'LD A,(HL)')}LD (DE),A
+INC DE
+szg_o2:
+LD A,(IX-0x60)
+INC A
+LD (DE),A
+INC DE
+LD (DE),A
+LD A,(szgO)
+LD IYH,A
+LD A,(szgO+1)
+LD IYL,A
+LD DE,szgN
+LD B,0x0F
+LD A,(BC)
+LD B,0
+LD (DE),A
+INC DE
+LD A,(szgv)
+CP 2
+JR NZ,szg_n0
+LD B,0x0F
+LD A,(BC)
+LD B,0
+LD (DE),A
+INC DE
+szg_n0:
+LD A,(szgnk)
+OR A
+JR Z,szg_n2
+{_ndx(0)}LD (DE),A
+INC DE
+{_bdx(0,'LD (HL),A')}LD A,(szgnk)
+CP 2
+JR C,szg_n2
+{_ndx(1)}LD (DE),A
+INC DE
+{_bdx(1,'LD (HL),A')}szg_n2:
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+INC A
+LD (DE),A
+INC DE
+LD (DE),A
+INC DE
+LD (DE),A
+LD A,(szgk)
+EXX
+LD HL,szgN
+LD B,(HL)
+INC HL
+LD C,(HL)
+INC HL
+LD D,(HL)
+INC HL
+LD E,(HL)
+LD HL,0xFF00
+DEC A
+JP Z,szq1c_go
+JP szq2c_go
+'''
+_SZQ+=_SZG
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_lp').replace('(rzm0_e+1)','(szm_e+1)')
