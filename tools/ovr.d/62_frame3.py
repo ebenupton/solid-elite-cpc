@@ -9,3 +9,16 @@ refs['B6'].add(0x9855); refs['M'].add(0x229A); refs['M'].add(0x2287)
 O('B6',0x9488,0x9490,'LD HL,LM_229A\nBIT 7,(HL)\nRET Z\nCALL LB6_9494\n')
 O('B6',0x8C64,0x8C69,'LD HL,LB6_9855\nBIT 7,(HL)\nJP Z,LB6_8C90\n')
 O('B6',0xAA10,0xAA15,'LD HL,LM_2287\nBIT 7,(HL)\nJP NZ,LB6_AA1C\n')
+# T_KFRAME's usual exit (no space station: SSPR = 0, KMODE clear) at F_FRAME's call
+O('B6',0x85C1,0x85C4,'''LD (LM_22A4),A
+LD A,(0x0850)
+OR A
+JR NZ,hzkf_s
+LD A,(LM_229C)
+OR A
+JP P,hzkf_9
+hzkf_s:
+LD A,(LM_22A4)
+@C LM_24A5
+hzkf_9:
+''')

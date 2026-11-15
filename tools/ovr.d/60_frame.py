@@ -11,6 +11,30 @@ refs['M'].add(0x22A4)
 def _hzT(bank,target,save=True):
     t=('LD (LM_22A4),A\n' if save else '')+f'LD A,{bank}\nLD (0xF4),A\n'+('LD A,(LM_22A4)\n' if save else '')
     return t+f'@C {target}\nLD (LM_22A4),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22A4)\nINC A\nDEC A\n'
+# a trampoline that tests KMODE first (T_SPAN, T_MARKDIRTY): K mode goes through it, else straight
+_hzk=[0]
+def _hzTk(stub,target):
+    _hzk[0]+=1; k=_hzk[0]
+    return f'''LD (LM_22A4),A
+LD A,(LM_229C)
+OR A
+JP P,hztk{k}a
+LD A,(LM_22A4)
+@C {stub}
+JR hztk{k}b
+hztk{k}a:
+LD A,5
+LD (0xF4),A
+LD A,(LM_22A4)
+@C {target}
+LD (LM_22A4),A
+LD A,6
+LD (0xF4),A
+LD A,(LM_22A4)
+INC A
+DEC A
+hztk{k}b:
+'''
 def _fzO(mp,a,b,t=''):
     assert (mp,a) in _fz_items and (mp,b) in _fz_items, ('fz override bounds',mp,hex(a),hex(b))
     O(mp,a,b,t)
@@ -2165,14 +2189,12 @@ LD (8),A
 LD A,117
 LD (9),A
 LD E,96
-CALL @FLM_2302@
-LD A,139
+'''+_hzTk('LM_2302','LB5_B0BF')+'''LD A,139
 LD (8),A
 LD A,148
 LD (9),A
 LD E,96
-CALL @FLM_2302@
-LD A,(LB6_80C6)
+'''+_hzTk('LM_2302','LB5_B0BF')+'''LD A,(LB6_80C6)
 AND 0x88
 LD C,A
 '''+_varm()+'''LD C,0
