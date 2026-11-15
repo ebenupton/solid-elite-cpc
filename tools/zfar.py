@@ -21,7 +21,9 @@ for l in open(ROOT+'build/out/elite.lst',errors='replace'):
     if seg<0: continue
     m=re.match(r'\s*\d+\+?\s+([0-9A-F]{4})\s+([A-Za-z_][A-Za-z0-9_]*):',l)
     if m:
-        if LAB.match(m[2]): last=m[2]
+        # the caller: the last L/O label, or a platform (RTX) label, so RTX code is not charged to the M
+        # routine placed before it
+        if LAB.match(m[2]) or (m[2][0]=='z' and not re.match(r'zs_',m[2])): last=m[2]
         continue
     m=INS.match(l)
     if not m or last is None: continue
@@ -38,7 +40,8 @@ for l in open(ROOT+'build/out/elite.lst',errors='replace'):
     op,cond,tg=mm[1],mm[2],mm[3]
     if tg=='zfw' and prevhl: tg=prevhl.split('+')[0]
     if tg.startswith('F_'): tg=tg[2:]
-    if not LAB.match(tg): continue
+    tg=re.sub(r'^G\d+_','',tg)          # a cross-segment call through the caller's own thunk
+    if not LAB.match(tg) and re.match(r'(zfar|zxl|zacc|zbit|zdrop|zfw|zjphl|zclv|zrun|zoscli|zbad|zs_|zirq|kz2)',tg): continue   # runtime
     cyc={'CALL':20,'JP':12,'JR':12}[op]
     E[(last,tg)]+=t/cyc/NIT
 old={}
