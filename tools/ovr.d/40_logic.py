@@ -635,14 +635,6 @@ LD A,B
 OR A
 JP Z,lz_q0
 {_mulhi('lzm5')}
-LD C,A
-LD A,(123)
-lz_s3:
-XOR 0
-AND 128
-OR C
-LD (121),A
-LD A,C
 ADD A,A
 LD L,A
 LD H,{_QS}
@@ -697,21 +689,17 @@ XOR 128
 lz_p2:
 LD E,A
 LD A,C
-OR A
-JP P,lz_p3
 AND 127
 CP 96
 JP NC,lz_off
-NEG
-CCF
-CPL
-ADC A,0x61
-JR lz_p4
-lz_p3:
-CP 96
-JP NC,lz_off
+BIT 7,C
+JR NZ,lz_p3
 CPL
 ADD A,0x61
+JR lz_p4
+lz_p3:
+CP 1
+ADC A,0x60
 lz_p4:
 LD (IY+21),E
 LD C,A
@@ -723,9 +711,7 @@ LD (HL),C
 LD A,D
 CP 80
 LD A,2
-JR NC,lz_p5
-INC A
-lz_p5:
+ADC A,0
 LD (IY+0),A
 lz_next:
 DEC IY
@@ -733,7 +719,8 @@ DEC IX
 LD A,IXL
 CP 0xA0
 JP NZ,lz_body'''
-_exit='''LD A,(lz_b2+1)
+_exit='''CALL lz_qq
+LD A,(lz_b2+1)
 LD (6),A
 LD A,(122)
 LD (62),A
@@ -858,11 +845,26 @@ LD HL,(60)
 XOR A
 JP lzd2
 lz_q0:
-LD (121),A
 LD L,A
 LD H,A
 JP lz_q1
+lz_qq:
+LD A,(lzm5s+1)
+LD B,A
+LD A,(123)
+AND 127
+JR Z,lz_qz
+CALL zm3h
+LD A,(123)
+lz_s3:
+XOR 0
+AND 128
+OR H
+lz_qz:
+LD (121),A
+RET
 lz_fb:
+CALL lz_qq
 LD A,(122)
 LD (62),A
 XOR A
@@ -1450,3 +1452,52 @@ POP AF
 LD A,1
 DEC A
 RET''')
+
+# ---- RRL1: draw the 8 glyph rows of a character at (SC), straight into the CPC screen (one zxl for the
+# cell). Each nibble is doubled into both pixel planes, AND COL, EOR onto the screen. Leaves W = the low
+# nibble of glyph row 0 and Y = &FF, as the 6502 loop does.
+O('M',0x2BBA,0x2BE1,'''LD HL,(10)
+CALL zxl
+LD DE,(12)
+LD A,(17)
+LD C,A
+LD B,8
+zrr1:
+LD A,(DE)
+AND 0xF0
+LD IXH,A
+RRCA
+RRCA
+RRCA
+RRCA
+OR IXH
+AND C
+XOR (HL)
+LD (HL),A
+INC L
+LD A,(DE)
+AND 0x0F
+LD IXH,A
+RLCA
+RLCA
+RLCA
+RLCA
+OR IXH
+AND C
+XOR (HL)
+LD (HL),A
+DEC L
+INC E
+LD A,H
+ADD A,8
+LD H,A
+DJNZ zrr1
+LD A,(12)
+LD E,A
+LD A,(DE)
+AND 15
+LD (128),A
+LD E,255
+LD D,0
+LD A,(17)
+LD C,A''')
