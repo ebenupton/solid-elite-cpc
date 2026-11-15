@@ -974,13 +974,12 @@ RET NC
 LD E,A
 JP zput
 zrow_l:
-LD A,H
-OR A
-JR NZ,zrow_ls
 LD A,L
 SUB D
-JR C,zflip
 LD E,A
+LD A,H
+SBC A,0
+JR NZ,zrow_x
 LD H,0x0F
 LD L,C
 LD A,(HL)
@@ -1004,13 +1003,12 @@ ADD HL,BC
 LD (HL),E
 RET
 zrow_r:
-LD A,H
-OR A
-JR NZ,zrow_rs
 LD A,L
 ADD A,D
-RET C
 LD E,A
+LD A,H
+ADC A,0
+JR NZ,zrow_x
 LD H,0x0F
 LD L,C
 LD A,(HL)
@@ -1033,23 +1031,9 @@ LD HL,0x18B8
 ADD HL,BC
 LD (HL),E
 RET
-zrow_ls:
-LD A,L
-SUB D
-LD E,A
-LD A,H
-SBC A,0
-JR zp16
-zrow_rs:
-LD A,L
-ADD A,D
-LD E,A
-LD A,H
-ADC A,0
-zp16:
-OR A
+zrow_x:
 JP M,zflip
-RET NZ
+RET
 zput:
 LD H,0x0F
 LD L,C
