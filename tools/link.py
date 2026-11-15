@@ -20,6 +20,8 @@ rg=json.load(open(SNAPDIR+'regions.json'))
 for a,n,nm in rg:
     if a>=LOWTOP:
         mp='M'; refs[mp].add(a); refs[mp].add(a+n)
+refs["M"].add(0x2B0A)   # VSCAN+1, read by the vsync interrupt (zvscan1)
+RTREF={'LM_2B0A'}         # data read by the runtime (any segment mapped): must be in fixed RAM
 RUNO={f'O{m}_{a:04X}' for m,a in RUNSLOT}
 ORDER=['M','B4','B7c','B7','B5','B5d','A','B6','HZ']
 for rnd in range(2):
@@ -80,14 +82,24 @@ big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
 # ---- segments
 CAP=12400
+PIECEMIN=int(os.environ.get('KZPIECE','300'))
 def split(c):
     out=[];cur=[];sz=0
     L=c.lines
+    # relative jumps (JR/DJNZ in hand-written text) must not cross a split point
+    pos={l[:-1]:n for n,l in enumerate(L) if l.endswith(':')}
+    nos=[0]*(len(L)+1)
+    for n,l in enumerate(L):
+        m_=re.match(r'\s*(?:JR|DJNZ)\s+(?:\w+,)?(\w+)\s*$',l)
+        if m_ and m_[1] in pos:
+            a_,b_=sorted((n,pos[m_[1]])); nos[a_]+=1; nos[b_]-=1
+    acc=0
+    for n in range(len(L)): acc+=nos[n]; nos[n]=acc
     for n,l in enumerate(L):
         cur.append(l); sz+=lsize(l)
         t=l.strip()
-        safe=(t=='RET' or t.startswith('@J  ') or (t.startswith('JP ') and ',' not in t)) and n+1<len(L) and L[n+1].endswith(':')
-        if safe and sz>=2000:
+        safe=nos[n]==0 and (t=='RET' or t.startswith('@J  ') or (t.startswith('JP ') and ',' not in t)) and n+1<len(L) and L[n+1].endswith(':')
+        if safe and sz>=PIECEMIN:
             d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d); cur=[];sz=0
     if cur:
         d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d)
@@ -124,6 +136,24 @@ for p in pieces:
 for c in data:
     for l in c.lines:
         if l.endswith(':'): owner_of[l[:-1]]=c
+for e_ in ALIGNCHK:
+    for m_ in LRE.findall(e_):
+        o_=owner_of.get(m_)
+        if o_ is not None and o_.kind=='data': o_.force=True
+for c in data:
+    c.paddr=c.addr
+    if c.mp=='B5' and (c.addr&255)==0xBF and 0xA000<=c.addr<0xB800:
+        c.paddr=0x42*(((c.addr>>8)-0xA0)%3); c.runv=True
+def isal(c):
+    if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
+    return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
+def segpad(f,c):
+    return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
+SEGLIM=16050
+RTEND=0x2480     # runtime + global far thunks + variables end here (asserted); fixed data above
+KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
+AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
+exec(open(ROOT+'tools/kzpart.py').read())
 for c in data: c.users=set()
 for p in pieces:
     for l in p.lines:
@@ -138,31 +168,22 @@ for c in data:
         for m in LRE.findall(l):
             o=owner_of.get(m)
             if o is not None and o.kind=='data' and o is not c: o.users.add(-1)
+for m in RTREF:
+    o=owner_of.get(m)
+    if o is not None and o.kind=='data': o.users.add(-1)
 fixed=[];segdata=[[] for _ in segs]
 for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
 for c in data:
-    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+c.size<16330:
-        s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=c.size
+    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+segpad(fill[list(c.users)[0]],c)+c.size<SEGLIM:
+        s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=segpad(fill[s_],c)+c.size
     else: fixed.append(c); c.seg=None
 print('fixed data',sum(c.size for c in fixed),'segs',fill)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
-AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[0x2A40,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 for A_ in AREAS: A_.append(A_[0])
-for e_ in ALIGNCHK:
-    for m_ in LRE.findall(e_):
-        o_=owner_of.get(m_)
-        if o_ is not None and o_.kind=='data': o_.force=True
-for c in data:
-    c.paddr=c.addr
-    if c.mp=='B5' and (c.addr&255)==0xBF and 0xA000<=c.addr<0xB800:
-        c.paddr=0x42*(((c.addr>>8)-0xA0)%3); c.runv=True
-def isal(c):
-    if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
-    return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
 free=[[A_[0],A_[1],A_] for A_ in AREAS[:4]+AREAS[5:]]
 def place(c):
     for f in free:
@@ -198,15 +219,29 @@ for c in fixed:
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
-def far_of(t,src):
+def _isfar(t,src):
     o=owner_of.get(t)
-    if o is None: W(f'undefined target {t}'); return t
-    if o.seg is None or o.seg==src: return t
+    if o is None: W(f'undefined target {t}'); return False
+    return not (o.seg is None or o.seg==src)
+def far_of(t,src):
+    if not _isfar(t,src): return t
     far.add(t); return 'F_'+t
+curpiece=[None]
+def is_entry(t):
+    m_=re.match(r'L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4})$',t)
+    if not m_: return False
+    it_=at[m_[1]].get(int(m_[2],16))
+    return it_ is not None and it_.kind=='I'
+locfar=collections.defaultdict(set)
+def far_loc(t,src):
+    # a direct call/jump site: its thunk lives in the caller's own segment
+    if src<0: return far_of(t,src)
+    if not _isfar(t,src): return t
+    locfar[src].add(t); return f'G{src}_{t}'
 cnt=[0]
 curl=[None]
 def conv(lines,src):
-    out=[]
+    out=[]; curl[0]=None
     skip=[False]
     for li,l in enumerate(lines):
         if skip[0]: skip[0]=False; continue
@@ -214,7 +249,7 @@ def conv(lines,src):
         if l.startswith('@J'):
             p=l.split()
             t=p[-1]; cond=p[1] if len(p)==3 else None
-            f=far_of(t,src)
+            f=far_loc(t,src)
             if f==t:
                 j='JP'
                 if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
@@ -226,7 +261,7 @@ def conv(lines,src):
                     out+= [f'  JP {inv},{k}',f'  CALL {f}','  RET',f'{k}:']
                 else: out+=[f'  CALL {f}','  RET']
         elif l.startswith('@C'):
-            t=l.split()[1]; out.append(f'  CALL {far_of(t,src)}')
+            t=l.split()[1]; out.append(f'  CALL {far_loc(t,src)}')
         elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in LRE.findall(l)):
             m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
             mm=re.match(r'\s*LD \((.*)\),A$',l)
@@ -246,7 +281,10 @@ def conv(lines,src):
             if 'LOW' in l or 'HIGH' in l or l.lstrip().startswith('DW') or l.lstrip().startswith('DB'):
                 def rp(m):
                     t=m[1]; o=owner_of.get(t)
-                    if o is not None and o.kind=='code' and t[0]=='L' and o.seg is not None and src!=o.seg:
+                    # a routine address loaded as an immediate (LOW/HIGH) escapes to wherever it is called from:
+                    # the global thunk, unless it stays inside the same partition unit (a self-patching routine)
+                    esc=('LOW' in l or 'HIGH' in l) and is_entry(t) and UNIT_OF.get(id(curpiece[0]),-1)!=UNIT_OF.get(id(o),-2)
+                    if o is not None and o.kind=='code' and t[0]=='L' and o.seg is not None and (src!=o.seg or esc):
                         far.add(t); return 'F_'+t
                     return t
                 l=re.sub(LRE,rp,l)
@@ -257,5 +295,5 @@ PREV={}
 exec(open(ROOT+'tools/link_tail.py').read())
 print('pass1 ok')
 PREV=dict(sym)
-far=set(); cnt[0]=0
+far=set(); cnt[0]=0; locfar.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
