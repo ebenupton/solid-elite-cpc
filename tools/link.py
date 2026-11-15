@@ -283,7 +283,10 @@ def conv(lines,src):
                     W('XSEG form: '+l.strip()[:40]+' / '+n2); out.append(l)
         else:
             if '@F' in l:
-                l=re.sub(r'@F(\w+)@',lambda m:far_of(m[1],-99),l)
+                # a direct CALL/JP of a far-capable target: plain call in the same segment, the caller's own
+                # thunk otherwise; an address taken (LOW/HIGH, DW) still needs the global thunk
+                dc=re.match(r'\s*(CALL|JP)\s+(?:\w+,)?@F\w+@\s*$',l) and src>=0
+                l=re.sub(r'@F(\w+)@',lambda m:far_loc(m[1],src) if dc else far_of(m[1],-99),l)
             if 'LOW' in l or 'HIGH' in l or l.lstrip().startswith('DW') or l.lstrip().startswith('DB'):
                 def rp(m):
                     t=m[1]; o=owner_of.get(t)

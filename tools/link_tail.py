@@ -11,7 +11,8 @@ for k,sg in enumerate(segs):
     for c in segdata[k]:
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
-    for t_ in sorted(locfar[k]): body+=[f'G{k}_{t_}:',f'  LD HL,{t_}',f'  JP zfarS{owner_of[t_].seg}']
+    # a local thunk pushes the return into zret<k> (which maps segment k back), so no saved config word
+    for t_ in sorted(locfar[k]): body+=[f'G{k}_{t_}:',f'  LD HL,zret{k}','  PUSH HL',f'  LD HL,{t_}',f'  JP zfN{owner_of[t_].seg}']
     body.append(' ASSERT $<=0x10000')
     loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
 bodyA=[]
@@ -25,18 +26,35 @@ rt=open(ROOT+'src/rt.asm').read()
 _r=json.load(open(SNAPDIR+'init.regs.json'))
 rt=rt.replace("    LD BC,0\n    LD DE,0\n    JP ztt170",f"    LD BC,{_r['x']}\n    LD DE,{_r['y']}\n    LD A,{_r['a']}\n    JP ztt170")
 def Lb(mp,a): return f'L{mp}_{a:04X}'
-eq=[('zhvsync',far_of(Lb('M',0x2618),-99)),('zsoint',far_of(Lb('M',0x2A24),-99)),('ztt170',far_of(Lb('B7c',0x930F),-99))]
+eq=[('ztt170',far_of(Lb('B7c',0x930F),-99))]
+# the vsync interrupt's two game calls: map their segment(s) directly instead of two global far calls
+def _zirqcall():
+    o=['zirqcall:','  LD A,(zcfg)','  PUSH AF']; cur=None
+    for t in (Lb('M',0x2618),Lb('M',0x2A24)):
+        sg=owner_of[t].seg
+        if sg is not None and sg!=cur:
+            o+=['  LD A,(zcfg)','  AND 7',f'  OR {segbits(sg)}','  LD (zcfg),A','  LD B,0x7F','  OUT (C),A','  LD B,0']; cur=sg
+        o+=[f'  CALL {t}']
+    if cur is None: o+=['  POP AF','  RET']
+    else: o+=['  POP AF','  LD HL,zcfg','  XOR (HL)','  AND 0xF8','  XOR (HL)','  LD (HL),A','  LD B,0x7F','  OUT (C),A','  RET']
+    return o
 zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
 segbits=lambda k:0xC0|(k<<3)
 for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
+thunks+=_zirqcall()
+# local far calls: zfN<s> maps segment s and jumps to (HL); zret<k> (17 bytes each, one page) maps k back
+thunks+=[f' IF LOW($)+{17*len(segs)}>256',' DS 256-LOW($),0',' ENDIF']
+for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
+thunks+=[f'zretn EQU {len(segs)}',f' ASSERT zret{len(segs)-1}-zret0=={17*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{17*len(segs)-1})']
+for k in range(len(segs)): thunks+=[f'zfN{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP (HL)']
 for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zcfg)','  PUSH AF','  AND 7',f'  OR {segbits(k)}',
     '  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zcfg: DB 0xC1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
+ f'zaccv: DB {acc}','zcfg: DB 0xC1','zxs: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256
@@ -51,7 +69,7 @@ def _xtab():
         L.append(n+':')
         for k in range(0,256,16): L.append(' DB '+','.join(map(str,t[k:k+16])))
     return L
-imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DB 0x3F,0x3F',' DS 0x3F3F-$,0','  JP zirq']
+imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DB 0x3F,0x3F',' DS 0x3F3F-$,0','zirq:','  JP kzirqc','zirqj EQU zirq+1']
 loadmap.append('rt.bin 0 7955')
 loadmap.append('im.bin 0 16127')
 loadmap.append('xt.bin 0 14336')
