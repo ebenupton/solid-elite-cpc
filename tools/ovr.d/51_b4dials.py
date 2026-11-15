@@ -5,93 +5,109 @@
 for _a in (0x8D0B,0x8D12,0x8D19,0x8F8F,0x8F9F): refs['B4'].add(_a)
 refs['M'].add(0x2F19)
 def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
+# DIALS: each dial's index into the DILQ/DILC caches is fixed by its position (SC), so the per-dial check of
+# an unchanged dial is a colour select and two compares; SC, K, T1, R, S, T end as the 6502 leaves them.
 _DIALS='''LD A,4
 CALL zacc_tsb
-LD HL,0x71A0
-LD (0x0A),HL
 LD C,0x3F
 CALL bzqpzw
-LD (0x56),A
-LD A,C
-LD (0x57),A
+LD A,(117)
+CP 33
+JR C,cqk4
+LD A,32
+cqk4:
+LD D,A
+CP 28
+LD A,1
+JR C,cql3
+LD A,E
+cql3:
+LD HL,LB4_8F9F+8
+CP (HL)
+JR NZ,cqc2
+LD A,(LB4_8F8F+8)
+CP D
+JR Z,cqn1
+cqc2:
+LD HL,29088
+LD (0x0A),HL
+LD A,28
+LD (0x0CC0),A
 LD A,E
 LD (0x0CBE),A
 LD A,1
 LD (0x0CBF),A
-LD A,14
-LD (6),A
-LD A,28
-LD (0x0CC0),A
-LD A,(117)
+LD A,D
+PUSH DE
 CALL bzqdil
-XOR A
-LD (0x7A),A
-LD (0x0C),A
-LD A,8
-LD (0x7B),A
-LD A,(71)
-SRL A
-SRL A
-LD HL,72
-OR (HL)
-XOR 0x80
-LD (6),A
-AND 0x80
-LD (0x7C),A
+POP DE
+cqn1:
 LD A,(71)
 SRL A
 LD B,A
 LD A,(72)
 OR A
 LD A,15
-JP M,bzqdr1
+JP M,cqdr1
 SUB B
-JR bzqdr2
-bzqdr1:
+JR cqdr2
+cqdr1:
 ADD A,B
-bzqdr2:
+cqdr2:
 LD B,0
+CP 31
+JR C,cqk6
+LD A,30
+cqk6:
+LD D,A
+LD A,(LB4_8F8F+9)
+CP D
+JR Z,cqn5
+LD HL,29600
+LD (0x0A),HL
+LD A,D
 CALL bzqdil2
+cqn5:
 LD A,(67)
 OR A
 LD A,(0x42)
-JR Z,bzqdr3
+JR Z,cqdr3
 DEC A
-bzqdr3:
-LD (6),A
+cqdr3:
 AND 0x80
 LD (0x7C),A
 LD A,(67)
 OR A
-JR Z,bzqdp1
+JR Z,cqdp1
 ADD A,A
 DEC A
-bzqdp1:
+cqdp1:
 LD B,A
 LD A,(0x42)
 OR A
 LD A,15
-JP M,bzqdp2
+JP M,cqdp2
 ADD A,B
-JR bzqdp3
-bzqdp2:
+JR cqdp3
+cqdp2:
 SUB B
-bzqdp3:
+cqdp3:
 LD B,0
+CP 31
+JR C,cqk8
+LD A,30
+cqk8:
+LD D,A
+LD A,(LB4_8F8F+10)
+CP D
+JR Z,cqn7
+LD HL,30112
+LD (0x0A),HL
+LD A,D
 CALL bzqdil2
+cqn7:
 LD C,0x23
 CALL bzqpzw
-LD (0x57),A
-LD A,C
-LD (0x56),A
-LD A,E
-LD (0x0CBF),A
-XOR A
-LD (0x0CBE),A
-LD A,3
-LD (6),A
-LD A,6
-LD (0x0CC0),A
 XOR A
 LD (0x4A),A
 LD (0x4B),A
@@ -110,82 +126,368 @@ SRL A
 SRL A
 LD HL,0x4D
 LD B,4
-bzqen1:
+cqen1:
 SUB 16
-JR C,bzqen2
+JR C,cqen2
 LD (HL),16
 DEC L
-DJNZ bzqen1
-JR bzqen3
-bzqen2:
+DJNZ cqen1
+JR cqen3
+cqen2:
 ADD A,16
 LD (HL),A
-bzqen3:
+cqen3:
 LD (0x79),A
 LD A,(0xD7)
 SRL A
 LD HL,0x0CC4
 LD B,4
-bzqen4:
+cqen4:
 SUB 32
-JR C,bzqen5
+JR C,cqen5
 LD (HL),32
 DEC L
-DJNZ bzqen4
-JR bzqen6
-bzqen5:
+DJNZ cqen4
+JR cqen6
+cqen5:
 ADD A,32
 LD (HL),A
-bzqen6:
+cqen6:
 LD B,0
-LD E,B
-bzqdl9l:
+LD A,(0x0CC1)
+CP 33
+JR C,cqk12
+LD A,32
+cqk12:
+LD D,A
+CP 6
 LD A,E
-LD (0x0C),A
-ADD A,0xC1
-LD L,A
-LD H,0x0C
-LD A,(HL)
-CALL bzqdil
-LD A,(0x0C)
-INC A
-LD E,A
-CP 4
-JR NZ,bzqdl9l
-LD HL,0x7020
+JR C,cql11
+LD A,0
+cql11:
+LD HL,LB4_8F9F+11
+CP (HL)
+JR NZ,cqc10
+LD A,(LB4_8F8F+11)
+CP D
+JR Z,cqn9
+cqc10:
+LD HL,30624
 LD (0x0A),HL
-'''+_sh3(0xD5)+_sh3(0xD6)+'''LD A,0x0F
-LD (0x56),A
-LD (0x57),A
-LD A,2
+LD A,6
+LD (0x0CC0),A
+LD A,0
 LD (0x0CBE),A
+LD A,E
 LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn9:
+LD A,(0x0CC2)
+CP 33
+JR C,cqk16
+LD A,32
+cqk16:
+LD D,A
+CP 6
+LD A,E
+JR C,cql15
+LD A,0
+cql15:
+LD HL,LB4_8F9F+12
+CP (HL)
+JR NZ,cqc14
+LD A,(LB4_8F8F+12)
+CP D
+JR Z,cqn13
+cqc14:
+LD HL,31136
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn13:
+LD A,(0x0CC3)
+CP 33
+JR C,cqk20
+LD A,32
+cqk20:
+LD D,A
+CP 6
+LD A,E
+JR C,cql19
+LD A,0
+cql19:
+LD HL,LB4_8F9F+13
+CP (HL)
+JR NZ,cqc18
+LD A,(LB4_8F8F+13)
+CP D
+JR Z,cqn17
+cqc18:
+LD HL,31648
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn17:
+LD A,(0x0CC4)
+CP 33
+JR C,cqk24
+LD A,32
+cqk24:
+LD D,A
+CP 6
+LD A,E
+JR C,cql23
+LD A,0
+cql23:
+LD HL,LB4_8F9F+14
+CP (HL)
+JR NZ,cqc22
+LD A,(LB4_8F8F+14)
+CP D
+JR Z,cqn21
+cqc22:
+LD HL,32160
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn21:
+LD A,(213)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,cqk28
+LD A,32
+cqk28:
+LD D,A
+CP 6
+LD A,E
+JR C,cql27
+LD A,0
+cql27:
+LD HL,LB4_8F9F+0
+CP (HL)
+JR NZ,cqc26
+LD A,(LB4_8F8F+0)
+CP D
+JR Z,cqn25
+cqc26:
+LD HL,28704
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn25:
+LD A,(214)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,cqk32
+LD A,32
+cqk32:
+LD D,A
+CP 6
+LD A,E
+JR C,cql31
+LD A,0
+cql31:
+LD HL,LB4_8F9F+1
+CP (HL)
+JR NZ,cqc30
+LD A,(LB4_8F8F+1)
+CP D
+JR Z,cqn29
+cqc30:
+LD HL,29216
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn29:
 LD A,(0x0C41)
 SRL A
+CP 33
+JR C,cqk36
+LD A,32
+cqk36:
+LD D,A
+LD A,2
+LD HL,LB4_8F9F+2
+CP (HL)
+JR NZ,cqc34
+LD A,(LB4_8F8F+2)
+CP D
+JR Z,cqn33
+cqc34:
+LD HL,29728
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,2
+LD (0x0CBE),A
+LD A,2
+LD (0x0CBF),A
+LD A,D
+PUSH DE
 CALL bzqdil
+POP DE
+cqn33:
 LD C,0x3F
 CALL bzqpzw
-LD (0x56),A
-LD A,C
-LD (0x57),A
+LD A,(2164)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,cqk40
+LD A,32
+cqk40:
+LD D,A
+CP 22
+LD A,1
+JR C,cql39
+LD A,E
+cql39:
+LD HL,LB4_8F9F+3
+CP (HL)
+JR NZ,cqc38
+LD A,(LB4_8F8F+3)
+CP D
+JR Z,cqn37
+cqc38:
+LD HL,30240
+LD (0x0A),HL
+LD A,22
+LD (0x0CC0),A
 LD A,E
 LD (0x0CBE),A
 LD A,1
 LD (0x0CBF),A
-LD A,11
-LD (6),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn37:
+LD A,(2169)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,cqk44
+LD A,32
+cqk44:
+LD D,A
+CP 22
+LD A,1
+JR C,cql43
+LD A,E
+cql43:
+LD HL,LB4_8F9F+4
+CP (HL)
+JR NZ,cqc42
+LD A,(LB4_8F8F+4)
+CP D
+JR Z,cqn41
+cqc42:
+LD HL,30752
+LD (0x0A),HL
 LD A,22
 LD (0x0CC0),A
-'''+_sh3(0x0874)+_sh3(0x0879)+'''LD A,240
-LD (6),A
+LD A,E
+LD (0x0CBE),A
+LD A,1
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn41:
+LD A,(3105)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,cqk48
+LD A,32
+cqk48:
+LD D,A
+LD A,3
+LD HL,LB4_8F9F+5
+CP (HL)
+JR NZ,cqc46
+LD A,(LB4_8F8F+5)
+CP D
+JR Z,cqn45
+cqc46:
+LD HL,31264
+LD (0x0A),HL
+LD A,240
 LD (0x0CC0),A
+LD A,3
+LD (0x0CBE),A
+LD A,3
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+cqn45:
+LD HL,0x7C20
+LD (0x0A),HL
 LD A,0x0F
 LD (0x56),A
 LD (0x57),A
-LD A,3
-LD (0x0CBE),A
-LD (0x0CBF),A
-'''+_sh3(0x0C21)+'''LD A,4
+LD A,240
+LD (6),A
+XOR A
+LD (0x7A),A
+LD A,8
+LD (0x7B),A
+LD BC,5
+LD D,B
+LD A,4
 CALL zacc_trb
 @J  LB4_9997
 bzqpzw:
