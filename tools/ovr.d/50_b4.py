@@ -776,14 +776,9 @@ LD (IX+2),L
 bzv4d:
 LD L,(IX+4)
 LD H,(IX+5)
-LD (122),HL
 CALL bzmad
 LD (IX+4),L
 LD (IX+5),A
-LD B,A
-LD A,C
-LD (121),A
-LD A,B
 LD C,L
 LD B,0
 RET
@@ -797,15 +792,13 @@ JR Z,bzmd2
 LD A,B
 XOR C
 AND 0x80
-LD (124),A
 LD D,A
 LD A,B
 AND 0x7F
 EXX
-{m8('LD (12),A'+chr(10)+'LD IYL,A')}
+{m8('LD IYL,A')}
 EXX
 OR D
-LD (6),A
 LD B,A
 XOR H
 JP M,bzmd8
