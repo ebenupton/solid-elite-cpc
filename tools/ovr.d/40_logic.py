@@ -1864,7 +1864,12 @@ RET''')
 # ---- SOINT (interrupt sound update), channels 2..0 with IX -> SOFLG+Y (SOCNT +3, SOVOL +6, SOVCH +9,
 # SOPR +12, SOFRCH +15, SOFRQ +18). SOUS1 stays the compiled chip write. IX is saved: this runs in IRQs.
 for _a in (0x297F,0x2982,0x2F21,0x2A85): refs['M'].add(_a)
-O('M',0x2A24,0x2A85,'''PUSH IX
+O('M',0x2A24,0x2A85,'''LD HL,(LM_2A85)
+LD A,(LM_2A85+2)
+OR H
+OR L
+RET Z
+PUSH IX
 LD IX,LM_2A85+2
 LD E,2
 zso8:
