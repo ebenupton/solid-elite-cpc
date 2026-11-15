@@ -7,19 +7,7 @@ import re as _re
 # ---- szw: pixels C..E (C <= E) of the current row in colour D.  Row base: szw_b (LD HL operand, set per row).
 # Clobbers A, B, C, E, H, L; keeps D, IX, IY and the shadow set.
 _SZW_RUN='LD (HL),D\nINC L\n'*62
-_SZW=f'''szw:
-LD A,C
-RRCA
-RRCA
-AND 63
-szw_b:
-LD HL,0
-OR L
-LD L,A
-LD A,E
-XOR C
-CP 4
-JR NC,szw_m
+_SZW=f'''szw_1:
 LD B,{_LM}
 LD A,(BC)
 LD C,E
@@ -34,6 +22,19 @@ AND E
 XOR (HL)
 LD (HL),A
 RET
+szw:
+LD A,C
+RRCA
+RRCA
+AND 63
+szw_b:
+LD HL,0
+OR L
+LD L,A
+LD A,E
+XOR C
+CP 4
+JR C,szw_1
 szw_m:
 LD B,{_LM}
 LD A,(BC)
@@ -50,7 +51,18 @@ LD B,A
 LD A,E
 SUB B
 CP 5
-JP C,szw_l
+JR NC,szw_r
+LD B,{_RM}
+LD C,E
+LD A,(BC)
+LD B,A
+LD A,D
+XOR (HL)
+AND B
+XOR (HL)
+LD (HL),A
+RET
+szw_r:
 DEC A
 RRCA
 AND 0x7E
