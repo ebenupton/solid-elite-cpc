@@ -888,3 +888,94 @@ RET
 """
 O('B4',0x823F,0x8255,_dzt)
 O('B4',0x825D,0x8851,_dzt2)
+
+# PLANET (9B82-9BC5): the glue around PROJ, DVID3B2, WPLS2 and CIRCLE.  X and Y are not touched (as the 6502).
+O('B4',0x9B82,0x9BC5,'''LD A,0xAF
+LD (0x11),A
+LD A,(0xA4)
+CP 48
+@J NC LB4_9B77
+LD HL,0xA3
+OR (HL)
+@J Z LB4_9B77
+@C LB4_9B3F
+@J C LB4_9B77
+LD A,0x60
+LD (13),A
+XOR A
+LD (12),A
+@C LB4_9418
+LD A,(0x57)
+OR A
+JR Z,dzpl82
+LD A,248
+LD (0x56),A
+dzpl82:
+LD A,(0x85)
+SRL A
+@J C LB4_9BF5
+@C LB4_9D97
+@C LB4_9D1D
+RET C
+LD A,(0x57)
+OR A
+RET NZ
+LD A,(0x85)
+CP 128
+RET''')
+
+# CHKON/PL31 (9E2C-9E69, with the RTS stubs PLS3/4/5): carry set = off screen.  X = K4 - K (low) when PL31 gets
+# that far, as the 6502; Y kept.
+O('B4',0x9E2C,0x9E69,'''LD HL,(0x14)
+LD A,(0x56)
+LD B,A
+ADD A,L
+LD A,H
+ADC A,0
+JP M,LB4_9E64
+LD A,L
+SUB B
+LD A,H
+SBC A,0
+JP M,LB4_9E44
+JR NZ,LB4_9E64
+LB4_9E44:
+LD HL,(0x22)
+LD A,(0x56)
+LD B,A
+ADD A,L
+LD (13),A
+LD A,H
+ADC A,0
+JP M,LB4_9E64
+LD (14),A
+LD A,L
+SUB B
+LD C,A
+LD A,H
+SBC A,0
+JP M,dzpl44
+JR NZ,LB4_9E64
+LD A,(0x99)
+LD L,A
+LD A,C
+CP L
+LD A,0
+CCF
+LD B,A
+RET
+dzpl44:
+SCF
+CCF
+LD B,0
+RET
+LB4_9E64:
+SCF
+LD B,0
+RET
+LB4_9E66:
+RET
+LB4_9E67:
+RET
+LB4_9E68:
+RET''')
