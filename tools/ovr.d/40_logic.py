@@ -24,8 +24,9 @@ zmalw1:
 LD D,4
 zmalw2:
 LD HL,156
-PUSH BC
-{_LDI37}POP BC
+LD A,C
+{_LDI37}LD C,A
+LD B,0
 LD DE,255
 EX AF,AF'
 JP LM_316C''')
@@ -53,8 +54,9 @@ LD H,4
 LD L,E
 zmalc2:
 LD DE,156
-PUSH BC
-{_LDI37}POP BC
+LD A,C
+{_LDI37}LD C,A
+LD B,0
 LD DE,255
 EX AF,AF'
 SCF
@@ -795,21 +797,17 @@ LD (IX+0),H
 LD (IX+21),L
 lz_c1:
 EXX
-LD H,D
-LD L,E
-LD A,H
+LD A,D
 lz_b1:
 XOR 0x80
 JP M,lz_o8
-LD A,H
+LD A,D
 lz_b2:
 ADD A,0x80
 lz_b3:
 OR 0x80
-LD H,A
+LD (IX+63),E
 lz_8d:
-LD (IX+63),L
-LD A,H
 EXX
 LD C,A
 LD L,H
@@ -1000,16 +998,52 @@ LD B,0
 LD D,B
 OR A
 lz_k:
-CALL mzrnd
+LD HL,(4)
+EX DE,HL
+LD HL,(2)
+LD A,L
+RLA
+LD C,A
+ADC A,E
+LD L,A
+LD E,C
+LD A,H
+LD C,A
+ADC A,D
+LD H,A
+LD D,C
 SET 2,A
 LD (IX+42),A
-CALL mzrnd
+LD A,L
+RLA
+LD C,A
+ADC A,E
+LD L,A
+LD E,C
+LD A,H
+LD C,A
+ADC A,D
+LD H,A
+LD D,C
 SET 3,A
 LD (IX+0),A
-CALL mzrnd
+LD A,L
+RLA
+LD C,A
+ADC A,E
+LD L,A
+LD E,C
+LD A,H
+LD C,A
+ADC A,D
+LD H,A
+LD D,C
 SET 7,A
 SET 4,A
 LD (IX+84),A
+LD (2),HL
+EX DE,HL
+LD (4),HL
 LD D,A
 LD B,(IX+0)
 LD C,(IX+42)
@@ -1048,21 +1082,6 @@ LD A,2
 ADC A,0
 LD (IY+0),A
 JP lz_next
-mzrnd:
-LD A,(2)
-RLA
-LD C,A
-LD HL,4
-ADC A,(HL)
-LD (2),A
-LD (HL),C
-LD A,(3)
-LD C,A
-INC L
-ADC A,(HL)
-LD (3),A
-LD (HL),C
-RET
 lz_qq:
 LD A,(123)
 AND 127
@@ -1129,22 +1148,45 @@ LD (151),A
 lz_v1:
 LD A,IXL
 LD (lz_dvf+1),A
-PUSH BC
-SUB 0xA0
-LD E,A
-LD D,0
-LD B,D
-LD A,(117)
-CALL LM_7ECC
-LD HL,12
-SRL (HL)
-RRA
-SRL (HL)
-RRA
-POP BC
-SET 0,A
+LD A,C
+CP 64
+JR NC,lz_vr
+ADD A,A
+ADD A,A
+LD L,A
+LD H,0
+LD DE,mzdc
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,lz_vm
 LD B,A
-CCF
+INC HL
+LD A,(HL)
+LD (151),A
+INC HL
+LD A,(HL)
+ADD A,A
+JR lz_vz
+lz_vm:
+PUSH HL
+CALL lz_vd
+POP HL
+SBC A,A
+INC D
+DEC D
+JR Z,lz_vz
+LD (HL),B
+INC HL
+LD E,A
+LD A,(151)
+LD (HL),A
+INC HL
+LD (HL),E
+JR lz_vz
+lz_vr:
+CALL lz_vd
+lz_vz:
 LD A,(IX+105)
 LD HL,118
 SBC A,(HL)
@@ -1176,6 +1218,8 @@ POP DE
 EXX
 JP lz_st4
 lz_o8:
+LD H,D
+LD L,E
 LD A,L
 OR A
 JR Z,lz_o8z
@@ -1186,8 +1230,7 @@ JP P,lz_o8b
 lz_o8a:
 lz_b5:
 XOR 0x80
-LD H,A
-JP lz_8d
+JP lz_o8t
 lz_o8b:
 XOR A
 SUB L
@@ -1197,8 +1240,7 @@ LD A,0
 SBC A,H
 lz_b7:
 XOR 0x80
-LD H,A
-JP lz_8d
+JP lz_o8t
 lz_o8z:
 LD A,H
 lz_b8:
@@ -1210,10 +1252,34 @@ LD A,0
 SUB H
 lz_b10:
 XOR 0x80
+lz_o8t:
 LD H,A
+LD (IX+63),L
 JP lz_8d
 mzthr:
-DB {','.join(map(str,_thr))}'''
+DB {','.join(map(str,_thr))}
+lz_vd:
+PUSH BC
+LD A,IXL
+SUB 0xA0
+LD E,A
+LD D,0
+LD B,D
+LD A,(117)
+CALL LM_7ECC
+LD D,A
+LD HL,12
+SRL (HL)
+RRA
+SRL (HL)
+RRA
+POP BC
+SET 0,A
+LD B,A
+CCF
+RET
+mzdc:
+DS 256,0'''
 O('M',0x38D2,0x39F4,f'''LM_3906:
 CALL LM_2FA3
 LD A,(117)
@@ -1221,6 +1287,14 @@ mzl_d:
 CP 0xFF
 JR Z,lz_z2
 LD (mzl_d+1),A
+LD HL,mzdc
+LD DE,4
+LD B,64
+LD C,0
+lz_dcl:
+LD (HL),C
+ADD HL,DE
+DJNZ lz_dcl
 LD C,A
 INC A
 LD (lz_dl+1),A
@@ -1346,8 +1420,8 @@ LD D,0
 LD A,(129)
 LD HL,LM_228F
 OR (HL)
-LD HL,0x62D9
-LD A,0x6B
+LD HL,0x7AD9
+LD A,0xEE
 JR Z,lz_m0
 LD HL,0xC3+((lz_fb&255)<<8)
 LD A,lz_fb>>8
@@ -2124,76 +2198,5 @@ EX AF,AF\'''')
 # ---- M%: the roll and pitch from the joystick, between the cntr calls. ALP2/ALP2+1, BET2+1/BET2 are
 # the signs; ALP1 = |X EOR &80| / 4 (/8 below 8), BET1 = (|..| + 4 + C) / 16 (/32 below 3): the 6502's
 # final carry (CMP's, or LSR's bit 0) is rebuilt on each path; the pitch ADC #4 takes cntr's carry.
-O('M',0x2FDB,0x2FFE,'''LD A,C
-LD (193),A
-XOR 128
-LD E,A
-AND 128
-LD (72),A
-XOR 128
-LD (73),A
-LD A,E
-OR A
-JP P,zmp1
-NEG
-SRL A
-SRL A
-CP 8
-JR NC,zmp2
-SRL A
-JR zmp3
-zmp2:
-SCF
-zmp3:
-LD (71),A
-SET 7,A
-LD (134),A
-JR zmp9
-zmp1:
-SRL A
-SRL A
-CP 8
-JR NC,zmp4
-SRL A
-JR zmp5
-zmp4:
-SCF
-zmp5:
-LD (71),A
-LD (134),A
-zmp9:''')
-O('M',0x3003,0x3027,'''SBC A,A
-LD L,A
-LD A,C
-LD (194),A
-XOR 128
-LD E,A
-AND 128
-LD (116),A
-XOR 128
-LD (115),A
-LD A,L
-RLA
-LD A,E
-BIT 7,E
-JR Z,zmq1
-CPL
-zmq1:
-ADC A,4
-SRL A
-SRL A
-SRL A
-SRL A
-CP 3
-JR NC,zmq2
-SRL A
-JR zmq3
-zmq2:
-SCF
-zmq3:
-LD (67),A
-BIT 7,E
-JR NZ,zmq4
-SET 7,A
-zmq4:
-LD (66),A''')
+# (the roll and pitch code moved into the whole-M% override in 43_logic4.py)
+

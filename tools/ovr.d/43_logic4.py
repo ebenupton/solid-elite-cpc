@@ -1,0 +1,372 @@
+# Main loop part 2 (round 3, label prefix nz).
+#
+# ---- M% up to the keys: RAND = K%, cntr (centre JSTX twice, JSTY once) inline with its condition (auto <> 0 or
+# DAMP = 0) tested once into D, then the roll and pitch (moved here from 40_logic.py). cntr leaves the carry
+# alone, and so does the inline version (BIT, INC/DEC), so the pitch's ADC #4 still takes the roll's carry.
+refs['M'].add(0x2F16)
+O('M',0x2FCE,0x3027,'''LD A,(1024)
+LD (2),A
+LD D,0
+LD A,(0x0871)
+INC A
+DEC A
+JR NZ,nzc0
+LD A,(LM_2F16)
+INC A
+DEC A
+JR NZ,nzc1
+nzc0:
+INC D
+nzc1:
+LD A,(193)
+LD C,A
+INC D
+DEC D
+JR Z,nzc2
+BIT 7,C
+JR NZ,nzca
+INC C
+JR nzcb
+nzca:
+DEC C
+BIT 7,C
+JR NZ,nzcb
+INC C
+nzcb:
+BIT 7,C
+JR NZ,nzcc
+INC C
+JR nzc2
+nzcc:
+DEC C
+BIT 7,C
+JR NZ,nzc2
+INC C
+nzc2:
+LD A,C
+LD (193),A
+XOR 128
+LD E,A
+AND 128
+LD (72),A
+XOR 128
+LD (73),A
+LD A,E
+OR A
+JP P,zmp1
+NEG
+SRL A
+SRL A
+CP 8
+JR NC,zmp2
+SRL A
+JR zmp3
+zmp2:
+SCF
+zmp3:
+LD (71),A
+SET 7,A
+LD (134),A
+JR zmp9
+zmp1:
+SRL A
+SRL A
+CP 8
+JR NC,zmp4
+SRL A
+JR zmp5
+zmp4:
+SCF
+zmp5:
+LD (71),A
+LD (134),A
+zmp9:
+LD A,(194)
+LD C,A
+INC D
+DEC D
+JR Z,nzc3
+BIT 7,C
+JR NZ,nzce
+INC C
+JR nzc3
+nzce:
+DEC C
+BIT 7,C
+JR NZ,nzc3
+INC C
+nzc3:
+LD D,0
+SBC A,A
+LD L,A
+LD A,C
+LD (194),A
+XOR 128
+LD E,A
+AND 128
+LD (116),A
+XOR 128
+LD (115),A
+LD A,L
+RLA
+LD A,E
+BIT 7,E
+JR Z,zmq1
+CPL
+zmq1:
+ADC A,4
+SRL A
+SRL A
+SRL A
+SRL A
+CP 3
+JR NC,zmq2
+SRL A
+JR zmq3
+zmq2:
+SCF
+zmq3:
+LD (67),A
+BIT 7,E
+JR NZ,zmq4
+SET 7,A
+zmq4:
+LD (66),A''')
+# ---- M% after the roll/pitch: the speed and flight keys, DELT4, the laser (M:3027 to MA3). One unit, so no
+# far jump at noescp. The 6502 carry is kept in the Z80 carry throughout (the callees may read it): zero tests
+# are INC/DEC, CMP results get a CCF, AND with memory runs only when the key byte is non-zero and keeps the
+# carry, and the laser's AND #&FA is two RES. X (C) and Y (E) change only where the 6502 loads them.
+refs['M'].add(0x2F1F)
+def _nzand(a,skip,far=False):
+    # A (non-zero) AND (a), carry kept; Z from the result
+    return f'''LD HL,{a}
+LD L,(HL)
+PUSH AF
+AND L
+LD L,A
+POP AF
+LD A,L
+INC A
+DEC A
+{('@J Z '+skip) if far else ('JR Z,'+skip)}'''
+O('M',0x3027,0x3110,f'''LD A,(LM_2F1F)
+INC A
+DEC A
+JR Z,nzbs2
+LD A,(0x0CA9)
+SRL A
+SRL A
+CP 40
+CCF
+JR NC,nzd1
+LD A,40
+nzd1:
+LD (117),A
+INC A
+DEC A
+JR NZ,nzma4
+nzbs2:
+LD A,(206)
+INC A
+DEC A
+JR Z,nzma17
+LD A,(117)
+CP 40
+CCF
+JR C,nzma17
+INC A
+LD (117),A
+nzma17:
+LD A,(210)
+INC A
+DEC A
+JR Z,nzma4
+LD HL,117
+DEC (HL)
+JR NZ,nzma4
+INC (HL)
+nzma4:
+LD A,(198)
+INC A
+DEC A
+JR Z,nzma20
+{_nzand('0x0C67','nzma20')}
+LD E,0x0C
+@C LB4_9B2C
+@C LM_2977
+LD A,0
+LD (0x0876),A
+nzma20:
+LD A,(91)
+INC A
+DEC A
+JP P,nzma25
+LD A,(197)
+INC A
+DEC A
+JR Z,nzma25
+LD HL,0x0C67
+LD C,(HL)
+INC C
+DEC C
+JR Z,nzma25
+LD (0x0876),A
+LD E,0x0F
+@C LB4_8BCE
+nzma25:
+LD A,(207)
+INC A
+DEC A
+JR Z,nzma24
+LD A,(91)
+INC A
+DEC A
+@J M LM_30C6
+@C LM_7944
+nzma24:
+LD A,(205)
+INC A
+DEC A
+JR Z,nzma76
+LD A,(0x0C5E)
+INC A
+DEC A
+JP M,nzma76
+LD HL,0x0C5E
+SLA (HL)
+JR Z,nzma76
+@C LM_361D
+nzma76:
+LD A,(199)
+INC A
+DEC A
+JR Z,nzma78
+LD A,0
+LD (0x0871),A
+nzma78:
+LD A,(211)
+INC A
+DEC A
+@J Z LM_30AE
+{_nzand('0x0C62','LM_30AE',True)}
+LD A,(0x0873)
+INC A
+DEC A
+@J NZ LM_30AE
+@J  LM_3F8D
+LM_30AE:
+LD A,(202)
+INC A
+DEC A
+JR Z,nzw1
+@C LB4_A482
+nzw1:
+LD A,(196)
+INC A
+DEC A
+JR Z,nzma64
+{_nzand('0x0C5C','nzma64')}
+LD A,(70)
+INC A
+DEC A
+JR NZ,nzma64
+LD HL,0x0872
+DEC (HL)
+@C LB4_8B6E
+nzma64:
+LM_30C6:
+LD A,(204)
+INC A
+DEC A
+JR Z,nzma68
+{_nzand('0x0C60','nzma68')}
+LD (0x0871),A
+nzma68:
+LD A,(117)
+SRL A
+LD L,0
+RR L
+SRL A
+RR L
+LD H,A
+LD (118),HL
+XOR A
+LD (90),A
+LD A,(0x0878)
+INC A
+DEC A
+JR NZ,nzma3
+LD A,(200)
+INC A
+DEC A
+JR Z,nzma3
+LD A,(0x0879)
+CP 242
+CCF
+JR C,nzma3
+LD A,(0x0877)
+LD C,A
+ADD A,0x44
+LD L,A
+LD H,0x0C
+LD A,(HL)
+INC A
+DEC A
+JR Z,nzma3
+PUSH AF
+AND 0x7F
+LD (90),A
+LD (0x0875),A
+@C LM_29C7
+@C LB4_9538
+POP HL
+LD A,H
+BIT 7,A
+JR Z,nzma1
+LD A,0
+nzma1:
+RES 0,A
+RES 2,A
+LD (0x0878),A
+nzma3:''')
+
+# ---- Bank trampolines (tback, T_*): the BBC's STA tA / LDA tA around the ROMSEL write becomes LD L,A / LD A,L
+# (tA is dead: every user stores it first), and BIT KMODE is a plain load and BIT 7 (no zbit). tback leaves
+# N and Z from A as LDA tA does. The KMODE paths, which call tk_y / tk_line (they change A), keep A in tA.
+refs['M'].add(0x22A4); refs['M'].add(0x229C)
+O('M',0x22A5,0x22B3,'''LD L,A
+LD A,6
+LD (244),A
+LD A,L
+INC A
+DEC A
+RET''')
+def _nztr(a,b,bank,calls):
+    O('M',a,b,f'''LD L,A
+LD A,{bank}
+LD (244),A
+LD A,L
+'''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22A5')
+_nztr(0x22B3,0x22C6,5,['LB5_9662'])
+_nztr(0x22C6,0x22DC,5,['LB5_99C6','LB5d_8F13'])
+_nztr(0x22DC,0x22EF,5,['LB5_B800'])
+_nztr(0x22EF,0x2302,5,['LB5d_8000'])
+_nztr(0x2378,0x238B,0x85,['LA_8000'])
+_nztr(0x2411,0x2424,5,['LB5_B869'])
+def _nztk(a,b,bank,tk,call):
+    t_=f'nzk{a:04X}'
+    O('M',a,b,f'''LD L,A
+LD A,{bank}
+LD (244),A
+LD A,(LM_229C)
+BIT 7,A
+LD A,L
+JR Z,{t_}
+LD (LM_22A4),A
+@C {tk}
+LD A,(LM_22A4)
+{t_}:
+@C {call}
+@J  LM_22A5''')
+_nztk(0x2302,0x231D,5,'LM_2439','LB5_B0BF')
+_nztk(0x2350,0x236B,5,'LM_2439','LB5_B2BF')
