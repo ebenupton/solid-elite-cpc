@@ -46,16 +46,17 @@ XOR (HL)
 LD (HL),A
 INC L
 LD A,C
-AND 0xFC
+OR 3
 LD B,A
 LD A,E
-AND 0xFC
 SUB B
-CP 8
+CP 5
 JP C,szw_l
+DEC A
 RRCA
+AND 0x7E
 CPL
-ADD A,127
+ADD A,125
 LD (szw_j+1),A
 szw_j:
 JR $
