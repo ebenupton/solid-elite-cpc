@@ -190,21 +190,26 @@ zacc_trb:
 zacc_sta:
     PUSH AF
     LD (zaccv),A
+; A = the new ACCCON: only a change of X (bit 2; zcfg bit 1) touches the gate array
 zacc_go:
-    PUSH BC
-    AND 4
     RRCA
-    LD C,A              ; 0 or 2: the X bit
-    LD HL,zcfg
-    LD A,(HL)           ; read zcfg once: the vsync interrupt may apply the new X bit meanwhile
+    AND 2
+    LD L,A              ; the X bit wanted (zcfg bit 1)
+    LD A,(zcfg)
+    XOR L
+    AND 2
+    JR NZ,kz2ax
+zacc_nc:
+    POP AF
+    RET
+kz2ax:
+    LD A,(zcfg)         ; one read-modify-write of zcfg: an interrupt in between restores what it saw
     AND 0xFD
-    OR C
-    CP (HL)
-    JR Z,zacc_nc
-    LD (HL),A
+    OR L
+    LD (zcfg),A
+    PUSH BC
     LD B,0x7F
     OUT (C),A
-zacc_nc:
     POP BC
     POP AF
     RET
