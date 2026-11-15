@@ -1471,3 +1471,507 @@ LD HL,LB6_8DB9
 INC (HL)
 JP LB6_8E27'''
 _fzO('B6',0x8E1C,0x8EA5,_FSH)
+
+# ==== A: R_POLY's 8-bit phase A (A:8000-810E), r_e8 (A:823D-82E7), r_pcbd's left/right choice (A:810E-813B)
+# and its clip, trim, dirty rows and K mode call (A:816B-81EF).  Phase B (20_raster) follows at A:81EF.
+# Vertices R_PXL &EC0, R_PXH &ED0, R_PYL &EE0, R_PYH &EF0.  Edge tables r_ta = &1135 (chain A), r_tb = &0F00.
+# r_ystart &FCB, r_ylast &FCC, r_yend &FCD, r_xclip &FCE, r_cr1 &FCF.  The 16-bit path (r7_pf16) is unchanged.
+for _a in (0xAAC1,0x99AE,0x99AF,0x99B1): refs['B5'].add(_a)
+refs['M'].add(0x2566); refs['M'].add(0x229C)
+_PA='''LD A,(0x0FC8)
+OR A
+RET Z
+CP 17
+JR C,$+4
+LD A,16
+LD (LB5_AAC1),A
+LD (fzp_n1+1),A
+LD (fzp_n2+1),A
+LD B,A
+LD C,A
+LD HL,0x0ED0
+XOR A
+fzp_h1:
+OR (HL)
+INC L
+DJNZ fzp_h1
+LD L,0xF0
+LD B,C
+fzp_h2:
+OR (HL)
+INC L
+DJNZ fzp_h2
+OR A
+JR Z,fzp_8
+CALL LA_8525
+OR A
+RET Z
+JP LA_810E
+fzp_8:
+LD A,(0x0A)
+LD (fzp_cl+1),A
+LD A,(0x0B)
+INC A
+LD (0x0FCF),A
+LD (fzp_cr+1),A
+LD A,C
+DEC A
+LD C,A
+ADD A,0xE0
+LD L,A
+LD H,0x0E
+LD D,(HL)
+LD E,D
+fzp_sc:
+LD A,(HL)
+CP D
+JR NC,fzp_s1
+LD D,A
+LD A,L
+SUB 0xE0
+LD C,A
+LD A,D
+fzp_s1:
+CP E
+JR C,fzp_s2
+LD E,A
+fzp_s2:
+RES 5,L
+LD A,(HL)
+SET 5,L
+fzp_cl:
+CP 0
+JR C,fzp_s3
+fzp_cr:
+CP 0
+JR C,fzp_s4
+fzp_s3:
+INC B
+fzp_s4:
+LD A,L
+DEC L
+CP 0xE0
+JR NZ,fzp_sc
+LD A,B
+LD (0x0FCE),A
+LD B,0
+LD A,E
+LD (fzp_ym1+1),A
+LD (fzp_ym2+1),A
+LD A,D
+LD D,B
+LD HL,0x0C
+CP (HL)
+JR NC,$+3
+LD A,(HL)
+CP E
+RET NC
+INC L
+CP (HL)
+JR Z,fzp_y2
+RET NC
+fzp_y2:
+LD (0x0FCB),A
+LD (fzp_ys+1),A
+LD A,E
+DEC A
+CP (HL)
+JR C,$+3
+LD A,(HL)
+LD (0x0FCC),A
+INC A
+LD (0x0FCD),A
+LD (fzp_ye+1),A
+LD A,0x35
+LD (fzp_tlo+1),A
+LD A,0x11
+LD (fzp_thi+1),A
+LD A,C
+LD (fzp_top+1),A
+fzp_n1:
+LD B,0
+fzp_ca:
+LD A,C
+ADD A,0xE0
+LD L,A
+LD H,0x0E
+LD A,(HL)
+fzp_ym1:
+CP 0
+JR Z,fzp_cad
+DEC B
+JP M,fzp_cad
+LD A,C
+INC A
+LD HL,fzp_n1+1
+CP (HL)
+JR C,$+3
+XOR A
+PUSH BC
+PUSH AF
+CALL fzp_e8
+POP AF
+POP BC
+LD C,A
+JR fzp_ca
+fzp_cad:
+XOR A
+LD (fzp_tlo+1),A
+LD A,0x0F
+LD (fzp_thi+1),A
+fzp_top:
+LD C,0
+fzp_n2:
+LD B,0
+fzp_cb:
+LD A,C
+ADD A,0xE0
+LD L,A
+LD H,0x0E
+LD A,(HL)
+fzp_ym2:
+CP 0
+JP Z,LA_810E
+DEC B
+JP M,LA_810E
+LD A,C
+DEC A
+JP P,fzp_cb1
+LD A,(fzp_n2+1)
+DEC A
+fzp_cb1:
+PUSH BC
+PUSH AF
+CALL fzp_e8
+POP AF
+POP BC
+LD C,A
+JR fzp_cb
+; ---- edge C = i0 -> A = i1 into the table (fzp_thi:fzp_tlo + row), rows y0 .. min(y1, yend) - 1
+fzp_e8:
+LD E,A
+LD H,0x0E
+ADD A,0xE0
+LD L,A
+LD D,(HL)
+LD A,C
+ADD A,0xE0
+LD L,A
+LD A,(HL)
+CP D
+RET NC
+LD B,A
+LD A,D
+fzp_ye:
+CP 0
+JR C,$+5
+LD A,(fzp_ye+1)
+LD IXL,A
+LD A,B
+CP IXL
+RET NC
+fzp_ys:
+CP 0
+JP C,fzp_clp
+LD A,IXL
+SUB B
+LD IXH,A
+LD A,D
+SUB B
+LD D,A
+LD A,B
+CALL fzp_ptr
+LD A,C
+ADD A,0xC0
+LD L,A
+LD H,0x0E
+LD C,(HL)
+LD A,E
+ADD A,0xC0
+LD L,A
+LD A,(HL)
+SUB C
+JR C,fzp_neg
+CP D
+JR NC,fzp_pdiv
+OR A
+JR Z,fzp_z0
+LD E,A
+XOR A
+JR fzp_shallow
+fzp_z0:
+LD E,A
+JR fzp_zl
+fzp_pdiv:
+CALL fzp_div
+LD A,E
+OR A
+LD A,L
+JR NZ,fzp_shallow
+LD E,L
+JR fzp_zl
+fzp_neg:
+NEG
+CP D
+JR NC,fzp_ndiv
+NEG
+ADD A,D
+LD E,A
+LD A,0xFF
+JR fzp_shallow
+fzp_ndiv:
+CALL fzp_div
+LD A,E
+OR A
+JR NZ,fzp_nr
+SUB L
+LD E,A
+JR fzp_zl
+fzp_nr:
+NEG
+ADD A,D
+LD E,A
+LD A,L
+CPL
+; A = a, E = b, D = dy, C = x0, IXH = rows, (fzv_pt) = table pointer
+fzp_shallow:
+LD (fzp_a+1),A
+LD A,E
+LD (fzp_b+1),A
+LD A,D
+LD (fzp_d+1),A
+LD E,0
+fzp_sh0:
+LD B,IXH
+LD HL,(fzv_pt)
+LD A,C
+fzp_sh:
+LD (HL),A
+INC L
+LD D,A
+LD A,E
+fzp_b:
+SUB 0
+JR NC,$+5
+fzp_d:
+ADD A,0
+INC D
+LD E,A
+LD A,D
+fzp_a:
+ADD A,0
+DJNZ fzp_sh
+RET
+; zero b: E = a, C = x0
+fzp_zl:
+LD B,IXH
+LD HL,(fzv_pt)
+LD A,C
+LD C,E
+fzp_lz:
+LD (HL),A
+INC L
+ADD A,C
+DJNZ fzp_lz
+RET
+; A = row -> (fzv_pt) = table + row
+fzp_ptr:
+fzp_tlo:
+ADD A,0
+LD L,A
+fzp_thi:
+LD H,0
+LD (fzv_pt),HL
+RET
+; A / D -> L = quotient, E = remainder (A >= D > 0)
+fzp_div:
+LD E,A
+LD A,D
+CP 16
+JR C,fzp_dv2
+LD A,E
+LD L,0xFF
+fzp_dv1:
+INC L
+SUB D
+JR NC,fzp_dv1
+ADD A,D
+LD E,A
+RET
+fzp_dv2:
+LD L,E
+XOR A
+LD B,8
+fzp_dv3:
+SLA L
+RLA
+CP D
+JR C,fzp_dv4
+SUB D
+INC L
+fzp_dv4:
+DJNZ fzp_dv3
+LD E,A
+RET
+; the edge starts above the window: r7_e8c from row ystart (E = i1, C = i0, IXL = end row)
+fzp_clp:
+LD A,(fzp_ys+1)
+CP IXL
+RET NC
+LD (0x17),A
+LD (0x23),A
+CALL fzp_ptr
+LD A,IXL
+LD (0x22),A
+LD HL,fzp_ys+1
+SUB (HL)
+LD IXH,A
+LD A,E
+LD (0x27),A
+LD E,C
+LD B,0
+LD D,B
+PUSH IX
+CALL LA_850D
+POP IX
+LD L,A
+LD A,C
+OR A
+JR NZ,fzp_c1
+LD E,L
+LD A,(0x20)
+LD C,A
+JP fzp_zl
+fzp_c1:
+LD E,A
+LD A,L
+LD (fzp_a+1),A
+LD A,E
+LD (fzp_b+1),A
+LD A,(0x21)
+LD (fzp_d+1),A
+LD A,(0x20)
+LD C,A
+LD A,(0x1A)
+LD E,A
+JP fzp_sh0
+fzv_pt:
+DW 0'''
+_fzO('A',0x8000,0x810E,_PA)
+def _tcmp(r):   # Z/C from r_ta[r] - r_tb[r], r in E
+    return 'LD A,E\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nLD H,0x0F\nLD L,E\nCP (HL)\n'
+_PCB=f'''LD A,(0x0FCB)
+LD B,A
+LD A,(0x0FCC)
+ADD A,B
+RRA
+LD E,A
+{_tcmp('E')}JR C,fzq_al
+JR NZ,fzq_bl
+LD A,(0x0FCD)
+LD D,A
+LD E,B
+fzq_os:
+{_tcmp('E')}JR C,fzq_al
+JR NZ,fzq_bl
+INC E
+LD A,E
+CP D
+JR C,fzq_os
+LD B,0
+LD D,B
+RET
+fzq_al:
+LD C,0
+JR fzq_go
+fzq_bl:
+LD C,2
+fzq_go:
+LD B,0
+LD D,B
+JP LA_813B'''
+_fzO('A',0x810E,0x813B,_PCB)
+def _clamp(lab):
+    return f'''{lab}:
+LD A,(HL)
+CP C
+JR NC,$+3
+LD A,C
+CP D
+JR C,$+3
+LD A,D
+LD (HL),A
+INC L
+DJNZ {lab}
+'''
+_PCL=f'''LD A,(0x0FCE)
+OR A
+JR Z,fzq_nocl
+LD A,(0x0FCB)
+LD E,A
+LD A,(0x0FCD)
+SUB E
+LD B,A
+PUSH BC
+LD A,(0x0A)
+LD C,A
+LD A,(0x0FCF)
+LD D,A
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+{_clamp('fzq_c1')}POP BC
+LD L,E
+LD H,0x0F
+{_clamp('fzq_c2')}fzq_nocl:
+LD A,(0x0FCB)
+LD E,A
+LD A,(0x0FCD)
+LD D,A
+fzq_tt:
+{_tcmp('E')}JR NZ,fzq_tt1
+INC E
+LD A,E
+CP D
+JR C,fzq_tt
+LD B,0
+LD D,B
+RET
+fzq_tt1:
+LD A,E
+LD (0x0FCB),A
+LD A,(0x0FCC)
+LD E,A
+fzq_tb:
+{_tcmp('E')}JR NZ,fzq_tb1
+DEC E
+JR fzq_tb
+fzq_tb1:
+LD A,E
+LD (0x0FCC),A
+INC A
+LD (0x0FCD),A
+LD A,(LB5_99AE)
+LD C,A
+LD B,0
+LD HL,LB5_99AF
+ADD HL,BC
+LD A,(0x0FCB)
+CP (HL)
+JR NC,$+3
+LD (HL),A
+LD HL,LB5_99B1
+ADD HL,BC
+LD A,(0x0FCC)
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD D,0
+LD A,(LM_229C)
+OR A
+JP P,LA_81EF
+LD A,(OA_8388)
+CALL @FLM_2566@
+JP LA_81EF'''
+_fzO('A',0x816B,0x81EF,_PCL)
