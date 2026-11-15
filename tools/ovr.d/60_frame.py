@@ -1213,3 +1213,261 @@ fzl_ls:
 DB 0,0,0'''
 _fzO('B6',0xA8AE,0xAA10,_LREC)
 
+# ---- f_sight2 (B6 &93D4-&947B): overwritten? (bit 7 of R_WR or this buffer's R_DIRTYR on rows 76..117),
+# else redraw: two spans (T_SPAN) and the vertical arms, pixel 0 of byte column 32, in CPC layout.
+# f_sgs (frame_cold) comes back to fsg8 (Y = pair) or fsg3.
+for _a in (0x8000,0x9378,0x80C6): refs['B6'].add(_a)
+for _a in (0x2290,0x2302): refs['M'].add(_a)
+def _varm():
+    t=''
+    for y in list(range(76,86))+list(range(107,117)):
+        a=0x4000+(y&7)*0x800+(y>>3)*64+32
+        t+=f'LD HL,{a}\nLD A,(HL)\nAND 0x77\nOR C\nLD (HL),A\n'
+    return t
+_SG=f'''LD A,(LM_2290)
+OR A
+RET Z
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_9378
+ADD HL,BC
+LD A,(HL)
+OR A
+JP Z,LB6_940E
+LD E,96
+LD A,108
+LD C,148
+CALL LB6_93AE
+JP C,LB6_940E
+LD A,(LB6_8000)
+OR A
+LD A,0x13
+JR Z,$+4
+LD A,0x16
+LD (fzs_drh+1),A
+LD HL,0x1D4C
+LD A,(HL)
+'''+'INC L\nOR (HL)\n'*41+'''fzs_drh:
+LD H,0
+LD L,1
+'''+'OR (HL)\nINC L\n'*41+'''OR (HL)
+LD D,0
+LD E,41
+RET P
+fzs_2:
+LD A,(fzs_drh+1)
+LD H,A
+LD L,E
+LD A,(HL)
+INC L
+OR (HL)
+LD C,A
+LD A,E
+ADD A,0x4B
+LD L,A
+LD H,0x1D
+LD A,(HL)
+INC L
+OR (HL)
+OR C
+JP M,LB6_ACA3
+LB6_9406:
+DEC E
+DEC E
+JP P,fzs_2
+RET
+LB6_940E:
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_9378
+ADD HL,BC
+LD (HL),255
+LD A,(LB6_80C6)
+LD (6),A
+LD (7),A
+LD A,108
+LD (8),A
+LD A,117
+LD (9),A
+LD E,96
+CALL @FLM_2302@
+LD A,139
+LD (8),A
+LD A,148
+LD (9),A
+LD E,96
+CALL @FLM_2302@
+LD A,(LB6_80C6)
+AND 0x88
+LD C,A
+'''+_varm()+'''LD C,0
+LD D,C
+SCF
+RET'''
+_fzO('B6',0x93D4,0x9477,_SG)
+
+# ---- f_col (B6 &9017-&90B5): A = ramp (bit 7: fixed colour A AND 3), X = level -> R_COLE, R_COLO, R_COL2, R_COL3
+# w = LT_P[ramp][X] + 256 LT_P[ramp][32+X]; a = lo AND 31, c = hi >> 2, b = (hi AND 3) * 8 + lo >> 5;
+# row r = ((HL_r[a] EOR HL_r[c]) AND &F0) EOR HL_r[b], HL_r = LT_HL0 + 17r.  HL = HL0+a, IY = HL0+c, IX = HL0+b.
+for _a in (0xA611,0xA61A,0xA623,0xA8A7): refs['B6'].add(_a)
+def _crow(r,dst):
+    return f'LD A,(IY+{17*r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{17*r})\nLD ({dst}),A\n'+('ADD HL,BC\n' if r<3 else '')
+_COL=f'''AND 3
+LD L,A
+LD H,0
+LD BC,LB6_A8A7
+ADD HL,BC
+LD A,(HL)
+LD (6),A
+LD (7),A
+LD (0x0FC9),A
+LD (0x0FCA),A
+LD B,0
+RET
+LB6_9028:
+OR A
+JP M,LB6_9017
+LD L,A
+LD H,0
+LD DE,LB6_A611
+ADD HL,DE
+LD E,(HL)
+LD A,L
+ADD A,9
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD D,(HL)
+LD (OB6_904B),DE
+LD HL,32
+ADD HL,DE
+LD (OB6_9042),HL
+LB6_9042:
+LD HL,(OB6_9042)
+ADD HL,BC
+LD D,(HL)
+LD HL,(OB6_904B)
+ADD HL,BC
+LD E,(HL)
+LD A,D
+RRCA
+RRCA
+AND 0x3F
+LD C,A
+LD IY,LB6_A623
+ADD IY,BC
+LD A,E
+RLCA
+RLCA
+RLCA
+AND 7
+LD C,A
+LD A,D
+AND 3
+ADD A,A
+ADD A,A
+ADD A,A
+OR C
+LD C,A
+LD IX,LB6_A623
+ADD IX,BC
+LD A,E
+AND 31
+LD C,A
+LD HL,LB6_A623
+ADD HL,BC
+LD C,17
+{_crow(0,6)}{_crow(1,7)}{_crow(2,0x0FC9)}{_crow(3,0x0FCA)}LD D,B
+RET
+OB6_9042:
+DW 0
+OB6_904B:
+DW 0'''
+_fzO('B6',0x9017,0x90B5,_COL)
+
+# ---- f_ship's face loop (B6 &8E1C-&8EA5): fsh_skip, fsh_face, the vertex gather, fsh_next
+# fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
+for _a in (0x8DB8,0x8DB9): refs['B6'].add(_a)
+refs['M'].add(0x2378)
+_FSH='''LD HL,(0xDA)
+LD A,(HL)
+AND 15
+LD (0xDF),A
+JR fzsh_nx
+LB6_8E27:
+LD A,(LB6_8DB9)
+LD E,A
+LD HL,LB6_8DB8
+CP (HL)
+JP NC,LB6_8EA5
+LD HL,(0xD6)
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,LB6_8E1C
+LD (0xE0),A
+LD HL,(0xDA)
+LD A,(HL)
+AND 15
+LD (0xDF),A
+CP 3
+JR C,fzsh_nx
+LD (0x0FC8),A
+LD A,(0xE0)
+AND 31
+LD C,A
+LD A,(HL)
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+CALL LB6_9028
+LD HL,(0xDA)
+LD DE,4
+ADD HL,DE
+EX DE,HL
+LD A,(0xDF)
+LD B,A
+LD IX,0x0EC0
+LD H,1
+fzsh_v:
+LD A,(DE)
+INC DE
+LD L,A
+LD A,(HL)
+LD (IX+0),A
+INC L
+LD A,(HL)
+LD (IX+16),A
+INC L
+LD A,(HL)
+LD (IX+32),A
+INC L
+LD A,(HL)
+LD (IX+48),A
+INC IX
+DJNZ fzsh_v
+LD D,B
+LD A,(0xE0)
+BIT 6,A
+JR Z,fzsh_dr
+CALL LB6_9577
+JR NC,fzsh_nx
+fzsh_dr:
+CALL @FLM_2378@
+fzsh_nx:
+LD A,(0xDF)
+ADD A,4
+LD HL,(0xDA)
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD (0xDA),HL
+LD HL,LB6_8DB9
+INC (HL)
+JP LB6_8E27'''
+_fzO('B6',0x8E1C,0x8EA5,_FSH)
