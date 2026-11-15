@@ -2052,3 +2052,78 @@ LD C,HIGH(@FLB4_AC61@)
 CALL @FLM_23DD@
 RET'''
 _fzO('B6',0x9651,0x971E,_FPJ)
+
+# ---- F_SHIP (B6 &82EE-&8406): record the ship: INWK 0-8, XX16/XX0 into F_RP (12 apart), the levels' list
+# pointer F_DLP, type, face count, XX4, XX2 copied to the list, then L_REC and the next list pointer
+for _a in (0x81B4,0x8019,0x8062,0x801A,0x8026,0x8032,0x803E,0x8056,0xB28E): refs['B6'].add(_a)
+refs['HZ'].add(0xD29D)
+_FS='LD A,E\nLD (LB6_81B4),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B28E\nADD HL,BC\nLD DE,12\n'
+_FS+=''.join(f'LD A,({0x9C+k})\nLD (HL),A\nADD HL,DE\n' for k in range(9))
+_FS+=''.join(f'LD A,({0x24+k})\nLD (HL),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
+_FS+='''LD DE,(LB6_8062)
+LD HL,LB6_8032
+ADD HL,BC
+LD (HL),E
+LD HL,LB6_803E
+ADD HL,BC
+LD (HL),D
+LD A,(0x85)
+CP 2
+JR NZ,fzfs_0
+LD HL,(0x36)
+LD A,L
+CP LOW(LHZ_D29D)
+LD A,2
+JR NZ,fzfs_0
+LD A,H
+CP HIGH(LHZ_D29D)
+LD A,2
+JR NZ,fzfs_0
+LD A,33
+fzfs_0:
+LD (LM_2293),A
+LD HL,LB6_801A
+ADD HL,BC
+LD (HL),A
+LD A,(LM_2292)
+LD HL,LB6_8026
+ADD HL,BC
+LD (HL),A
+LD A,(0x8D)
+LD HL,LB6_8056
+ADD HL,BC
+LD (HL),A
+LD A,(LM_2292)
+OR A
+JR Z,fzfs_3
+PUSH DE
+LD C,A
+LD HL,0x14
+LDIR
+POP DE
+LD A,(LM_2293)
+CP 4
+JR NZ,fzfs_3
+LD A,1
+LD (DE),A
+fzfs_3:
+PUSH DE
+CALL LB6_A8AE
+POP HL
+LD A,(LM_2292)
+LD E,A
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD (LB6_8062),HL
+LD HL,LB6_8019
+INC (HL)
+fzfs_9:
+LD A,(LB6_81B4)
+LD E,A
+LD B,0
+LD D,B
+RET'''
+_fzO('B6',0x82EE,0x8406,_FS)
