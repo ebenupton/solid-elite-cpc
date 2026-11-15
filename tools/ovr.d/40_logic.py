@@ -2113,3 +2113,80 @@ EX AF,AF'
 JP LM_3217
 zmal3x:
 EX AF,AF\'''')
+
+# ---- M%: the roll and pitch from the joystick, between the cntr calls. ALP2/ALP2+1, BET2+1/BET2 are
+# the signs; ALP1 = |X EOR &80| / 4 (/8 below 8), BET1 = (|..| + 4 + C) / 16 (/32 below 3): the 6502's
+# final carry (CMP's, or LSR's bit 0) is rebuilt on each path; the pitch ADC #4 takes cntr's carry.
+O('M',0x2FDB,0x2FFE,'''LD A,C
+LD (193),A
+XOR 128
+LD E,A
+AND 128
+LD (72),A
+XOR 128
+LD (73),A
+LD A,E
+OR A
+JP P,zmp1
+NEG
+SRL A
+SRL A
+CP 8
+JR NC,zmp2
+SRL A
+JR zmp3
+zmp2:
+SCF
+zmp3:
+LD (71),A
+SET 7,A
+LD (134),A
+JR zmp9
+zmp1:
+SRL A
+SRL A
+CP 8
+JR NC,zmp4
+SRL A
+JR zmp5
+zmp4:
+SCF
+zmp5:
+LD (71),A
+LD (134),A
+zmp9:''')
+O('M',0x3003,0x3027,'''SBC A,A
+LD L,A
+LD A,C
+LD (194),A
+XOR 128
+LD E,A
+AND 128
+LD (116),A
+XOR 128
+LD (115),A
+LD A,L
+RLA
+LD A,E
+BIT 7,E
+JR Z,zmq1
+CPL
+zmq1:
+ADC A,4
+SRL A
+SRL A
+SRL A
+SRL A
+CP 3
+JR NC,zmq2
+SRL A
+JR zmq3
+zmq2:
+SCF
+zmq3:
+LD (67),A
+BIT 7,E
+JR NZ,zmq4
+SET 7,A
+zmq4:
+LD (66),A''')
