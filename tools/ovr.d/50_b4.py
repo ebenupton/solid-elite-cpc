@@ -485,6 +485,10 @@ bzsp2:
 LD (183),A
 XOR A
 LD (184),A
+LD A,(67)
+LD HL,71
+OR (HL)
+JP Z,czrot0
 LD A,(71)
 EXX
 LD C,A
@@ -514,6 +518,7 @@ LD (162),HL
 EXX
 {mu16(163,162)}
 EXX
+czrot3:
 LD A,(150)
 LD (161),A
 LD HL,115
@@ -545,6 +550,8 @@ XOR 0x80
 LD (161),A
 bzMV44:
 LD A,(71)
+OR A
+JP Z,czrot4
 EXX
 LD C,A
 {mu16(160,159)}
@@ -557,6 +564,34 @@ CALL bzmt6
 LD (158),A
 LD HL,(13)
 LD (156),HL
+LD D,0
+JP LB4_B298
+; ALP1 = BET1 = 0: the four products are 0 and the MVT6s give the coordinates back; only the sign bytes
+; INWK+8 takes INWK+2's low bits as the 6502's EORs leave it; the y step (MV43/MV44, with its borrow) runs.
+; czrot4: ALP1 = 0 leaves x as it is.
+czrot0:
+LD A,(0x9F)
+LD (148),A
+LD A,(0xA0)
+LD (149),A
+LD A,(0x9E)
+AND 0x7F
+LD C,A
+LD A,(0xA1)
+AND 0x80
+OR C
+LD (0xA1),A
+LD (150),A
+LD A,(0xA4)
+AND 0x80
+OR C
+LD (0xA4),A
+LD HL,0
+LD (13),HL
+JP czrot3
+czrot4:
+LD HL,(0x9C)
+LD (13),HL
 LD D,0
 LB4_B298:
 LD A,(117)
