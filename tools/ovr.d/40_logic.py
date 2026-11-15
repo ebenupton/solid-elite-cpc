@@ -1213,3 +1213,68 @@ JR NC,zpxoff
 LD (124),A
 CPL
 ADD A,97''')
+
+# ---- ZES1 / ZES2: zero-fill (X SC)+Y .. (X SC)+&FF. A whole screen page (SC = Y = 0, the TTX66 clear) is
+# 8 CPC lines of 32 bytes from the zxc page tables; anything else goes byte by byte through zxl. Exit as
+# the 6502: A = 0, Y = 0, Z set, carry kept.
+O('M',0x2BF2,0x2BFF,'''LD E,0
+LD A,E
+LD (10),A
+LM_2BF6:
+PUSH AF
+LD A,C
+LD (11),A
+LD A,(10)
+OR E
+JR NZ,zes_g
+LD H,HIGH(zxc)+1
+LD L,C
+LD A,(HL)
+OR A
+JR Z,zes_g
+LD D,A
+DEC H
+LD E,(HL)
+PUSH BC
+LD B,8
+XOR A
+zes_1:
+LD H,D
+LD L,E
+LD C,8
+zes_2:
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+DEC C
+JR NZ,zes_2
+LD H,A
+LD A,D
+ADD A,8
+LD D,A
+LD A,H
+DJNZ zes_1
+POP BC
+LD D,B
+LD E,B
+POP AF
+LD A,1
+DEC A
+RET
+zes_g:
+LD HL,(10)
+LD D,0
+ADD HL,DE
+CALL zxl
+LD (HL),D
+INC E
+JR NZ,zes_g
+POP AF
+LD A,1
+DEC A
+RET''')
