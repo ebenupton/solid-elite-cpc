@@ -9,6 +9,7 @@ for k,sg in enumerate(segs):
     for c in segdata[k]:
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
+    for t_ in sorted(locfar[k]): body+=[f'G{k}_{t_}:',f'  LD HL,{t_}',f'  JP zfarS{owner_of[t_].seg}']
     body.append(' ASSERT $<=0x10000')
     loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
 bodyA=[]
@@ -32,7 +33,7 @@ for t in sorted(far):
 for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",f'  LD A,{segbits(k)}','  JP zfar_common']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]
+ f'zaccv: DB {acc}','zseg: DB 0xC0','zscr: DB 1','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[' ASSERT $<=0x2A40']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256
@@ -57,6 +58,8 @@ open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
 r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
 print((r.stdout+r.stderr)[-900:])
+for _l in (r.stdout+r.stderr).split('\n'):
+    if PREV and 'error' in _l.lower(): print(' error:',_l)
 print([ (l) for l in open(OUT+'elite.asm').read().split('\n') if 'OB4_B2E1' in l])
 for k,v in warn.most_common(50): print(k,v)
 

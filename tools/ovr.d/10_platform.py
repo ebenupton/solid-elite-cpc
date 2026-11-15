@@ -201,7 +201,7 @@ zsn:
     LD A,C
     AND 15
     LD (HL),A           ; low 4 bits of the period
-    JR zsn9
+    JP zsn9
 zsn_n:                  ; noise control: rate from the low two bits
     LD A,C
     AND 3
