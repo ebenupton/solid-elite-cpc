@@ -329,3 +329,44 @@ RES 0,A
 RES 2,A
 LD (0x0878),A
 nzma3:''')
+
+# ---- Bank trampolines (tback, T_*): the BBC's STA tA / LDA tA around the ROMSEL write becomes LD L,A / LD A,L
+# (tA is dead: every user stores it first), and BIT KMODE is a plain load and BIT 7 (no zbit). tback leaves
+# N and Z from A as LDA tA does. The KMODE paths, which call tk_y / tk_line (they change A), keep A in tA.
+refs['M'].add(0x22A4); refs['M'].add(0x229C)
+O('M',0x22A5,0x22B3,'''LD L,A
+LD A,6
+LD (244),A
+LD A,L
+INC A
+DEC A
+RET''')
+def _nztr(a,b,bank,calls):
+    O('M',a,b,f'''LD L,A
+LD A,{bank}
+LD (244),A
+LD A,L
+'''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22A5')
+_nztr(0x22B3,0x22C6,5,['LB5_9662'])
+_nztr(0x22C6,0x22DC,5,['LB5_99C6','LB5d_8F13'])
+_nztr(0x22DC,0x22EF,5,['LB5_B800'])
+_nztr(0x22EF,0x2302,5,['LB5d_8000'])
+_nztr(0x2378,0x238B,0x85,['LA_8000'])
+_nztr(0x2411,0x2424,5,['LB5_B869'])
+def _nztk(a,b,bank,tk,call):
+    t_=f'nzk{a:04X}'
+    O('M',a,b,f'''LD L,A
+LD A,{bank}
+LD (244),A
+LD A,(LM_229C)
+BIT 7,A
+LD A,L
+JR Z,{t_}
+LD (LM_22A4),A
+@C {tk}
+LD A,(LM_22A4)
+{t_}:
+@C {call}
+@J  LM_22A5''')
+_nztk(0x2302,0x231D,5,'LM_2439','LB5_B0BF')
+_nztk(0x2350,0x236B,5,'LM_2439','LB5_B2BF')
