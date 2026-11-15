@@ -1931,3 +1931,39 @@ DEC E
 JP P,zso8
 POP IX
 RET''')
+
+# ---- H_VSYNC (each vsync interrupt): the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0
+# (zaccv only: the X bit, the one that pages memory, does not change, so zacc_go would not OUT).
+for _a in range(0x2287,0x228C): refs['M'].add(_a)
+O('M',0x2618,0x264C,'''LD A,(LM_2289)
+OR A
+JR Z,zhv3
+LD A,(LM_228B)
+OR A
+JR NZ,zhv3
+LD A,(LM_228A)
+LD (LM_2288),A
+XOR A
+LD (LM_2289),A
+DEC A
+LD (LM_228B),A
+JR zhv0
+zhv3:
+XOR A
+LD (LM_228B),A
+zhv0:
+LD A,(LM_2287)
+OR A
+JP M,zhv1
+LD A,1
+LD (LM_2288),A
+zhv1:
+LD HL,zaccv
+LD A,(LM_2288)
+RRA
+JR NC,zhv2
+SET 0,(HL)
+RET
+zhv2:
+RES 0,(HL)
+RET''')
