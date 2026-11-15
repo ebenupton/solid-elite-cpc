@@ -979,3 +979,76 @@ LB4_9E67:
 RET
 LB4_9E68:
 RET''')
+
+# S_SUN head (B79F-B7E3: ss_rot, ss_drw, ss_near, ss_off, ss_ret) and L_SUN (BBFD-BC36: ls_rot, ls_r0, ls_r1).
+# ss_cap, ss_seed, ss_turn, ss_draw, ls_fix and ls_seed stay compiled.
+for _a in (0xBE68,0xBE69,0xBC47,0xBE62): refs['B4'].add(_a)
+refs['M'].add(0x228F)
+O('B4',0xB79F,0xB7E3,'''LD A,(0x0873)
+OR A
+JR NZ,LB4_B7DF
+LD A,(0x0841)
+OR A
+JP P,LB4_B7DF
+LD A,(0x0842)
+CP 0x81
+JR Z,LB4_B7CB
+CP 2
+RET NZ
+LD A,(0x1DE4)
+OR A
+JP M,LB4_B7BE
+@C LB4_B879
+JR LB4_B7C1
+LB4_B7BE:
+@C LB4_B90B
+LB4_B7C1:
+LD A,(0x81)
+LD HL,LM_228F
+OR (HL)
+RET NZ
+@J  LB4_B9CD
+LB4_B7CB:
+LD A,(0x402)
+LD HL,0x405
+OR (HL)
+LD L,0x08
+OR (HL)
+AND 0x7E
+JR NZ,LB4_B7DF
+LD A,(0x84)
+AND 0x1E
+@J Z LB4_B7E3
+RET
+LB4_B7DF:
+LD HL,0x1DE4
+LD (HL),0
+RET''')
+O('B4',0xBBFD,0xBC36,'''LD A,(0x0842)
+OR A
+@J Z LB4_BC36
+CP 0x81
+JR NZ,LB4_BC15
+LD A,(LB4_BE68)
+BIT 6,A
+@J Z LB4_BC4D
+LD HL,LB4_BE69
+INC (HL)
+LD A,(HL)
+AND 31
+@J Z LB4_BC4D
+LB4_BC15:
+LD A,(LB4_BE68)
+OR A
+JP M,LB4_BC30
+LD HL,LB4_BC47
+LD DE,LB4_BE62
+LD BC,6
+LDIR
+LD C,0xFF
+LD D,B
+LD A,0x80
+LD (LB4_BE68),A
+LB4_BC30:
+@C LB4_BD70
+@J  LB4_BD44''')
