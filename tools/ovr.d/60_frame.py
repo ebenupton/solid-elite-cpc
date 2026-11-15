@@ -1828,6 +1828,17 @@ _fzO('B6',0x93D4,0x9477,_SG)
 for _a in (0xA611,0xA61A,0xA623,0xA8A7): refs['B6'].add(_a)
 def _crow(r,dst):
     return f'LD A,(IY+{17*r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{17*r})\nLD ({dst}),A\n'+('ADD HL,BC\n' if r<3 else '')
+def _gzct():
+    # f_col for ramps 0-8, levels 0-31 from the constant LT_ tables: 4 bytes (R_COLE, R_COLO, R_COL2, R_COL3)
+    m=lambda a: snapbyte('B6',a)
+    out=[]
+    for ramp in range(9):
+        base=m(0xA611+ramp)|m(0xA61A+ramp)<<8
+        for x in range(32):
+            hi=m(base+32+x); lo=m(base+x)
+            y1=hi>>2; x1=lo&31; y2=((hi&3)<<3)|(lo>>5)
+            out+=[m(0xA623+17*r+y2)^((m(0xA623+17*r+x1)^m(0xA623+17*r+y1))&0xF0) for r in range(4)]
+    return '\n'.join('DB '+','.join(str(v) for v in out[i:i+16]) for i in range(0,len(out),16))
 _COL=f'''AND 3
 LD L,A
 LD H,0
@@ -1843,6 +1854,34 @@ RET
 LB6_9028:
 OR A
 JP M,LB6_9017
+CP 9
+JP NC,gzcol_s
+LD H,A
+LD A,C
+ADD A,A
+ADD A,A
+SRL H
+JR NC,$+4
+OR 0x80
+LD L,A
+LD DE,gzct
+ADD HL,DE
+LD A,(HL)
+LD (6),A
+INC HL
+LD A,(HL)
+LD (7),A
+INC HL
+LD A,(HL)
+LD (0x0FC9),A
+INC HL
+LD A,(HL)
+LD (0x0FCA),A
+LD D,B
+RET
+gzct:
+{_gzct()}
+gzcol_s:
 LD L,A
 LD H,0
 LD DE,LB6_A611
@@ -1906,33 +1945,50 @@ _fzO('B6',0x9017,0x90B5,_COL)
 # fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
 for _a in (0x8DB8,0x8DB9): refs['B6'].add(_a)
 refs['M'].add(0x2378)
-_FSH='''LD HL,(0xDA)
+_FSH='''JP LB6_8E27
+LB6_8E27:
+LD A,(LB6_8DB8)
+OR A
+JR Z,gzsh_end
+LD B,A
+LD HL,(0xDA)
+LD DE,(0xD6)
+gzsh_lp:
+LD A,(DE)
+OR A
+JR NZ,gzsh_f
+gzsh_nx:
 LD A,(HL)
 AND 15
-LD (0xDF),A
-JR fzsh_nx
-LB6_8E27:
-LD A,(LB6_8DB9)
-LD E,A
-LD HL,LB6_8DB8
-CP (HL)
-JP NC,LB6_8EA5
-LD HL,(0xD6)
-ADD HL,DE
-LD A,(HL)
-OR A
-JR Z,LB6_8E1C
+ADD A,4
+ADD A,L
+LD L,A
+JR NC,$+3
+INC H
+INC DE
+DJNZ gzsh_lp
+LD (0xDA),HL
+gzsh_end:
+LD A,(LB6_8DB8)
+LD (LB6_8DB9),A
+LD D,0
+JP LB6_8EA5
+gzsh_f:
 LD (0xE0),A
-LD HL,(0xDA)
+LD C,A
 LD A,(HL)
 AND 15
 LD (0xDF),A
 CP 3
-JR C,fzsh_nx
+JR C,gzsh_nx
 LD (0x0FC8),A
-LD A,(0xE0)
+PUSH BC
+PUSH DE
+PUSH HL
+LD A,C
 AND 31
 LD C,A
+LD B,0
 LD A,(HL)
 RRCA
 RRCA
@@ -1940,9 +1996,12 @@ RRCA
 RRCA
 AND 15
 CALL LB6_9028
-LD HL,(0xDA)
-LD DE,4
-ADD HL,DE
+POP HL
+PUSH HL
+INC HL
+INC HL
+INC HL
+INC HL
 EX DE,HL
 LD A,(0xDF)
 LD B,A
@@ -1968,24 +2027,16 @@ DJNZ fzsh_v
 LD D,B
 LD A,(0xE0)
 BIT 6,A
-JR Z,fzsh_dr
+JR Z,gzsh_dr
 CALL LB6_9577
-JR NC,fzsh_nx
-fzsh_dr:
+JR NC,gzsh_pop
+gzsh_dr:
 CALL @FLA_8000@
-fzsh_nx:
-LD A,(0xDF)
-ADD A,4
-LD HL,(0xDA)
-ADD A,L
-LD L,A
-ADC A,H
-SUB L
-LD H,A
-LD (0xDA),HL
-LD HL,LB6_8DB9
-INC (HL)
-JP LB6_8E27'''
+gzsh_pop:
+POP HL
+POP DE
+POP BC
+JR gzsh_nx'''
 _fzO('B6',0x8E1C,0x8EA5,_FSH)
 
 # ==== A: R_POLY's 8-bit phase A (A:8000-810E), r_e8 (A:823D-82E7), r_pcbd's left/right choice (A:810E-813B)
