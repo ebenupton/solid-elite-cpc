@@ -235,6 +235,13 @@ ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
 LD (zs_s+1),A
+LD HL,zkb
+OR A
+JR Z,zrs0
+LD HL,zkb1
+zrs0:
+LD (zkbj+1),HL
+LD A,(IX+12)
 LD E,A
 LD A,(IX+11)
 SRL A
@@ -576,6 +583,7 @@ LD C,A
 LD A,B
 SBC A,H
 LD B,A
+zkbj:
 JP C,zkb
 zk_dl:
 LD A,IXL
