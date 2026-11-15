@@ -1,5 +1,137 @@
 # Main loop part 2 (round 3, label prefix nz).
 #
+# ---- M% up to the keys: RAND = K%, cntr (centre JSTX twice, JSTY once) inline with its condition (auto <> 0 or
+# DAMP = 0) tested once into D, then the roll and pitch (moved here from 40_logic.py). cntr leaves the carry
+# alone, and so does the inline version (BIT, INC/DEC), so the pitch's ADC #4 still takes the roll's carry.
+refs['M'].add(0x2F16)
+O('M',0x2FCE,0x3027,'''LD A,(1024)
+LD (2),A
+LD D,0
+LD A,(0x0871)
+INC A
+DEC A
+JR NZ,nzc0
+LD A,(LM_2F16)
+INC A
+DEC A
+JR NZ,nzc1
+nzc0:
+INC D
+nzc1:
+LD A,(193)
+LD C,A
+INC D
+DEC D
+JR Z,nzc2
+BIT 7,C
+JR NZ,nzca
+INC C
+JR nzcb
+nzca:
+DEC C
+BIT 7,C
+JR NZ,nzcb
+INC C
+nzcb:
+BIT 7,C
+JR NZ,nzcc
+INC C
+JR nzc2
+nzcc:
+DEC C
+BIT 7,C
+JR NZ,nzc2
+INC C
+nzc2:
+LD A,C
+LD (193),A
+XOR 128
+LD E,A
+AND 128
+LD (72),A
+XOR 128
+LD (73),A
+LD A,E
+OR A
+JP P,zmp1
+NEG
+SRL A
+SRL A
+CP 8
+JR NC,zmp2
+SRL A
+JR zmp3
+zmp2:
+SCF
+zmp3:
+LD (71),A
+SET 7,A
+LD (134),A
+JR zmp9
+zmp1:
+SRL A
+SRL A
+CP 8
+JR NC,zmp4
+SRL A
+JR zmp5
+zmp4:
+SCF
+zmp5:
+LD (71),A
+LD (134),A
+zmp9:
+LD A,(194)
+LD C,A
+INC D
+DEC D
+JR Z,nzc3
+BIT 7,C
+JR NZ,nzce
+INC C
+JR nzc3
+nzce:
+DEC C
+BIT 7,C
+JR NZ,nzc3
+INC C
+nzc3:
+LD D,0
+SBC A,A
+LD L,A
+LD A,C
+LD (194),A
+XOR 128
+LD E,A
+AND 128
+LD (116),A
+XOR 128
+LD (115),A
+LD A,L
+RLA
+LD A,E
+BIT 7,E
+JR Z,zmq1
+CPL
+zmq1:
+ADC A,4
+SRL A
+SRL A
+SRL A
+SRL A
+CP 3
+JR NC,zmq2
+SRL A
+JR zmq3
+zmq2:
+SCF
+zmq3:
+LD (67),A
+BIT 7,E
+JR NZ,zmq4
+SET 7,A
+zmq4:
+LD (66),A''')
 # ---- M% after the roll/pitch: the speed and flight keys, DELT4, the laser (M:3027 to MA3). One unit, so no
 # far jump at noescp. The 6502 carry is kept in the Z80 carry throughout (the callees may read it): zero tests
 # are INC/DEC, CMP results get a CCF, AND with memory runs only when the key byte is non-zero and keeps the
