@@ -458,7 +458,42 @@ _szdef=set()
 for (_m,_a),(_b,_t) in OV.items():
     for _l in _re.findall(r'^\s*([A-Za-z_][A-Za-z0-9_]*):',_t,_re.M): _szdef.add(_l)
 rzbuf[:]=[e for e in rzbuf if e[0].split('+')[0] in _szdef]
-O('B5',0x9662,0x976A,_rzsetbuf())
+# placeholder words (_dum) for operands of replaced code: R_SETBUF need not patch them
+_szdummy=set()
+for (_m,_a),(_b,_t) in OV.items():
+    _ls=_t.split('\n'); _run=[]
+    for _x in _ls:
+        _x=_x.strip()
+        if _re.match(r'^[A-Za-z_][A-Za-z0-9_]*:$',_x): _run.append(_x[:-1])
+        else:
+            if _x=='DW 0': _szdummy.update(_run)
+            _run=[]
+def _szpatch(mp,a0,a1):
+    t=[];cur=None;pend=[]
+    def flush():
+        if pend:
+            t.append(f'LD HL,LB5_{cur:04X}\nADD HL,BC\nLD A,(HL)'); t.extend(pend)
+    for it in P.items:
+        if it.map!=mp or not a0<=it.addr<a1 or it.kind!='I': continue
+        if it.op=='LDA':
+            flush(); cur=it.val; pend=[]
+        elif it.op=='STA':
+            a=it.val-2; m='B5d' if a<0x9000 else 'B5'
+            if (m,a) in _DEAD or it.val==0x99AE: continue
+            smc_targets[(m,a)]=at[m][a]
+            if f'O{m}_{a:04X}' in _szdummy: continue
+            pend.append(f'LD (O{m}_{a:04X}+1),A')
+    flush()
+    return '\n'.join(t)+'\n'
+def _szsetbuf():
+    for n,v0,v1 in rzbuf:
+        if isinstance(v0,int): assert v1-v0==3,(n,v0,v1)
+    t=''.join(f'LD HL,{n}\nLD A,(HL)\nADD A,D\nLD (HL),A\n' for n,v0,v1 in rzbuf)
+    return ('AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x966A,0x9767)+
+            'LD D,3\nLD A,C\nOR A\nJR NZ,rzsb1\nLD D,0xFD\nrzsb1:\n'+t+'LD D,0\nJP LB5_97FE\n')
+O('B5',0x9662,0x976A,_szsetbuf())
+# r_dbm's boundary-array operand patching: only the operands that are still real code
+O('B5d',0x8148,0x81BA,_szpatch('B5d',0x8148,0x81BA))
 import os as _os
 if _os.environ.get('SZDUMP'):
     with open(_os.environ['SZDUMP'],'w') as _f:
