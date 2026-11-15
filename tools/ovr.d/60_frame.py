@@ -853,7 +853,7 @@ LD (HL),A
 XOR A
 LD (fzv_wl),A
 LD E,31
-JR fzt27
+JP fzt27
 fzt2w:
 LD A,C
 ADD A,A
@@ -870,11 +870,9 @@ fzt2a:
 ADD IX,BC
 LD H,0x1D
 LD DE,0x00FF
-LD B,8
-fzt22:
 LD A,(HL)
 OR A
-JR Z,fzt23
+JR Z,fzt23_0
 CP D
 JR C,$+3
 LD D,A
@@ -882,23 +880,195 @@ LD H,0x10
 LD A,(HL)
 LD H,0x1D
 CP E
-JR NC,fzt23
+JR NC,fzt23_0
 LD E,A
-fzt23:
+fzt23_0:
 LD A,(IX+96)
 OR A
-JR Z,fzt24
+JR Z,fzt24_0
 CP D
 JR C,$+3
 LD D,A
 LD A,(IX-96)
 CP E
-JR NC,fzt24
+JR NC,fzt24_0
 LD E,A
-fzt24:
+fzt24_0:
 INC L
-INC IX
-DJNZ fzt22
+LD A,(HL)
+OR A
+JR Z,fzt23_1
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_1
+LD E,A
+fzt23_1:
+LD A,(IX+97)
+OR A
+JR Z,fzt24_1
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-95)
+CP E
+JR NC,fzt24_1
+LD E,A
+fzt24_1:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_2
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_2
+LD E,A
+fzt23_2:
+LD A,(IX+98)
+OR A
+JR Z,fzt24_2
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-94)
+CP E
+JR NC,fzt24_2
+LD E,A
+fzt24_2:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_3
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_3
+LD E,A
+fzt23_3:
+LD A,(IX+99)
+OR A
+JR Z,fzt24_3
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-93)
+CP E
+JR NC,fzt24_3
+LD E,A
+fzt24_3:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_4
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_4
+LD E,A
+fzt23_4:
+LD A,(IX+100)
+OR A
+JR Z,fzt24_4
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-92)
+CP E
+JR NC,fzt24_4
+LD E,A
+fzt24_4:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_5
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_5
+LD E,A
+fzt23_5:
+LD A,(IX+101)
+OR A
+JR Z,fzt24_5
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-91)
+CP E
+JR NC,fzt24_5
+LD E,A
+fzt24_5:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_6
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_6
+LD E,A
+fzt23_6:
+LD A,(IX+102)
+OR A
+JR Z,fzt24_6
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-90)
+CP E
+JR NC,fzt24_6
+LD E,A
+fzt24_6:
+INC L
+LD A,(HL)
+OR A
+JR Z,fzt23_7
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,fzt23_7
+LD E,A
+fzt23_7:
+LD A,(IX+103)
+OR A
+JR Z,fzt24_7
+CP D
+JR C,$+3
+LD D,A
+LD A,(IX-89)
+CP E
+JR NC,fzt24_7
+LD E,A
+fzt24_7:
 LD A,D
 OR A
 JR Z,fzt2x
@@ -930,7 +1100,7 @@ LD A,(fzv_wl)
 CP E
 JR Z,fzt2x
 DEC E
-JR fzt27
+JP fzt27
 fzt2x:
 LD A,(0xDE)
 LD C,A
@@ -959,6 +1129,11 @@ CALL @FLM_254C@
 POP DE
 POP BC
 fzgk:
+LD A,E
+DEC A
+CP 30
+SBC A,A
+LD (fzv_gm),A
 LD A,E
 OR A
 LD A,0xFF
@@ -1025,6 +1200,9 @@ ADD A,A
 ADD A,0x40
 ADD A,H
 LD H,A
+LD A,(fzv_gm)
+OR A
+JR NZ,fzgm
 fzgl:
 LD A,(DE)
 INC E
@@ -1062,6 +1240,41 @@ JR NZ,fzgl
 LD B,0
 LD D,B
 RET
+fzgm:
+LD A,(DE)
+INC E
+OR A
+JR Z,fzgm3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+fzgm3:
+LD A,H
+ADD A,8
+LD H,A
+DEC IXL
+JR NZ,fzgm
+LD B,0
+LD D,B
+RET
+fzv_gm:
+DB 0
 fzv_rp:
 DW 0
 fzv_wl:
@@ -1514,23 +1727,21 @@ LD A,(0x0B)
 INC A
 LD (0x0FCF),A
 LD (fzp_cr+1),A
+LD B,C
 LD A,C
-DEC A
-LD C,A
-ADD A,0xE0
+ADD A,0xDF
 LD L,A
+LD C,A
 LD H,0x0E
 LD D,(HL)
 LD E,D
+LD IXL,0
 fzp_sc:
 LD A,(HL)
 CP D
 JR NC,fzp_s1
 LD D,A
-LD A,L
-SUB 0xE0
-LD C,A
-LD A,D
+LD C,L
 fzp_s1:
 CP E
 JR C,fzp_s2
@@ -1546,15 +1757,12 @@ fzp_cr:
 CP 0
 JR C,fzp_s4
 fzp_s3:
-INC B
+INC IXL
 fzp_s4:
-LD A,L
 DEC L
-CP 0xE0
-JR NZ,fzp_sc
-LD A,B
+DJNZ fzp_sc
+LD A,IXL
 LD (0x0FCE),A
-LD B,0
 LD A,E
 LD (fzp_ym1+1),A
 LD (fzp_ym2+1),A
@@ -1588,8 +1796,6 @@ LD (fzp_tlo+1),A
 LD A,0x11
 LD (fzp_thi+1),A
 LD A,C
-ADD A,0xE0
-LD C,A
 LD (fzp_top+1),A
 LD A,(fzp_n1+1)
 ADD A,0xE0
