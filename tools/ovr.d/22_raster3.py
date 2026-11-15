@@ -486,141 +486,133 @@ INC A
 JP Z,szg_rz
 LD A,E
 AND 7
-LD L,A
 CP 3
 JP NC,szg_rz
+LD L,A
 LD A,D
 AND 3
-LD H,A
 CP 3
 JP NC,szg_rz
-LD (szgok),A
-LD A,L
-LD (szgnk),A
+LD H,A
 LD A,D
 XOR E
 RLA
-JR C,szg_cd
-XOR A
-LD (szgv),A
-LD A,E
-JR szg_kk
-szg_cd:
+LD A,0
+JR NC,szg_v
 LD A,H
 CP L
-JR NC,szg_vn
-INC H
 LD A,1
-LD (szgv),A
-LD A,E
-JR szg_kk
-szg_vn:
+JR C,szg_v
 LD A,L
 CP 2
 JP NC,szg_rz
-INC L
 LD A,2
+szg_v:
 LD (szgv),A
-LD A,D
-szg_kk:
-LD (szgcf),A
-LD A,L
-CP H
-JR NC,$+3
-LD A,H
-LD (szgk),A
 LD L,C
 {_bdn()}LD (HL),E
 LD A,C
 LD (szqrow+1),A
-{_SZBASE}BIT 0,C
-LD HL,(szcae)
-JR Z,$+5
-LD HL,(szcao)
-LD A,(szgcf)
-RLA
-JR NC,$+5
-LD A,L
-LD L,H
-LD H,A
-LD (szc0),HL
-LD DE,szgO
-LD A,(szgv)
-CP 1
-JR NZ,szg_o0
-LD A,(IX+0x60)
-LD (DE),A
-INC DE
-szg_o0:
-LD A,(szgok)
-OR A
-JR Z,szg_o2
-{_bdx(0,'LD A,(HL)')}LD (DE),A
-INC DE
-LD A,(szgok)
-CP 2
-JR C,szg_o2
-{_bdx(1,'LD A,(HL)')}LD (DE),A
-INC DE
-szg_o2:
-LD A,(IX-0x60)
+{_SZBASE}LD A,(IX-0x60)
 INC A
-LD (DE),A
-INC DE
-LD (DE),A
-LD A,(szgO)
 LD IYH,A
-LD A,(szgO+1)
 LD IYL,A
-LD DE,szgN
-LD B,0x0F
-LD A,(BC)
-LD B,0
-LD (DE),A
-INC DE
-LD A,(szgv)
-CP 2
-JR NZ,szg_n0
-LD B,0x0F
-LD A,(BC)
-LD B,0
-LD (DE),A
-INC DE
-szg_n0:
-LD A,(szgnk)
-OR A
-JR Z,szg_n2
-{_ndx(0)}LD (DE),A
-INC DE
-{_bdx(0,'LD (HL),A')}LD A,(szgnk)
-CP 2
-JR C,szg_n2
-{_ndx(1)}LD (DE),A
-INC DE
-{_bdx(1,'LD (HL),A')}szg_n2:
+LD A,D
+AND 3
+JR Z,szg_o9
+{_bdx(0,'LD A,(HL)')}LD IYH,A
+LD A,D
+AND 2
+JR Z,szg_o9
+{_bdx(1,'LD A,(HL)')}LD IYL,A
+szg_o9:
 LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
 LD A,(HL)
 INC A
-LD (DE),A
-INC DE
-LD (DE),A
-INC DE
-LD (DE),A
-LD A,(szgk)
 EXX
-LD HL,szgN
-LD B,(HL)
-INC HL
-LD C,(HL)
-INC HL
-LD D,(HL)
-INC HL
-LD E,(HL)
-LD HL,0xFF00
+LD C,A
+LD D,A
+LD E,A
+EXX
+LD B,0x0F
+LD A,(BC)
+LD B,0
+EXX
+LD B,A
+EXX
+LD A,E
+AND 7
+JR Z,szg_n9
+{_ndx(0)}{_bdx(0,'LD (HL),A')}EXX
+LD C,A
+EXX
+LD A,E
+AND 6
+JR Z,szg_n9
+{_ndx(1)}{_bdx(1,'LD (HL),A')}EXX
+LD D,A
+EXX
+szg_n9:
+LD A,(szgv)
+OR A
+JR Z,szg_k0
 DEC A
+JR Z,szg_k1
+EXX
+LD D,C
+LD C,B
+EXX
+LD A,E
+AND 7
+INC A
+LD L,A
+LD A,D
+AND 3
+CP L
+JR NC,$+3
+LD A,L
+LD L,A
+LD A,D
+JR szg_cc
+szg_k1:
+LD A,IYH
+LD IYL,A
+LD A,(IX+0x60)
+LD IYH,A
+LD A,E
+AND 7
+LD L,A
+LD A,E
+JR szg_cc
+szg_k0:
+LD A,E
+AND 7
+LD L,A
+LD A,D
+AND 3
+CP L
+JR C,$+3
+LD L,A
+LD A,E
+szg_cc:
+LD E,L
+RLA
+BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD (szc0),HL
+LD A,E
+DEC A
+EXX
+LD HL,0xFF00
 JP Z,szq1c_go
 JP szq2c_go
 '''
