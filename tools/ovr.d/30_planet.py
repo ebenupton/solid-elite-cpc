@@ -922,14 +922,11 @@ ADD A,A
 JR NZ,zrb_g
 INC (HL)
 INC (HL)
-LD A,B
-LD B,0
 LD H,0x18
-LD L,C
 LD (HL),E
-LD H,0x19
-LD L,C
-LD (HL),A
+INC H
+LD (HL),B
+LD B,0
 RET
 zrb_f1:
 LD E,B
@@ -1011,7 +1008,6 @@ ADD A,A
 JP NZ,zpn
 INC (HL)
 LD H,0x18
-LD L,C
 LD (HL),E
 RET
 zrow_r:
@@ -1040,7 +1036,6 @@ ADD A,A
 JP NZ,zpn
 INC (HL)
 LD H,0x18
-LD L,C
 LD (HL),E
 RET
 zrow_x:
@@ -1067,7 +1062,6 @@ ADD A,A
 JR NZ,zpn
 INC (HL)
 LD H,0x18
-LD L,C
 LD (HL),E
 RET
 zflip:
@@ -1116,19 +1110,16 @@ LD L,C
 LD (HL),A
 zp1:
 LD H,0x18
-LD L,C
 LD A,E
 CP (HL)
 JR C,zp1m
-LD H,0x19
-LD L,C
+INC H
 LD (HL),E
 RET
 zp1m:
 LD A,(HL)
 LD (HL),E
-LD H,0x19
-LD L,C
+INC H
 LD (HL),A
 RET
 zpo:
