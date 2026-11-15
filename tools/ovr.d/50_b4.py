@@ -83,20 +83,133 @@ EXX
 {_s}:
 '''
 
+_cv5n=[0]
+def _cv5l(t):
+    _cv5n[0]+=1; return f'cv{t}{_cv5n[0]}'
+def _cv5sr(hi,lo):   # (hi lo) raw -= |hi| >> 1 (never borrows through the sign)
+    q=_cv5l('r')
+    return f"""LD A,{hi}
+AND 0x7E
+RRCA
+CPL
+SCF
+ADC A,{lo}
+LD {lo},A
+JR C,{q}
+DEC {hi}
+{q}:
+"""
+def _cv5sh4(hi,lo):   # HL = |hi lo| >> 4
+    return f"""LD A,{lo}
+XOR {hi}
+AND 0xF0
+XOR {hi}
+RRCA
+RRCA
+RRCA
+RRCA
+LD L,A
+LD A,{hi}
+RRCA
+RRCA
+RRCA
+RRCA
+AND 7
+LD H,A
+"""
+def _cv5sub(sgn):   # base raw HL (its sign from sgn: a register, or 'AF' = saved in A') minus magnitude DE
+    n=_cv5l('n'); z=_cv5l('z')
+    if sgn=='AF':
+        ga="EX AF,AF'"; gb=ga
+    else:
+        ga=f'LD A,{sgn}\nAND 0x80'; gb=ga
+    return f"""RES 7,H
+OR A
+SBC HL,DE
+JR C,{n}
+JR Z,{n}
+{ga}
+OR H
+JP {z}
+{n}:
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+{gb}
+XOR 0x80
+OR H
+{z}:
+LD H,A
+"""
+def _cv5(x,y,last):
+    # MVS5 inline: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512) - x/16 (M's ADD rules, a tie takes
+    # the term's sign).  t = (x ^ y ^ RAT2) & &80 = 0: x' is a same-sign add, y' a magnitude subtract; t = &80
+    # the reverse.  RAT2 in IXH, a = |x|>>4 in IY.  Only the group's last call leaves P/T1/K as the 6502 does.
+    t1=_cv5l('t'); e=_cv5l('e')
+    lt=f"""LD (12),A
+LD A,IXH
+XOR D
+CPL
+AND 0x80
+OR IYH
+LD (6),A
+""" if last else ''
+    k='LD (86),HL\n' if last else ''
+    return f"""LD DE,({x})
+LD BC,({y})
+{_cv5sh4('D','E')}LD IYH,A
+LD A,L
+LD IYL,A
+{lt}{_cv5sh4('B','C')}LD A,IXH
+XOR D
+XOR B
+JP M,{t1}
+{_cv5sr('D','E')}ADD HL,DE
+JR NC,{e}a
+SET 7,H
+{e}a:
+LD ({x}),HL
+{k}LD H,B
+LD L,C
+{_cv5sr('H','L')}LD E,IYL
+LD D,IYH
+{_cv5sub('B')}LD ({y}),HL
+JP {e}
+{t1}:
+EX DE,HL
+LD A,H
+AND 0x80
+EX AF,AF'
+{_cv5sr('H','L')}{_cv5sub('AF')}LD ({x}),HL
+{k}{_cv5sr('B','C')}LD A,IYL
+LD L,A
+LD A,IYH
+LD H,A
+ADD HL,BC
+JR NC,{e}b
+SET 7,H
+{e}b:
+LD ({y}),HL
+{e}:
+"""
 def _mvs5(rat,pairs):
-    t=f'''LD A,({rat})
+    t=f"""LD A,({rat})
 AND 0x80
 LD (146),A
+LD IXH,A
 LD A,({rat})
 AND 0x7F
-JR Z,{{done}}
+JP Z,{{done}}
 CP 0x7F
 SBC A,0
 LD HL,146
 OR (HL)
 LD ({rat}),A
-'''
-    for x,y in pairs: t+=f'LD IX,{0x9C+x}\nCALL czv5{"m" if y<x else "p"}\n'
+"""
+    for n,(x,y) in enumerate(pairs): t+=_cv5(0x9C+x,0x9C+y,n==len(pairs)-1)
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
@@ -1133,119 +1246,6 @@ JP LB4_B298'''
 
 _MVBODY+=_MV40
 
-# czv5m / czv5p = MVS5 with IX = &x, y at IX-6 / IX+6: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512)
-# - x/16, sign-magnitude with M's ADD rules (a tie takes the added term's sign).  The two adds always have
-# opposite kinds: t = (x ^ y ^ RAT2) & &80 = 0 makes x' a same-sign add and y' a magnitude subtract, t = &80
-# the reverse.  a = |x|>>4 in IY, b = |y|>>4 in HL.  K = x' as the 6502 leaves it; P/T1/R/S/Q are dead.
-def _czv5(nm,dy):
-    def sr(hi,lo):   # (hi lo) raw -= |hi| >> 1 (never borrows through the sign)
-        q=_czl('r')
-        return f"""LD A,{hi}
-AND 0x7E
-RRCA
-CPL
-SCF
-ADC A,{lo}
-LD {lo},A
-JR C,{q}
-DEC {hi}
-{q}:
-"""
-    def sh4(hi,lo):   # HL = |hi lo| >> 4
-        return f"""LD A,{lo}
-XOR {hi}
-AND 0xF0
-XOR {hi}
-RRCA
-RRCA
-RRCA
-RRCA
-LD L,A
-LD A,{hi}
-RRCA
-RRCA
-RRCA
-RRCA
-AND 7
-LD H,A
-"""
-    def sub(off):   # base raw HL (sign from the original at IX+off+1) minus term magnitude DE -> IX+off
-        n=_czl('n'); z=_czl('z')
-        return f"""RES 7,H
-OR A
-SBC HL,DE
-JR C,{n}
-JR Z,{n}
-LD A,(IX+{off+1})
-AND 0x80
-OR H
-JP {z}
-{n}:
-XOR A
-SUB L
-LD L,A
-SBC A,A
-SUB H
-LD H,A
-LD A,(IX+{off+1})
-AND 0x80
-XOR 0x80
-OR H
-{z}:
-LD (IX+{off+1}),A
-LD (IX+{off}),L
-"""
-    def addsame():   # HL = term magnitude + DE base raw (carry out sets the sign again)
-        q=_czl('c')
-        return f"""ADD HL,DE
-JR NC,{q}
-SET 7,H
-{q}:
-"""
-    t1=f'{nm}t'
-    return f"""{nm}:
-LD E,(IX+0)
-LD D,(IX+1)
-LD C,(IX+{dy})
-LD B,(IX+{dy+1})
-{sh4('D','E')}LD IYH,A
-LD A,L
-LD IYL,A
-LD (12),A
-LD A,(146)
-XOR D
-CPL
-AND 0x80
-OR IYH
-LD (6),A
-{sh4('B','C')}LD A,(146)
-XOR D
-XOR B
-JP M,{t1}
-{sr('D','E')}{addsame()}LD (IX+0),L
-LD (IX+1),H
-LD (86),HL
-LD H,B
-LD L,C
-{sr('H','L')}LD E,IYL
-LD D,IYH
-{sub(dy)}RET
-{t1}:
-EX DE,HL
-{sr('H','L')}{sub(0)}LD (87),A
-LD A,L
-LD (86),A
-{sr('B','C')}LD A,IYL
-LD L,A
-LD A,IYH
-LD H,A
-LD D,B
-LD E,C
-{addsame()}LD (IX+{dy}),L
-LD (IX+{dy+1}),H
-RET
-"""
-_MVBODY+='\n'+_czv5('czv5m',-6)+_czv5('czv5p',6)
 
 # czv4: MVS4 for the three orientation vectors (INWK+9, +15, +21), all alpha MADs then all beta MADs (the vectors
 # are independent).  MAD: DE (sign-magnitude target) += |a|*m with sign (a ^ ms), M's ADD rules (a tie takes the
