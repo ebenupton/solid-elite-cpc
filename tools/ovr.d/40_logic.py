@@ -571,6 +571,97 @@ OR A
 JP NZ,{done}
 LD D,A
 JP {done}'''
+def _accs(t,sub):
+    # DE (+/-)= m*a raw, L = m; immediates t+'a' (a) and t+'b' (2a). add: -T[m-a] +T[m+a];
+    # subtract: -T[m+a] +T[m-a]
+    o1,o2=('ADD A,0','SUB 0') if sub else ('SUB 0','ADD A,0')
+    return f'''LD A,L
+{t}a:
+{o1}
+LD L,A
+LD H,{_TL}
+LD A,E
+SUB (HL)
+LD E,A
+INC H
+LD A,D
+SBC A,(HL)
+LD D,A
+LD A,L
+{t}b:
+{o2}
+LD L,A
+DEC H
+LD A,E
+ADD A,(HL)
+LD E,A
+INC H
+LD A,D
+ADC A,(HL)
+LD D,A'''
+def _rot(t,src,s,done):
+    # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
+    # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
+    return f'''AND 127
+JR Z,{t}z
+LD L,A
+LD A,{src}
+{s}:
+XOR 0
+XOR D
+JP M,{t}o
+BIT 7,D
+JR NZ,{t}n
+{_accs(t+'p',False)}
+JP {done}
+{t}z:
+LD A,D
+CP 0x80
+JP NZ,{done}
+LD A,E
+OR A
+JP NZ,{done}
+LD D,A
+JP {done}
+{t}n:
+{_accs(t+'q',False)}
+SET 7,D
+JP {done}
+{t}o:
+BIT 7,D
+JR NZ,{t}m
+{_accs(t+'r',True)}
+BIT 7,D
+JR NZ,{t}f
+LD A,D
+OR E
+JP NZ,{done}
+{t}f:
+XOR A
+SUB E
+LD E,A
+SBC A,A
+SUB D
+OR 0x80
+LD D,A
+JP {done}
+{t}m:
+{_accs(t+'s',True)}
+BIT 7,D
+JR Z,{t}g
+LD A,D
+XOR 0x80
+OR E
+JP NZ,{done}
+{t}g:
+XOR A
+SUB E
+LD E,A
+SBC A,A
+SUB D
+AND 0x7F
+LD D,A
+JP {done}'''
 refs['M'].add(0x228F)
 _thr=[255,255]+[min(255,-(-256//_b)) for _b in range(2,32)]
 _body=f'''lz_body:
@@ -628,38 +719,12 @@ lz_st4:
 LD A,D
 EXX
 LD C,A
-AND 127
-JP Z,mz4z
-LD L,A
-LD A,C
-mz_s1:
-XOR 0
-XOR D
-JP M,mz4o
-{_acc('mz4')}
-LD A,C
-mz_s1b:
-XOR 0
-JP P,mz4d
-SET 7,D
+{_rot('mz4','C','mz_s1','mz4d')}
 mz4d:
 LD A,D
 EXX
 LD B,A
-AND 127
-JP Z,mz5z
-LD L,A
-LD A,B
-mz_s2:
-XOR 0
-XOR D
-JP M,mz5o
-{_acc('mz5')}
-LD A,B
-mz_s2b:
-XOR 0
-JP P,mz6
-SET 7,D
+{_rot('mz5','B','mz_s2','mz6')}
 mz6:
 LD A,B
 AND 127
@@ -870,9 +935,7 @@ SCF
 LD B,0
 LD DE,0
 RET'''
-_rare=f'''{_opp('mz4','C','mz_s1','mz4d')}
-{_opp('mz5','B','mz_s2','mz6')}
-mz_a0:
+_rare=f'''mz_a0:
 LD A,D
 EXX
 LD C,A
@@ -1188,15 +1251,23 @@ JR Z,mzs_a2
 LD (mzl_a+1),A
 OR A
 JR Z,mzs_a0
-LD (mz4a+1),A
-LD (mz4c+1),A
-LD (mz5a+1),A
-LD (mz5c+1),A
+LD (mz4pa+1),A
+LD (mz4qa+1),A
+LD (mz4ra+1),A
+LD (mz4sa+1),A
+LD (mz5pa+1),A
+LD (mz5qa+1),A
+LD (mz5ra+1),A
+LD (mz5sa+1),A
 ADD A,A
-LD (mz4b+1),A
-LD (mz4e+1),A
-LD (mz5b+1),A
-LD (mz5e+1),A
+LD (mz4pb+1),A
+LD (mz4qb+1),A
+LD (mz4rb+1),A
+LD (mz4sb+1),A
+LD (mz5pb+1),A
+LD (mz5qb+1),A
+LD (mz5rb+1),A
+LD (mz5sb+1),A
 LD HL,0xD97A
 LD A,0x4F
 JR mzs_a1
@@ -1221,18 +1292,10 @@ LD (mzl_s2+1),HL
 LD A,H
 LD (mzl_s1+1),A
 LD (mz_s1+1),A
-LD (mz_s1b+1),A
-LD (mz_s1d+1),A
 LD (mz_s1a+1),A
-XOR 128
-LD (mz_s1c+1),A
 LD A,L
 LD (mz_s2+1),A
-LD (mz_s2b+1),A
-LD (mz_s2d+1),A
 LD (mz_s2a+1),A
-XOR 128
-LD (mz_s2c+1),A
 mzs_s1:
 LD A,(67)
 AND 31
