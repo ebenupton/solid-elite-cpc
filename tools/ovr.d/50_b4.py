@@ -753,3 +753,242 @@ LD (121),A
 OR A
 RET''')
 O('B4',0xA93F,0xA9D9,'RET')
+
+# ---------------- LL48..LL50: vertex loop (explosions and the gun), LL61, LL62, LL70 ----------------
+# Per vertex: visibility, LL51 rotate, add the ship position (16-bit HL), z clamp, LL57S shift in registers,
+# two divisions, XX3 screen coordinates.  Every zero-page temporary the 6502 writes is written too.
+def _nib(hi):
+    return ('LD A,(HL)\nRRCA\nRRCA\nRRCA\nRRCA\nAND 0x0F\n' if hi else 'LD A,(HL)\nAND 0x0F\n')+'LD C,A\nADD A,0x14\nLD E,A\nLD A,(DE)\nOR A\nJR NZ,bzv48v\n'
+def _xy(sgn_src,pos,v,vs,dst,sgn_dst):
+    a=_u('a'); n=_u('n')
+    return f'''LD A,({sgn_src})
+LD ({sgn_dst}),A
+LD B,A
+LD HL,({pos})
+LD A,({v})
+LD E,A
+LD A,({vs})
+XOR B
+JP M,{n}
+ADD HL,DE
+JR {a}
+{n}:
+OR A
+SBC HL,DE
+JR NC,{a}
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD A,B
+XOR 0x80
+LD ({sgn_dst}),A
+{a}:
+LD ({dst}),HL
+'''
+O('B4',0xACA8,0xAE74,f'''bzv48:
+LD A,E
+LD (0x7F),A
+LD HL,(0x3A)
+ADD HL,DE
+INC HL
+INC HL
+INC HL
+LD A,(0x8D)
+LD B,A
+LD A,(HL)
+LD (0x7C),A
+AND 0x1F
+CP B
+LD B,0
+JP C,bzv50
+INC HL
+{_nib(0)}{_nib(1)}INC HL
+{_nib(0)}{_nib(1)}JP bzv50
+bzv48v:
+LD A,(0x7F)
+LD E,A
+LD HL,(0x3A)
+ADD HL,DE
+LD A,(HL)
+LD (0x4A),A
+INC HL
+LD A,(HL)
+LD (0x4C),A
+INC HL
+LD A,(HL)
+LD (0x4E),A
+LD A,(0x7C)
+LD (0x4B),A
+ADD A,A
+LD (0x4D),A
+ADD A,A
+LD (0x4F),A
+@C LB4_A8AC
+{_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD HL,(0xA2)
+LD A,(0x54)
+LD E,A
+LD A,(0x55)
+OR A
+JP M,bzv56
+ADD HL,DE
+JR bzv57a
+bzv56:
+OR A
+SBC HL,DE
+JR C,bzv140
+LD A,H
+OR A
+JR NZ,bzv57a
+LD A,L
+CP 4
+JR NC,bzv57a
+bzv140:
+LD HL,4
+bzv57a:
+LD DE,(0x4A)
+LD BC,(0x4D)
+LD A,H
+OR D
+OR B
+JR Z,bzv60
+bzv57s:
+SRL D
+RR E
+SRL B
+RR C
+SRL H
+RR L
+SRL A
+JR NZ,bzv57s
+LD (0x4A),DE
+LD (0x4D),BC
+bzv60:
+LD A,L
+LD (0x7C),A
+LD (121),A
+LD A,H
+LD (0x78),A
+LD A,E
+CP L
+JR C,bzv69
+CALL bzll61
+JR bzv69b
+bzv69:
+@C LB4_A862
+bzv69b:
+LD A,(0x8A)
+LD L,A
+LD H,1
+LD A,(0x4C)
+OR A
+JP M,bzv62
+LD A,(122)
+ADD A,128
+LD (HL),A
+INC L
+LD A,(0x78)
+ADC A,0
+LD (HL),A
+JR bzv66
+bzv62:
+LD A,(122)
+LD B,A
+LD A,128
+SUB B
+LD (HL),A
+INC L
+LD A,(0x78)
+LD B,A
+LD A,0
+SBC A,B
+LD (HL),A
+LD B,0
+bzv66:
+XOR A
+LD (0x78),A
+LD A,(0x4D)
+LD HL,121
+CP (HL)
+JR C,bzv67
+CALL bzll61
+JR bzv68
+bzv67:
+@C LB4_A862
+bzv68:
+LD A,(0x8A)
+ADD A,2
+LD L,A
+LD H,1
+LD A,(0x4F)
+OR A
+JP M,bzv70
+LD A,(122)
+LD B,A
+LD A,96
+SUB B
+LD (HL),A
+INC L
+LD A,(0x78)
+LD B,A
+LD A,0
+SBC A,B
+LD (HL),A
+LD B,0
+LD C,L
+JR bzv50
+bzv70:
+LD A,(122)
+ADD A,96
+LD (HL),A
+INC L
+LD A,(0x78)
+ADC A,0
+LD (HL),A
+LD C,L
+bzv50:
+LD A,(0x8A)
+ADD A,4
+LD (0x8A),A
+LD A,(0x7F)
+ADC A,6
+LD E,A
+JR C,bzv72
+LD HL,0x8E
+CP (HL)
+JP C,bzv48
+SCF
+bzv72:
+@J  LB4_AE74
+; bzll61 = LL61: R (and U) = 256*A/Q for A >= Q, by halving A until A < Q, LL28, and doubling back.
+bzll61:
+LD HL,121
+LD C,(HL)
+INC C
+DEC C
+JR Z,bzll84
+LD B,0
+bzl63:
+SRL A
+INC B
+CP C
+JR NC,bzl63
+LD HL,123
+LD (HL),B
+@C LB4_A862
+LD HL,0x78
+bzl64:
+ADD A,A
+RL (HL)
+JP M,bzll84
+DJNZ bzl64
+LD (122),A
+RET
+bzll84:
+LD A,50
+LD (122),A
+LD (0x78),A
+LD B,0
+RET''')
