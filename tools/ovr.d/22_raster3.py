@@ -853,6 +853,8 @@ tz2_x:
 LD B,0
 JP szm_nx
 """
+_SZQ=_SZQ.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
+_SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 _SZQ+=_SZG+_TZS
 
 # ---- tzr / tzl: one-colour rows with only the right (left) end moved, both spans there, the clip a no-op
