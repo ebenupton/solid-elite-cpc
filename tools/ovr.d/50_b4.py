@@ -2266,29 +2266,37 @@ LD A,L
 LD (czk8b+1),A
 LD A,(53)
 LD (czk8s+1),A
-bzv48:
-LD A,E
-LD (0x7F),A
+; loop invariants patched in (V, XX4, XX20); XX17 lives in IYH and CNT in IYL, stored at the exit
 LD HL,(0x3A)
-ADD HL,DE
+LD (dzv48a+1),HL
 INC HL
 INC HL
 INC HL
+LD (dzv48b+1),HL
 LD A,(0x8D)
-LD B,A
+LD (dzv48c+1),A
+LD A,(0x8E)
+LD (dzv50a+1),A
+LD A,(0x8A)
+LD IYL,A
+bzv48:
+LD IYH,E
+dzv48b:
+LD HL,0
+ADD HL,DE
 LD A,(HL)
 LD (0x7C),A
 AND 0x1F
-CP B
-LD B,0
+dzv48c:
+CP 0
 JP C,bzv50
 INC HL
 {_nib(0)}{_nib(1)}INC HL
 {_nib(0)}{_nib(1)}JP bzv50
 bzv48v:
-LD A,(0x7F)
-LD E,A
-LD HL,(0x3A)
+LD E,IYH
+dzv48a:
+LD HL,0
 ADD HL,DE
 EX DE,HL
 CALL czv51
@@ -2411,7 +2419,7 @@ czx255:
 LD A,255
 czx3:
 LD E,A
-LD A,(0x8A)
+LD A,IYL
 LD L,A
 LD H,1
 LD A,(0x4C)
@@ -2468,7 +2476,7 @@ czy2z:
 LD (122),A
 czy3:
 LD E,A
-LD A,(0x8A)
+LD A,IYL
 ADD A,2
 LD L,A
 LD H,1
@@ -2496,18 +2504,23 @@ LD BC,0
 LD C,L
 LD D,B
 bzv50:
-LD A,(0x8A)
+LD A,IYL
 ADD A,4
-LD (0x8A),A
-LD A,(0x7F)
+LD IYL,A
+LD A,IYH
 ADC A,6
 LD E,A
 JR C,bzv72
-LD HL,0x8E
-CP (HL)
+dzv50a:
+CP 0
 JP C,bzv48
 SCF
 bzv72:
+LD A,IYL
+LD (0x8A),A
+LD A,IYH
+LD (0x7F),A
+LD A,E
 @J  LB4_AE74
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').

@@ -203,3 +203,291 @@ LD A,(0xBB)
 AND 0x20
 @J NZ LB4_AA97
 @J  LB4_A806''')
+
+# DOT / ddot (89CB-8A96): the compass dot XORed straight into the CPC screen (bzcpc from SCAN), SC/SCH kept in
+# BBC layout as the 6502 leaves them.  ddot: A = screen row, X = C = the dt* column index; ends Y = E = the last
+# row (mod 8), ddn = 0, carry = that row's bit 0.  dot9 recomputes the carry of the 6502's CMP #214.
+refs['B4'].add(0x8ADE)
+O('B4',0x89CB,0x8A96,'''LD A,4
+CALL zacc_tsb
+LD A,(0x0C82)
+LD (0x4A),A
+CP 186
+JR NC,dzdt1
+LD A,186
+dzdt1:
+CP 205
+JR C,dzdt2
+LD A,204
+dzdt2:
+LD (0x0CC5),A
+AND 3
+LD C,A
+LD A,(0x0C83)
+LD (0x4B),A
+CP 195
+JR NC,dzdt3
+LD A,195
+dzdt3:
+CP 214
+JR C,dzdt4
+LD A,213
+dzdt4:
+LD (0x0CB4),A
+LD A,(0x2F00)
+LD (0x11),A
+OR A
+JR Z,dzdt9
+CP 0x0F
+JR NZ,dzdt5
+LD A,C
+OR 0x1C
+LD C,A
+LD A,2
+LD (0x0CB5),A
+LD HL,0x4B
+DEC (HL)
+JR dzdt6
+dzdt5:
+LD A,C
+OR 0x20
+LD C,A
+LD A,1
+LD (0x0CB5),A
+dzdt6:
+LD A,(0x0CB4)
+CALL LB4_8A2A
+LD A,4
+CALL zacc_trb
+LD A,9
+RET
+dzdt9:
+LD A,(0x0C83)
+CP 195
+JR NC,dzdt7
+LD A,195
+dzdt7:
+CP 214
+CCF
+LD A,4
+CALL zacc_trb
+LD A,9
+RET
+LB4_8A2A:
+LD E,A
+RRCA
+RRCA
+AND 0x3E
+OR 0x40
+LD H,A
+LD A,(0x0CC5)
+AND 0xFC
+ADD A,A
+LD L,A
+JR NC,dzdd0
+INC H
+dzdd0:
+LD (0x0A),HL
+LD A,E
+AND 7
+LD E,A
+CALL dzcpc
+LD IX,LB4_8ADE
+ADD IX,BC
+LD A,(0x0CB5)
+LD D,A
+dzddl:
+BIT 0,E
+JR NZ,dzddo
+LD A,(IX-0x48)
+XOR (HL)
+LD (HL),A
+LD A,(IX+0)
+JR dzddn
+dzddo:
+LD A,(IX-0x24)
+XOR (HL)
+LD (HL),A
+LD A,(IX+0x24)
+dzddn:
+OR A
+JR Z,dzddz
+LD (0x0CAC),A
+INC L
+XOR (HL)
+LD (HL),A
+DEC L
+dzddz:
+DEC D
+JR Z,dzdd9
+DEC E
+JP P,dzddu
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR dzddl
+dzddu:
+LD A,H
+SUB 8
+LD H,A
+JR dzddl
+dzdd9:
+XOR A
+LD (0x0CB5),A
+LD A,E
+RRA
+RET
+dzcpc:
+ADD A,A
+ADD A,A
+ADD A,A
+LD B,A
+LD A,H
+RRCA
+RRCA
+RRCA
+LD H,A
+AND 0x1F
+ADD A,0x38
+ADD A,B
+LD B,A
+LD A,L
+RRCA
+RRCA
+RRCA
+AND 0x1F
+LD L,A
+LD A,H
+AND 0xE0
+OR L
+LD L,A
+LD H,B
+LD B,0
+RET''')
+
+# cntr/cnt2/BUMP/REDU (94B5-94CC): carry kept (the 6502 code never touches it).
+O('B4',0x94B5,0x94CC,'''LD A,(0x0871)
+INC A
+DEC A
+JR NZ,LB4_94BF
+LD A,(0x2F16)
+INC A
+DEC A
+RET NZ
+LB4_94BF:
+LD A,C
+BIT 7,A
+JR Z,LB4_94C5
+DEC C
+@J M LB4_9537
+LB4_94C5:
+INC C
+RET
+LB4_94C8:
+DEC C
+JR Z,LB4_94C5
+LB4_94CB:
+RET''')
+
+# DVIDT (A7CC-A7F3): (P+1 P) = (A P) / |Q| by 16 restoring steps (the dividend's sign bit dropped, as the 6502's
+# ASL P/ROL P+1 does); the quotient bits go in inverted (carry after CP/SUB) and are complemented at the end.
+# A = P OR T, X = 0, carry 0; Q = |Q| and T stored.
+O('B4',0xA7CC,0xA7F3,'''LD (13),A
+LD HL,121
+XOR (HL)
+AND 0x80
+LD (124),A
+LD C,A
+LD A,(HL)
+AND 0x7F
+LD (HL),A
+LD B,A
+LD HL,(12)
+ADD HL,HL
+XOR A
+'''+'RLA\nCP B\nJR C,$+3\nSUB B\nADC HL,HL\n'*16+'''LD A,L
+CPL
+LD L,A
+LD A,H
+CPL
+LD H,A
+LD (12),HL
+LD A,L
+OR C
+LD BC,0
+RET''')
+
+# LL41/EE29/LL90 (AACA-AB07): XX2 all visible for an exploding ship, else XX20 and the XX18 scaling loop with
+# XX18+3/4, +0/1 and +6 in HL, DE, B (XX18+7 is not written back, as the 6502).  Carry as the 6502 leaves it.
+O('B4',0xAACA,0xAB07,'''LD A,255
+LD (0x23),A
+LD E,12
+LD A,(0xBB)
+BIT 5,A
+JR Z,dzee29
+LD HL,(0x36)
+ADD HL,DE
+LD A,(HL)
+SRL A
+SRL A
+LD C,A
+LD B,A
+INC B
+LD HL,0x14
+dzee30:
+LD (HL),255
+INC L
+DJNZ dzee30
+LD C,B
+LD HL,0x8D
+LD (HL),B
+LD A,255
+@J  LB4_AC5E
+dzee29:
+LD HL,(0x36)
+ADD HL,DE
+LD A,(HL)
+INC A
+DEC A
+@J Z LB4_AC5E
+LD (0x8E),A
+LD E,18
+LD HL,(0x36)
+ADD HL,DE
+LD C,(HL)
+LD E,0
+LD A,(0x6B)
+INC A
+DEC A
+JR Z,LB4_AB07
+LD HL,(0x6A)
+LD B,L
+LD HL,(0x67)
+LD DE,(0x64)
+dzl90:
+INC C
+SRL H
+RR L
+SRL D
+RR E
+SRL A
+RR B
+INC A
+DEC A
+JR NZ,dzl90
+LD (0x67),HL
+LD (0x64),DE
+LD A,B
+LD (0x6A),A
+LD A,0
+LD B,A
+LD D,A
+LD E,A''')
