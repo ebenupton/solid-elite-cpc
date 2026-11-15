@@ -206,6 +206,10 @@ kz2ax:
     LD A,(zcfg)         ; one read-modify-write of zcfg: an interrupt in between restores what it saw
     AND 0xFD
     OR L
+    LD L,A
+    AND 7
+    LD (zxs),A          ; the low config bits for the local far thunks: before zcfg, so an interrupt
+    LD A,L              ; in between (its far returns use zxs) cannot put the old X back
     LD (zcfg),A
     PUSH BC
     LD B,0x7F
@@ -276,10 +280,23 @@ zdrop:
     POP HL
     LD A,H
     CP HIGH zfar_ret
-    JR NZ,zdrop1
+    JR NZ,kz2dr
     LD A,L
     CP LOW zfar_ret
+    JR Z,kz2do
+kz2dr:                  ; a local-thunk far frame: just the return into zret<k>
+    LD A,H
+    CP HIGH zret0
     JR NZ,zdrop1
+    LD A,L
+    SUB LOW zret0
+    CP zretn*17
+    JR NC,zdrop1
+    INC SP
+    INC SP              ; the caller's return address goes
+    PUSH HL
+    JR zdrop1
+kz2do:
     POP HL              ; saved seg word
     INC SP
     INC SP              ; the caller's return address goes
