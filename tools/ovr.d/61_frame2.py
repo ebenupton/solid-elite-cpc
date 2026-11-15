@@ -464,3 +464,46 @@ _gzO('B6',0x9003,0x9006,_gzpi+'@C LM_2378')
 _gzO('B6',0xAAB8,0xAABB,_gzpi+'@C LM_2378')
 _gzO('B6',0xAAEE,0xAAF1,_gzpi+'@J  LM_2378')
 _gzO('B6',0xB288,0xB28B,'LD (0x0FC8),A\n'+_gzpi)
+
+# ---- f_sight1 (B6 &937A-&93AE): the sight is gone (GSIGHT clear) and was drawn in this buffer: mark its box dirty
+for _a in (0x9378,): refs['B6'].add(_a)
+refs['M'].add(0x2290)
+_gzO('B6',0x937A,0x93AE,'''LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_9378
+ADD HL,BC
+LD A,(HL)
+OR A
+RET Z
+LD A,(LM_2290)
+OR A
+RET NZ
+LD (HL),A
+LD A,0x6C
+LD (8),A
+LD A,0x94
+LD (9),A
+LD E,0x60
+CALL gz_mdy
+LD A,0x80
+LD (8),A
+LD (9),A
+LD E,0x4C
+gzsg1:
+LD A,E
+LD (0xDE),A
+CALL gz_mdy
+LD A,(0xDE)
+INC A
+LD E,A
+CP 0x75
+JR C,gzsg1
+RET''')
+
+# ---- ff_stars9 (B6 &861E-&8626): f_gback when f_gz is set
+refs['B6'].add(0x971E)
+_gzO('B6',0x861E,0x8626,'''LD A,(LB6_971E)
+OR A
+JP P,gzfs9
+@C LB6_978C
+gzfs9:''')

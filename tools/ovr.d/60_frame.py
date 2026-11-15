@@ -1047,7 +1047,7 @@ RET''')
 # F_TCH (24 bytes, bit 1 / 2 per buffer: changed), F_TMR (row has characters), F_TM (24 x 32 cells).
 # The screen is written in CPC layout directly: line l of text row r, column c = &4000 + l*&800 + r*64 + 2c.
 for _a in (0x8000,0x8001,0x8018,0xB3EA,0xB6FF,0x8240,0x8242,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
-refs['M'].add(0x229C); refs['M'].add(0x2C00)
+refs['M'].add(0x229C); refs['M'].add(0x2C00); refs['M'].add(0x22A4)
 def _or24(base):
     t=f'LD HL,({base})\nLD A,L\nOR H\n'
     for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
@@ -1068,13 +1068,13 @@ LD (8),A
 XOR A
 LD (9),A
 DEC A
-CALL @FLM_2350@
+CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_8242
 ADD HL,BC
 LD E,(HL)
-CALL @FLM_2350@
+CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_8240
@@ -1145,7 +1145,7 @@ JR C,fzt16
 PUSH DE
 LD B,0
 LD D,B
-CALL @FLM_2350@
+CALL gz_mdy
 POP DE
 fzt14:
 INC E
@@ -1886,6 +1886,46 @@ DEC L
 gzgu7:
 LD B,0
 LD D,B
+RET
+; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
+; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
+; K mode records too: through the trampoline.
+gz_mdy:
+LD A,(LM_229C)
+OR A
+JP M,gz_mdk
+LD HL,(gzwc_dl+1)
+ADD HL,DE
+LD A,(8)
+CP (HL)
+JR NC,$+3
+LD (HL),A
+LD HL,(gzwc_dr+1)
+ADD HL,DE
+LD A,(9)
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD A,(LB5_99AE)
+LD C,A
+LD HL,LB5_99AF
+ADD HL,BC
+LD A,E
+CP (HL)
+JR NC,$+3
+LD (HL),A
+INC HL
+INC HL
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD (LM_22A4),A
+LD A,6
+LD (0xF4),A
+LD A,E
+RET
+gz_mdk:
+@C LM_2350
 RET
 fzv_gm:
 DB 0
