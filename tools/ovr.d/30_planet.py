@@ -494,12 +494,13 @@ LD HL,0x7CFD
 LD (zkD),HL
 LD A,0xFD
 LD (zkD+2),A
-JR zk_top
+JR zk_ent
 zxid:
 LD A,0xC3
 LD (zkD),A
 LD HL,zkU
 LD (zkD+1),HL
+zk_ent:
 zk_top:
 zs_s:
 LD D,0
@@ -609,25 +610,24 @@ JP zk_dl
 zkb1:
 LD A,B
 EXX
-LD L,A
-LD A,(zs_s+1)
-LD E,A
-OR A
+LD E,D
+INC D
+DEC D
 JR Z,zkb4
 zkb2:
-DEC E
+DEC D
 JR Z,zkb4
-LD A,L
-ADD A,E
-LD L,A
+ADD A,D
 JR NC,zkb2
-LD A,E
+LD E,A
+LD A,D
 LD (zs_s+1),A
-LD A,L
+LD A,E
 EXX
 LD B,A
 JP zk_dl
 zkb4:
+LD D,E
 LD A,0xFF
 LD (zE3+1),A
 EXX
@@ -691,6 +691,7 @@ ADD HL,DE
 JR NC,zd1
 zd2:
 LD A,E
+LD D,E
 LD (zs_s+1),A
 LD A,H
 LD (zE3+1),A
@@ -849,10 +850,27 @@ XOR 0x80
 LD (HL),A
 JP zput
 zrow_bs:
-PUSH HL
-CALL zrow_ls
-POP HL
-JR zrow_rs
+LD A,H
+CP 1
+JR Z,zbs1
+INC A
+RET NZ
+LD A,L
+ADD A,D
+RET NC
+LD E,A
+LD H,0x0E
+LD L,C
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput
+zbs1:
+LD A,L
+SUB D
+RET NC
+LD E,A
+JP zput
 zrow_l:
 LD A,H
 OR A
