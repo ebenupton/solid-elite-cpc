@@ -246,6 +246,633 @@ RET
 '''
 O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_dum('OB5d_88C0','OB5d_88C5'))
 
+# ---- two-colour discs: r_dmb (the row loop), r_dq (boundaries moved), r_dpe (strips), r_dpst.
+# Edge lists (raster_strips.asm): rzO/rzN[0] = left end, [1..3] boundaries, [4] = end after the right end;
+# k = max(counts) after the virtual boundary; edges 0..k then the right end (index k+1) through rzR{k}.
+# wmin/wmax of the strips in D'/E' (rzput).
+_BDX=[('LB5_9240','LB5_9540'),('LB5_90C0','LB5_93C0'),('LB5_9180','LB5_9480')]
+_NDX=[0x18B8,0x1978,0x1A38]
+for _a in (0x9240,0x9540,0x90C0,0x93C0,0x9180,0x9480,0x9000,0x9300,0x99C3,0x99C4,0x99BB,0x99BC,0xAAC3,0xAAD3,0xB5BF,0x963B,0x9600,0xABC7,0xABC8,0xABCB,0xABCC): refs['B5'].add(_a)
+_rzn=[0]
+def _nm():
+    _rzn[0]+=1; return f'rzx{_rzn[0]}'
+def _bdx(i,op='LD A,(HL)'):
+    # HL = r_bdx<i>[row] (B = 0, C = row), then op
+    n=_nm(); rzslot(n+'+1',f'HIGH({_BDX[i][0]})',f'HIGH({_BDX[i][1]})')
+    return f'DB 0x21\n{n}:\nDW {_BDX[i][0]}\nADD HL,BC\n{op}\n'
+def _bdn():
+    n=_nm(); rzslot(n+'+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
+    return f'{n}:\nLD H,HIGH(LB5_9000)\n'
+def _dl(tgt,n=None):
+    # dirty? (R_DIRTYL[row] <> 255) -> tgt with A = dL + 1 (B = 0)
+    if n is None:
+        n=_nm(); rzslot(n+'+1','0x11','0x14')
+    return f'LD B,0\n{"LD D,B\n" if tgt=="LB5_AAD3" else ""}DB 0x21\n{n}:\nDW 0x11F5\nADD HL,BC\nLD A,(HL)\nINC A\nJP NZ,{tgt}\n'
+def _ndx(i): return f'LD HL,{_NDX[i]}\nADD HL,BC\nLD A,(HL)\n'
+
+def _loop(d):
+    p=f'rzm{d}'
+    sm=_dl('LB5_AAD3','OB5d_8274') if d else ''
+    gd=_dl('LB5d_82AF') if d else ''
+    return f'''{p}_lp:
+LD B,0x0F
+LD A,(BC)
+CP (IX+0x60)
+JR NZ,{p}_ch
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP (IX-0x60)
+JR NZ,{p}_ch
+LD B,0x0E
+LD A,(BC)
+LD L,C
+{_bdn()}CP (HL)
+JR NZ,{p}_ch
+ADD A,A
+JR NZ,{p}_nz
+{p}_sm:
+{sm}{p}_nx:
+INC C
+INC IX
+{p}_e:
+LD A,0
+CP C
+JP NZ,{p}_lp
+RET
+{p}_nz:
+LD D,A
+LD B,0
+{_ndx(0)}{_bdx(0,'CP (HL)')}JR NZ,{p}_chb
+LD A,D
+CP 4
+JR C,{p}_sm
+{_ndx(1)}{_bdx(1,'CP (HL)')}JR NZ,{p}_chb
+LD A,D
+CP 6
+JR C,{p}_sm
+{_ndx(2)}{_bdx(2,'CP (HL)')}JR Z,{p}_sm
+{p}_chb:
+{gd}LD B,0
+CALL rzq
+JP {p}_rl
+{p}_ch:
+{_dl('LB5d_82AF') if d else ''}LD B,0
+CALL rzp
+{p}_rl:
+LD A,(23)
+LD C,A
+LD B,0
+JP {p}_nx
+'''
+rzslot('rzm_ixh+1',_RZSR[0]>>8,_RZSR[1]>>8)
+_RZM=f'''LD (rzm_en+1),A
+LD A,C
+LD (rzm_st+1),A
+ADD A,{_RZSR[0]&255}
+LD IXL,A
+rzm_ixh:
+LD A,{_RZSR[0]>>8}
+ADC A,0
+LD IXH,A
+LD A,(LB5_99C3)
+LD D,A
+LD A,(LB5_99C4)
+CP D
+JR C,rzm_all
+INC A
+LD E,A
+LD A,D
+CP C
+JR NC,rzm_d1
+LD A,C
+rzm_d1:
+LD D,A
+LD A,(rzm_en+1)
+CP E
+JR C,rzm_d2
+LD A,E
+rzm_d2:
+LD E,A
+LD A,D
+CP E
+JR NC,rzm_all
+CP C
+JR Z,rzm_s2
+LD (rzm0_e+1),A
+PUSH DE
+CALL rzm0_lp
+POP DE
+rzm_s2:
+LD A,E
+LD (rzm1_e+1),A
+PUSH DE
+CALL rzm1_lp
+POP DE
+LD A,(rzm_en+1)
+CP E
+JR Z,rzm_fin
+JR rzm_a2
+rzm_all:
+LD A,(rzm_en+1)
+rzm_a2:
+LD (rzm0_e+1),A
+CALL rzm0_lp
+rzm_fin:
+rzm_en:
+LD A,0
+DEC A
+LD HL,LB5_99BC
+CP (HL)
+JR C,rzm_f1
+LD (HL),A
+rzm_f1:
+rzm_st:
+LD A,0
+LD C,A
+LD HL,LB5_99BB
+CP (HL)
+JR NC,rzm_f2
+LD (HL),A
+rzm_f2:
+LD B,0
+LD D,B
+RET
+{_loop(0)}{_loop(1)}LB5d_82AF:
+LD D,0
+LD E,C
+LD H,0x0F
+LD L,C
+LD A,(HL)
+AND (IX+0x60)
+INC A
+JR NZ,rzm_gg
+LB5d_82BA:
+LD E,C
+XOR A
+LD (LB5_AAC3),A
+CALL LB5_B5BF
+JP rzm1_rl
+rzm_gg:
+CALL LB5d_89FF
+JP rzm1_rl
+'''
+
+# rzput: pixels C..E in colour D, noted in D' (min C), E' (last E)
+_RZPUT='''rzput:
+LD A,C
+EXX
+CP D
+JR NC,rzput1
+LD D,A
+rzput1:
+EXX
+LD A,E
+EXX
+LD E,A
+EXX
+LD A,IYL
+LD L,A
+JP zspan_y
+'''
+def _rze(j):
+    cr='rzc0' if (j-1)%2==0 else 'rzc1'; cl='rzc0' if j%2==0 else 'rzc1'
+    return f'''rze{j}:
+LD A,(rzN+{j})
+LD HL,rzO+{j}
+CP (HL)
+JR Z,rze{j}_n
+JR C,rze{j}_l
+LD E,A
+LD C,(HL)
+LD A,(rzN+{j-1})
+CP C
+JR C,rze{j}_a
+LD C,A
+rze{j}_a:
+LD A,C
+CP E
+JR NC,rze{j}_n
+DEC E
+LD A,({cr})
+LD D,A
+CALL rzput
+JR rze{j}_n
+rze{j}_l:
+LD C,A
+LD A,(HL)
+LD HL,rzN+{j+1}
+CP (HL)
+JR C,rze{j}_b
+LD A,(HL)
+rze{j}_b:
+CP C
+JR Z,rze{j}_n
+DEC A
+LD E,A
+LD A,({cl})
+LD D,A
+CALL rzput
+rze{j}_n:
+'''
+def _rzR(k):
+    j=k+1; cr='rzc0' if k%2==0 else 'rzc1'
+    return f'''rzR{k}:
+LD A,(rzN+{j})
+LD HL,rzO+{j}
+CP (HL)
+RET Z
+JR C,rzR{k}_l
+LD E,A
+LD C,(HL)
+LD A,(rzN+{k})
+CP C
+JR C,rzR{k}_a
+LD C,A
+rzR{k}_a:
+LD A,C
+CP E
+RET NC
+DEC E
+LD A,({cr})
+LD D,A
+JP rzput
+rzR{k}_l:
+LD C,A
+LD A,(HL)
+DEC A
+LD E,A
+LD D,0
+JP rzput
+'''
+_RZE=f'''rze0:
+LD A,(rzN)
+LD HL,rzO
+CP (HL)
+JR Z,rze1
+JR C,rze0_l
+DEC A
+LD E,A
+LD C,(HL)
+LD D,0
+CALL rzput
+JR rze1
+rze0_l:
+LD C,A
+LD A,(HL)
+LD HL,rzN+1
+CP (HL)
+JR C,rze0_b
+LD A,(HL)
+rze0_b:
+CP C
+JR Z,rze1
+DEC A
+LD E,A
+LD A,(rzc0)
+LD D,A
+CALL rzput
+{_rze(1)}DEC IYH
+JP Z,rzR1
+{_rze(2)}DEC IYH
+JP Z,rzR2
+{_rze(3)}{_rzR(3)}{_rzR(1)}{_rzR(2)}'''
+
+# boundary loads: A = count (1..3), C = row, B = 0
+def _ldb(lst,src):
+    p=f'rzl{lst}{_nm()}'
+    def one(i): return (_bdx(i) if src=='o' else _ndx(i))+f'LD (rz{lst}+{i+1}),A\n'
+    return f'''CP 2
+JR C,{p}1
+JR Z,{p}2
+{one(2)}{p}2:
+{one(1)}{p}1:
+{one(0)}'''
+# combined: A = count (1..3): rzN[i+1] = NDX_i, rzO[i+1] = old bdx_i, bdx_i = NDX_i (i < count)
+def _ldc():
+    p=f'rzc{_nm()}'
+    def one(i): return _ndx(i)+f'LD (rzN+{i+1}),A\nLD D,A\n'+_bdx(i)+f'LD (rzO+{i+1}),A\nLD (HL),D\n'
+    return f'''CP 2
+JR C,{p}1
+JR Z,{p}2
+{one(2)}{p}2:
+{one(1)}{p}1:
+{one(0)}'''
+# pad: A = count (0..3): rz<lst>[count+1..3] = rz<lst>[4]
+def _pad(lst):
+    p=f'rzp{lst}'
+    return f'''LD HL,rz{lst}+4
+OR A
+JR Z,{p}0
+DEC A
+JR Z,{p}1
+DEC A
+JR Z,{p}2
+JR {p}3
+{p}0:
+LD A,(HL)
+LD (rz{lst}+1),A
+{p}1:
+LD A,(HL)
+LD (rz{lst}+2),A
+{p}2:
+LD A,(HL)
+LD (rz{lst}+3),A
+{p}3:
+'''
+# colours: A bit 7 = colour B at the left end -> rzc0, rzc1 (C = row)
+_RZCOL='''rzcol:
+LD L,A
+BIT 0,C
+JR NZ,rzcol1
+LD A,(14)
+LD H,A
+LD A,(0x17F6)
+JR rzcol2
+rzcol1:
+LD A,(15)
+LD H,A
+LD A,(0x17F7)
+rzcol2:
+BIT 7,L
+JR NZ,rzcol3
+LD (rzc1),A
+LD A,H
+LD (rzc0),A
+RET
+rzcol3:
+LD (rzc0),A
+LD A,H
+LD (rzc1),A
+RET
+'''
+# r_dq: C = row, D = 2 count (1..3), same span, count and colour, no dirty.  The ends do not move:
+# rzN[0] = 0 and rzO/rzN[k+1] = 255 make the clamps vanish, as r_dq has none there.
+_RZQ=f'''rzq:
+LD A,C
+LD (23),A
+LD IYL,C
+LD A,D
+RRCA
+LD IYH,A
+LD E,A
+{_ldc()}XOR A
+LD (rzN),A
+DEC A
+LD HL,rzO+1
+LD D,0
+ADD HL,DE
+LD (HL),A
+LD HL,rzN+1
+ADD HL,DE
+LD (HL),A
+LD B,0x0E
+LD A,(BC)
+CALL rzcol
+EXX
+LD DE,0xFF00
+EXX
+CALL rze1
+LD A,(23)
+LD C,A
+JP rzqst
+'''
+# r_dpe: C = row, B = 0, no dirty; span, count or colour changed
+_RZP=f'''rzp:
+LD A,C
+LD (23),A
+LD IYL,C
+LD B,0x0E
+LD A,(BC)
+LD E,A
+LD L,C
+{_bdn()}LD D,(HL)
+CP D
+JR NZ,rzp_df
+ADD A,A
+JR NZ,rzp_sc
+LD A,C
+JR C,rzp_b
+RRCA
+LD A,(14)
+JR NC,rzp_a1
+LD A,(15)
+rzp_a1:
+LD IYH,A
+LD B,0
+JP rz2
+rzp_b:
+RRCA
+LD A,(0x17F6)
+JR NC,rzp_b1
+LD A,(0x17F7)
+rzp_b1:
+LD IYH,A
+LD B,0
+JP rz2
+rzp_sc:
+RRCA
+LD (rzok),A
+LD (rznk),A
+LD B,0
+CALL rzld
+LD B,0x0E
+LD A,(BC)
+JP rzp_cs
+rzp_df:
+LD A,D
+CP 0x40
+JP Z,rzp_rp
+LD B,0x0F
+LD A,(BC)
+LD B,0
+INC A
+JP Z,rzp_ne
+LD A,E
+AND 7
+CP 4
+JP NC,rzp_rp
+LD (rznk),A
+LD A,D
+AND 3
+LD (rzok),A
+LD A,(IX+0x60)
+INC A
+JP Z,rzp_oe
+PUSH DE
+CALL rzld
+POP DE
+LD A,E
+XOR D
+RLA
+LD A,E
+JR NC,rzp_cs
+LD A,(rznk)
+LD L,A
+LD A,(rzok)
+CP L
+JR C,rzp_il
+LD A,L
+CP 3
+JP Z,rzp_rp
+INC A
+LD (rznk),A
+LD HL,(rzN+1)
+LD (rzN+2),HL
+LD A,(rzN)
+LD (rzN+1),A
+LD A,E
+XOR 0x80
+JR rzp_cs
+rzp_il:
+INC A
+LD (rzok),A
+LD HL,(rzO+1)
+LD (rzO+2),HL
+LD A,(rzO)
+LD (rzO+1),A
+LD A,E
+rzp_cs:
+CALL rzcol
+LD A,(rzok)
+LD D,A
+{_pad('O')}LD A,(rznk)
+LD E,A
+{_pad('N')}LD A,E
+CP D
+JR NC,rzp_k
+LD A,D
+rzp_k:
+LD IYH,A
+EXX
+LD DE,0xFF00
+EXX
+CALL rze0
+rzpst:
+LD A,(23)
+LD C,A
+LD B,0x0F
+LD A,(BC)
+LD (IX+0x60),A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD (IX-0x60),A
+LD B,0x0E
+LD A,(BC)
+LD L,C
+{_bdn()}LD (HL),A
+rzqst:
+LD B,0
+EXX
+LD A,E
+LD L,D
+EXX
+OR A
+RET Z
+LD B,0x1D
+LD (BC),A
+EXX
+LD A,L
+EXX
+LD B,0x10
+LD (BC),A
+LD B,0
+RET
+rzp_rp:
+LD D,0
+LD B,0
+LD E,C
+JP LB5d_89FF
+rzp_ne:
+CALL rz2
+LD E,C
+JP LB5_963B
+rzp_oe:
+LD D,0
+LD E,C
+CALL LB5_9600
+CALL LB5d_8C3C
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD (LB5_ABC7),A
+LD HL,0x1135
+ADD HL,DE
+LD A,(HL)
+LD (LB5_ABC8),A
+LD A,255
+LD (LB5_ABCB),A
+XOR A
+LD (LB5_ABCC),A
+CALL LB5d_8781
+LD A,(LB5_ABCB)
+LD L,A
+LD A,(LB5_ABCC)
+EXX
+LD E,A
+EXX
+LD A,L
+EXX
+LD D,A
+EXX
+LD A,(23)
+LD C,A
+LD B,0
+LD A,(rznk)
+OR A
+JP Z,rzpst
+{_ldc()}JP rzpst
+; rzld: the ends, and the boundaries per rzok/rznk (no padding); C = row, B = 0
+rzld:
+LD A,(IX+0x60)
+LD (rzO),A
+LD A,(IX-0x60)
+INC A
+LD (rzO+4),A
+LD B,0x0F
+LD A,(BC)
+LD (rzN),A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+INC A
+LD (rzN+4),A
+LD B,0
+LD A,(rzok)
+LD HL,rznk
+CP (HL)
+JR NC,rzld1
+LD A,(HL)
+rzld1:
+OR A
+RET Z
+{_ldc()}RET
+{_RZCOL}{_RZPUT}{_RZE}rzok:
+DB 0
+rznk:
+DB 0
+rzc0:
+DB 0
+rzc1:
+DB 0
+rzO:
+DS 5
+rzN:
+DS 5
+'''
+_RZOLD=['OB5d_8240','OB5d_8248','OB5d_8250','OB5d_8285','OB5d_8291','OB5d_829D','OB5d_82A2','OB5d_830E','OB5d_8357','OB5d_83AA',
+        'OB5d_8506','OB5d_8526','OB5d_8540','OB5d_8555','OB5d_8756','OB5d_875E','OB5d_8764','OB5d_876A','OB5d_8594','OB5d_8599','OB5d_859E']
+O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
+O('B5d',0x83FE,0x84E6,'; zrl via zspan\nLB5d_8434:\nLD (22),A\nLB5d_8436:\nLD A,(22)\nJP zspan\n')
+O('B5d',0x8501,0x8781,'; zrl via zspan\n'+_RZQ+_RZP)
+
 # ---- R_SETBUF: 20_raster.py's operand patching, then this file's per-buffer slots
 def _rzsetbuf():
     t0=''.join(f'LD A,{v0}\nLD ({n}),A\n' for n,v0,v1 in rzbuf)
