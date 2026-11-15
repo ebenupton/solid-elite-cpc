@@ -3310,3 +3310,293 @@ SUB B
 OR A
 JP cdq7
 ''')
+
+# LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
+# LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q/widget left as the 6502 leaves them; X/Y dead.
+O('B4',0xAA97,0xAACA,'''LD HL,(0xB1)
+LD (0x24),HL
+LD HL,(0xB3)
+LD (0x26),HL
+LD HL,(0xB5)
+LD (0x28),HL
+LD HL,(0xAB)
+LD (0x2A),HL
+LD HL,(0xAD)
+LD (0x2C),HL
+LD HL,(0xAF)
+LD (0x2E),HL
+LD HL,(0xA5)
+LD (0x30),HL
+LD HL,(0xA7)
+LD (0x32),HL
+LD HL,(0xA9)
+LD (0x34),HL
+LD A,197
+LD (121),A
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD IXL,A
+DEC H
+LD A,(HL)
+LD IXH,A
+LD A,(0x97)
+LD IYL,A
+LD HL,(52)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt16f
+LD IYL,A
+OR A
+JR Z,czt16d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt16f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt16d
+czt16f:
+LD A,255
+czt16d:
+LD (52),A
+LD HL,(50)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt14f
+LD IYL,A
+OR A
+JR Z,czt14d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt14f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt14d
+czt14f:
+LD A,255
+czt14d:
+LD (50),A
+LD HL,(48)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt12f
+LD IYL,A
+OR A
+JR Z,czt12d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt12f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt12d
+czt12f:
+LD A,255
+czt12d:
+LD (48),A
+LD HL,(46)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt10f
+LD IYL,A
+OR A
+JR Z,czt10d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt10f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt10d
+czt10f:
+LD A,255
+czt10d:
+LD (46),A
+LD HL,(44)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt8f
+LD IYL,A
+OR A
+JR Z,czt8d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt8f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt8d
+czt8f:
+LD A,255
+czt8d:
+LD (44),A
+LD HL,(42)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt6f
+LD IYL,A
+OR A
+JR Z,czt6d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt6f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt6d
+czt6f:
+LD A,255
+czt6d:
+LD (42),A
+LD HL,(40)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt4f
+LD IYL,A
+OR A
+JR Z,czt4d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt4f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt4d
+czt4f:
+LD A,255
+czt4d:
+LD (40),A
+LD HL,(38)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt2f
+LD IYL,A
+OR A
+JR Z,czt2d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt2f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt2d
+czt2f:
+LD A,255
+czt2d:
+LD (38),A
+LD HL,(36)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt0f
+LD IYL,A
+OR A
+JR Z,czt0d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt0f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt0d
+czt0f:
+LD A,255
+czt0d:
+LD (36),A
+LD (122),A
+LD A,IYL
+LD (0x97),A
+LD HL,(0x9C)
+LD (0x64),HL
+LD HL,(0x9E)
+LD (0x66),HL
+LD HL,(0xA0)
+LD (0x68),HL
+LD HL,(0xA2)
+LD (0x6A),HL
+LD A,(0xA4)
+LD (0x6C),A
+LD BC,0x00FF
+LD DE,0x00FE''')
