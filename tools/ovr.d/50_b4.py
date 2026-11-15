@@ -1507,20 +1507,57 @@ def _czstep(rat,src,flip,coord,k0=False):
         zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
         tail=''
     fl='XOR 0x80\n' if flip else ''
+    # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
     return f"""LD A,({rat})
 AND 0x7F
-LD B,A
 JP Z,{z}
-LD A,({rat})
 LD L,A
+LD A,({rat})
+LD H,A
 LD A,({src+2})
-XOR L
+XOR H
 {fl}AND 0x80
 LD IXH,A
-{_czmul24(src,k0)}{tail}JP {d}
+LD A,({src+2})
+AND 0x7F
+LD IYL,A
+LD BC,({src})
+LD A,L
+CALL dzm24
+LD C,H
+{'LD A,L' + chr(10) + 'LD IXL,A' + chr(10) if k0 else ''}{tail}JP {d}
 {z}:
 {zc}{d}:
 """
+def _dzm24():
+    # dzm24: A = m (1..32) -> D:E:H:L = (IYL:B:C) * m, x < 2^23.  Uses A.
+    t='''dzm24:
+ADD A,A
+ADD A,LOW(dzm24t-2)
+LD L,A
+ADC A,HIGH(dzm24t-2)
+SUB L
+LD H,A
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+JP (HL)
+dzm24t:
+'''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
+    for m in range(1,33):
+        t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
+        bits=bin(m)[3:]; first=True
+        for b in bits:
+            t+='ADD HL,HL\nRL E\n'+('' if first else 'RL D\n')
+            if b=='1':
+                t+='ADD HL,BC\nLD A,E\nADC A,IYL\nLD E,A\nJR NC,$+3\nINC D\n'
+                first=False
+            # a shift alone keeps acc < 2^24 only while no add has happened yet and acc < 2^23 before it
+            elif first:
+                first=False
+        t+='RET\n'
+    return t
 _MV40=f'''
 bzmv40:
 LD H,{_TLB}
@@ -1606,7 +1643,7 @@ LD B,0
 LD D,0
 JP LB4_B298'''
 
-_MVBODY+=_MV40
+_MVBODY+=_MV40+chr(10)+_dzm24()
 
 
 # czv4: MVS4 for the three orientation vectors (INWK+9, +15, +21), all alpha MADs then all beta MADs (the vectors
@@ -1814,17 +1851,76 @@ LD A,(HL)
 ADC A,B
 LD B,A
 LD (121),BC
-LD L,B
-LD H,0
+LD H,B
+LD L,C
+LD A,H
+OR L
+JR Z,dzq0
+LD E,0
+dzql:
+LD A,H
+CP 64
+JR NC,dzqn
+ADD HL,HL
+ADD HL,HL
+INC E
+JR dzql
+dzq0:
+LD D,A
+LD E,A
+JR dzqr
+dzqn:
 LD B,H
-LD DE,0x0040
-'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+LD C,L
+SUB 64
+LD HL,dzSQT
+ADD A,L
+LD L,A
+JR NC,dzqa
+INC H
+dzqa:
+LD D,(HL)
+LD A,D
+INC A
+JR Z,dzqr
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,C
+SUB (HL)
+INC H
+INC H
+LD A,B
+SBC A,(HL)
+JR C,dzqr
+INC D
+dzqr:
+LD A,D
+INC E
+JR dzqs2
+dzqs:
+SRL A
+dzqs2:
+DEC E
+JR NZ,dzqs
+LD D,A
+ADD A,A
+LD L,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD H,A
+LD A,(121)
+SUB (HL)
+LD C,A
+LD A,D
 LD (121),A
 XOR A
+LD B,A
 LD (123),A
 LD (124),A
 LD D,A
-LD C,H
 LD A,(0x4A)
 '''+_TIS.replace('bznti4','bznti40').replace('RET Z','JR Z,bzntz0').replace('OR 0x80\nRET','OR 0x80\nJR bzntz0').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz0:
@@ -1837,7 +1933,9 @@ LD A,(0x4C)
 '''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60')+'''
 bzntz2:
 LD (0x4C),A
-RET''')
+RET
+dzSQT:
+'''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
 
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
 O('B4',0xA862,0xA88C,'''LD HL,121

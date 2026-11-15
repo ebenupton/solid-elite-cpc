@@ -91,3 +91,115 @@ JP P,dzsp2
 LD A,0x0C
 dzsp2:
 LD (0x2F00),A''')
+
+# LL9 head (A9DC-A9F7) and EE28/LL14/EE51/LL10/LL13 (AA22-AA97).  The explosion set-up between them (A9F7-AA22)
+# stays compiled.  Carry is kept where the 6502 keeps it (BIT/RES/INC/DEC only); X = C and Y = E as the 6502.
+refs['M'].add(0x3796)
+O('B4',0xA9DC,0xA9F7,'''LD A,(0x85)
+LD C,A
+OR A
+@J M LB4_A9D9
+LD HL,LM_3796
+ADD HL,BC
+LD A,(HL)
+LD (0x11),A
+LD A,31
+LD (0x8D),A
+LD E,0
+LD A,(0xC0)
+OR A
+@J M LB4_AA35
+LD A,(0xBB)
+BIT 5,A
+@J NZ LB4_AA22
+BIT 7,A
+@J Z LB4_AA22
+LD A,0x20''')
+O('B4',0xAA22,0xAA97,'''LD A,(0xA4)
+BIT 7,A
+JR Z,LB4_AA43
+LB4_AA26:
+LD A,(0xBB)
+BIT 5,A
+JR Z,LB4_AA35
+RES 3,A
+LD (0xBB),A
+INC A
+DEC A
+@J  LB4_97C8
+LB4_AA35:
+LD A,(0xBB)
+BIT 3,A
+JR NZ,dzee1
+LD A,8
+RET
+dzee1:
+RES 3,A
+LD (0xBB),A
+INC A
+DEC A
+@J  LB4_B173
+dzl14:
+SCF
+JR LB4_AA26
+LB4_AA43:
+LD A,(0xA3)
+CP 192
+JR NC,dzl14
+LD HL,0xA2
+LD A,(0x9C)
+CP (HL)
+INC L
+LD A,(0x9D)
+SBC A,(HL)
+JR NC,dzl14
+DEC L
+LD A,(0x9F)
+CP (HL)
+INC L
+LD A,(0xA0)
+SBC A,(HL)
+JR NC,dzl14
+LD E,6
+LD HL,(0x36)
+ADD HL,DE
+LD A,(HL)
+LD C,A
+LD L,A
+LD H,1
+LD (HL),255
+INC HL
+LD (HL),255
+LD HL,(0xA2)
+LD A,L
+SRL H
+RRA
+SRL H
+RRA
+SRL H
+RRA
+LD (0x7C),A
+LD L,A
+LD A,H
+CP 2
+JR NC,dzl13
+RRA
+LD A,L
+RRA
+SRL A
+SRL A
+SRL A
+LD (0x8D),A
+@J  LB4_AA97
+dzl13:
+LD E,13
+LD HL,(0x36)
+ADD HL,DE
+LD A,(HL)
+LD HL,0xA3
+CP (HL)
+@J NC LB4_AA97
+LD A,(0xBB)
+AND 0x20
+@J NZ LB4_AA97
+@J  LB4_A806''')
