@@ -1,6 +1,7 @@
 # overrides of 6502 ranges by Z80 text
 def O(mp,a,b,t=''): OV[(mp,a)]=(b,t)
 O('M',0x2987,0x299D,'LD C,255\nLD A,8')        # SOUS1 (sound chip write)
+refs['M'].add(0x2B0A)
 O('M',0x2ACA,0x2B09)                            # IRQ1
 O('M',0x2F7C,0x2F9E)                            # T1SYNC
 O('B4',0xB6B1,0xB728,'RET')                     # FILLKL (harness injects at RDKEY+5)
