@@ -83,7 +83,7 @@ SUB E
 LD D,A
 LD H,0x0E
 LD L,E
-AND 3
+AND 7
 JR Z,zf7
 LD B,A
 LD A,C
@@ -95,11 +95,20 @@ zf7:
 LD A,D
 RRCA
 RRCA
-AND 63
+RRCA
+AND 31
 JR Z,zf9
 LD B,A
 LD A,C
 zf8:
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
 LD (HL),A
 INC L
 LD (HL),A
@@ -535,7 +544,7 @@ LD C,A
 LD A,B
 SBC A,H
 LD B,A
-JP C,zkb
+JR C,zkb
 zk_dl:
 LD A,IXL
 zK0:
@@ -1436,8 +1445,8 @@ OR E
 LD E,A
 """
 O('B7',0xA3B1,0xA3F0,_pfx('LD E,0\n'+_t+f'LD A,E\nLD ({_h(0xB1E5)}),A'))
-O('B7',0xA3F8,0xA403,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB1FB)}\nLD BC,8\nLDIR\nLD D,B')
-O('B7',0xA4EC,0xA4F6,f'LD HL,0x18\nLD DE,{_h(0xB203)}\nLD BC,4\nLDIR\nLD D,B')
+O('B7',0xA3F8,0xA403,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB1FB)}\nLD BC,8\n'+'LDI\n'*8+'\nLD D,B')
+O('B7',0xA4EC,0xA4F6,f'LD HL,0x18\nLD DE,{_h(0xB203)}\nLD BC,4\n'+'LDI\n'*4+'\nLD D,B')
 O('B7',0xA68B,0xA6AF,f"""LD HL,({_h(0xB1EF)})
 LD DE,({_h(0xB1F2)})
 OR A
@@ -1471,7 +1480,10 @@ ADD HL,BC
 EX DE,HL
 LD HL,{_h(0xB22B)}
 LD BC,4
-LDIR
+LDI
+LDI
+LDI
+LDI
 POP HL
 LD H,B
 LD DE,{_h(0xB215)}
@@ -1483,7 +1495,30 @@ ADD HL,DE
 EX DE,HL
 LD HL,{_h(0xB1FB)}
 LD BC,24
-LDIR
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
+LDI
 LD D,B""")
 
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
@@ -1509,8 +1544,8 @@ INC HL
 LD B,(HL)
 LD (0x10),BC
 JP LB7_ABDF""")
-O('B7',0xB4A6,0xB4B0,f'LD HL,0x10\nLD DE,{_h(0xB1CE)}\nLD BC,23\nLDIR\nLD D,B')
-O('B7',0xB4FA,0xB504,f'LD HL,{_h(0xB1CE)}\nLD DE,0x10\nLD BC,23\nLDIR\nLD D,B')
+O('B7',0xB4A6,0xB4B0,f'LD HL,0x10\nLD DE,{_h(0xB1CE)}\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
+O('B7',0xB4FA,0xB504,f'LD HL,{_h(0xB1CE)}\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
 
 # ---- pct1: the two thresholds
 for _a in (0xB1E9,0xB211,0xB212,0xB20F,0xB210,0xB1F5,0xB1F7,0xB1F8,0xB1FA,0xB22B,0xB22D,0xB21E): refs['B7'].add(_a)
