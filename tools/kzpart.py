@@ -53,22 +53,27 @@ for e_ in entries:
             elif it.op in _POP: nd=d-1
         if it.kind=='I' and it.op=='JSR': work.append((x+1,nd)); continue
         for y in succ[x]: work.append((y,nd))
-_popc={}
+_popc={}; _pbw={}
+# pops the static depth walk cannot pair up, though they are balanced at run time: pop -> its push. BPRNT's PLP
+# (M:3EA6) runs once, when XX17 reaches 0; the loop back through TT35 then exits at BMI rT10 before it again.
+# The pop is ignored only on paths that went through the push.
+_KZBAL={('M',0x3EA6):('M',0x3E03)}
 def _pops_below(t0,drops):
     """does code from item t0 (until RTS) pop below its own level? drops: count PLA:PLA return drops too"""
     k=(t0,drops)
     if k in _popc: return _popc[k]
-    seen=set(); work=[(t0,0)]; bad=False
+    seen=set(); seenx=set(); work=[(t0,0)]; bad=False
     while work and not bad:
         x,d=work.pop()
         if (x,d) in seen or x not in succ: continue
-        seen.add((x,d))
-        if len(seen)>20000: bad=True; break
+        seen.add((x,d)); seenx.add(x)
+        if len(seen)>20000: bad=True; _pbw[k]='big'; break
         it=items[x]; nd=d
         if it.kind=='I':
             if it.op in _PUSH: nd=d+1
             elif it.op in _POP:
-                if d<=0 and (drops or not (x in DROP1 or x in DROP2)): bad=True; break
+                if d<=0 and (it.map,it.addr) in _KZBAL and at[_KZBAL[(it.map,it.addr)][0]].get(_KZBAL[(it.map,it.addr)][1]) is not None and at[_KZBAL[(it.map,it.addr)][0]][_KZBAL[(it.map,it.addr)][1]].idx in seenx: continue
+                if d<=0 and (drops or not (x in DROP1 or x in DROP2)): bad=True; _pbw[k]=f'{items[x].map}:{items[x].addr:04X} {it.op}'; break
                 nd=d-1
             elif it.op=='TXS': continue      # LD SP,...: frames above are discarded anyway
             elif it.op in('RTS','RTI'): continue
@@ -95,7 +100,7 @@ def _far_ok(curlab,t,call):
         return not _pops_below(ti.idx,False)
     if ci is None: return False
     return _dep.get(ci.idx,{0})<={0} and not _pops_below(ti.idx,True)
-_nbj=[0]
+_nbj=[0]; _why=[]
 for ui,u in enumerate(_units):
     for p in u:
         cl_=None
@@ -104,7 +109,7 @@ for ui,u in enumerate(_units):
             if _LRE2.match(t[:-1]) and t.endswith(':'): cl_=t[:-1]
             if t.startswith('@J') or t.startswith('@C'):
                 v=_l2u.get(t.split()[-1])
-                if v is not None and v!=ui and not _far_ok(cl_,t.split()[-1],t.startswith('@C')): _bpar[_bf(v)]=_bf(ui); _nbj[0]+=1
+                if v is not None and v!=ui and not _far_ok(cl_,t.split()[-1],t.startswith('@C')): _bpar[_bf(v)]=_bf(ui); _nbj[0]+=1; _why.append(('stack',ui,v,cl_,t))
                 continue
             if not t or t.endswith(':') or t[0] in ';' or '@F' in t: continue
             if re.match(r'LD \(.*\),A$',t): continue
@@ -112,7 +117,7 @@ for ui,u in enumerate(_units):
             for m in _IDR.findall(t.split(';')[0]):
                 if addr_ and _item_of(m) is not None and _item_of(m).kind=='I': continue   # becomes F_ (any segment)
                 v=_l2u.get(m)
-                if v is not None and v!=ui: _bpar[_bf(v)]=_bf(ui)
+                if v is not None and v!=ui: _bpar[_bf(v)]=_bf(ui); _why.append(('ref',ui,v,cl_,t))
 # a far jump nests a frame until the target returns, so a loop must not cross segments: every control-flow
 # cycle of the 6502 code (JSR edges excluded) stays in one unit
 def _sccs():
@@ -146,9 +151,16 @@ for c in _sccs():
     us={_l2u.get(f'L{items[x].map}_{items[x].addr:04X}') for x in c}-{None}
     us=list(us)
     for u in us[1:]:
-        if _bf(u)!=_bf(us[0]): _bpar[_bf(u)]=_bf(us[0]); _nscc+=1
+        if _bf(u)!=_bf(us[0]): _bpar[_bf(u)]=_bf(us[0]); _nscc+=1; _why.append(('loop',us[0],u,'',''))
 print('kzpart: loop binds',_nscc)
 _bg=_kc.defaultdict(list)
+if os.environ.get('KZWHY'):
+    _wl=os.environ['KZWHY']; _wr=_bf(_l2u[_wl])
+    def _un(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')+'/%d'%sum(p.size for p in _units[u])
+    for k,a,b,c,t in _why:
+        if _bf(a)==_wr:
+            ti=_item_of(t.split()[-1]) if t else None
+            print('  why',k,_un(a),_un(b),c,t[:60],_pbw.get((ti.idx,False)) if ti else '',_pbw.get((ti.idx,True)) if ti else '')
 for ui in range(len(_units)): _bg[_bf(ui)].append(ui)
 _units=[[p for ui in sorted(g) for p in _units[ui]] for g in sorted(_bg.values())]
 print('kzpart: bound units',len(_units),'stack binds',_nbj[0],'largest',max(sum(p.size for p in u) for u in _units))
@@ -476,6 +488,11 @@ print('segs',fill)
 def _nm(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')
 _ce=sorted(((w,a_,b_) for (a_,b_),w in _W.items() if a_<b_ and _useg[a_]!=_useg[b_]),reverse=True)[:int(os.environ.get('KZDBG','0'))]
 for w,a_,b_ in _ce: print('  cut %.1f'%w,_nm(a_),_useg[a_],_usz[a_],_nm(b_),_useg[b_],_usz[b_])
+if os.environ.get('KZUNIT'):
+    for _l in os.environ['KZUNIT'].split(','):
+        _u=_lab2u.get(_l)
+        if _u is None: print('  unit?',_l); continue
+        print('  unit',_l,_u,'seg',_useg[_u],'size',_usz[_u],'first',_nm(_u),'edges',sorted(((round(w,2),_nm(v),_useg[v]) for v,w in _adj[_u].items()),reverse=True)[:8])
 if os.environ.get('KZDATA'):
     for c in data:
         us=_dusers.get(id(c))
