@@ -344,11 +344,11 @@ LD A,(HL)
 CP (IX-0x60)
 JR NZ,szm_spc
 LD B,0
-{_ndx(0)}{_bdx(0,'CP (HL)')}JR NZ,szm_chb
+{_ndx(0)}{_bdx(0,'CP (HL)')}JP NZ,tz_b1
 LD A,D
 CP 4
 JP C,szm_nx
-{_ndx(1)}{_bdx(1,'CP (HL)')}JR NZ,szm_chb
+{_ndx(1)}{_bdx(1,'CP (HL)')}JP NZ,tz_b2
 LD A,D
 CP 6
 JP C,szm_nx
@@ -624,7 +624,223 @@ DEC A
 JP Z,szq1c_go
 JP szq2c_go
 '''
-_SZQ+=_SZG
+
+# ---- tz1s / tz2s: two-colour rows, span and count (1, 2) and colour unchanged, a boundary moved (szq1s / szq2s
+# semantics, without the generic edge chain).  Row back from IX (IXL = &D5 + row for both buffers).
+_TZPAIR="""LD B,0x0E
+LD A,(BC)
+RLA
+BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+"""
+_TZS=f"""tz_b1:
+LD E,A
+LD A,D
+CP 4
+JP Z,tz2s
+JP NC,szq3s
+LD A,E
+LD E,(HL)
+LD (HL),A
+LD D,A
+CP E
+JR C,tz1s_l
+LD A,(IX+0x60)
+CP E
+JR NC,$+3
+LD A,E
+CP D
+JP NC,szm_nx
+LD E,D
+DEC E
+LD D,A
+LD A,E
+OR A
+JR Z,tz1s_a
+LD B,0x1D
+LD (BC),A
+LD B,0x10
+LD A,D
+LD (BC),A
+tz1s_a:
+{_SZBASE}{_TZPAIR}LD A,L
+JR NC,$+3
+LD A,H
+JR tz1s_go
+tz1s_l:
+LD A,(IX-0x60)
+INC A
+CP E
+JR C,$+3
+LD A,E
+CP D
+JP Z,szm_nx
+DEC A
+LD E,A
+OR A
+JR Z,tz1s_b
+LD B,0x1D
+LD (BC),A
+LD B,0x10
+LD A,D
+LD (BC),A
+tz1s_b:
+{_SZBASE}{_TZPAIR}LD A,H
+JR NC,$+3
+LD A,L
+tz1s_go:
+LD C,D
+LD D,A
+CALL szw
+LD A,IXL
+SUB 0xD5
+LD C,A
+LD B,0
+JP szm_nx
+tz_b2:
+LD A,D
+CP 4
+JP NZ,szq3s
+tz2s:
+{_TZPAIR}JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+PUSH HL
+LD B,0
+{_ndx(0)}LD IYH,A
+{_bdx(0,'LD E,(HL)')}LD (HL),A
+{_ndx(1)}LD IYL,A
+{_bdx(1,'LD D,(HL)')}LD (HL),A
+{_SZBASE}LD A,D
+EXX
+POP BC
+LD E,A
+LD HL,0xFF00
+EXX
+LD A,E
+CP IYH
+JR Z,tz2_n1
+JR C,tz2_r1
+CP IYL
+JR C,$+4
+LD A,IYL
+CP IYH
+JR Z,tz2_n1
+DEC A
+LD E,A
+EXX
+LD L,A
+LD A,IYH
+CP H
+JR NC,$+3
+LD H,A
+LD A,B
+EXX
+LD D,A
+LD A,IYH
+LD C,A
+CALL szw
+JR tz2_n1
+tz2_r1:
+LD D,A
+LD A,(IX+0x60)
+CP D
+JR NC,$+3
+LD A,D
+CP IYH
+JR NC,tz2_n1
+LD C,A
+EXX
+CP H
+JR NC,$+3
+LD H,A
+LD A,IYH
+DEC A
+LD L,A
+EXX
+LD E,A
+EXX
+LD A,C
+EXX
+LD D,A
+CALL szw
+tz2_n1:
+EXX
+LD A,E
+EXX
+CP IYL
+JR Z,tz2_n2
+JR C,tz2_r2
+LD D,A
+LD A,(IX-0x60)
+INC A
+CP D
+JR C,$+3
+LD A,D
+CP IYL
+JR Z,tz2_n2
+DEC A
+LD E,A
+EXX
+LD L,A
+LD A,IYL
+CP H
+JR NC,$+3
+LD H,A
+LD A,C
+EXX
+LD D,A
+LD A,IYL
+LD C,A
+CALL szw
+JR tz2_n2
+tz2_r2:
+CP IYH
+JR NC,$+4
+LD A,IYH
+CP IYL
+JR NC,tz2_n2
+LD C,A
+EXX
+CP H
+JR NC,$+3
+LD H,A
+LD A,IYL
+DEC A
+LD L,A
+EXX
+LD E,A
+EXX
+LD A,B
+EXX
+LD D,A
+CALL szw
+tz2_n2:
+LD A,IXL
+SUB 0xD5
+LD C,A
+LD B,0x1D
+EXX
+LD A,H
+EXX
+LD D,A
+EXX
+LD A,L
+EXX
+OR A
+JR Z,tz2_x
+LD (BC),A
+LD B,0x10
+LD A,D
+LD (BC),A
+tz2_x:
+LD B,0
+JP szm_nx
+"""
+_SZQ+=_SZG+_TZS
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_lp').replace('(rzm0_e+1)','(szm_e+1)')
