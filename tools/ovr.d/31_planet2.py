@@ -189,3 +189,34 @@ RET
 qzo0:
 OR A
 RET''')
+
+# ---- B7c DTL1 (DETOK's search for token X): scan for the X-th terminator, then V and Y as the 6502 leaves them
+O('B7c',0x8138,0x8148,'''PUSH AF
+LD HL,(0x3A)
+ADD HL,DE
+qzd1:
+LD A,(HL)
+CP 0x57
+JR Z,qzd3
+qzd2:
+INC HL
+JR qzd1
+qzd3:
+DEC C
+JR NZ,qzd2
+LD DE,(0x3A)
+OR A
+SBC HL,DE
+LD E,L
+LD A,(0x3B)
+ADD A,H
+LD (0x3B),A
+LD D,0
+POP AF
+JR C,qzd4
+XOR A
+JR qzd5
+qzd4:
+XOR A
+SCF
+qzd5:''')
