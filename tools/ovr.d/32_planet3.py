@@ -515,3 +515,21 @@ _sv='LD HL,0x10\nLD DE,LB7_B1CE\nLD BC,23\n'+'LDI\n'*23+'LD D,B'
 _rs='LD HL,LB7_B1CE\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23
 assert _tt.count(_sv)==1 and _tt.count(_rs)==1
 OV[('B7',0xB484)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
+
+# ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them
+O('B7c',0x860A,0x8631,'''LD HL,(0x5E)
+LD DE,(0x60)
+ADD HL,DE
+LD (0x5E),DE
+LD C,L
+LD A,H
+LD DE,(0x62)
+LD (0x60),DE
+ADD HL,DE
+LD (0x62),HL
+LD E,A
+LD D,0
+LD A,H
+INC A
+DEC A
+RET''')
