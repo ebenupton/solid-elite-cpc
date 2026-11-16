@@ -1072,27 +1072,16 @@ JP mz_a0r
 lz_off:
 LD (IY+0),0
 JP lz_next
-lz_ks:
-LD A,C
-LD (63),A
-LD A,IXL
-LD (lz_kf+1),A
-SUB 0xA0
-LD E,A
-LD B,0
-LD D,B
-SCF
-JR lz_k
 lz_kc:
+OR A
+JR lz_kk
+lz_ks:
+SCF
+lz_kk:
 LD A,C
 LD (63),A
 LD A,IXL
 LD (lz_kf+1),A
-SUB 0xA0
-LD E,A
-LD B,0
-LD D,B
-OR A
 lz_k:
 LD HL,(4)
 EX DE,HL

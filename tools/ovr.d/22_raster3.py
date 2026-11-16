@@ -1061,14 +1061,13 @@ tzr_cr:
 LD A,0
 CP E
 JR C,tzr_d
-LD A,E
-CP D
-JR C,tzr_d
 LD A,H
 CP D
 JR C,tzr_d
-LD (IX-0x60),E
 LD A,E
+CP D
+JR C,tzr_d
+LD (IX-0x60),E
 CP H
 JR C,tzr_b
 OR 3
@@ -1742,8 +1741,7 @@ tzbs1:
 LD H,HIGH(LB5_9000+0x200)
 LD (HL),A
 LD H,0x1A
-LD A,(HL)
-PUSH AF
+LD L,(HL)
 LD A,E
 RLCA
 RLCA
@@ -1751,10 +1749,10 @@ AND 3
 tzbs2:
 ADD A,HIGH(LB5_9000)
 LD H,A
-LD A,E
-OR 0xC0
-LD L,A
-POP AF
+LD A,L
+LD L,E
+SET 7,L
+SET 6,L
 LD (HL),A
 RET
 tzbs_u:

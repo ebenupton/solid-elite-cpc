@@ -2206,8 +2206,7 @@ LD HL,0x1DD6
 OR (HL)
 JR fzl_f5
 fzl_dot:
-LD DE,0
-{_term(0)}{_term(1)}{_term(2)}RET
+{_term(0).replace('LD A,E\nADD A,(HL)\nLD E,A\n','LD E,(HL)\n',1).replace('LD A,D\nADC A,(HL)\nLD D,A\n','LD D,(HL)\n',1)}{_term(1)}{_term(2)}RET
 fzl_r32:
 LD HL,16
 ADD HL,DE
