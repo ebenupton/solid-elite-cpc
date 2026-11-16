@@ -467,6 +467,10 @@ LD (BC),A
 LD B,0x10
 LD A,H
 LD (BC),A
+LD A,C
+EXX
+LD C,A
+JP szm_nx
 szq_x:
 EXX
 LD A,(szqrow+1)
