@@ -387,7 +387,6 @@ JP C,szq1s
 JP Z,szq2s
 JP szq3s
 szm_spc:
-LD B,0
 LD A,D
 CP 4
 JP C,szq1c
@@ -781,14 +780,11 @@ LD E,A
 EXX
 LD L,A
 LD A,IYH
-CP H
-JR NC,$+3
 LD H,A
 LD A,B
 EXX
 LD D,A
-LD A,IYH
-LD C,A
+LD C,IYH
 CALL szw
 JR tz2_n1
 tz2_r1:
