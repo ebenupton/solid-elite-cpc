@@ -3617,3 +3617,37 @@ LD B,0
 LD D,B
 RET'''
 _fzO('B6',0x82EE,0x8406,_FS)
+
+# ---- H_CIRC (M &27C7-&27FF), only called (near) from CIRCLE (B4 &9D1D), and CIRCLE only (near) from the
+# B4 &9B82 override: both PLA:PLA drop a constant near return address (CIRCLE+3, then the return into the
+# 9B82 code), never a far frame, so each is POP HL instead of CALL zdrop.  X = K, Y = CNT value, A = STP value.
+O('M',0x27C7,0x2800,'''LD A,(129)
+LD HL,LM_228F
+OR (HL)
+RET NZ
+POP HL
+@C LB4_9E2C
+RET C
+@C LM_26E6
+@C LM_272C
+XOR A
+LD (2174),A
+LD (137),A
+LD A,(86)
+LD C,A
+CP 8
+LD A,8
+LD E,72
+JR C,hcz_1
+LD A,C
+CP 60
+LD A,4
+LD E,68
+JR C,hcz_1
+LD A,2
+LD E,66
+hcz_1:
+LD (140),A
+LD HL,138
+LD (HL),E
+POP HL''')

@@ -191,20 +191,20 @@ RET''')
 
 # ---- B7c DTL1 (DETOK's search for token X): scan for the X-th terminator, then V and Y as the 6502 leaves them
 O('B7c',0x8138,0x8148,'''PUSH AF
+PUSH BC
 LD HL,(0x3A)
 ADD HL,DE
+LD D,C
+LD BC,0
+LD A,0x57
 qzd1:
-LD A,(HL)
-CP 0x57
-JR Z,qzd3
-qzd2:
-INC HL
-JR qzd1
-qzd3:
-DEC C
-JR NZ,qzd2
+CPIR
+DEC D
+JR NZ,qzd1
+POP BC
+LD C,D
 LD DE,(0x3A)
-OR A
+SCF
 SBC HL,DE
 LD E,L
 LD A,(0x3B)
@@ -380,22 +380,27 @@ LD A,H
 CP 64
 JR C,qzi2
 qzi3:
-PUSH HL
-LD E,H
-LD D,0
-LD HL,{_q(0xACE1)}-64
-ADD HL,DE
-LD A,(HL)
-POP HL
+ASSERT (HIGH(LM_7000)&1)==0
+ADD A,LOW({_q(0xACE1)}-64)
+LD E,A
+ADC A,HIGH({_q(0xACE1)}-64)
+SUB E
+LD D,A
+LD A,(DE)
 CP 255
 JR Z,qzi4
 INC A
 LD C,A
-CALL qzsq
-LD A,L
-SUB E
-LD A,H
-SBC A,D
+EX DE,HL
+LD L,A
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+LD A,E
+SUB (HL)
+INC H
+INC H
+LD A,D
+SBC A,(HL)
 LD A,C
 JR NC,qzi4
 DEC A
@@ -408,30 +413,17 @@ SRL A
 DJNZ qzi5
 qzi6:
 LD C,A
-CALL qzsq
+LD L,A
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+LD E,(HL)
+INC H
+INC H
+LD D,(HL)
 LD HL,(0x20)
-OR A
 SBC HL,DE
 LD (0x20),HL
 LD A,C
 LD E,0
 LD D,E
-RET
-qzsq:
-PUSH HL
-LD L,C
-LD H,HIGH(LM_7000)
-LD E,(HL)
-INC H
-INC H
-LD D,(HL)
-POP HL
-SLA E
-RL D
-SLA E
-RL D
-LD A,C
-AND 1
-OR E
-LD E,A
 RET''')

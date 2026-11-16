@@ -1241,23 +1241,34 @@ O('B7',0xADA1,0xB181,_pfx(_ROWS))
 # ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8
 refs['B7'].add(0xB1B5); refs['B7'].add(0xB1CD); refs['M'].add(0x7000)
 def _divsteps():
-    # q = floor(U' 2^11 / V'), 12 steps, unrolled: DE = -V', the 17th bit of R in C, quotient bits by RLA (top 4 kept in B).
-    # The main path falls through; a step with the 17th bit set goes to the side chain (zdb), which stays there
-    # while the next step also has it and rejoins at the next step's ADD (zdq).  Step 0 enters with C clear and
-    # step 11 leaves R dead (only the quotient bit is used), so neither needs its 17th-bit branch / restore.
-    pre=['XOR A','SUB E','LD E,A','SBC A,A','SUB D','LD D,A']; m=[[],[]]; s=[[],[]]
-    for i in range(11):
-        h=i>5
-        if i: m[h].append(f'JR C,zdb{i}')
-        m[h]+=[f'zdq{i}:','ADD HL,DE',f'JR C,zds{i}','SBC HL,DE',f'zds{i}:','RLA']
-        b=[f'zdb{i}:','ADD HL,DE','SCF','RLA']
-        if i==3: m[h].append('LD B,A'); b.append('LD B,A')
-        m[h].append('ADD HL,HL'); b+=['ADD HL,HL',f'JR NC,zdq{i+1}']
-        if i==5: b.append('JR zdb6')
-        if i==10: b.append('JR zds11')
-        if i: s[h]+=b
-    m[1]+=['JR C,zds11','zdq11:','ADD HL,DE','zds11:','RLA']
-    return '\n'.join(pre+m[0]+['JP NC,zdq6']+s[1]+s[0]+m[1])
+    # q = floor(U' 2^11 / V'), 12 steps, unrolled, NON-restoring: BC = -V', DE = V', A cleared, quotient bits by RLA
+    # (the top 4 are parked in the zvtq operand after step 3).  Two chains: P (HL = R >= 0; step adds BC, carry = q)
+    # and N (HL = R + 2^16 with -V' <= R < 0; step adds DE, carry = q when the shift's carry was set).  After a shift
+    # the carry is the 17th bit: in P it means R >= 2^16 > V' (side chain Pb: q=1); in N its absence means
+    # R < -2^16 (side chain Nb: q=0, and the ADD HL,DE then always carries, so ADD A,A not RLA).  P's q=0 jumps to
+    # N's RLA (carry 0), N's q=1 to P's RLA (carry 1).  Steps 1-5 and 6-10 are two blocks so every JR is in range.
+    st=lambda i:['LD (zvtq+1),A'] if i==3 else []
+    P={};N={};Pb={};Nb={}
+    for i in range(1,11):
+        P[i]=[f'zvp{i}:','ADD HL,BC',f'JR NC,zvnr{i}',f'zvpr{i}:','RLA']+st(i)+['ADD HL,HL']
+        N[i]=[f'zvn{i}:','ADD HL,DE',f'JR C,zvpr{i}',f'zvnr{i}:','RLA']+st(i)+['ADD HL,HL']
+        Pb[i]=[f'zvpb{i}:','ADD HL,BC','SCF','RLA']+st(i)+['ADD HL,HL']
+        Nb[i]=[f'zvnb{i}:','ADD HL,DE','ADD A,A']+st(i)+['ADD HL,HL']
+    t=['XOR A','SUB E','LD C,A','SBC A,A','SUB D','LD B,A','XOR A','ADD HL,BC','JR C,zvpr0','zvnr0:','RLA','ADD HL,HL']
+    for i in range(1,6): t+=[f'JR NC,zvnb{i}']+N[i]
+    t+=['JP C,zvn6','JP zvnb6']
+    for i in range(1,6): t+=Nb[i]+([f'JR C,zvn{i+1}'] if i<5 else ['JP C,zvn6','JP zvnb6'])
+    for i in range(1,6): t+=Pb[i]+[f'JR NC,zvp{i+1}']
+    t+=['JR zvpb6','zvpr0:','RLA','ADD HL,HL']
+    for i in range(1,11): t+=[f'JR C,zvpb{i}']+P[i]
+    t+=['JR C,zvf','zvp11:','ADD HL,BC','JR zvf']
+    for i in range(6,11): t+=Pb[i]+[f'JR NC,zvp{i+1}']
+    t+=['JR zvf']
+    for i in range(6,11): t+=Nb[i]+[f'JR C,zvn{i+1}']
+    t+=['JR zvf']
+    for i in range(6,11): t+=N[i]+[f'JR NC,zvnb{i+1}' if i<10 else 'JR NC,zvf']
+    t+=['zvn11:','ADD HL,DE','zvf:','RLA']
+    return '\n'.join(t)
 _MATH=f'''CALL LB7_A96E
 LD HL,(0x1A)
 LD A,H
@@ -1341,9 +1352,8 @@ SUB C
 LD (zfeu2+1),A
 {_divsteps()}
 LD L,A
-LD A,B
-AND 15
-LD H,A
+zvtq:
+LD H,0
 LD B,0
 LD D,B
 zfeu2:

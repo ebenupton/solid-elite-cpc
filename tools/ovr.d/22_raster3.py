@@ -1035,7 +1035,6 @@ tzr_cr:
 LD A,0
 CP E
 JR C,tzr_d
-LD H,(IX-0x60)
 LD A,E
 CP D
 JR C,tzr_d
@@ -1279,7 +1278,15 @@ _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
 # loop's two early exits can be JR (not taken 2 NOPs instead of JP's 3; taken 3 either way)
 _szj=_SZM.index('; count 1..3, the same count and colour'); _szk=_SZM.index('szm_ch:\n')
 _szt=_SZM[:_szj]
-for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+'szm_nx:\n'),('JP tzr\nsz1_c:\n','JP tzr\n'+_SZM[_szk:]+'sz1_c:\n'),
+# szq_wr (the hot exit of every szq strip: 22.8x/iter) moved to fall through into szm_nx, dropping its JP szm_nx.
+# It goes right after szm_spc's unconditional JP szq3c; JR NZ,szm_nz (szm_lp -> szm_nz) grows from -115 to -127.
+_szw0=_SZQ.index('szq_wr:\n'); _szw1=_SZQ.index('szq_x:\n')
+_SZQW=_SZQ[_szw0:_szw1]
+assert _SZQW.count('JP szm_nx\n')==1 and _SZQW.endswith('LD C,A\nJP szm_nx\n'),_SZQW
+_SZQW=_SZQW.replace('JP szm_nx\n','')
+_SZQ=_SZQ[:_szw0]+_SZQ[_szw1:]
+assert _SZM[_szj:_szk].endswith('JP szq3c\n')
+for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+_SZQW+'szm_nx:\n'),('JP tzr\nsz1_c:\n','JP tzr\n'+_SZM[_szk:]+'sz1_c:\n'),
                   ('JP NZ,szm_ch\nADD A,A\nJP NZ,szm_nz\n','JR NZ,szm_ch\nADD A,A\nJR NZ,szm_nz\n')):
     assert _szt.count(_sza)==1,_sza; _szt=_szt.replace(_sza,_szb)
 _SZM=_szt
