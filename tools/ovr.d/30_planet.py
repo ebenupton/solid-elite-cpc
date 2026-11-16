@@ -1119,19 +1119,31 @@ INC (HL)
 LD H,0x18
 LD (HL),E
 RET
-zput:
-LD H,0x0F
-LD L,C
-LD A,(HL)
+zpux:
 CP E
-JR NC,zflip
-LD A,L
+RET C
+JP zflip
+zput:
+LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
 LD A,(HL)
 CP E
-RET C
+LD H,0x0F
+LD L,C
+LD A,(HL)
+JR C,zpux
+CP E
+JR NC,zflip
+DEC H
+LD A,(HL)
+ADD A,A
+JR NZ,zpn
+INC (HL)
+LD H,0x18
+LD (HL),E
+RET
 zins:
 LD H,0x0E
 LD L,C

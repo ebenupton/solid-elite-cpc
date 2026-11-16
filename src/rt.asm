@@ -314,7 +314,7 @@ zdrop:
     ASSERT HIGH(zret0 & 0xFDFF)==HIGH(zfar_ret & 0xFDFF)
 kz2dx:
     EX (SP),HL          ; undo: as the old code had it (return address in zdr_ret, HL = dropped)
-    LD (zdr_ret),HL
+    LD (zdr_ret+1),HL   ; SMC: the operand of the JP at zdr_ret
     POP HL
     LD A,H
     CP HIGH zfar_ret
@@ -344,9 +344,8 @@ kz2do:
     PUSH HL
 zdrop1:
     EX AF,AF'
-    LD HL,(zdr_ret)
-    JP (HL)
-zdr_ret: DW 0
+zdr_ret:
+    JP 0                ; operand patched by zdrop
 ; store A at (HL) in segment zfws (0xC0|k<<3), interrupts off meanwhile
 zfw:
     EX AF,AF'

@@ -2758,9 +2758,6 @@ ADC A,0
 JR NC,czk4z0
 LD L,A
 LD A,(HL)
-JR czk4d
-czk4z0:
-XOR A
 czk4d:
 EXX
 LD L,A
@@ -2768,12 +2765,7 @@ LD A,E
 czk4s:
 XOR 0
 XOR C
-JP M,czr1n
-LD A,B
-ADD A,L
-LD B,A
-JR czr1d
-czr1n:
+JP P,czr1p
 LD A,B
 SUB L
 JR NC,czr1w
@@ -2783,6 +2775,12 @@ LD A,C
 XOR 0x80
 LD C,A
 JR czr1d
+czk4z0:
+XOR A
+JR czk4d
+czr1p:
+LD A,B
+ADD A,L
 czr1w:
 LD B,A
 czr1d:
