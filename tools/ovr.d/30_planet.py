@@ -1347,13 +1347,27 @@ JP M,zfr
 LD E,A
 AND 7
 JR Z,zfb
-LD C,A
+XOR 7
+ADD A,A
+LD (zfsj+1),A
 XOR A
-zfc:
+zfsj:
+JR zfsh
+zfsh:
 ADD HL,HL
 ADC A,A
-DEC C
-JR NZ,zfc
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
 LD D,A
 zfb:
 LD A,E
