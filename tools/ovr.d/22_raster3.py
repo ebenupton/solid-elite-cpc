@@ -1095,15 +1095,6 @@ LD A,E
 EXX
 LD D,A
 CALL szw
-JR tzb_l
-tzb_rb:
-INC A
-LD C,A
-LD A,IYH
-LD E,A
-LD D,0
-CALL szw
-tzb_l:
 EXX
 LD A,D
 EXX
@@ -1113,12 +1104,12 @@ LD C,A
 LD A,IYL
 DEC A
 LD E,A
-EXX
-LD A,E
-EXX
-LD D,A
 CALL szw
-JP tz_rw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
 tzb_lb:
 DEC A
 LD E,A
@@ -1126,7 +1117,48 @@ LD A,IYL
 LD C,A
 LD D,0
 CALL szw
-JP tz_rw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
+tzb_rb:
+INC A
+LD C,A
+LD A,IYH
+LD E,A
+LD D,0
+CALL szw
+EXX
+LD A,D
+EXX
+CP IYL
+JR NC,tzb_lb2
+LD C,A
+LD A,IYL
+DEC A
+LD E,A
+EXX
+LD A,E
+EXX
+LD D,A
+CALL szw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
+tzb_lb2:
+DEC A
+LD E,A
+LD A,IYL
+LD C,A
+CALL szw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
 tzl_1:
 LD L,(IX+0x60)
 CP D

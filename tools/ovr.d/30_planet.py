@@ -202,6 +202,7 @@ LD (tk+1),A
 LD A,(0x1133)
 CALL zkd
 LD (tk+2),A
+LD B,A
 LD A,(IX+20)
 CALL zku
 LD (tk+4),A
@@ -216,13 +217,28 @@ JR NZ,zr2
 INC A
 zr2:
 LD (tk+6),A
+LD C,A
 LD A,0x40
 LD (zolu+1),A
 LD (zold+1),A
 XOR A
 LD (zpast),A
 LD (zK),A
-CALL zlim
+LD A,(0x1134)
+INC A
+CALL zkd
+CP B
+JR NC,zim1
+LD A,B
+zim1:
+LD (tk+3),A
+LD A,(0x1133)
+CALL zku
+CP C
+JR NC,zim2
+LD A,C
+zim2:
+LD (tk+7),A
 LD L,(IX+0)
 LD H,(IX+1)
 LD (zal+1),HL
