@@ -1090,17 +1090,22 @@ LD (DE),A
 INC HL
 LD A,(HL)
 INC HL
-CP 0xFF
-JR Z,zse_n
+INC A
+JR Z,zse_t
+DEC A
 INC E
 EX DE,HL
 AND (HL)
 LD (HL),A
 EX DE,HL
-zse_n:
 DJNZ zse_l
 zse_x:
-LD D,0
+LD D,B
+RET
+zse_t:
+DJNZ zse_l
+LD A,0xFF
+LD D,B
 RET
 LB5_B869:
 LD A,(10)

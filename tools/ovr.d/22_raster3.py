@@ -462,7 +462,7 @@ LD (szc0),HL
         t+=f"{p}_l{j}:\n"
         if j<=c: t+=f"CP {N[j+1]}\nJR NC,{p}_k{j}\n{p}_m{j}:\n"
         t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\n"+WL+f"{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
-    if span: t+=f'LD A,{N[c+1]}\nDEC A\nLD (IX-0x60),A\n'
+    if span: t+=f'LD A,{N[c+1]}\nDEC A\nLD (IX-0x60),A\n{p}_z:\n'
     if c==3: t+='LD A,(szwl3)\nLD H,A\n'
     t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
     return t
@@ -893,21 +893,25 @@ tz2_n2:
 LD A,IXL
 SUB 0xD5
 LD C,A
-LD B,0x1D
-EXX
-LD A,H
-EXX
-LD D,A
 EXX
 LD A,L
 EXX
 OR A
 JR Z,tz2_x
+LD B,0x1D
 LD (BC),A
+EXX
+LD A,H
+EXX
+LD D,A
 LD B,0x10
-LD A,D
 LD (BC),A
+JP szm_nx
 tz2_x:
+EXX
+LD A,H
+EXX
+LD D,A
 JP szm_nx
 """
 _SZQ=_SZQ.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
