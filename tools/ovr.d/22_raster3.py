@@ -147,7 +147,7 @@ CP (HL)
 JP NZ,szm_ch
 ADD A,A
 JP NZ,szm_nz
-LD B,0x0F
+INC B
 LD A,(BC)
 LD D,A
 CP (IX+0x60)
@@ -509,7 +509,7 @@ DB 0
 _SZG=f'''szg:
 LD A,D
 CP 0x40
-JP Z,szg_rz
+JR Z,szg_rz
 LD A,(IX+0x60)
 INC A
 JP Z,tzoe
@@ -517,16 +517,16 @@ LD B,0x0F
 LD A,(BC)
 LD B,0
 INC A
-JP Z,szg_rz
+JR Z,szg_rz
 LD A,E
 AND 7
 CP 3
-JP NC,szg_rz
+JR NC,szg_rz
 LD L,A
 LD A,D
 AND 3
 CP 3
-JP NC,szg_rz
+JR NC,szg_rz
 LD H,A
 LD A,D
 XOR E
@@ -963,18 +963,20 @@ _SZQ+=_TZOE
 
 # ---- tzr / tzl: one-colour rows with only the right (left) end moved, both spans there, the clip a no-op
 # (the one end that did not move was clipped already; the other is checked against CL / CR).  sz1's semantics.
-_TZ1=f"""tzr:
+_TZ1=f"""tzr_d:
+JP sz1_d
+tzr:
 tzr_cr:
 LD A,0
 CP E
-JP C,sz1_d
+JR C,tzr_d
 LD H,(IX-0x60)
 LD A,E
 CP D
-JP C,sz1_d
+JR C,tzr_d
 LD A,H
 CP D
-JP C,sz1_d
+JR C,tzr_d
 LD (IX-0x60),E
 LD A,E
 CP H
@@ -988,10 +990,25 @@ LD D,A
 AND 0xFC
 LD B,0x10
 LD (BC),A
-{_SZBASE}{_szcol()}LD C,D
+{_SZBASE}LD B,0x0E
+LD A,(BC)
+RLA
+JR C,tzr_cb
+BIT 0,C
+LD A,(14)
+JR Z,tzr_cx
+LD A,(15)
+tzr_cx:
+LD C,D
 LD D,A
 CALL szw
 JP tz_rw
+tzr_cb:
+BIT 0,C
+LD A,(0x17F6)
+JR Z,tzr_cx
+LD A,(0x17F7)
+JR tzr_cx
 tzr_b:
 LD A,H
 OR 3
