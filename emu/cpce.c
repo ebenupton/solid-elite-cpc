@@ -160,6 +160,21 @@ static void die(const char *m){ fprintf(stderr,"STOP iter %d tt100 %d: %s  pc=%0
 static void sha_like(void){}
 extern void sha1_16(const uint8_t*d,size_t n,char*o);
 static uint32_t nerr=0;
+/* LIVE=file: liveness masks of the BBC reference run (tools/livemask.mjs): per MLOOP iteration, (snaplen+7)/8 bytes,
+   bit o set (byte o>>3, bit o&7) = snapshot byte o is dead there (the BBC writes it before it next reads it): the compare
+   skips it. POISON=1 (with LIVE): after each MLOOP's compare, every dead byte not in excl.json gets a pseudo-random value
+   in CPC memory, so code that reads a dead value diverges later (soundness test of the masks and of the port).
+   Iterations past the end of the file are all live. */
+static uint8_t *livem; static size_t liven; static int livestride; static int poison; static uint32_t prng=0x12345679;
+static long poisoned=0, liveskip=0;
+static inline int isdead(int it,int o){ size_t b=(size_t)it*livestride+(o>>3); return livem&&b<liven&&(livem[b]>>(o&7)&1); }
+static inline uint8_t prnd(void){ prng^=prng<<13; prng^=prng>>17; prng^=prng<<5; return prng>>11; }
+static void poison_dead(int it){
+    if(!poison||!livem) return;
+    int o=0;
+    for(int r=0;r<nreg;r++) for(int i=0;i<reg_n[r];i++,o++)
+        if(isdead(it,o)&&!excl[reg_b[r]+i]){ zwr(reg_z[r]+i,prnd()); poisoned++; }
+}
 static uint64_t tstate(void){return ticks;}
 static int compare_state(void){
     static uint8_t ref[65536];
@@ -171,6 +186,7 @@ static int compare_state(void){
             uint8_t v=zrd(reg_z[r]+i);
             if(ba==0x36||ba==0x37){ unsigned p16=zrd(0x36)|zrd(0x37)<<8; if(p16>=A_XX21&&p16<A_XX21+0x1800){p16=p16-A_XX21+0x8000; v=ba==0x36?p16&255:p16>>8;} }
             if(excl[ba])continue;
+            if(isdead(iter,o)){ liveskip++; continue; }
             if((ba==0xBE||(ba>=0x400&&ba<0x5BC&&(ba-0x400)%37==34))&&v==0x0A&&ref[o]==0x10) continue;
             if(v!=ref[o]){
                 if(bad<24) fprintf(stderr,"  diff %s+%d bbc &%04X: z80 %02X ref %02X\n",reg_name[r],i,ba,v,ref[o]);
@@ -239,7 +255,7 @@ static void hook(int id){
             static uint8_t b[65536]; int o=0; for(int r=0;r<nreg;r++) for(int i=0;i<reg_n[r];i++){ uint8_t v=zrd(reg_z[r]+i); uint16_t ba=reg_b[r]+i;
                 if(ba==0x36||ba==0x37){ unsigned p16=zrd(0x36)|zrd(0x37)<<8; if(p16>=A_XX21&&p16<A_XX21+0x1800){p16=p16-A_XX21+0x8000; v=ba==0x36?p16&255:p16>>8;} }
                 b[o++]=v; }
-            fwrite(b,1,o,asn);
+            fwrite(b,1,o,asn); poison_dead(iter);
             { static uint8_t t1[0x4000],t3[0x4000]; unsigned char dg[20]; char o0[17],o1[17];
               for(int y=0;y<248;y++)for(int c=0;c<64;c++){ t1[(y>>3)*512+c*8+(y&7)]=cpc.ram[1][(y&7)*0x800+(y>>3)*64+c]; t3[(y>>3)*512+c*8+(y&7)]=cpc.ram[3][(y&7)*0x800+(y>>3)*64+c]; }
               CC_SHA1(t1,0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]); CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
@@ -255,6 +271,7 @@ static void hook(int id){
 #endif
         int c=nextev(); if(c!='M'){die("event mismatch M");fprintf(stderr,"got %s",evline);return;}
         int b=playmode?0:compare_state();
+        if(!playmode) poison_dead(iter);
         if(scf){ char ln[128]; int it2; char h0[32],h1[32]; unsigned ac;
           if(fgets(ln,sizeof ln,scf)&&sscanf(ln,"%d %31s %31s %x",&it2,h0,h1,&ac)==4){
             unsigned char dg[20]; char o0[17],o1[17];
@@ -441,6 +458,12 @@ int main(int argc,char**argv){
     excl=calloc(65536,1);
     snprintf(p,sizeof p,"%sexcl.json",REF); size_t en; char*ej=slurp(p,&en); ej[en]=0;
     for(char*q=ej;*q;){ if(isdigit((unsigned char)*q)){ long v=strtol(q,&q,10); if(v<65536) excl[v]=1; } else q++; }
+    livestride=(snaplen+7)/8;
+    if(getenv("LIVE")&&*getenv("LIVE")){ livem=slurp(getenv("LIVE"),&liven);
+        if(!livem||liven%livestride){ fprintf(stderr,"LIVE %s: bad mask file (%zu bytes, stride %d)\n",getenv("LIVE"),liven,livestride); exit(1); }
+        poison=getenv("POISON")&&atoi(getenv("POISON")); if(poison>1) prng=poison;
+        fprintf(stderr,"LIVE %s: %zu iterations%s\n",getenv("LIVE"),liven/livestride,poison?", POISON":""); }
+    else if(getenv("POISON")&&atoi(getenv("POISON"))){ fprintf(stderr,"POISON needs LIVE\n"); exit(1); }
     snprintf(p,sizeof p,"%sevents.txt",REF); evf=fopen(p,"r");
     if(getenv("SHOTMS")) shotpend=(uint64_t)atol(getenv("SHOTMS"))*4000;
     snprintf(p,sizeof p,"%ssnaps.bin",REF); snf=fopen(p,"rb");
@@ -492,6 +515,7 @@ int main(int argc,char**argv){
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}
     fprintf(stderr,"crtc r4=%d r6=%d r7=%d r12=%02x row=%d\n",cpc.crtc.reg[4],cpc.crtc.reg[6],cpc.crtc.reg[7],cpc.crtc.reg[12],cpc.crtc.r_ctr);
     fprintf(stderr,"end: iter %d tt100 %d emulated %.2fs pc=%04x cfg=%02x sp=%04x\n",iter,tt100,ticks/4e6,cpc.cpu.pc,cpc.ga.ram_config,cpc.cpu.sp);
+    if(livem) fprintf(stderr,"live: %ld dead byte-compares skipped, %ld bytes poisoned\n",liveskip,poisoned);
 #ifdef AGENT
     if(amode) fprintf(stderr,"disc commands: %ld\n",ndisc);
 #endif

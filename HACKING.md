@@ -5,6 +5,14 @@ state AND both framebuffers bit-identical to the BBC at every one of the gate's 
 
     ./gate.sh     build and run the gate (about 3.5 minutes): prints NOPs/iter and GATE PASS or GATE FAIL.
 
+Gate modes (printed as "gate mode: ..." and in the GATE PASS/FAIL line): live (default when
+/Users/ebenupton/elite_cpc/build/live/gate.dead exists) skips, at each snapshot, the bytes the BBC writes before it next
+reads them (masks from tools/livemask.mjs; regenerate with tools/livemask.sh; stats: tools/livestats.py MASK).
+STRICT=1 ./gate.sh compares every byte not in excl.json, as before. POISON=1 ./gate.sh (live) overwrites every dead byte
+with random values after each compare: code that reads a leftover value diverges. Dead temporaries (P Q R S T, X1 Y1,
+ZZ, SC, XX15...) need not be left as the BBC leaves them; run POISON=1 when you drop such stores.
+Session replays: LIVE=/Users/ebenupton/elite_cpc/build/live/c1.dead [POISON=1] tools/replay.sh ... (cmpagent.py reads LIVE too).
+
 Set ELITE_ROOT=<your tree>/ for any tool run by hand (gate.sh sets it). Trees share /Users/ebenupton/elite_cpc/build/listing.txt,
 ref/ and the trace cache there. DON'T write into ref/.
 
