@@ -1258,7 +1258,39 @@ LD A,B
 rzsp_c3:
 CP 0
 JR NC,rzsp_sl
-CALL rzsp_pr
+; 3-row case, first row: inline copy of the one-row paint (rzsp_col = the patched colour, read by rzsp_split)
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+JR NZ,rzsp_3n
+rzsp_col:
+LD A,0
+AND D
+LD (HL),A
+LD A,D
+CPL
+PUSH HL
+EXX
+POP BC
+LD (HL),C
+INC HL
+LD (HL),B
+INC HL
+LD (HL),A
+INC HL
+LD (HL),0xFF
+INC HL
+EXX
+rzsp_3n:
 INC B
 rzsp_2:
 ; inline copy of rzsp_pr (falls into rzsp_nx)
@@ -1298,39 +1330,12 @@ INC C
 LD A,C
 rzsp_n:
 CP 0
-JR C,rzsp_l
-rzsp_x:
-CALL uzsp_k
-LD B,A
-LD HL,LB5_99B7
-LD A,(LB5_99AE)
-LD E,A
-LD D,0
-ADD HL,DE
-LD (HL),B
-LD A,B
-LD B,D
-RET
-; A = the record count: (HL' - base) / 4 (clobbers DE')
-uzsp_k:
-EXX
-PUSH HL
-uzsp_b:
-LD DE,0
-OR A
-SBC HL,DE
-LD A,L
-POP HL
-EXX
-RRCA
-RRCA
-AND 63
-RET
+JP C,rzsp_l
+JR rzsp_x
 rzsp_1:
 AND (HL)
 LD D,A
-CALL rzsp_pr
-JP rzsp_nx
+JR rzsp_2
 rzsp_sl:
 PUSH BC
 CALL uzsp_k
@@ -1367,6 +1372,33 @@ EXX
 LD HL,(zsp_r)
 EXX
 JP rzsp_nx
+rzsp_x:
+CALL uzsp_k
+LD B,A
+LD HL,LB5_99B7
+LD A,(LB5_99AE)
+LD E,A
+LD D,0
+ADD HL,DE
+LD (HL),B
+LD A,B
+LD B,D
+RET
+; A = the record count: (HL' - base) / 4 (clobbers DE')
+uzsp_k:
+EXX
+PUSH HL
+uzsp_b:
+LD DE,0
+OR A
+SBC HL,DE
+LD A,L
+POP HL
+EXX
+RRCA
+RRCA
+AND 63
+RET
 ; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
 ; its byte is wholly black (r_strow's split case).  D = size - 1.
 rzsp_split:
@@ -1444,40 +1476,6 @@ LD (HL),0x77
 INC HL
 EXX
 JR rzsp_pz
-; one row: B = y, D = mask, E = x (keeps B, C, D, E)
-rzsp_pr:
-LD L,B
-LD H,HIGH zrl
-LD A,E
-RRCA
-RRCA
-AND 63
-OR (HL)
-INC H
-LD H,(HL)
-LD L,A
-LD A,(HL)
-OR A
-RET NZ
-rzsp_col:
-LD A,0
-AND D
-LD (HL),A
-LD A,D
-CPL
-PUSH HL
-EXX
-POP BC
-LD (HL),C
-INC HL
-LD (HL),B
-INC HL
-LD (HL),A
-INC HL
-LD (HL),0xFF
-INC HL
-EXX
-RET
 '''
 O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:])
 

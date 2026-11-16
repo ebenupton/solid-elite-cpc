@@ -428,13 +428,14 @@ CP (HL)
 JP NC,zrec
 zg1:
 INC E
+LD L,zbd
+LD D,(HL)
 LD L,tk
-LD C,255
-LD A,(zbd)
-LD D,A
 LD A,(HL)
+LD C,A
 CP E
-JR NC,zxc0
+JR NC,zxn0
+LD C,255
 LD A,(zm1)
 XOR D
 LD D,A
@@ -447,11 +448,6 @@ LD A,(zm2)
 XOR D
 LD D,A
 JR zxn1
-zxc0:
-CP C
-JR NC,zxn0
-LD C,A
-JR zxn0
 zxc2:
 CP C
 JR NC,zxn2

@@ -2875,18 +2875,6 @@ XOR C
 JP M,czr2n
 LD A,B
 ADD A,L
-LD B,A
-JR czr2d
-czr2n:
-LD A,B
-SUB L
-JR NC,czr2w
-NEG
-LD B,A
-LD A,C
-XOR 0x80
-LD C,A
-JR czr2d
 czr2w:
 LD B,A
 czr2d:
@@ -2897,12 +2885,9 @@ ADD A,0
 LD A,IXH
 czk8b:
 ADC A,0
-JR NC,czk8z0
 LD L,A
-LD A,(HL)
-JR czk8d
-czk8z0:
-XOR A
+SBC A,A
+AND (HL)
 czk8d:
 EXX
 LD L,A
@@ -2933,6 +2918,16 @@ EXX
 LD BC,0
 LD D,B
 RET
+czr2n:
+LD A,B
+SUB L
+JR NC,czr2w
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr2d
 ; bzll61 = LL61: R (and U) = 256*A/Q for A >= Q, by halving A until A < Q, LL28, and doubling back.
 bzll61:
 LD HL,121
