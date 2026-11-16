@@ -1052,10 +1052,8 @@ LD (HL),A
 JP zput
 zrow_bs:
 LD A,H
-CP 1
-JR Z,zbs1
 INC A
-RET NZ
+JR NZ,zbs0
 LD A,L
 ADD A,D
 RET NC
@@ -1066,6 +1064,9 @@ LD A,(HL)
 XOR 0x80
 LD (HL),A
 JP zput
+zbs0:
+CP 2
+RET NZ
 zbs1:
 LD A,L
 SUB D

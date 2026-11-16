@@ -696,9 +696,17 @@ LD B,0x10
 LD A,D
 LD (BC),A
 tz1s_a:
-{_SZBASE}{_TZPAIR}LD A,L
-JR NC,$+3
-LD A,H
+{_SZBASE}LD B,0x0E
+LD A,(BC)
+RLA
+LD A,C
+RLA
+AND 3
+ASSERT HIGH(szcae)==HIGH(szcae+3)
+ADD A,LOW(szcae)
+LD L,A
+LD H,HIGH(szcae)
+LD A,(HL)
 JR tz1s_go
 tz1s_l:
 LD A,(IX-0x60)
@@ -718,9 +726,17 @@ LD B,0x10
 LD A,D
 LD (BC),A
 tz1s_b:
-{_SZBASE}{_TZPAIR}LD A,H
-JR NC,$+3
-LD A,L
+{_SZBASE}LD B,0x0E
+LD A,(BC)
+RLA
+CCF
+LD A,C
+RLA
+AND 3
+ADD A,LOW(szcae)
+LD L,A
+LD H,HIGH(szcae)
+LD A,(HL)
 tz1s_go:
 LD C,D
 LD D,A
