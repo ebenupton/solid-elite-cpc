@@ -3633,11 +3633,6 @@ OR 1
 LD B,A
 LD A,H
 LD E,1
-JR czCDv9
-czCDv9b:
-XOR A
-JR czCDvl
-czCDv9:
 CP 64
 JR NC,czCDv14
 CP 16
@@ -3685,6 +3680,16 @@ JR czCDv6b0
 czCDv14z:
 DEC E
 JR czCDv9q
+czCDv9b:
+RRA
+LD E,0
+JR czCDv14
+czCDv9:
+CP 64
+JR NC,czCDv14
+CP 16
+JR NC,dzdv2
+JR czCDvl
 czCDo1:
 SUB B
 OR A

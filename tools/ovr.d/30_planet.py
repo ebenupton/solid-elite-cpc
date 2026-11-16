@@ -1071,6 +1071,10 @@ SUB D
 RET NC
 LD E,A
 JP zput
+zrlx:
+CP E
+RET C
+JP zflip
 zrow_l:
 LD A,L
 SUB D
@@ -1078,20 +1082,19 @@ LD E,A
 SBC A,A
 ADD A,H
 JR NZ,zrow_x
-LD H,0x0F
-LD L,C
-LD A,(HL)
-CP E
-JR NC,zflip
-LD A,L
+LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
 LD A,(HL)
 CP E
-RET C
-LD H,0x0E
+LD H,0x0F
 LD L,C
+LD A,(HL)
+JR C,zrlx
+CP E
+JR NC,zflip
+DEC H
 LD A,(HL)
 ADD A,A
 JR NZ,zpn

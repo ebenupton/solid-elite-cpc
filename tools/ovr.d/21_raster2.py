@@ -14,6 +14,9 @@ def rzslot(name,v0,v1):
 import re as _re
 _RZS=_SPAN.replace('LD B,0\nLD D,B\nRET','RET')
 for _a,_b in (('zspan_1','rzs_1'),('zspan_y','rzs'),('zspan_j','rzs_j'),('zspan:','rzs_a:')): _RZS=_RZS.replace(_a,_b)
+# fold the SUB 2 of the jump offset into a 2-byte never-executed pad after the JR (same landing address)
+assert _RZS.count('SUB 2\nLD (rzs_j+1),A\n')==1 and _RZS.count('rzs_j:\nJR $\n')==1
+_RZS=_RZS.replace('SUB 2\nLD (rzs_j+1),A\n','LD (rzs_j+1),A\n').replace('rzs_j:\nJR $\n','rzs_j:\nJR $\nDW 0\n')
 
 # ---- r_dp2: one-colour disc row.  Only the difference of old and new spans is written.
 # rz2: C = row, IX set, IYH = colour; (23) = row.  Returns C = row, B = D = 0.
