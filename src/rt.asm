@@ -356,8 +356,7 @@ zfw:
     EX AF,AF'
     LD (HL),A
     EX AF,AF'
-    LD A,C
-    OUT (C),A
+    OUT (C),C
     EI
     POP BC
     EX AF,AF'

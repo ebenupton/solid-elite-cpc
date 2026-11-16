@@ -917,7 +917,8 @@ CP (HL)
 JR NC,zl2
 LD A,(HL)
 zl2:
-LD (tk+3),A
+INC L
+LD (HL),A
 LD A,(0x1133)
 LD HL,zpast
 BIT 7,(HL)
@@ -933,7 +934,8 @@ CP (HL)
 JR NC,zl4
 LD A,(HL)
 zl4:
-LD (tk+7),A
+INC L
+LD (HL),A
 RET
 zkd:
 zkdj:
@@ -1704,11 +1706,11 @@ SBC A,(HL)
 LD H,A
 LD L,B
 PUSH HL
-LD A,(0x14)
-LD C,A
 LD A,(0x11)
 LD B,A
-SUB C
+LD A,(0x14)
+LD C,A
+SUB B
 JR NC,zqp6
 NEG
 zqp6:

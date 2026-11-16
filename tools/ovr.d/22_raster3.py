@@ -1582,7 +1582,7 @@ LD A,C
 CP (HL)
 JR NC,$+3
 LD (HL),A
-INC HL
+INC L
 CP (HL)
 JR C,tzb_nw
 LD (HL),A
