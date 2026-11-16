@@ -113,6 +113,7 @@ LD A,(15)
 
 # ---- the loop over rows without a dirty extent: C = row, B = 0, IX = R_DISCR(buf) + &60 + row.
 rzslot('szx1+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
+rzslot('szsl+1',_RZSL[0],_RZSL[1])
 _SZM=f'''szm_go:
 LD A,(szm_e+1)
 LD (szm_e2+1),A
@@ -149,24 +150,23 @@ JP NZ,szm_ch
 ADD A,A
 JP NZ,szm_nz
 INC B
-LD A,(BC)
-LD D,A
-CP (IX+0x60)
-JR NZ,sz1_c
 LD A,C
 ADD A,0x35
 LD L,A
+szsl:
+LD H,{_RZSL[0]}
+LD A,(BC)
+LD D,A
+CP (HL)
+JR NZ,sz1_c
 LD H,0x11
-LD E,(HL)
 LD A,(IX-0x60)
-CP E
-JP Z,szm_nx
+CP (HL)
+JR Z,szm_nx
+LD E,(HL)
 LD H,A
 JP tzr
 sz1_c:
-LD A,C
-ADD A,0x35
-LD L,A
 LD H,0x11
 LD E,(HL)
 JP tzl

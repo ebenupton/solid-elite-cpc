@@ -1180,13 +1180,23 @@ _RZSP=f'''LB5_B869:
 LD A,(10)
 LD (rzsp_cl+1),A
 LD (zsw_cl+1),A
+LD L,A
 LD A,(11)
+SUB L
+JR NC,rzsp_w0
+XOR A
+rzsp_w0:
 LD (rzsp_cr+1),A
 LD A,(12)
 LD (rzsp_ct+1),A
+LD L,A
 LD A,(13)
 LD (rzsp_c3+1),A
 INC A
+SUB L
+JR NC,rzsp_w1
+XOR A
+rzsp_w1:
 LD (rzsp_cb+1),A
 LD A,({_SCOL})
 LD (rzsp_col+1),A
@@ -1222,8 +1232,7 @@ LD L,A
 LD E,(HL)
 LD A,E
 rzsp_cl:
-CP 0
-JR C,rzsp_sl
+SUB 0
 rzsp_cr:
 CP 0
 JR NC,rzsp_sl
@@ -1232,8 +1241,7 @@ LD L,C
 LD A,(HL)
 LD B,A
 rzsp_ct:
-CP 0
-JR C,rzsp_sl
+SUB 0
 rzsp_cb:
 CP 0
 JR NC,rzsp_sl
