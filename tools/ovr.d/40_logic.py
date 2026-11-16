@@ -834,8 +834,8 @@ LD L,A
 LD H,0x11
 LD (HL),B
 lz_next:
-DEC IY
-DEC IX
+DEC IYL
+DEC IXL
 LD A,IXL
 CP 0xA0
 JP NZ,lz_body'''

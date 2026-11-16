@@ -456,7 +456,8 @@ LD (szc0),HL
         else: t+=f'LD A,{OI[j-1]}\n'
         t+=f"CP {Nj}\nJR Z,{p}_n{j}\nJR NC,{p}_l{j}\n"
         if j>=1: t+=f"CP {N[j-1]}\nJR C,{p}_f{j}\n{p}_w{j}:\n"
-        t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\nJR {p}_n{j}\n"
+        t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\n"
+        t+=(('LD (IX-0x60),L\n'+('LD A,(szwl3)\nLD H,A\n' if c==3 else '')+'LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n') if span and j==c+1 else f"JR {p}_n{j}\n")
         if j>=1: t+=f"{p}_f{j}:\nLD A,{N[j-1]}\nCP {Nj}\nJR C,{p}_w{j}\nJR {p}_n{j}\n"
         if j<=c: t+=f"{p}_k{j}:\nLD A,{N[j+1]}\nCP {Nj}\nJR NZ,{p}_m{j}\nJR {p}_n{j}\n"
         t+=f"{p}_l{j}:\n"
@@ -887,6 +888,15 @@ JP szm_nx
 """
 _SZQ=_SZQ.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
+# szq colour cache: szw keeps D, so D (szw set) = szc0 from the set-up / szg on lets the szc0 strips that can come
+# before any other colour (j=0's right-hand strip, j=1's left-hand strip) skip the reload; j=0's colour-0 strip
+# restores it.  (D is dead at szq_x: szm_nx's paths write it before reading, or RET to szm_go where it is dead.)
+assert _SZQ.count('LD (szc0),HL\n')==6 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
+_SZQ=_SZQ.replace('LD (szc0),HL\n','LD (szc0),HL\nLD D,L\n')
+_SZG=_SZG.replace('LD (szc0),HL\nLD A,E\n','LD (szc0),HL\nLD D,L\nLD A,E\n')
+_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
+_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==6
+_SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3
 _SZQ+=_SZG+_TZS
 
 # ---- tzoe: two-colour row, no old span, one new boundary (rzp_oe / r_segw's semantics: the raw new span drawn
