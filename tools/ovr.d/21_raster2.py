@@ -1809,20 +1809,20 @@ RET
 ; rzbmn: black on [C, E] minus [nL, nR]
 rzbmn:
 LD D,0
-LD A,({_gnR})
-LD HL,{_gnL}
-CP (HL)
+LD HL,({_gnL})
+LD A,H
+CP L
 JR C,rzdw
 CP C
 JR C,rzdw
 LD A,E
-CP (HL)
+CP L
 JR C,rzdw
 LD A,C
-CP (HL)
+CP L
 JR NC,rzbm2
 PUSH DE
-LD A,(HL)
+LD A,L
 DEC A
 LD E,A
 CALL rzdw

@@ -811,8 +811,6 @@ CP IYH
 JR NC,tz2_n1
 LD C,A
 EXX
-CP H
-JR NC,$+3
 LD H,A
 LD A,IYH
 DEC A
