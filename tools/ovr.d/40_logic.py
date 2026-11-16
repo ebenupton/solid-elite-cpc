@@ -718,7 +718,7 @@ JP {done}
 {_accs(t+'q',False)}
 SET 7,D'''
 refs['M'].add(0x228F)
-_thr=[255,255]+[min(255,-(-256//_b)) for _b in range(2,32)]
+_thr=[255,255]+[min(255,2*-(-256//_b)) for _b in range(2,32)]
 _body=f'''lz_body:
 LD A,(IX+84)
 LD C,A
@@ -822,7 +822,7 @@ LD B,A
 {_rot('mz5','B','mz_s2','mz6')}
 mz6:
 LD A,B
-AND 127
+ADD A,A
 mz_t:
 CP 0
 JR NC,mz6t
@@ -851,6 +851,7 @@ SUB H
 LD H,A
 JR mz6d
 mz6t:
+RRA
 lzm5s:
 SUB 0
 LD C,A
@@ -1555,15 +1556,16 @@ LD D,0
 LD A,(129)
 LD HL,LM_228F
 OR (HL)
+JR NZ,mzs_g1
+mzl_g:
+JR mzs_g2
 LD HL,0x7AD9
 LD A,0xEE
-JR Z,lz_m0
-LD HL,0xC3+((lz_fb&255)<<8)
-LD A,lz_fb>>8
-lz_m0:
 LD (lz_c1),HL
 LD (lz_c1+2),A
-JP NZ,LM_3919
+LD A,mzs_g2-mzl_g-2
+LD (mzl_g+1),A
+mzs_g2:
 LD IX,0x0BA0
 ADD IX,DE
 LD IY,0x0FD0
@@ -1577,6 +1579,13 @@ XOR A
 JR lz_r
 lz_dvs0:
 JP lz_dvs
+mzs_g1:
+LD HL,0xC3+((lz_fb&255)<<8)
+LD A,lz_fb>>8
+LD (lz_c1),HL
+LD (lz_c1+2),A
+XOR A
+LD (mzl_g+1),A
 LM_3919:
 LD IX,0x0BA0
 ADD IX,DE

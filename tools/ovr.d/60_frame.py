@@ -3572,30 +3572,46 @@ LD H,0x11
 LD L,E
 LD H,0x0F
 {_clamp('fzq_c2')}fzq_nocl:
-LD A,(0x0FCB)
-LD E,A
 LD A,(0x0FCD)
-LD D,A
+LD B,A
+LD A,(0x0FCB)
+LD L,A
+ADD A,0x35
+LD E,A
+LD H,0x0F
+LD D,0x11
 fzq_tt:
-{_tcmp('E')}JR NZ,fzq_tt1
+LD A,(DE)
+CP (HL)
+JR NZ,fzq_tt1
+INC L
 INC E
-LD A,E
-CP D
+LD A,L
+CP B
 JR C,fzq_tt
+LD E,L
+DEC L
+LD A,E
+CP B
 LD B,0
 LD D,B
 RET
 fzq_tt1:
-LD A,E
+LD A,L
 LD (0x0FCB),A
 LD A,(0x0FCC)
+LD L,A
+ADD A,0x35
 LD E,A
 fzq_tb:
-{_tcmp('E')}JR NZ,fzq_tb1
+LD A,(DE)
+CP (HL)
+JR NZ,fzq_tb1
+DEC L
 DEC E
 JR fzq_tb
 fzq_tb1:
-LD A,E
+LD A,L
 LD (0x0FCC),A
 INC A
 LD (0x0FCD),A
