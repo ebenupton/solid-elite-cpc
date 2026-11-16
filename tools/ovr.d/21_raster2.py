@@ -1836,22 +1836,21 @@ LD C,A
 LD D,0
 ; rzdw: r_dw natively: pixels C..E in colour D, wmin/wmax, R_XL/R_XR
 rzdw:
-LD A,C
-LD (8),A
-LD A,E
-LD (9),A
-LD A,({_gwmn})
+LD L,C
+LD H,E
+LD (8),HL
+LD HL,({_gwmn})
+LD A,L
 CP C
 JR C,rzdw1
-LD A,C
-LD ({_gwmn}),A
+LD L,C
 rzdw1:
-LD A,({_gwmx})
+LD A,H
 CP E
 JR NC,rzdw2
-LD A,E
-LD ({_gwmx}),A
+LD H,E
 rzdw2:
+LD ({_gwmn}),HL
 LD A,(23)
 LD L,A
 JP rzs

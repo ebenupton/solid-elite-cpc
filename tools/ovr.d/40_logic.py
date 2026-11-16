@@ -701,17 +701,57 @@ lz_st2:
 LD A,B
 EXX
 LD B,A
-LD D,(IX+42)
-LD E,(IX+63)
-LD A,D
+LD A,(IX+42)
+LD D,A
 AND 127
-{_mac('mzy')}
+LD C,A
+ADD A,B
+LD L,A
+LD H,{_TL}
+LD A,(IX+63)
+ADD A,(HL)
+LD E,A
+INC H
+LD A,D
+ADC A,(HL)
+LD D,A
+LD A,C
+SUB B
+LD L,A
+LD C,(HL)
+DEC H
+LD A,E
+SUB (HL)
+LD E,A
+LD A,D
+SBC A,C
+LD D,A
 EXX
-LD D,(IX+0)
-LD E,(IX+21)
-LD A,D
+LD A,(IX+0)
+LD D,A
 AND 127
-{_mac('mzx')}
+LD C,A
+ADD A,B
+LD L,A
+LD H,{_TL}
+LD A,(IX+21)
+ADD A,(HL)
+LD E,A
+INC H
+LD A,D
+ADC A,(HL)
+LD D,A
+LD A,C
+SUB B
+LD L,A
+LD C,(HL)
+DEC H
+LD A,E
+SUB (HL)
+LD E,A
+LD A,D
+SBC A,C
+LD D,A
 LD (60),DE
 lz_st4:
 LD A,D

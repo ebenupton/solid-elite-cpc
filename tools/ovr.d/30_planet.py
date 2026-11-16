@@ -719,9 +719,18 @@ zkb1:
 LD A,B
 EXX
 LD E,D
-INC D
-DEC D
+SRL E
 JR Z,zkb4
+DEC D
+ADD A,D
+JR NC,zkb2
+LD E,A
+LD A,D
+LD (zs_s+1),A
+LD A,E
+EXX
+LD B,A
+JP zk_dl
 zkb2:
 DEC D
 JR Z,zkb4
@@ -735,7 +744,6 @@ EXX
 LD B,A
 JP zk_dl
 zkb4:
-LD D,E
 LD A,0xFF
 LD (zE3+1),A
 EXX
@@ -996,8 +1004,8 @@ zrow_l:
 LD A,L
 SUB D
 LD E,A
-LD A,H
-SBC A,0
+SBC A,A
+ADD A,H
 JR NZ,zrow_x
 LD H,0x0F
 LD L,C
@@ -1015,7 +1023,7 @@ LD H,0x0E
 LD L,C
 LD A,(HL)
 ADD A,A
-JP NZ,zpn
+JR NZ,zpn
 INC (HL)
 LD H,0x18
 LD (HL),E
@@ -1617,19 +1625,12 @@ POP DE
 ADD HL,DE
 LD A,0
 ADC A,A
-LD B,A
-LD A,(0x19)
-ADD A,L
-LD (0x19),A
-LD A,H
-ADC A,0
-LD L,A
-LD A,B
-ADC A,0
-LD H,A
-LD DE,(0x1A)
+LD DE,(0x19)
 ADD HL,DE
-LD (0x1A),HL
+LD (0x19),HL
+LD HL,LB7_B1CE+11
+ADC A,(HL)
+LD (HL),A
 LD B,0
 LD D,B
 RET
