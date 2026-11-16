@@ -906,32 +906,34 @@ _SCC,_SCJ=("CALL czscan_e","JP czscan_d") if _NSCAN else ("@C LB4_8101","@J  LB4
 O('B4',0xB179,0xB416,f'''LD A,(0xBB)
 AND 0xA0
 @J NZ bzMV30
-LD A,(0x84)
-LD HL,0x7D
-XOR (HL)
+LD HL,(0x84)
+LD A,(0x7D)
+XOR L
 AND 15
-JR NZ,bzMV3
-@C LB4_A6D6
+JR Z,bzMV3c
 bzMV3:
-LD A,(0x85)
-LD C,A
+LD A,H
 OR A
 @J M LB4_B416
 LD A,(0xBC)
 OR A
 @J P bzMV30
-LD A,C
+LD A,H
+LD C,A
 CP 1
 JR Z,bzMV26
-LD A,(0x84)
-LD HL,0x7D
-XOR (HL)
+LD A,(0x7D)
+XOR L
 AND 7
 @J NZ bzMV30
 bzMV26:
 SCF
 @C LM_7552
 @J  bzMV30
+bzMV3c:
+@C LB4_A6D6
+LD HL,(0x84)
+JR bzMV3
 LB4_B325:
 @J  bzmtx1
 LB4_B30D:

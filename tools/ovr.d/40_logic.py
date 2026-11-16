@@ -2149,19 +2149,50 @@ ADD A,A
 LD L,A
 LD A,0
 RLA
-{_dvstep()}
-{_dvstep()}
-{_dvstep()}
-{_dvstep()}
-{_dvstep()}
-{_dvstep()}
-{_dvstep()}
-{_dvstep(True)}
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
+RLA
+CP B
+JR C,$+3
+SUB B
+RL L
 LD H,A
 LD A,L
+CPL
 LD (12),A
 LD A,H
-LD B,0
 JP LM_7ED2''')
 
 # ---- MLTU2: (A P+1 P) = (A ~P) * Q (entry -2 sets Q = X first). Leaves X = Q-P-1 and Y = |255-P-Q|,

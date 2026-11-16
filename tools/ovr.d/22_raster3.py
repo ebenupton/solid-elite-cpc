@@ -968,7 +968,7 @@ _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 # restores it.  (D is dead at szq_x: szm_nx's paths write it before reading, or RET to szm_go where it is dead.)
 assert _SZQ.count('LD (szc0),HL\n')==6 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
 _SZQ=_SZQ.replace('LD (szc0),HL\n','LD (szc0),HL\nLD D,L\n')
-_SZG=_SZG.replace('LD (szc0),HL\nLD A,E\n','LD (szc0),HL\nLD D,L\nLD A,E\n')
+_SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n')
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==6
 _SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3

@@ -58,18 +58,6 @@ LD A,(LM_2295)
 LD BC,LB6_8B61
 EXX
 LD DE,LB6_B519
-JR fzds_go
-LB6_8938:
-CALL gzdc_chk
-RET Z
-LD A,1
-LD (gzdc_pl),A
-LD HL,(LB6_80BB)
-LD DE,(LB6_80BD)
-LD A,(LB6_80BF)
-LD BC,LB6_8B60
-EXX
-LD DE,LB6_B419
 fzds_go:
 LD (fzv_tab),DE
 EXX
@@ -86,12 +74,39 @@ CALL LB6_8B62
 fzds_1:
 LD HL,(fzv_cy)
 LD A,(fzv_r)
+JR fzds_1b
+fz38_c:
+LD (HL),A
+LD DE,LB6_B419
+CALL LB6_8B62
+LD HL,(fzv_cy)
+LD A,(fzv_r)
+JR fzds_1b
+LB6_8938:
+CALL gzdc_chk
+RET Z
+LD A,1
+LD (gzdc_pl),A
+LD HL,(LB6_80BB)
+LD (fzv_cx),HL
+LD DE,(LB6_80BD)
+LD (fzv_cy),DE
+LD HL,LB6_B419
+LD (fzv_tab),HL
+LD A,(LB6_80BF)
+LD (fzv_r),A
+LD HL,LB6_8B60
+CP (HL)
+JR NZ,fz38_c
+LD H,D
+LD L,E
+fzds_1b:
 LD C,A
 LD B,0
 OR A
 SBC HL,BC
 LD (0xD2),HL
-LD HL,(fzv_cy)
+ADD HL,BC
 ADD HL,BC
 LD (0xD4),HL
 LD A,H
