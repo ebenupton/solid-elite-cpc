@@ -432,11 +432,22 @@ LD L,H
 LD H,A
 LD (szc0),HL
 """
-    t+=('LD B,0x0F\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
-    for j in range(1,c+1):
-        t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
-    t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
-    t+=(f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n' if c<3 else 'LD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n')
+    if span and c<3:
+        # build the edge set directly in the shadow set (row in L'); T = N[c+1] is the scratch until its own load
+        T=N[c+1]
+        t+='LD A,C\nEXX\nLD L,A\nLD H,0x0F\nLD B,(HL)\n'
+        for j in range(1,c+1): t+=f'LD H,{_NDX[j-1]>>8}\nLD {N[j]},(HL)\n'
+        for j in range(1,c+1):
+            b=_bdx(j-1,f'LD {T},(HL)')
+            assert b.count('\nLD L,C\n')==1
+            t+=f'LD A,{N[j]}\n'+b.replace('\nLD L,C\n','\n')+f'LD (HL),A\nLD {OI[j-1]},{T}\n'
+        t+=f'LD A,L\nADD A,0x35\nLD L,A\nLD H,0x11\nLD {T},(HL)\nINC {T}\nLD HL,0xFF00\n'
+    else:
+        t+=('LD B,0x0F\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
+        for j in range(1,c+1):
+            t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
+        t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
+        t+=(f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n' if c<3 else 'LD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n')
     if span: t+=f'{p}_go:\n'
     for j in (range(0,c+2) if span else range(1,c+1)):
         Nj=N[j]
