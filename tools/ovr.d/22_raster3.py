@@ -451,10 +451,10 @@ LD (szc0),HL
     if span: t+=f'{p}_go:\n'
     for j in (range(0,c+2) if span else range(1,c+1)):
         Nj=N[j]
-        if j==0: t+='LD A,(IX+0x60)\nLD (IX+0x60),B\n'
+        if j==0: t+='LD A,(IX+0x60)\n'
         elif j==c+1: t+='LD A,(IX-0x60)\nINC A\n'
         else: t+=f'LD A,{OI[j-1]}\n'
-        t+=f"CP {Nj}\nJR Z,{p}_n{j}\nJR NC,{p}_l{j}\n"
+        t+=f"CP {Nj}\nJR Z,{p}_n{j}\n"+("LD (IX+0x60),B\n" if j==0 else "")+f"JR NC,{p}_l{j}\n"
         if j>=1: t+=f"CP {N[j-1]}\nJR C,{p}_f{j}\n{p}_w{j}:\n"
         t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\n"
         t+=(('LD (IX-0x60),L\n'+('LD A,(szwl3)\nLD H,A\n' if c==3 else '')+'LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n') if span and j==c+1 else f"JR {p}_n{j}\n")
@@ -1291,6 +1291,57 @@ SUB 0xD5
 LD C,A
 JP szm_nx
 """
+# tzl's hot head moved into sz1_c (tzl's only entry, JP tzl): no JP tzl, and its exits to sz1_d become JRs
+_tzh_old='''tz_d2:
+JP tzl_1
+tzl:
+LD A,D
+tzl_cl:
+CP 0
+JR C,tz_d1
+LD H,(IX-0x60)
+LD A,E
+CP H
+JR Z,tz_d2
+tzl_cr:
+LD A,0
+CP E
+JR C,tz_d1
+LD L,(IX+0x60)
+LD A,E
+CP D
+JP C,sz1_d
+LD A,H
+CP L
+JP C,sz1_d
+'''
+assert _TZ1.count(_tzh_old)==1 and _SZM.count('LD E,(HL)\nJP tzl\nsz1_d:\n')==1
+_TZ1=_TZ1.replace(_tzh_old,'tzl:\n')
+_SZM=_SZM.replace('LD E,(HL)\nJP tzl\nsz1_d:\n','''LD E,(HL)
+LD A,D
+tzl_cl:
+CP 0
+JR C,sz1_d
+LD H,(IX-0x60)
+LD A,E
+CP H
+JR Z,tz_d2
+tzl_cr:
+LD A,0
+CP E
+JR C,sz1_d
+LD L,(IX+0x60)
+LD A,E
+CP D
+JR C,sz1_d
+LD A,H
+CP L
+JR C,sz1_d
+JP tzl
+tz_d2:
+JP tzl_1
+sz1_d:
+''')
 _SZQ+=_TZ1
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
