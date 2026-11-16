@@ -1868,36 +1868,35 @@ O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_RZG+_dum('OB5d_8A47','OB5d_8C0B','OB5
 # ---- r_segw: the new span r_nL..r_nR segment by segment in r_cA/r_cB (row RZ_Y).  E = segment start,
 # D = its colour, IYH = boundary count.
 def _sgb(i):
+    # tables 0..2 are page-aligned: HL = table + C without B; table 3 (&1AC0) needs B = 0 (rzdw leaves B dirty)
+    if i<3:
+        assert _NDXT[i]&255==0
+        ix=f'LD H,0x{_NDXT[i]>>8:02X}\nLD L,C\n'
+    else:
+        ix=f'LD B,0\nLD HL,{_NDXT[i]}\nADD HL,BC\n'
+    rc='' if i==3 else 'LD A,(23)\nLD C,A\n'
     return f'''LD A,IYH
 CP {i+1}
 JP C,rzsg_last
-LD HL,{_NDXT[i]}
-ADD HL,BC
-LD A,(HL)
+{ix}LD A,(HL)
 LD HL,{_gnL}
 CP (HL)
 JR Z,rzsg_f{i}
 JR C,rzsg_f{i}
 INC HL
 CP (HL)
-JR Z,rzsg_s{i}
-JP NC,rzsg_last
+JR C,rzsg_s{i}
+JP NZ,rzsg_last
 rzsg_s{i}:
 CP E
 JR Z,rzsg_f{i}
-PUSH AF
-PUSH DE
-DEC A
 LD C,E
 LD E,A
+PUSH DE
+DEC E
 CALL rzdw
 POP DE
-POP AF
-LD E,A
-LD A,(23)
-LD C,A
-LD B,0
-rzsg_f{i}:
+{rc}rzsg_f{i}:
 LD A,D
 rzsg_x{i}:
 XOR 0
@@ -1912,7 +1911,6 @@ LD A,(23)
 LD C,A
 LD B,0x0E
 LD A,(BC)
-LD B,0
 LD L,A
 AND 0x7F
 LD IYH,A

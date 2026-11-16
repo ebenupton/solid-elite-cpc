@@ -1009,12 +1009,6 @@ _fzO('B6',0x88F2,0x8B5A,_DS)
 # e (16-bit) in HL, 2d+1 in DE, 2x-1 in BC; shadow HL' = table pointer, D' = x, B' = r - d, C' = last step
 # (0 d, 1 x, 2 none) for the fz_t/fz_u the 6502 leaves.
 _fzO('B6',0x8B62,0x8BB7,'''PUSH DE
-EXX
-POP HL
-LD D,A
-LD B,A
-LD C,2
-EXX
 LD L,A
 LD H,0
 ADD HL,HL
@@ -1022,52 +1016,73 @@ DEC HL
 LD B,H
 LD C,L
 LD HL,0
-LD DE,1
+LD DE,0xFFFF
+EXX
+POP HL
+LD D,A
+LD B,A
+LD C,2
+LD (HL),D
+INC HL
+OR A
+JR Z,fzhwz
+LD C,0
+fzhw6:
+EXX
+ADD HL,DE
+DEC DE
+DEC DE
+JR NC,fzhw2
 fzhw1:
 EXX
 LD (HL),D
 INC HL
-LD A,B
-OR A
-JR Z,fzhw9
-DEC B
-LD C,0
+DJNZ fzhw6
+LD A,D
+DEC HL
+DEC HL
+CP (HL)
+INC HL
+INC HL
+JR Z,fzhw0
+INC C
 EXX
-OR A
-SBC HL,DE
-INC DE
-INC DE
+LD (0xD2),HL
+LD HL,2
+ADD HL,BC
+LD (0xE0),HL
+XOR A
+SUB E
+LD E,A
+LD B,0
+LD D,B
+RET
 fzhw2:
-BIT 7,H
-JR Z,fzhw1
 ADD HL,BC
 DEC BC
 DEC BC
 EXX
 DEC D
-LD C,1
 EXX
+BIT 7,H
+JR Z,fzhw1
 JR fzhw2
-fzhw9:
-LD A,C
+fzhw0:
 EXX
+LD A,L
 LD (0xD2),HL
-CP 1
-JR Z,fzhwx
-JR NC,fzhwr
-EX DE,HL
-DEC HL
-DEC HL
-DEC HL
+LD HL,0xFFFD
+OR A
+SBC HL,DE
 LD (0xE0),HL
-fzhwr:
+LD E,A
 LD B,0
 LD D,B
 RET
-fzhwx:
-INC BC
-INC BC
-LD (0xE0),BC
+fzhwz:
+EXX
+LD (0xD2),HL
+LD E,1
 LD B,0
 LD D,B
 RET''')

@@ -214,6 +214,65 @@ LD A,(123)
 OR A
 RET''')
 
+# ---- tail of the 7EA4 routine (TAX..RTS of DVL3 divide-by-96): T = sign, T1 = 7-bit quotient built in C
+# (inverted: RL C takes the Z80 CP borrow = NOT the 6502 carry; CPL at the end). Unrolled x8; the last
+# step needs no subtraction (A is discarded). Exit: A = T1 OR T, Z80 carry = 0 as before; C/H/L dead.
+O('M',0x7EAB,0x7EC5,'''LD L,A
+AND 128
+LD (124),A
+LD H,A
+LD A,L
+ADD A,A
+CP 96
+JR C,zdvl3_1
+SUB 96
+zdvl3_1:
+RL C
+ADD A,A
+CP 96
+JR C,zdvl3_2
+SUB 96
+zdvl3_2:
+RL C
+ADD A,A
+CP 96
+JR C,zdvl3_3
+SUB 96
+zdvl3_3:
+RL C
+ADD A,A
+CP 96
+JR C,zdvl3_4
+SUB 96
+zdvl3_4:
+RL C
+ADD A,A
+CP 96
+JR C,zdvl3_5
+SUB 96
+zdvl3_5:
+RL C
+ADD A,A
+CP 96
+JR C,zdvl3_6
+SUB 96
+zdvl3_6:
+RL C
+ADD A,A
+CP 96
+JR C,zdvl3_7
+SUB 96
+zdvl3_7:
+RL C
+ADD A,A
+CP 96
+RL C
+LD A,C
+CPL
+LD (6),A
+OR H
+RET''')
+
 # ---- FMLTU: A = alogh[log(A)+log(Q)]. Exits keep X = P. Entry carry survives both zero exits, so the
 # zero tests use INC/DEC. The FMLA operand slot is gone: the second log lookup is direct.
 O('M',0x7D3B,0x7D62,'''LD L,A

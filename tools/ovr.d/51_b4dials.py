@@ -747,27 +747,38 @@ AND IXL
 LD D,A
 LD A,B
 AND IXH
-XOR D
 LD E,A
-LD A,(0x0CB2)
-LD B,A
 LD A,(0x0CB1)
 RRCA
-LD A,D
-JR NC,bzqdsw0
-XOR E
-bzqdsw0:
-PUSH HL
-bzqdsw:
-LD (HL),A
-XOR E
-LD D,A
+LD B,H
 LD A,H
+JR NC,bzqdse
+LD (HL),E
 ADD A,8
 LD H,A
-LD A,D
-DJNZ bzqdsw
-POP HL
+LD (HL),D
+ADD A,8
+LD H,A
+LD (HL),E
+ADD A,8
+LD H,A
+LD (HL),D
+ADD A,8
+LD H,A
+LD (HL),E
+LD H,B
+INC L
+INC C
+JR bzqdsl
+bzqdse:
+LD (HL),D
+ADD A,8
+LD H,A
+LD (HL),E
+ADD A,8
+LD H,A
+LD (HL),D
+LD H,B
 INC L
 INC C
 JR bzqdsl

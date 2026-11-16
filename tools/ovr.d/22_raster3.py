@@ -1703,6 +1703,58 @@ def _szsetbuf():
 O('B5',0x9662,0x976A,_szsetbuf())
 # r_dbm's boundary-array operand patching: only the operands that are still real code
 O('B5d',0x8148,0x81BA,_szpatch('B5d',0x8148,0x81BA))
+# r_dbm tail (B5d:81CF-821F): set PRBMODE/r_bon, then zero R_NDN over lo..min(nt-1,hi) and nb+1..hi
+# (or lo..hi when R_NDF=0); zr inlined twice as DJNZ fills, SMC zre slot dropped
+for _a in (0x99BD,0x99BF,0x99C0,0x99C1,0x99C2,0xAACB): refs['B5'].add(_a)
+O('B5d',0x81CF,0x821F,'''LD A,(0x17F5)
+LD HL,LB5_99BD
+ADD HL,BC
+LD (HL),A
+LD HL,LB5_AACB
+LD (HL),1
+OR A
+LD A,(LB5_99C1)
+LD C,A
+JR Z,zr81_tail
+LD A,(LB5_99BF)
+OR A
+JR Z,zr81_nb
+DEC A
+LD HL,LB5_99C2
+CP (HL)
+JR C,zr81_a
+LD A,(HL)
+zr81_a:
+SUB C
+JR C,zr81_nb
+INC A
+LD B,A
+LD H,14
+LD L,C
+XOR A
+zr81_l1:
+LD (HL),A
+INC L
+DJNZ zr81_l1
+zr81_nb:
+LD A,(LB5_99C0)
+INC A
+LD C,A
+zr81_tail:
+LD A,(LB5_99C2)
+SUB C
+JR C,zr81_end
+INC A
+LD B,A
+LD H,14
+LD L,C
+XOR A
+zr81_l2:
+LD (HL),A
+INC L
+DJNZ zr81_l2
+zr81_end:
+''')
 import os as _os
 if _os.environ.get('SZDUMP'):
     with open(_os.environ['SZDUMP'],'w') as _f:

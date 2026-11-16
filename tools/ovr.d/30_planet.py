@@ -1165,11 +1165,9 @@ XOR 0x80
 LD (HL),A
 RET
 zpn:
-CP 8
-JR NC,zpo
-INC (HL)
 CP 4
-JR NC,zp23
+JR NC,zpn2
+INC (HL)
 LD H,0x18
 LD A,E
 CP (HL)
@@ -1177,8 +1175,20 @@ JR C,zp1m
 INC H
 LD (HL),E
 RET
-zp23:
-JR Z,zp2
+zpn2:
+JR NZ,zpn3
+INC (HL)
+LD H,0x19
+LD A,E
+CP (HL)
+JR C,zp2m
+LD H,0x1A
+LD (HL),E
+RET
+zpn3:
+CP 8
+JR NC,zpo
+INC (HL)
 zp3:
 LD H,0x1A
 LD L,C
