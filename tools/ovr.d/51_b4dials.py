@@ -88,11 +88,52 @@ OR A
 LD A,15
 JP M,czCQdp2
 ADD A,B
-JR czCQdp3
+CP 31
+JR C,czCQk8
+LD A,30
+JR czCQk8
+czCQw3:
+ADD A,32
+LD H,A
+LD L,0
+LD (0x0CC1),HL
+SRL A
+LD H,A
+LD (0x4A),HL
+LD (0x79),A
+LD HL,0x1010
+LD (0x4C),HL
+LD HL,0x2020
+LD (0x0CC3),HL
+XOR A
+JR czCQen6
+czCQw1:
+LD H,A
+LD L,0
+LD (0x0CC3),HL
+SRL A
+LD H,A
+LD (0x4C),HL
+JR czCQwz
+czCQw2:
+SUB 32
+LD L,A
+LD H,32
+LD (0x0CC3),HL
+SRL A
+LD L,A
+LD H,16
+LD (0x4C),HL
+czCQwz:
+LD (0x79),A
+LD HL,0
+LD (0x4A),HL
+LD (0x0CC1),HL
+XOR A
+JR czCQen6
 czCQdp2:
 SUB B
 czCQdp3:
-LD B,0
 CP 31
 JR C,czCQk8
 LD A,30
@@ -106,55 +147,29 @@ LD (0x0A),HL
 LD A,D
 CALL bzqdil2
 czCQn7:
-LD C,0x23
 CALL bzqpzw
-XOR A
-LD (0x4A),A
-LD (0x4B),A
-LD (0x4C),A
-LD (0x4D),A
-LD HL,0x0CC1
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
 LD A,(0xD7)
 SRL A
+CP 32
+JR C,czCQw1
+CP 64
+JR C,czCQw2
+SUB 96
+JR C,czCQw3
+LD C,A
 SRL A
-LD HL,0x4D
-LD B,4
-czCQen1:
-SUB 16
-JR C,czCQen2
-LD (HL),16
-DEC L
-DJNZ czCQen1
-JR czCQen3
-czCQen2:
-ADD A,16
-LD (HL),A
-czCQen3:
 LD (0x79),A
-LD A,(0xD7)
-SRL A
-LD HL,0x0CC4
-LD B,4
-czCQen4:
-SUB 32
-JR C,czCQen5
-LD (HL),32
-DEC L
-DJNZ czCQen4
-JR czCQen6
-czCQen5:
-ADD A,32
-LD (HL),A
+LD HL,0x1010
+LD (0x4C),HL
+LD L,A
+LD (0x4A),HL
+LD H,32
+LD L,C
+LD (0x0CC1),HL
+LD L,H
+LD (0x0CC3),HL
+LD A,C
 czCQen6:
-LD B,0
-LD A,(0x0CC1)
 CP 33
 JR C,czCQk12
 LD A,32

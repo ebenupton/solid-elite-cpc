@@ -2227,4 +2227,64 @@ EX AF,AF\'''')
 # the signs; ALP1 = |X EOR &80| / 4 (/8 below 8), BET1 = (|..| + 4 + C) / 16 (/32 below 3): the 6502's
 # final carry (CMP's, or LSR's bit 0) is rebuilt on each path; the pitch ADC #4 takes cntr's carry.
 # (the roll and pitch code moved into the whole-M% override in 43_logic4.py)
+# ---- BPRNT tt36/tt37 (M:3E43-3E71): ROL K/S, K += XX15 (5 bytes), Y=0, then XX15 = K - 10^10
+# unrolled.  TENS (&3DEB = 48 76 E8 00, never written) folded into immediates; BC=&004D is the
+# XX15 pointer (B stays 0), then C is set to the 6502's X (&FF on the BCC exit, 3 on fall-through).
+O('M',0x3E43,0x3E72,'''LD HL,86
+RL (HL)
+LD L,123
+RL (HL)
+LD DE,77
+LD L,89
+LD A,(DE)
+ADD A,(HL)
+LD (HL),A
+DEC L
+DEC E
+LD A,(DE)
+ADC A,(HL)
+LD (HL),A
+DEC L
+DEC E
+LD A,(DE)
+ADC A,(HL)
+LD (HL),A
+DEC L
+DEC E
+LD A,(DE)
+ADC A,(HL)
+LD (HL),A
+LD E,78
+LD L,123
+LD A,(DE)
+ADC A,(HL)
+LD (HL),A
+LD E,0
+LM_3E5B:
+LD HL,89
+LD BC,77
+LD A,(HL)
+LD (BC),A
+DEC L
+DEC C
+LD A,(HL)
+SUB 232
+LD (BC),A
+DEC L
+DEC C
+LD A,(HL)
+SBC A,118
+LD (BC),A
+DEC L
+DEC C
+LD A,(HL)
+SBC A,72
+LD (BC),A
+LD A,(123)
+SBC A,23
+LD (78),A
+LD C,255
+CCF
+JR NC,LM_3E81
+LD C,3''')
 

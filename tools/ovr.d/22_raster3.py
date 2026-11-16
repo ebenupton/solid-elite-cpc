@@ -6,7 +6,7 @@ import re as _re
 
 # ---- szw: pixels C..E (C <= E) of the current row in colour D.  Row base: szw_b (LD HL operand, set per row).
 # Clobbers A, B, C, E, H, L; keeps D, IX, IY and the shadow set.
-_SZW_RUN='LD (HL),D\nINC L\n'*62
+_SZW_RUN='LD (HL),D\nINC L\n'*63
 _SZW=f'''szw_1:
 LD B,{_LM}
 LD A,(BC)
@@ -31,11 +31,13 @@ szw_b:
 LD HL,0
 OR L
 LD L,A
-LD A,E
-XOR C
-CP 4
-JR C,szw_1
+LD A,C
+OR 3
+SUB E
+JR NC,szw_1
 szw_m:
+CPL
+LD E,A
 LD B,{_LM}
 LD A,(BC)
 LD B,A
@@ -45,10 +47,8 @@ AND B
 XOR (HL)
 LD (HL),A
 INC L
-LD A,C
-OR 3
+LD A,3
 SUB E
-CP 252
 JR C,szw_r
 LD B,{_RM}
 LD C,E
@@ -783,17 +783,14 @@ LD (szw_b+1),HL
 LD A,D
 EXX
 LD E,A
-LD HL,0xFF00
 EXX
 LD A,E
 CP IYH
-JR Z,tz2_n1
+JR Z,tz2_z1
 JR C,tz2_r1
 CP IYL
-JR C,$+4
-LD A,IYL
-CP IYH
-JR Z,tz2_n1
+JR NC,tz2_c1
+tz2_d1:
 DEC A
 LD E,A
 EXX
@@ -806,14 +803,27 @@ LD D,A
 LD C,IYH
 CALL szw
 JR tz2_n1
+tz2_c1:
+LD A,IYL
+CP IYH
+JR NZ,tz2_d1
+JR tz2_z1
+tz2_k1:
+CP IYH
+JR C,tz2_e1
+tz2_z1:
+EXX
+LD HL,0xFF00
+LD A,E
+EXX
+JR tz2_n1x
 tz2_r1:
 LD D,A
 LD A,(IX+0x60)
 CP D
-JR NC,$+3
+JR NC,tz2_k1
 LD A,D
-CP IYH
-JR NC,tz2_n1
+tz2_e1:
 LD C,A
 EXX
 LD H,A
@@ -831,6 +841,7 @@ tz2_n1:
 EXX
 LD A,E
 EXX
+tz2_n1x:
 CP IYL
 JR Z,tz2_n2
 JR C,tz2_r2

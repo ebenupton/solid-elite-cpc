@@ -47,13 +47,10 @@ AND 63
 OR B
 LD L,A
 LD B,{_LM}
-LD A,E
-XOR C
-CP 4
-JR C,zspan_1
 LD A,C
 OR 3
 SUB E
+JR NC,zspan_1
 AND 0xFC
 RRCA
 SUB 2
