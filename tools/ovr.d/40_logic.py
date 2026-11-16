@@ -768,7 +768,7 @@ LD A,B
 AND 127
 mz_t:
 CP 0
-JP NC,mz6t
+JR NC,mz6t
 EX DE,HL
 LD A,H
 CP 0x80
@@ -861,9 +861,9 @@ JR C,lz_yr
 LD A,(IX+84)
 CP 16
 JR C,lz_kct
-CP 80
-LD A,2
-ADC A,0
+ADD A,176
+SBC A,A
+ADD A,3
 LD (IY+0),A
 LD (IY+21),E
 LD A,IXL

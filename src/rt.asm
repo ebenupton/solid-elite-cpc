@@ -91,9 +91,10 @@ zirq5:
     OUT (C),C
     LD BC,0xBC06
     OUT (C),C
-    LD BC,0xBD07
+    INC B
+    INC C
     OUT (C),C
-    LD BC,0xBC07
+    DEC B
     OUT (C),C
     LD BC,0xBD0A
     OUT (C),C
