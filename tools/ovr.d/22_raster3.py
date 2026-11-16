@@ -1126,7 +1126,7 @@ JR C,tz_d1
 LD (IX-0x60),E
 LD (IX+0x60),D
 CP H
-JR NC,$+3
+JR NC,tzh_ge
 LD A,H
 OR 3
 LD B,0x1D
@@ -1150,43 +1150,6 @@ EXX
 LD E,A
 EXX
 LD A,E
-CP IYH
-JR C,tzb_rb
-LD A,IYH
-INC A
-LD C,A
-EXX
-LD A,E
-EXX
-LD D,A
-CALL szw
-EXX
-LD A,D
-EXX
-CP IYL
-JR NC,tzb_lb
-LD C,A
-LD A,IYL
-DEC A
-LD E,A
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
-tzb_lb:
-DEC A
-LD E,A
-LD A,IYL
-LD C,A
-LD D,0
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
 tzb_rb:
 INC A
 LD C,A
@@ -1217,6 +1180,63 @@ tzb_lb2:
 DEC A
 LD E,A
 LD C,IYL
+CALL szw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
+tzh_ge:
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+CP L
+JR C,$+3
+LD A,L
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,H
+LD IYH,A
+LD A,L
+LD IYL,A
+LD A,D
+EXX
+LD D,A
+EXX
+{_SZBASE}{_szcol()}EXX
+LD E,A
+EXX
+LD A,IYH
+INC A
+LD C,A
+EXX
+LD A,E
+EXX
+LD D,A
+CALL szw
+EXX
+LD A,D
+EXX
+CP IYL
+JR NC,tzb_lb
+LD C,A
+LD A,IYL
+DEC A
+LD E,A
+CALL szw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
+tzb_lb:
+DEC A
+LD E,A
+LD A,IYL
+LD C,A
+LD D,0
 CALL szw
 LD A,IXL
 SUB 0xD4

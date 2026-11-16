@@ -1880,6 +1880,33 @@ LD A,E
 AND 0x80
 OR 0x60
 RET'''
+# NORM square root: E keeps the low byte of R Q; the normalisation is unrolled (dzqk<k> = k double shifts), each
+# depth with its own copy of the dzSQT guess + correction, so no shift counter; HL = 0 ends at dzqk7 with D = 0.
+def _dzlk(s):
+    return f'''LD B,H
+LD C,L
+ADD A,LOW(dzSQT-64)
+LD L,A
+ADC A,HIGH(dzSQT-64)
+SUB L
+LD H,A
+LD D,(HL)
+LD A,D
+INC A
+JR Z,dzqx{s}
+LD L,A
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+LD A,C
+SUB (HL)
+INC H
+INC H
+LD A,B
+SBC A,(HL)
+JR C,dzqx{s}
+INC D
+dzqx{s}:
+'''
 O('B4',0xA438,0xA482,'''LD H,HIGH(LM_7000)
 LD A,(0x4A)
 AND 0x7F
@@ -1917,69 +1944,18 @@ INC H
 INC H
 LD A,(HL)
 ADC A,B
-LD B,A
-LD (121),BC
-LD H,B
+LD (122),A
+LD H,A
 LD L,C
-LD A,H
-OR L
-JR Z,dzq0
-LD E,0
-dzql:
-LD A,H
+LD E,C
 CP 64
-JR NC,dzqn
-ADD HL,HL
-ADD HL,HL
-INC E
-JR dzql
-dzq0:
-LD D,A
-LD E,A
-JR dzqr
-dzqn:
-LD B,H
-LD C,L
-SUB 64
-LD HL,dzSQT
-ADD A,L
-LD L,A
-JR NC,dzqa
-INC H
-dzqa:
-LD D,(HL)
+JP C,dzqk1
+'''+_dzlk(0)+'''dzqr:
 LD A,D
-INC A
-JR Z,dzqr
-ADD A,A
 LD L,A
-LD A,HIGH(LM_7000)
-ADC A,0
-LD H,A
-LD A,C
-SUB (HL)
-INC H
-INC H
-LD A,B
-SBC A,(HL)
-JR C,dzqr
-INC D
-dzqr:
-LD A,D
-INC E
-JR dzqs2
-dzqs:
-SRL A
-dzqs2:
-DEC E
-JR NZ,dzqs
-LD D,A
-ADD A,A
-LD L,A
-LD A,HIGH(LM_7000)
-ADC A,0
-LD H,A
-LD A,(121)
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+LD A,E
 SUB (HL)
 LD C,A
 LD A,D
@@ -2002,6 +1978,12 @@ bzntz2:
 LD (0x4C),A
 LD D,0
 RET
+'''+''.join(f'dzqk{k}:\nADD HL,HL\nADD HL,HL\nLD A,H\nCP 64\nJR C,dzqk{k+1}\n'+_dzlk(k)+'SRL D\n'*k+'JP dzqr\n' for k in range(1,7))+'''dzqk7:
+LD D,0
+OR A
+JP Z,dzqr
+INC D
+JP dzqr
 dzSQT:
 '''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
 

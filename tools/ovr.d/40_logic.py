@@ -922,13 +922,18 @@ ADD A,0x60
 LD L,A
 LD H,0x11
 LD (HL),B
+DEC IYL
+DEC IXL
+DEC A
+JP NZ,lz_body'''
+_exit='''JR lz_xx
 lz_next:
 DEC IYL
 DEC IXL
 LD A,IXL
 CP 0xA0
-JP NZ,lz_body'''
-_exit='''JR lz_xx
+JP NZ,lz_body
+JR lz_xx
 lz_kst:
 JP lz_ks
 lz_kct:
@@ -2020,51 +2025,19 @@ RET''')
 # ---- RRL1: draw the 8 glyph rows of a character at (SC), straight into the CPC screen (one zxl for the
 # cell). Each nibble is doubled into both pixel planes, AND COL, EOR onto the screen. Leaves W = the low
 # nibble of glyph row 0 and Y = &FF, as the 6502 loop does.
-O('M',0x2BBA,0x2BE1,'''LD HL,(10)
-CALL zxl
-LD DE,(12)
-LD A,(17)
-LD C,A
-LD B,8
-zrr1:
-LD A,(DE)
-AND 0xF0
-LD IXH,A
-RRCA
-RRCA
-RRCA
-RRCA
-OR IXH
-AND C
-XOR (HL)
-LD (HL),A
-INC L
-LD A,(DE)
-AND 0x0F
-LD IXH,A
-RLCA
-RLCA
-RLCA
-RLCA
-OR IXH
-AND C
-XOR (HL)
-LD (HL),A
-DEC L
-INC E
-LD A,H
-ADD A,8
-LD H,A
-DJNZ zrr1
-LD A,(12)
-LD E,A
-LD A,(DE)
-AND 15
-LD (128),A
-LD E,255
-LD D,0
-LD A,(17)
-LD C,A''')
+def _rrl1_row(i):
+    # row i of the glyph: B is the nibble temp (no loop counter needed); row 0 stores W = its low nibble;
+    # row 7 keeps the original's IXH = low nibble of the last row and skips the dead pointer steps.
+    t = 'IXH' if i == 7 else 'B'
+    s = 'LD A,(DE)\nAND 0xF0\nLD B,A\nRRCA\nRRCA\nRRCA\nRRCA\nOR B\nAND C\nXOR (HL)\nLD (HL),A\nINC L\n'
+    s += 'LD A,(DE)\nAND 0x0F\n'
+    if i == 0:
+        s += 'LD (128),A\n'
+    s += f'LD {t},A\nRLCA\nRLCA\nRLCA\nRLCA\nOR {t}\nAND C\nXOR (HL)\nLD (HL),A\n'
+    if i < 7:
+        s += 'DEC L\nINC E\nLD A,H\nADD A,8\nLD H,A\n'
+    return s
+O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+''.join(_rrl1_row(i) for i in range(8))+'LD B,0\nLD E,255\nLD D,B\nLD A,C')
 
 # ---- DVID4 (+DVID4z, DVdiv): (P R) = 256*A/Q. A >= Q: 8 restoring-division steps on (A P) = 2A, the
 # 6502's 8-bit compares and dropped ROL A carries included, P = quotient; then R from the remainder by
