@@ -1206,9 +1206,9 @@ LD A,({_SN})
 OR A
 JP Z,rzsp_x
 LD (rzsp_n+1),A
-LD C,0
+XOR A
+LD C,A
 rzsp_l:
-LD A,C
 ADD A,{_SS&255}
 LD L,A
 LD H,{_SS>>8}

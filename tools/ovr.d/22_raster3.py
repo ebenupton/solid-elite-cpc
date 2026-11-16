@@ -582,9 +582,7 @@ LD C,A
 LD D,A
 LD E,A
 EXX
-LD B,0x0F
 LD A,(BC)
-LD B,0
 EXX
 LD B,A
 EXX

@@ -770,8 +770,6 @@ mz_t:
 CP 0
 JP NC,mz6t
 EX DE,HL
-BIT 7,H
-JR Z,mz6d
 LD A,H
 CP 0x80
 JR NZ,mz6d
