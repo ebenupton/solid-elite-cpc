@@ -1208,8 +1208,7 @@ JP szm_lp
 tzb_lb2:
 DEC A
 LD E,A
-LD A,IYL
-LD C,A
+LD C,IYL
 CALL szw
 LD A,IXL
 SUB 0xD4
