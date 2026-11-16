@@ -972,6 +972,13 @@ _SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==6
 _SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3
+# szq2c j=2: old<new (C) is the common case; test C first and move the w2/f2/k2 chunk out of line (after w3's JP szq_x)
+_q2h='szq2c_n1:\nLD A,IYL\nCP D\nJR Z,szq2c_n2\nJR NC,szq2c_l2\n'
+assert _SZQ.count(_q2h)==1 and _SZQ.count('JP szq_x\nszq2c_f3:\n')==1
+_q2i=_SZQ.index(_q2h)+len(_q2h); _q2j=_SZQ.index('szq2c_l2:\n',_q2i); _q2c=_SZQ[_q2i:_q2j]
+assert _q2c.startswith('CP C\nJR C,szq2c_f2\nszq2c_w2:\n') and _q2c.endswith('JR szq2c_n2\n')
+_SZQ=_SZQ[:_q2i-len(_q2h)]+'szq2c_n1:\nLD A,IYL\nCP D\nJR C,szq2c_c2\nJR Z,szq2c_n2\n'+_SZQ[_q2j:]
+_SZQ=_SZQ.replace('JP szq_x\nszq2c_f3:\n','JP szq_x\nszq2c_c2:\n'+_q2c+'szq2c_f3:\n')
 _SZQ+=_SZG+_TZS
 
 # ---- tzoe: two-colour row, no old span, one new boundary (rzp_oe / r_segw's semantics: the raw new span drawn

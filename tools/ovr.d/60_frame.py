@@ -1603,6 +1603,7 @@ fzt27:
 LD HL,(fzv_rp)
 LD D,0
 ADD HL,DE
+fzt27b:
 LD A,(HL)
 OR A
 JR Z,fzt28
@@ -1610,12 +1611,19 @@ JP M,fzt28
 PUSH DE
 CALL fzt_glyph
 POP DE
-fzt28:
 LD A,(fzv_wl)
 CP E
 JR Z,fzt2x
 DEC E
 JP fzt27
+fzt28:
+LD A,(fzv_wl)
+CP E
+JR Z,fzt2x
+DEC E
+JR NC,fzt27
+DEC HL
+JR fzt27b
 fzt2x:
 LD A,(0xDE)
 LD C,A
