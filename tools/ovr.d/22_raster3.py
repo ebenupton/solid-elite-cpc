@@ -558,7 +558,13 @@ LD L,C
 {_bdn()}LD (HL),E
 LD A,C
 LD (szqrow+1),A
-{_SZBASE}LD A,(IX-0x60)
+LD H,HIGH zrl
+LD A,(HL)
+INC H
+LD H,(HL)
+LD L,A
+LD (szw_b+1),HL
+LD A,(IX-0x60)
 INC A
 LD IYH,A
 LD IYL,A

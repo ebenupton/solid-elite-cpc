@@ -63,13 +63,18 @@ zirq1:
     PUSH BC
     LD BC,0xBC04
     OUT (C),C
-    LD BC,0xBD17
+    INC B
+    LD A,0x17
+    OUT (C),A
+    DEC B
+    INC C
+    INC C
     OUT (C),C
-    LD BC,0xBC06
-    OUT (C),C
-    LD BC,0xBD18
-    OUT (C),C
-    LD BC,0xBC07
+    INC B
+    INC A
+    OUT (C),A
+    DEC B
+    INC C
     OUT (C),C
     LD BC,0xBDFF
     OUT (C),C
@@ -124,7 +129,6 @@ zirqv1:
     EXX
     PUSH BC
     EXX
-    LD B,0
     LD D,0
     LD A,(zvscan1)
     LD (0x5C),A
