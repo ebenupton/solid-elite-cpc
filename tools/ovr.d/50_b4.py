@@ -749,35 +749,25 @@ LD (0x0CC5),A
 AND 0xFE
 LD (0x0CC7),A
 LD (0x4A),A
-LD A,(0xA3)
+LD HL,(0xA3)
+LD A,L
 SRL A
 SRL A
-LD H,A
-LD A,(0xA4)
-OR A
-LD A,H
-JP P,bzsc3p
-CPL
-SCF
-ADC A,35
-JR bzsc3bp
-bzsc3p:
-ADD A,35
+BIT 7,H
+JR NZ,bzsc3bp
+NEG
 bzsc3bp:
-CPL
+ADD A,220
 LD (0x4D),A
-LD L,A
-LD A,(0xA0)
+LD C,A
+LD HL,(0xA0)
+LD A,L
 SRL A
-LD H,A
-LD A,(0xA1)
-OR A
-LD A,H
-JP M,bzsc4p
-CPL
-SCF
+BIT 7,H
+JR NZ,bzsc4p
+NEG
 bzsc4p:
-ADC A,L
+ADD A,C
 JP P,bzsc5p
 CP 194
 JR NC,bzsc4cp

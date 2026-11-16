@@ -584,7 +584,7 @@ JR Z,{p}2
 # combined: A = count (1..3): rzN[i+1] = NDX_i, rzO[i+1] = old bdx_i, bdx_i = NDX_i (i < count)
 def _ldc():
     p=f'rzc{_nm()}'
-    def one(i): return _ndx(i)+f'LD (rzN+{i+1}),A\nLD D,A\n'+_bdx(i)+f'LD (rzO+{i+1}),A\nLD (HL),D\n'
+    def one(i): return _ndx(i)+f'LD (rzN+{i+1}),A\nLD D,A\n'+_bdx(i).replace('PUSH AF\nLD A,C\n','LD A,C\n',1).replace('POP AF\nLD A,(HL)\n','LD A,(HL)\n',1)+f'LD (rzO+{i+1}),A\nLD (HL),D\n'
     return f'''CP 2
 JR C,{p}1
 JR Z,{p}2

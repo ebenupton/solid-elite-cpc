@@ -2061,6 +2061,17 @@ _fzO('B6',0x8626,0x8720,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)
 for _a in (0x8019,0x8032,0x803E,0x9907): refs['B6'].add(_a)
 for _a in (0x2292,0x2293,0x2296,0x7000): refs['M'].add(_a)
 def _term(k):
+    # H alternates: p-lookups go lo page then hi page (H ends HIGH+2); m0/m1 go hi page first then lo page
+    # with the borrow fixed up by JR NC/DEC D (H ends HIGH), so p1/p2 need no LD H. p0 has DE=0 (LD DE,0).
+    hp='LD H,HIGH(LM_7000)\n' if k==0 else ''
+    if k==0:
+        pa='LD E,(HL)\nINC H\nINC H\nLD D,(HL)\n'
+    else:
+        pa='LD A,E\nADD A,(HL)\nLD E,A\nINC H\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\n'
+    if k<2:
+        ma='LD A,D\nSUB (HL)\nLD D,A\nDEC H\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nJR NC,$+3\nDEC D\n'
+    else:
+        ma='LD H,HIGH(LM_7000)\nLD A,E\nSUB (HL)\nLD E,A\nINC H\nINC H\nLD A,D\nSBC A,(HL)\nLD D,A\n'
     return f'''LD A,(IX+{k+1})
 LD C,A
 fzl_p{k}:
@@ -2068,31 +2079,13 @@ ADD A,0
 JP P,$+5
 NEG
 LD L,A
-LD H,HIGH(LM_7000)
-LD A,E
-ADD A,(HL)
-LD E,A
-INC H
-INC H
-LD A,D
-ADC A,(HL)
-LD D,A
-LD A,C
+{hp}{pa}LD A,C
 fzl_m{k}:
 SUB 0
 JP P,$+5
 NEG
 LD L,A
-LD H,HIGH(LM_7000)
-LD A,E
-SUB (HL)
-LD E,A
-INC H
-INC H
-LD A,D
-SBC A,(HL)
-LD D,A
-'''
+{ma}'''
 def _setb(src):
     return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
 def _axis(ax,off):

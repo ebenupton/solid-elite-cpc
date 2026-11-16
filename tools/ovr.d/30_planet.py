@@ -16,30 +16,28 @@ LD (zrn),A
 LD HL,{_PCB}
 LD (zrp),HL
 LD B,A
-LD DE,zlt
+LD HL,zlt
 OR A
 JR Z,zt9
 LD IX,{_PCB}
+LD DE,24
 zt1:
 BIT 0,(IX+22)
 JR Z,zt2
 LD A,(IX+20)
-LD (DE),A
-INC E
+LD (HL),A
+INC L
 zt2:
 BIT 0,(IX+23)
 JR Z,zt3
 LD A,(IX+21)
-LD (DE),A
-INC E
+LD (HL),A
+INC L
 zt3:
-PUSH BC
-LD BC,24
-ADD IX,BC
-POP BC
+ADD IX,DE
 DJNZ zt1
 zt9:
-LD A,E
+LD A,L
 SUB zlt
 LD (zltn),A
 LD A,({_PC_INV})

@@ -62,6 +62,23 @@ EX AF,AF'
 JP M,LM_315C
 JP LM_312F''')
 
+# ---- M:312F-3140: XX0 = XX21[2*TYPE-2] as one 16-bit store, no EX AF,AF' wrapping (carry is 0 throughout:
+# ADD A,A of TYPE 0..127, ADD HL,DE cannot overflow). BOMB's INC/DEC give the same S,Z,H,V,N,C as before.
+refs['HZ'].add(0xC000)
+O('M',0x312F,0x3140,'''ADD A,A
+LD E,A
+LD HL,LHZ_C000-2
+ADD HL,DE
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+LD (54),HL
+LD A,(0x0C5E)
+INC A
+DEC A
+@J P LM_315C''')
+
 # ---- Multiplies by quarter squares: a*b = QS[a+b] - QS[a-b]. QSL at &7000 (512 bytes), QSH at +&200.
 # zm1b: A = q (1-127), L = raw multiplicand. Sets P, returns hi|T in A with carry clear. B, D scratch.
 # X is dead at MULT1's exits, so unlike the 6502 it is not zeroed. MAD skips the T1 = q-1 store because
