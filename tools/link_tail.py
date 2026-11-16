@@ -33,7 +33,7 @@ def _zirqcall():
     for t in (Lb('M',0x2618),Lb('M',0x2A24)):
         sg=owner_of[t].seg
         if sg is not None and sg!=cur:
-            o+=['  LD A,(zcfg)','  AND 7',f'  OR {segbits(sg)}','  LD (zcfg),A','  LD B,0x7F','  OUT (C),A','  LD B,0']; cur=sg
+            o+=(['  LD A,(zcfg)'] if len(o)>3 else [])+['  AND 7',f'  OR {segbits(sg)}','  LD (zcfg),A','  LD B,0x7F','  OUT (C),A','  LD B,0']; cur=sg
         o+=[f'  CALL {t}']
     if cur is None: o+=['  POP AF','  RET']
     else: o+=['  POP AF','  LD HL,zcfg','  XOR (HL)','  AND 0xF8','  XOR (HL)','  LD (HL),A','  LD B,0x7F','  OUT (C),A','  RET']
