@@ -1214,44 +1214,41 @@ POP DE
 EXX
 JP lz_st4
 lz_o8:
-LD H,D
-LD L,E
-LD A,L
+LD A,E
 OR A
 JR Z,lz_o8z
-LD A,H
+LD A,D
 lz_b4:
 SUB 0x80
 JP P,lz_o8b
 lz_o8a:
 lz_b5:
 XOR 0x80
-JP lz_o8t
+lz_o8t:
+LD (IX+63),E
+JP lz_8d
 lz_o8b:
 XOR A
-SUB L
-LD L,A
+SUB E
+LD (IX+63),A
 lz_b6:
 LD A,0
-SBC A,H
+SBC A,D
 lz_b7:
 XOR 0x80
-JP lz_o8t
+JP lz_8d
 lz_o8z:
-LD A,H
+LD A,D
 lz_b8:
 SUB 0x80
 CP 0x81
 JR NC,lz_o8a
 lz_b9:
 LD A,0
-SUB H
+SUB D
 lz_b10:
 XOR 0x80
-lz_o8t:
-LD H,A
-LD (IX+63),L
-JP lz_8d
+JR lz_o8t
 mzthr:
 DB {','.join(map(str,_thr))}
 lz_vd:

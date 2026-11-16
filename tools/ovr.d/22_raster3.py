@@ -531,18 +531,18 @@ LD H,A
 LD A,D
 XOR E
 RLA
-LD A,0
+LD A,szg_k0-szg_n9-2
 JR NC,szg_v
 LD A,H
 CP L
-LD A,1
+LD A,szg_k1-szg_n9-2
 JR C,szg_v
 LD A,L
 CP 2
 JP NC,szg_rz
-LD A,2
+LD A,0
 szg_v:
-LD (szgv),A
+LD (szg_n9+1),A
 LD L,C
 {_bdn()}LD (HL),E
 LD A,C
@@ -590,11 +590,7 @@ JR Z,szg_n9
 LD D,A
 EXX
 szg_n9:
-LD A,(szgv)
-OR A
-JR Z,szg_k0
-DEC A
-JR Z,szg_k1
+JR szg_k0
 EXX
 LD D,C
 LD C,B
