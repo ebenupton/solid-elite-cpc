@@ -1654,19 +1654,33 @@ LD A,L
 XOR IXH
 czmv2:
 LD (0xA1),A
-{_czstep(0x86,0x9F,False,0x9C,True)}LD A,IXL
-LD (86),A
+{(_czs:=_czstep(0x86,0x9F,False,0x9C,True))[:_czs.rindex("JP ")]}LD A,IXL
+LD L,A
+LD H,C
+LD (86),HL
+LD L,E
+LD H,D
+LD (88),HL
+LD (0x9D),HL
 LD A,C
 LD (0x9C),A
-LD (87),A
-LD A,E
-LD (0x9D),A
-LD (88),A
-LD A,D
-LD (0x9E),A
-LD (89),A
 LD B,0
 LD D,0
+JP LB4_B298
+{_czs[_czs.rindex("JP "):].split(chr(10))[1]}
+LD A,(0x9C)
+LD C,A
+LD (87),A
+LD A,(0x9D)
+LD E,A
+LD (88),A
+LD A,(0x9E)
+LD (89),A
+XOR A
+LD IXL,A
+LD (86),A
+LD B,A
+LD D,A
 JP LB4_B298'''
 
 _MVBODY+=_MV40+chr(10)+_dzm24()
