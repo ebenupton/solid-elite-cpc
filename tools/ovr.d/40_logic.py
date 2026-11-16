@@ -778,6 +778,21 @@ OR A
 JR NZ,mz6d
 LD H,A
 JR mz6d
+mz6n:
+RES 7,H
+SBC HL,DE
+JR C,mz6f
+JR Z,mz6f
+SET 7,H
+JR mz6d
+mz6f:
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+JR mz6d
 mz6t:
 lzm5s:
 SUB 0
@@ -799,33 +814,13 @@ ADD A,A
 LD L,A
 DEC H
 LD A,(HL)
+LD L,A
+LD H,0
+ADD HL,HL
 EX DE,HL
 BIT 7,H
 JR NZ,mz6n
-ADD A,A
-LD E,A
-LD D,0
-RL D
 ADD HL,DE
-JP mz6d
-mz6n:
-ADD A,A
-LD E,A
-LD D,0
-RL D
-RES 7,H
-SBC HL,DE
-JR C,mz6f
-JR Z,mz6f
-SET 7,H
-JR mz6d
-mz6f:
-XOR A
-SUB L
-LD L,A
-SBC A,A
-SUB H
-LD H,A
 mz6d:
 LD (IX+0),H
 LD (IX+21),L

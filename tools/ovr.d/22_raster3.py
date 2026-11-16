@@ -96,17 +96,18 @@ def _szcol():
     return f'''LD B,0x0E
 LD A,(BC)
 RLA
-JR C,{p}b
-BIT 0,C
-LD A,(14)
-JR Z,{p}x
-LD A,(15)
-JR {p}x
+JR NC,{p}n
 {p}b:
 BIT 0,C
 LD A,(0x17F6)
 JR Z,{p}x
 LD A,(0x17F7)
+JR {p}x
+{p}n:
+BIT 0,C
+LD A,(14)
+JR Z,{p}x
+LD A,(15)
 {p}x:
 '''
 

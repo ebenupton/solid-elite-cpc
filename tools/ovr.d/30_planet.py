@@ -1167,7 +1167,15 @@ CP 8
 JR NC,zpo
 INC (HL)
 CP 4
-JR C,zp1
+JR NC,zp23
+LD H,0x18
+LD A,E
+CP (HL)
+JR C,zp1m
+INC H
+LD (HL),E
+RET
+zp23:
 JR Z,zp2
 zp3:
 LD H,0x1A
@@ -1371,11 +1379,12 @@ ADC A,A
 LD D,A
 zfb:
 LD A,E
+CP 8
+JR C,zfb0
 RRCA
 RRCA
 RRCA
 AND 31
-JR Z,zfb0
 DEC A
 JR Z,zfb1
 DEC A

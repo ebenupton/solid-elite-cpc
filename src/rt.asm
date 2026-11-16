@@ -114,11 +114,11 @@ zirqv:
     OUT (C),C
     LD A,(zaccv)
     RRCA
-    LD A,0x10
-    JR NC,zirqv1
-    LD A,0x30
+    SBC A,A
+    AND 0x20
+    OR 0x10
 zirqv1:
-    LD B,0xBD
+    INC B
     OUT (C),A
  ASSERT HIGH(kz2n2)==HIGH(zirqv1)
     PUSH DE
