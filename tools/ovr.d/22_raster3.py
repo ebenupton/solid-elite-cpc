@@ -443,7 +443,7 @@ LD (szc0),HL
             t+=f'LD A,{N[j]}\n'+b.replace('\nLD L,C\n','\n')+f'LD (HL),A\nLD {OI[j-1]},{T}\n'
         t+=f'LD A,L\nADD A,0x35\nLD L,A\nLD H,0x11\nLD {T},(HL)\nINC {T}\nLD HL,0xFF00\n'
     else:
-        t+=('LD B,0x0F\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
+        t+=('INC B\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
         for j in range(1,c+1):
             t+=(_ndx(j-1) if j==1 else _ndx(j-1).replace('\nLD L,C\n','\n',1))+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)').replace('\nLD L,C\nLD E,(HL)\n','\nLD E,(HL)\n')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
         t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
@@ -725,7 +725,6 @@ CP D
 JP Z,szm_nx
 DEC A
 LD E,A
-OR A
 JR Z,tz1s_b
 LD B,0x1D
 LD (BC),A
@@ -1255,7 +1254,10 @@ LD (BC),A
 {_SZBASE}LD C,D
 LD D,0
 CALL szw
-JP tz_rw
+LD A,IXL
+SUB 0xD5
+LD C,A
+JP szm_nx
 """
 _SZQ+=_TZ1
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
@@ -1290,10 +1292,9 @@ _TZDG=f"""PUSH IY
 LD A,E
 LD (23),A
 LD C,E
-LD A,255
-LD ({_gwmn}),A
+LD HL,0x00FF
+LD ({_gwmn}),HL
 XOR A
-LD ({_gwmx}),A
 LD B,A
 LD IYL,A
 BIT 0,C

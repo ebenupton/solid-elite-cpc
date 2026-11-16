@@ -551,16 +551,15 @@ LD C,A
 zxn7:
 DEC E
 INC L
+LD A,(zyc)
+LD L,A
+ADD A,C
+LD (zRD+1),A
 LD A,C
 LD (zke),A
 SUB E
 LD IXH,A
 LD C,A
-LD A,(zyc)
-LD L,A
-ADD A,E
-ADD A,C
-LD (zRD+1),A
 LD A,L
 SUB E
 SUB C
