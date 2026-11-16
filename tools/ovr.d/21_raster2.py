@@ -445,7 +445,7 @@ CALL LB5_B5BF
 JP rzm1_rl2
 rzm_gg:
 CALL LB5d_89FF
-JP rzm1_rl2
+JP rzm1_nx
 '''
 
 # rzput: pixels C..E in colour D, noted in D' (min C), E' (last E)

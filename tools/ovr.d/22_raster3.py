@@ -1273,20 +1273,26 @@ LD ({_gwmx}),A
 LD B,A
 LD IYL,A
 BIT 0,C
-LD A,(14)
-JR Z,$+5
-LD A,(15)
-LD IYH,A
+JR NZ,tzdg_od
 LD A,(LB5_AACB)
 OR A
+LD A,(14)
+LD IYH,A
 JR Z,tzdg_dn
-LD A,IYH
 LD ({_gcA}),A
-BIT 0,C
 LD A,(0x17F6)
-JR Z,$+5
+LD ({_gcB}),A
+JR tzdg_cj
+tzdg_od:
+LD A,(LB5_AACB)
+OR A
+LD A,(15)
+LD IYH,A
+JR Z,tzdg_dn
+LD ({_gcA}),A
 LD A,(0x17F7)
 LD ({_gcB}),A
+tzdg_cj:
 LD H,0x0E
 LD L,C
 LD A,(HL)

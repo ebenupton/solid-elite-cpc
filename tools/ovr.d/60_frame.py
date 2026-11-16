@@ -706,6 +706,61 @@ DEC D
 INC E
 DJNZ gzs_be
 RET
+gzs_b2:
+EXX
+LD A,(DE)
+gzs_t2:
+CP 0
+JR C,gzs_disp
+gzs_p2:
+gzs_c1c:
+ADD A,0
+LD L,B
+LD (HL),A
+LD L,C
+LD (HL),A
+gzs_cl2:
+LD A,0
+INC DE
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ gzs_b2
+RET
+gzs_b1:
+EXX
+LD A,(DE)
+gzs_t1:
+CP 0
+JR C,gzs_disp
+gzs_p1:
+NEG
+gzs_c1b:
+ADD A,0
+LD L,B
+gzs_cr1:
+LD (HL),0
+LD L,C
+gzs_cr2:
+LD (HL),0
+INC DE
+DEC B
+INC C
+EXX
+LD L,D
+LD (HL),A
+LD L,E
+LD (HL),A
+DEC D
+INC E
+DJNZ gzs_b1
+RET
 gzs_b0:
 EXX
 LD A,(DE)
@@ -733,61 +788,6 @@ LD (HL),A
 DEC D
 INC E
 DJNZ gzs_b0
-RET
-gzs_b1:
-EXX
-LD A,(DE)
-gzs_t1:
-CP 0
-JP C,gzs_disp
-gzs_p1:
-NEG
-gzs_c1b:
-ADD A,0
-LD L,B
-gzs_cr1:
-LD (HL),0
-LD L,C
-gzs_cr2:
-LD (HL),0
-INC DE
-DEC B
-INC C
-EXX
-LD L,D
-LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
-INC E
-DJNZ gzs_b1
-RET
-gzs_b2:
-EXX
-LD A,(DE)
-gzs_t2:
-CP 0
-JP C,gzs_disp
-gzs_p2:
-gzs_c1c:
-ADD A,0
-LD L,B
-LD (HL),A
-LD L,C
-LD (HL),A
-gzs_cl2:
-LD A,0
-INC DE
-DEC B
-INC C
-EXX
-LD L,D
-LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
-INC E
-DJNZ gzs_b2
 RET
 gzs_b3:
 EXX
