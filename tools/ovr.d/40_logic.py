@@ -59,8 +59,6 @@ LD A,C
 LD B,0
 LD DE,255
 EX AF,AF'
-SCF
-CCF
 JP LM_312B''')
 
 # ---- Multiplies by quarter squares: a*b = QS[a+b] - QS[a-b]. QSL at &7000 (512 bytes), QSH at +&200.

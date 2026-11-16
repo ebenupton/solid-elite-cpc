@@ -1296,14 +1296,14 @@ CP 0
 JR C,rzsp_l
 rzsp_x:
 CALL uzsp_k
-PUSH AF
+LD B,A
 LD HL,LB5_99B7
 LD A,(LB5_99AE)
 LD E,A
 LD D,0
 ADD HL,DE
-POP AF
-LD (HL),A
+LD (HL),B
+LD A,B
 LD B,D
 RET
 ; A = the record count: (HL' - base) / 4 (clobbers DE')

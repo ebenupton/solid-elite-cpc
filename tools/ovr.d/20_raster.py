@@ -17,7 +17,7 @@ _RUN='LD (HL),D\nINC L\n'*62
 _SPAN=f'''
 zspan_1:
 LD A,(BC)
-LD B,{_RM}
+INC B
 LD C,E
 LD E,A
 LD A,(BC)

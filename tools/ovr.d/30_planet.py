@@ -588,6 +588,10 @@ LD (zkU),HL
 LD A,0xC6
 LD (zkU+2),A
 JR zxe
+zxid:
+LD A,0x18
+LD (zkD),A
+JR zk_ent
 zxiu:
 LD A,0xC3
 LD (zkU),A
@@ -597,7 +601,7 @@ zxe:
 LD A,(zfd)
 zold:
 CP 0x40
-JP Z,zk_ent
+JR Z,zk_ent
 LD (zold+1),A
 LD D,A
 ADD A,A
@@ -614,10 +618,6 @@ LD HL,zrow_l
 zxsd:
 LD (zkDr+1),HL
 LD A,0x3E
-LD (zkD),A
-JR zk_ent
-zxid:
-LD A,0x18
 LD (zkD),A
 zk_ent:
 zk_top:
@@ -1585,6 +1585,7 @@ LD E,A
 LD A,B
 ADD A,C
 LD L,A
+LD C,H
 LD A,HIGH(LM_7000)
 LD D,A
 ADC A,0
@@ -1599,14 +1600,13 @@ INC D
 INC D
 LD A,(DE)
 SBC A,(HL)
-LD H,A
-LD L,B
-LD A,(0x19)
-ADD A,L
-LD (0x19),A
-LD A,H
-ADC A,0
 LD L,A
+LD A,C
+ADD A,B
+LD (0x19),A
+JR NC,zqc0
+INC L
+zqc0:
 LD H,0
 LD (0x1A),HL
 LD B,H

@@ -44,8 +44,8 @@ zirqr:
 kzirqc:
     PUSH AF
     PUSH BC
-    LD B,0xF5
-    IN A,(C)
+    LD A,0xF5
+    IN A,(0xF5)
     RRA
     JR C,zirqv
     LD A,(zirqm)        ; not the vsync one yet: look again next time,
