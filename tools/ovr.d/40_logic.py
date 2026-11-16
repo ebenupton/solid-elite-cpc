@@ -701,8 +701,8 @@ LD D,A
 JP {done}
 {t}m:
 {_accs(t+'s',True)}
-JP P,{t}g
-XOR 0x80
+ADD A,A
+JR NC,{t}g
 OR E
 JP NZ,{done}
 {t}g:

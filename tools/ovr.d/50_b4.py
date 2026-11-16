@@ -1123,12 +1123,10 @@ bzhsp9:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
 ;
 LD A,(0xBB)
-AND 0xA0
-JR NZ,bzMVD1
-LD A,(0xBB)
 OR 0x10
 LD (0xBB),A
-{_SCJ}
+AND 0xA0
+{_SCJ.replace('JP ','JP Z,').replace('@J  ','@J Z ')}
 bzMVD1:
 PUSH BC
 PUSH DE

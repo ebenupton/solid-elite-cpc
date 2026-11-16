@@ -603,11 +603,10 @@ EXX
 LD A,E
 AND 7
 JR Z,szg_n9
+DEC A
 {_ndx(0)}{_bdx(0,'LD (HL),A')}EXX
 LD C,A
 EXX
-LD A,E
-AND 6
 JR Z,szg_n9
 {_ndx(1)}{_bdx(1,'LD (HL),A')}EXX
 LD D,A
