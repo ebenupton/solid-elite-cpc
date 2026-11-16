@@ -447,26 +447,26 @@ LD BC,24
 '''+'LDI\n'*24+f'''LD D,B
 RET
 vzunit:
-LD B,0
 LD HL,{PM_NZ}
 ADD HL,BC
 LD A,(HL)
+vzunit_a:
 PUSH AF
 LD DE,{O_CN}
 CALL LB7_A7E6
-POP BC
-LD A,(0x1B)
+POP DE
+LD HL,(0x1A)
+LD A,H
 OR A
-LD A,255
-JR NZ,vzu9
-LD A,(0x1A)
-OR A
-JR NZ,vzu9
-LD A,B
+JR NZ,vzu8
+OR L
+RET NZ
+LD A,D
 RLCA
 AND 1
-vzu9:
-LD B,0
+RET
+vzu8:
+LD A,255
 RET
 vzoff:
 LD BC,({PC_DN})

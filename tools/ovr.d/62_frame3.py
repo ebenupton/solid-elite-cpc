@@ -22,3 +22,14 @@ LD A,(LM_22A4)
 @C LM_24A5
 hzkf_9:
 ''')
+
+# ---- hframe (M &27BB-&27C6): PHP PHA PHX PHY / JSR G_FRAME / PLY PLX PLA PLP / RTS.  B = D = 0 at the
+# boundary, so saving BC/DE whole restores X, Y (and B = D = 0) exactly; A and F come back from one AF push.
+O('M',0x27BB,0x27C7,'''PUSH AF
+PUSH BC
+PUSH DE
+@C LM_2655
+POP DE
+POP BC
+POP AF
+RET''')
