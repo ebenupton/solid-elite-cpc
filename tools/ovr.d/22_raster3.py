@@ -777,15 +777,19 @@ tz2s:
 LD B,0x0E
 LD A,(BC)
 RLA
-BIT 0,C
-EXX
-LD BC,(szcae)
-JR Z,$+6
-LD BC,(szcao)
-JR NC,$+5
 LD A,C
-LD C,B
-LD B,A
+RLA
+AND 3
+ASSERT (LOW(szcae)&3)==0
+ASSERT HIGH(szcae)==HIGH(szcae+3)
+ADD A,LOW(szcae)
+EXX
+LD L,A
+LD H,HIGH(szcae)
+LD C,(HL)
+XOR 1
+LD L,A
+LD B,(HL)
 EXX
 {_ndx(0)}LD IYH,A
 {_bdx(0,'LD E,(HL)').replace('LD L,C'+chr(10),'')}LD (HL),A

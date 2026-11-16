@@ -2452,23 +2452,12 @@ LD A,(HL)
 LD IXH,A
 LD A,E
 CP B
-JR C,czx28
-XOR A
-LD (0x78),A
-LD A,E
-PUSH BC
-CALL bzll61
-POP BC
-LD A,(0x78)
-LD D,A
-LD A,(122)
-JR czx3
+JR NC,czxge
 czx28:
-LD D,0
 OR A
 JR Z,czx3
 LD L,A
-LD H,HIGH(LB4_9200)
+INC H
 LD A,(HL)
 SUB IXL
 DEC H
@@ -2479,17 +2468,14 @@ LD L,A
 INC H
 INC H
 LD A,(HL)
-JR czx3
-czx255:
-LD A,255
 czx3:
 LD E,A
 LD A,IYL
 LD L,A
 LD H,1
 LD A,(0x4C)
-OR A
-JP M,czx4
+RLA
+JR C,czx4
 LD A,E
 ADD A,128
 LD (HL),A
@@ -2498,6 +2484,20 @@ LD A,D
 ADC A,0
 LD (HL),A
 JR czx5
+czxge:
+XOR A
+LD (0x78),A
+LD A,E
+PUSH BC
+CALL bzll61
+POP BC
+LD A,(0x78)
+LD D,A
+LD A,(122)
+JR czx3
+czx255:
+LD A,255
+JR czx3
 czx4:
 LD A,128
 SUB E
@@ -2652,9 +2652,6 @@ ADC A,0
 JR NC,czk0z0
 LD L,A
 LD A,(HL)
-JR czk0d
-czk0z0:
-XOR A
 czk0d:
 EXX
 LD B,A
@@ -2672,9 +2669,6 @@ ADC A,0
 JR NC,czk1z0
 LD L,A
 LD A,(HL)
-JR czk1d
-czk1z0:
-XOR A
 czk1d:
 EXX
 LD L,A
@@ -2685,19 +2679,6 @@ XOR C
 JP M,czr0n
 LD A,B
 ADD A,L
-LD B,A
-JR czr0d
-czr0n:
-LD A,B
-SUB L
-JR NC,czr0w
-NEG
-LD B,A
-LD A,C
-XOR 0x80
-LD C,A
-JR czr0d
-czr0w:
 LD B,A
 czr0d:
 EXX
@@ -2710,9 +2691,6 @@ ADC A,0
 JR NC,czk2z0
 LD L,A
 LD A,(HL)
-JR czk2d
-czk2z0:
-XOR A
 czk2d:
 EXX
 LD L,A
@@ -2724,6 +2702,26 @@ JP M,czq0n
 LD A,B
 ADD A,L
 JR czq0d
+czk0z0:
+XOR A
+JR czk0d
+czk1z0:
+XOR A
+JR czk1d
+czk2z0:
+XOR A
+JR czk2d
+czr0n:
+LD A,B
+SUB L
+LD B,A
+JR NC,czr0d
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr0d
 czq0n:
 LD A,B
 SUB L
@@ -3170,7 +3168,7 @@ EXX
 LD A,(BC)
 INC BC
 OR A
-JR Z,czfd1
+JR Z,czfe1x
 LD L,A
 LD A,(HL)
 czfa1:
@@ -3180,12 +3178,9 @@ LD A,(HL)
 INC H
 czfb1:
 ADC A,0
-JR NC,czfz1
+JR NC,czfe1x
 LD E,A
 LD A,(DE)
-JR czfd1
-czfz1:
-XOR A
 czfd1:
 EXX
 LD E,A
@@ -3213,6 +3208,7 @@ czfw1:
 LD D,A
 czfe1:
 EXX
+czfe1x:
 LD A,(BC)
 INC BC
 OR A
@@ -3229,9 +3225,6 @@ ADC A,0
 JR NC,czfz2
 LD E,A
 LD A,(DE)
-JR czfd2
-czfz2:
-XOR A
 czfd2:
 EXX
 LD E,A
@@ -3245,24 +3238,12 @@ JP M,czfn2
 LD A,D
 ADD A,E
 LD D,A
-JR czfe2
-czfn2:
-LD A,D
-SUB E
-JR NC,czfw2
-NEG
-LD D,A
-LD A,C
-XOR 0x80
-LD C,A
-JR czfe2
-czfw2:
-LD D,A
 czfe2:
-LD A,D
-BIT 7,C
-JR NZ,czfst
-XOR A
+LD A,C
+czfe2a:
+ADD A,A
+SBC A,A
+AND D
 czfst:
 LD (HL),A
 czfnx:
@@ -3273,6 +3254,22 @@ CP 0
 EXX
 JP C,czfl
 JP czfx
+czfz2:
+XOR A
+JR czfd2
+czfn2:
+LD A,D
+SUB E
+JR NC,czfw2
+NEG
+LD D,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czfe2a
+czfw2:
+LD D,A
+JR czfe2
 czfinv:
 LD (HL),255
 LD A,255
