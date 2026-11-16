@@ -1096,8 +1096,11 @@ def _or24(base):
     t=f'LD HL,({base})\nLD A,L\nOR H\n'
     for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
     return t
-_scan2=''.join(f'LD HL,(LB6_B3EA+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n' for k in range(11,-1,-1))
-_stubs=''.join(f'fzt_p{k}:\nLD BC,{2*k+1}\nJP fzt_pair\n' for k in range(12))
+def _scanp(k): return f'LD HL,(LB6_B3EA+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n'
+_scan2=(_scanp(11)+_scanp(10)+'ASSERT HIGH(LB6_B3EA+2)==HIGH(LB6_B3EA+19)\nLD HL,LB6_B3EA+2\nLD A,(HL)\n'
+  +'INC L\nOR (HL)\n'*17+'JR NZ,fzt_sl\nfzt_s0:\n'+_scanp(0))
+_stubs=('fzt_sl:\n'+''.join(_scanp(k) for k in range(9,0,-1))+'JR fzt_s0\n'
+  +''.join(f'fzt_p{k}:\nLD BC,{2*k+1}\nJP fzt_pair\n' for k in range(12)))
 _TX=_dum(lab('B6',0x927A+1),lab('B6',0x926D+1))+f'''LB6_9161:
 LD A,(LB6_8000)
 LD C,A

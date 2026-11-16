@@ -1521,9 +1521,10 @@ OR IXH
 LD D,A
 {z}:
 '''
-def _czstep(rat,src,flip,coord,k0=False):
+def _czstep(rat,src,flip,coord,k0=False,a_src2=False):
     # B = |rat|; K = |src| * B with sign IXH = ((src+2) ^ rat ^ flip) & 0x80, then (if coord) MVT3 with coord.
     # rat = 0 gives K = 0, sign 0, so MVT3 returns the coordinate unchanged: load it instead.
+    # a_src2: A holds (src+2) on entry (saves its reload).
     z=_czl('s'); d=_czl('e')
     if coord is not None:
         zc=f'LD A,({coord})\nLD C,A\nLD A,({coord+1})\nLD E,A\nLD A,({coord+2})\nLD D,A\n'+('XOR A\nLD IXL,A\n' if k0 else '')
@@ -1532,18 +1533,18 @@ def _czstep(rat,src,flip,coord,k0=False):
         zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
         tail=''
     fl='XOR 0x80\n' if flip else ''
+    pre='LD C,A\n' if a_src2 else ''
+    s2='LD A,C\n' if a_src2 else f'LD A,({src+2})\nLD C,A\n'
     # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
-    return f"""LD A,({rat})
+    return f"""{pre}LD A,({rat})
+LD H,A
 AND 0x7F
 JP Z,{z}
 LD L,A
-LD A,({rat})
-LD H,A
-LD A,({src+2})
-XOR H
+{s2}XOR H
 {fl}AND 0x80
 LD IXH,A
-LD A,({src+2})
+LD A,C
 AND 0x7F
 LD IYL,A
 LD BC,({src})

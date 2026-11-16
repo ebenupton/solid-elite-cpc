@@ -176,6 +176,10 @@ OR A
 JR NZ,zrec1
 LD D,A
 RET
+zrfs:
+LD A,zkdg-zkdj-2
+LD H,zkug-zkuj-2
+JR zrf1
 zrec1:
 DEC A
 LD (zrn),A
@@ -198,28 +202,24 @@ LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
 LD (zyc),HL
+LD E,L
+LD D,H
 INC HL
 INC HL
 LD (zkuy+1),HL
 XOR A
-SUB (IX+17)
+SUB E
 LD L,A
 SBC A,A
-SUB (IX+18)
+SUB D
 LD H,A
 LD (zkdy+1),HL
-LD HL,(zyc)
-LD A,H
+LD A,D
 OR A
-LD A,zkdg-zkdj-2
-LD H,zkug-zkuj-2
-JR NZ,zrf1
-LD A,L
+JR NZ,zrfs
+LD A,E
 CP 254
-LD A,zkdg-zkdj-2
-LD H,zkug-zkuj-2
-JR NC,zrf1
-LD A,L
+JR NC,zrfs
 LD (zkdj+3),A
 ADD A,2
 LD (zkuj+4),A
@@ -1098,6 +1098,10 @@ INC (HL)
 LD H,0x18
 LD (HL),E
 RET
+zrrx:
+CP E
+RET C
+JP zflip
 zrow_r:
 LD A,L
 ADD A,D
@@ -1105,20 +1109,19 @@ LD E,A
 ADC A,H
 SUB E
 JR NZ,zrow_x
-LD H,0x0F
-LD L,C
-LD A,(HL)
-CP E
-JR NC,zflip
-LD A,L
+LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
 LD A,(HL)
 CP E
-RET C
-LD H,0x0E
+LD H,0x0F
 LD L,C
+LD A,(HL)
+JR C,zrrx
+CP E
+JR NC,zflip
+DEC H
 LD A,(HL)
 ADD A,A
 JR NZ,zpn
