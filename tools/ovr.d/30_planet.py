@@ -781,7 +781,34 @@ LD A,0xC3
 LD (zkE),A
 LD HL,zkC
 LD (zkE+1),HL
-CALL zlim
+LD A,(0x1134)
+INC A
+LD HL,zhi
+CP (HL)
+JR C,zlh0
+LD A,(HL)
+zlh0:
+CALL zkd
+LD HL,tk+2
+CP (HL)
+JR NC,zlh1
+LD A,(HL)
+zlh1:
+INC L
+LD (HL),A
+LD A,(0x1133)
+LD HL,zlo
+CP (HL)
+JR NC,zlh2
+LD A,(HL)
+zlh2:
+CALL zku
+LD HL,tk+6
+CP (HL)
+JR NC,zlh3
+LD A,(HL)
+zlh3:
+LD (tk+7),A
 LD A,IXH
 DEC A
 LD E,A

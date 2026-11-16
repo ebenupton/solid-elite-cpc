@@ -156,10 +156,11 @@ LD A,C
 ADD A,0x35
 LD L,A
 LD H,0x11
-LD A,(HL)
-CP (IX-0x60)
+LD E,(HL)
+LD A,(IX-0x60)
+CP E
 JP Z,szm_nx
-LD E,A
+LD H,A
 JP tzr
 sz1_c:
 LD A,C
@@ -358,7 +359,7 @@ JP szw
 ; count 1..3, the same count and colour (A = 2 count)
 szm_nz:
 LD D,A
-LD B,0x0F
+INC B
 LD A,(BC)
 CP (IX+0x60)
 JR NZ,szm_spc
