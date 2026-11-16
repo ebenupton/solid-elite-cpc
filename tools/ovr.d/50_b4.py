@@ -3703,11 +3703,36 @@ JR czCDv6b0
 czCDv14z:
 DEC E
 JR czCDv9q
+czCDo1:
+SUB B
+OR A
+JR czCDq1
+czCDo2:
+SUB B
+OR A
+JR czCDq2
+czCDo3:
+SUB B
+OR A
+JR czCDq3
+czCDo4:
+SUB B
+OR A
+JR czCDq4
+czCDo5:
+SUB B
+OR A
+JR czCDq5
+czCDo6:
+SUB B
+OR A
+JR czCDq6
+czCDo7:
+SUB B
+OR A
+JR czCDq7
 czCDv6a:
-LD L,A
-LD A,(0xA3)
-LD H,A
-LD A,L
+LD HL,(0xA2)
 czCDv6b0:
 SRL A
 JR Z,czCDv6c
@@ -3729,49 +3754,49 @@ SUB B
 czCDq0:
 RL L
 ADD A,A
-JP C,czCDo1
+JR C,czCDo1
 CP B
 JR C,czCDq1
 SUB B
 czCDq1:
 RL L
 ADD A,A
-JP C,czCDo2
+JR C,czCDo2
 CP B
 JR C,czCDq2
 SUB B
 czCDq2:
 RL L
 ADD A,A
-JP C,czCDo3
+JR C,czCDo3
 CP B
 JR C,czCDq3
 SUB B
 czCDq3:
 RL L
 ADD A,A
-JP C,czCDo4
+JR C,czCDo4
 CP B
 JR C,czCDq4
 SUB B
 czCDq4:
 RL L
 ADD A,A
-JP C,czCDo5
+JR C,czCDo5
 CP B
 JR C,czCDq5
 SUB B
 czCDq5:
 RL L
 ADD A,A
-JP C,czCDo6
+JR C,czCDo6
 CP B
 JR C,czCDq6
 SUB B
 czCDq6:
 RL L
 ADD A,A
-JP C,czCDo7
+JR C,czCDo7
 CP B
 JR C,czCDq7
 SUB B
@@ -3779,9 +3804,9 @@ czCDq7:
 RL L
 LD A,L
 CPL
-LD B,0
 LD L,A
 XOR A
+LD B,A
 LD (0x57),A
 LD (0x58),A
 BIT 7,E
@@ -3819,34 +3844,6 @@ LD (0x56),A
 LD A,IYL
 LD (0x59),A
 RET
-czCDo1:
-SUB B
-OR A
-JP czCDq1
-czCDo2:
-SUB B
-OR A
-JP czCDq2
-czCDo3:
-SUB B
-OR A
-JP czCDq3
-czCDo4:
-SUB B
-OR A
-JP czCDq4
-czCDo5:
-SUB B
-OR A
-JP czCDq5
-czCDo6:
-SUB B
-OR A
-JP czCDq6
-czCDo7:
-SUB B
-OR A
-JP czCDq7
 ''')
 
 # LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by

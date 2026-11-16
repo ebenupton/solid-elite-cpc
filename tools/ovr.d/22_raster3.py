@@ -400,7 +400,6 @@ szm_e2:
 CP 0
 RET Z
 LD D,(HL)
-LD B,0
 JP szg
 '''
 # ---- szq: two-colour row, the same count c (1, 2) and colour, both spans there.  The new edges in the shadow set

@@ -1880,4 +1880,4 @@ LD (HL),0x40
 RET
 ''')
 # ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0
-O('B5d',0x880C,0x8843,'LD A,(LB5_99BC)\nLD HL,LB5_99BB\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nINC A\nRRCA\nRRCA\nRRCA\nLD B,A\nLD L,E\nLD H,0x1D\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
+O('B5d',0x880C,0x8843,'LD A,(LB5_99BC)\nLD HL,LB5_99BB\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
