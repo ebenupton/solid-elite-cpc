@@ -544,27 +544,31 @@ RET
 ; ---- fast loops (no clipping): R = cx + n, L = (2cx + 1) + NOT R
 fzfs:
 EXX
+LD L,B
+LD B,H
+EXX
+LD L,D
+LD D,H
+fzfs_x:
+EXX
 LD A,(DE)
 fzfs_c1:
 ADD A,0
-LD L,B
 LD (HL),A
-LD L,C
-LD (HL),A
+LD (BC),A
 CPL
 fzfs_c2:
 ADD A,0
 INC DE
-DEC B
+DEC L
 INC C
 EXX
-LD L,D
 LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
+LD (DE),A
+DEC L
 INC E
-DJNZ fzfs
+DJNZ fzfs_x
+LD D,L
 RET
 fzft:
 LD A,(DE)
@@ -679,6 +683,11 @@ JP gzs_p1
 gzs_d2:
 LD A,(gzv_t)
 LD (gzs_t2+1),A
+gzs_cl2:
+LD A,0
+EXX
+LD C,A
+EXX
 LD A,IYH
 JP gzs_p2
 gzs_d3:
@@ -719,16 +728,14 @@ LD L,B
 LD (HL),A
 LD L,C
 LD (HL),A
-gzs_cl2:
-LD A,0
 INC DE
 DEC B
 INC C
 EXX
 LD L,D
-LD (HL),A
+LD (HL),C
 LD L,E
-LD (HL),A
+LD (HL),C
 DEC D
 INC E
 DJNZ gzs_b2

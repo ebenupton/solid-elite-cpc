@@ -861,10 +861,9 @@ LD D,A
 LD A,(IX-0x60)
 INC A
 CP D
-JR C,$+3
+JR C,tz2_k2
 LD A,D
-CP IYL
-JR Z,tz2_n2
+tz2_d2:
 DEC A
 LD E,A
 EXX
@@ -896,6 +895,10 @@ LD B,0x10
 LD A,D
 LD (BC),A
 JP szm_nx
+tz2_k2:
+CP IYL
+JR NZ,tz2_d2
+JR tz2_n2
 tz2_r2:
 CP IYH
 JR NC,$+4
