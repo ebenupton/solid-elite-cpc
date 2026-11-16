@@ -1551,12 +1551,11 @@ LD (HL),A
 LD (HL),A
 {_p16('0x11F5','0x14F5')}LD (HL),255
 {_p16('0x12B5','0x15B5')}LD (HL),0
-LD A,(LB5_AACB)
-OR A
-JR Z,tzb_nb
 LD E,C
 LD D,0
-CALL LB5_963B
+LD A,(LB5_AACB)
+OR A
+CALL NZ,LB5_963B
 tzb_nb:
 LD A,({_gwmx})
 LD L,C
@@ -1577,9 +1576,6 @@ CP (HL)
 JR C,tzb_nw
 LD (HL),A
 tzb_nw:
-LD E,C
-LD D,0
-LD B,0
 POP IY
 RET
 """

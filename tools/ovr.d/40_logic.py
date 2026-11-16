@@ -889,7 +889,11 @@ LD A,(IX+84)
 CP 16
 JR C,lz_kct
 LD (IY+0),0
-JP lz_next
+DEC IYL
+DEC IXL
+LD A,IXL
+CP 0xA0
+JP NZ,lz_body
 lz_xx:
 EXX
 LD (122),DE
