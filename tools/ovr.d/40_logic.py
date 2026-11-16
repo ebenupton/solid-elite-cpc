@@ -853,13 +853,14 @@ JR NZ,mz6d
 LD H,A
 JR mz6d
 mz6n:
-RES 7,H
+SCF
 SBC HL,DE
-JR C,mz6f
-JR Z,mz6f
-SET 7,H
-JR mz6d
+INC HL
+JP PO,mz6d
 mz6f:
+LD A,H
+XOR 0x80
+LD H,A
 XOR A
 SUB L
 LD L,A
@@ -1054,7 +1055,7 @@ LD A,D
 EXX
 LD C,A
 LD A,D
-AND 127
+ADD A,A
 OR E
 JR Z,mz_a0y
 mz_a0r:
@@ -1062,7 +1063,7 @@ LD A,D
 EXX
 LD B,A
 LD A,D
-AND 127
+ADD A,A
 OR E
 JP NZ,mz6
 LD A,B

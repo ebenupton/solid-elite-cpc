@@ -1971,15 +1971,15 @@ LD B,A
 LD (123),A
 LD (124),A
 LD A,(0x4A)
-'''+_TIS.replace('bznti4','bznti40').replace('RET Z','JR Z,bzntz0').replace('OR 0x80\nRET','OR 0x80\nJR bzntz0').replace('OR 0x60\nRET','OR 0x60')+'''
+'''+_TIS.replace('JR NC,bznti4\n','JR C,bzntd0\nLD A,E\nAND 0x80\nOR 0x60\nJR bzntz0\nbzntd0:\n').replace('BIT 7,E\nLD B,0\nRET Z\nOR 0x80\nRET\nbznti4:\nLD A,E\nAND 0x80\nOR 0x60\nRET','XOR E\nAND 0x7F\nXOR E')+'''
 bzntz0:
 LD (0x4A),A
 LD A,(0x4B)
-'''+_TIS.replace('bznti4','bznti41').replace('RET Z','JR Z,bzntz1').replace('OR 0x80\nRET','OR 0x80\nJR bzntz1').replace('OR 0x60\nRET','OR 0x60')+'''
+'''+_TIS.replace('JR NC,bznti4\n','JR C,bzntd1\nLD A,E\nAND 0x80\nOR 0x60\nJR bzntz1\nbzntd1:\n').replace('BIT 7,E\nLD B,0\nRET Z\nOR 0x80\nRET\nbznti4:\nLD A,E\nAND 0x80\nOR 0x60\nRET','XOR E\nAND 0x7F\nXOR E')+'''
 bzntz1:
 LD (0x4B),A
 LD A,(0x4C)
-'''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60')+'''
+'''+_TIS.replace('bznti4','bznti42').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60\nLD B,0')+'''
 bzntz2:
 LD (0x4C),A
 LD D,0

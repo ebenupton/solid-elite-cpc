@@ -132,8 +132,7 @@ zpbs{k}:
 INC IX
 INC IYH
 DEC IYL
-JP NZ,zpb{n}
-JP zpb_end
+{"RET Z" if k<3 else "JP NZ,zpb0"}
 '''
 O('A',0x81EF,0x8237,f'''LD A,(0xFCB)
 LD E,A

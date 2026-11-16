@@ -731,7 +731,13 @@ ADD A,LOW(szcae)
 LD L,A
 LD H,HIGH(szcae)
 LD A,(HL)
-JR tz1s_go
+LD C,D
+LD D,A
+CALL szw
+LD A,IXL
+SUB 0xD5
+LD C,A
+JP szm_nx
 tz1s_l:
 LD A,(IX-0x60)
 INC A
