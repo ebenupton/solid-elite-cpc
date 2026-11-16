@@ -59,7 +59,8 @@ LD A,C
 LD B,0
 LD DE,255
 EX AF,AF'
-JP LM_312B''')
+JP M,LM_315C
+JP LM_312F''')
 
 # ---- Multiplies by quarter squares: a*b = QS[a+b] - QS[a-b]. QSL at &7000 (512 bytes), QSH at +&200.
 # zm1b: A = q (1-127), L = raw multiplicand. Sets P, returns hi|T in A with carry clear. B, D scratch.

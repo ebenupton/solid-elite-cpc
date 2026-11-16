@@ -594,22 +594,16 @@ JR Z,{p}2
 # pad: A = count (0..3): rz<lst>[count+1..3] = rz<lst>[4]
 def _pad(lst):
     p=f'rzp{lst}'
-    return f'''LD HL,rz{lst}+4
-OR A
-JR Z,{p}0
+    return f'''CP 3
+JR Z,{p}3
 DEC A
+LD A,(rz{lst}+4)
 JR Z,{p}1
-DEC A
-JR Z,{p}2
-JR {p}3
-{p}0:
-LD A,(HL)
+JP P,{p}2
 LD (rz{lst}+1),A
 {p}1:
-LD A,(HL)
 LD (rz{lst}+2),A
 {p}2:
-LD A,(HL)
 LD (rz{lst}+3),A
 {p}3:
 '''

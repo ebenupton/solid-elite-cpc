@@ -2077,10 +2077,56 @@ fzl_f:
 LD A,(IY+0)
 OR A
 JR Z,fzl_f9
+INC A
+JR Z,fzl_fx
+CALL fzl_dot
+BIT 7,D
+JR NZ,fzl_fn
+LD HL,16
+ADD HL,DE
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,H
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+SCF
+ADC A,C
+INC A
+JP M,fzl_fc
+RRCA
+RRCA
+AND 0x1F
+OR 0x80
+fzl_f5:
+LD (IY+0),A
+fzl_f9:
+LD A,(IX+0)
+AND 15
+ADD A,4
+LD E,A
+LD D,0
+ADD IX,DE
+INC IY
+DJNZ fzl_f
+POP DE
+POP BC
+RET
+fzl_fn:
+LD A,0x80
+JR fzl_f5
+fzl_fc:
+LD A,0x9F
+JR fzl_f5
+fzl_fx:
 CALL fzl_dot
 BIT 7,D
 LD A,0
-JR NZ,fzl_f4
+JR NZ,fzl_g4
 CALL fzl_r32
 LD C,A
 RRCA
@@ -2096,29 +2142,11 @@ SRL A
 CP 32
 JR C,$+4
 LD A,31
-fzl_f4:
+fzl_g4:
 OR 0x80
-LD C,A
-LD A,(IY+0)
-INC A
-LD A,C
-JR NZ,fzl_f5
 LD HL,0x1DD6
 OR (HL)
-fzl_f5:
-LD (IY+0),A
-fzl_f9:
-LD A,(IX+0)
-AND 15
-ADD A,4
-LD E,A
-LD D,0
-ADD IX,DE
-INC IY
-DJNZ fzl_f
-POP DE
-POP BC
-RET
+JR fzl_f5
 fzl_dot:
 LD DE,0
 {_term(0)}{_term(1)}{_term(2)}RET

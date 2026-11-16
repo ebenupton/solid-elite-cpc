@@ -142,67 +142,65 @@ zfill:
     LD BC,0xF792
     OUT (C),C
     LD D,0x40
-    LD A,0xFF
-    LD B,0xF6
+    DEC B
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
-    LD B,0xF6
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
+    LD E,A
     OUT (C),D
     INC D
-    LD B,0xF4
-    IN H,(C)
-    AND H
+    LD A,0xF4
+    IN A,(0x92)
+    AND E
     LD E,A
     LD BC,0xF782
     OUT (C),C

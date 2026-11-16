@@ -1378,6 +1378,36 @@ LD A,0
 OR A
 JP M,zfr
 LD E,A
+CP 8
+JR NC,zfhi
+XOR 7
+ADD A,A
+LD (zfsl+1),A
+XOR A
+zfsl:
+JR zfsk
+zfsk:
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+ADD HL,HL
+ADC A,A
+LD (0x18),HL
+LD L,A
+LD H,B
+LD (0x1A),HL
+LD D,B
+RET
+zfhi:
 AND 7
 JR Z,zfb
 XOR 7
@@ -1404,8 +1434,6 @@ ADC A,A
 LD D,A
 zfb:
 LD A,E
-CP 8
-JR C,zfb0
 RRCA
 RRCA
 RRCA
@@ -1445,13 +1473,6 @@ LD (0x1B),A
 XOR A
 LD (0x18),A
 LD D,A
-RET
-zfb0:
-LD (0x18),HL
-LD L,D
-LD H,0
-LD (0x1A),HL
-LD D,H
 RET
 zfr:
 NEG
