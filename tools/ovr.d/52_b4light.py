@@ -105,24 +105,20 @@ JR Z,bzlvz
 EXX
 LD C,A
 EXX
+LD A,H
+EXX
+{m8('LD B,A')}
+EXX
+LD H,A
 LD A,L
 EXX
 {m8('')}
-LD B,A
-EXX
-LD A,H
-EXX
-{m8('LD IYL,A')}
-LD H,A
-LD A,IYL
 ADD A,B
+EXX
 LD L,A
 JR NC,bzlv2
 INC H
 bzlv2:
-PUSH HL
-EXX
-POP HL
 BIT 7,C
 RET Z
 XOR A

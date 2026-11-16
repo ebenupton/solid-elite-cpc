@@ -36,15 +36,14 @@ LD D,A
 LD A,(23)
 LD L,A
 zspan_y:
-LD H,HIGH zrl
-LD B,(HL)
-INC H
-LD H,(HL)
 LD A,C
 RRCA
 RRCA
 AND 63
-OR B
+LD H,HIGH zrl
+OR (HL)
+INC H
+LD H,(HL)
 LD L,A
 LD B,{_LM}
 LD A,C

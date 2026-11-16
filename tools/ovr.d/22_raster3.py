@@ -647,9 +647,8 @@ szg_cc:
 LD E,L
 RLA
 BIT 0,C
+JR NZ,szg_od
 LD HL,(szcae)
-JR Z,$+5
-LD HL,(szcao)
 JR NC,$+5
 LD A,L
 LD L,H
@@ -657,6 +656,19 @@ LD H,A
 LD (szc0),HL
 LD A,E
 DEC A
+EXX
+LD HL,0xFF00
+JP Z,szq1c_go
+JP szq2c_go
+szg_od:
+LD HL,(szcao)
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD (szc0),HL
+LD D,L
+DEC E
 EXX
 LD HL,0xFF00
 JP Z,szq1c_go

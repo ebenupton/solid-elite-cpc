@@ -1295,20 +1295,6 @@ EXX
 POP DE
 EXX
 JP lz_st4
-lz_o8:
-LD A,E
-OR A
-JR Z,lz_o8z
-LD A,D
-lz_b4:
-SUB 0x80
-JP P,lz_o8b
-lz_o8a:
-lz_b5:
-XOR 0x80
-lz_o8t:
-LD (IX+63),E
-JP lz_8d
 lz_o8b:
 XOR A
 SUB E
@@ -1331,6 +1317,71 @@ SUB D
 lz_b10:
 XOR 0x80
 JR lz_o8t
+lz_o8:
+LD A,E
+OR A
+JR Z,lz_o8z
+LD A,D
+lz_b4:
+SUB 0x80
+JP P,lz_o8b
+lz_o8a:
+lz_b5:
+XOR 0x80
+lz_o8t:
+LD (IX+63),E
+EXX
+LD C,A
+LD L,H
+LD H,{_XS}
+LD A,(HL)
+OR A
+JR Z,lz_ksto
+LD E,A
+LD (IX+42),C
+INC H
+LD L,C
+LD A,(HL)
+LD B,A
+INC A
+CP 2
+JR C,lz_yro
+LD A,(IX+84)
+CP 16
+JR C,lz_kcto
+ADD A,176
+SBC A,A
+ADD A,3
+LD (IY+0),A
+LD (IY+21),E
+LD A,IXL
+ADD A,0x60
+LD L,A
+LD H,0x11
+LD (HL),B
+DEC IYL
+DEC IXL
+LD A,IXL
+CP 0xA0
+JP NZ,lz_body
+JP lz_xx
+lz_yro:
+OR A
+JR Z,lz_ksto
+LD A,(IX+84)
+CP 16
+JR C,lz_kcto
+LD (IY+0),0
+DEC IYL
+DEC IXL
+LD A,IXL
+CP 0xA0
+JP NZ,lz_body
+JP lz_xx
+lz_ksto:
+JP lz_ks
+lz_kcto:
+JP lz_kc
 mzthr:
 DB {','.join(map(str,_thr))}
 lz_vd:

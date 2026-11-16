@@ -989,7 +989,7 @@ JR C,zrb1
 LD E,A
 LD A,L
 ADD A,D
-JP C,zput
+JR C,zrbj
 LD B,A
 LD H,0x0F
 LD L,C
@@ -1013,7 +1013,7 @@ LD H,0x18
 LD (HL),E
 INC H
 LD (HL),B
-LD B,0
+LD B,A
 RET
 zrb_f1:
 LD E,B
@@ -1022,6 +1022,7 @@ LD H,0x0E
 LD A,(HL)
 XOR 0x80
 LD (HL),A
+zrbj:
 JP zput
 zrb_r2:
 LD B,0
@@ -1966,21 +1967,23 @@ refs['B7'].add(0xB182); refs['B7'].add(0xB1CE)
 O('B7',0xA7E6,0xA80A,f"""LD HL,{_h(0xB182)}
 ADD HL,BC
 LD C,(HL)
-INC HL
+INC L
 LD B,(HL)
 LD (0x10),BC
-LD HL,{_h(0xB182)}
-ADD HL,DE
+LD A,E
+ADD A,LOW({_h(0xB182)})
+LD L,A
 LD E,(HL)
-INC HL
+INC L
 LD D,(HL)
 LD (0x14),DE
 JP LB7_AAFD
+ASSERT HIGH({_h(0xB182)})==HIGH({_h(0xB182)}+0x15)
 LB7_A7FD:
 LD HL,{_h(0xB182)}
 ADD HL,BC
 LD C,(HL)
-INC HL
+INC L
 LD B,(HL)
 LD (0x10),BC
 JP LB7_ABDF""")
