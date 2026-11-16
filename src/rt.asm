@@ -237,15 +237,15 @@ zacc_nc:
     RET
 kz2ax:                  ; A = 2: zcfg with X flipped (interrupts leave zcfg as they found it)
     XOR (HL)
-    PUSH BC
-    LD C,A
+    EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
+    LD B,A
     AND 7
     LD (zxs),A          ; the low config bits for the local far thunks: before zcfg, so an interrupt
-    LD A,C              ; in between (its far returns use zxs) cannot put the old X back
-    LD (HL),A
+    LD A,B              ; in between (its far returns use zxs) cannot put the old X back
+    LD (zcfg),A
     LD B,0x7F
     OUT (C),A
-    POP BC
+    EXX
     POP AF
     RET
 
