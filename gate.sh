@@ -8,9 +8,9 @@ grep -E " error|NO ROOM" "$R/build/link.log" | head -5
 cd "$R/emu" && clang -O2 -w -I. -o cpce cpce.c
 # Compare mode: live-state (skip the bytes that are dead at each snapshot by the BBC run's liveness masks,
 # tools/livemask.mjs) when the masks exist, else strict. STRICT=1 forces strict (every byte not in excl.json);
-# LIVEMASK=file picks another mask file; POISON=1 (live only) overwrites the dead bytes after each compare.
+# LIVEMASK=file picks another mask file; POISON (live only, default on; POISON=0 to disable) overwrites the dead bytes after each compare.
 LM=${LIVEMASK:-/Users/ebenupton/elite_cpc/build/live/gate.dead}
-if [ "${STRICT:-0}" != 0 ] || [ ! -f "$LM" ]; then MODE=strict; LM=; POISON=; else MODE=live; [ "${POISON:-0}" != 0 ] && MODE="live+POISON"; fi
+if [ "${STRICT:-0}" != 0 ] || [ ! -f "$LM" ]; then MODE=strict; LM=; POISON=; else MODE=live; POISON=${POISON:-1}; [ "$POISON" != 0 ] && MODE="live+POISON" || POISON=; fi
 echo "gate mode: $MODE${LM:+ ($LM)}"
 LIVE=$LM POISON=$POISON MAXS=${MAXS:-4000} ./cpce > "$R/build/gate.log" 2>&1
 grep -E "SCREEN|DIVERGED|^end|^flight|WILD|NOPS|^live:" "$R/build/gate.log" | tail -6 | cut -c1-100
