@@ -1337,14 +1337,13 @@ zfeu:
 LD A,0
 SUB C
 LD (zfeu2+1),A
-OR A
 {_divsteps()}
 LD L,A
 LD A,B
 AND 15
 LD H,A
 LD B,0
-LD D,0
+LD D,B
 zfeu2:
 LD A,0
 OR A
@@ -1659,16 +1658,15 @@ SUB C
 JR NC,zqp4
 NEG
 zqp4:
-LD E,A
+LD L,A
 LD A,B
 ADD A,C
-LD L,A
+LD E,A
 LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
+ADC A,0
+LD D,A
+LD A,(DE)
 SUB (HL)
 LD B,A
 INC H
@@ -1686,16 +1684,15 @@ SUB C
 JR NC,zqp5
 NEG
 zqp5:
-LD E,A
+LD L,A
 LD A,B
 ADD A,C
-LD L,A
+LD E,A
 LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
+ADC A,0
+LD D,A
+LD A,(DE)
 SUB (HL)
 LD B,A
 INC H

@@ -695,7 +695,6 @@ LD E,D
 DEC E
 LD D,A
 LD A,E
-OR A
 JR Z,tz1s_a
 LD B,0x1D
 LD (BC),A
@@ -1238,7 +1237,10 @@ LD (BC),A
 {_SZBASE}{_szcol()}LD C,D
 LD D,A
 CALL szw
-JP tz_rw
+LD A,IXL
+SUB 0xD5
+LD C,A
+JP szm_nx
 tzl_b:
 LD A,D
 DEC A
