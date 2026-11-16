@@ -274,10 +274,7 @@ zjphl:
 zbit:
     LD L,(HL)
     LD H,A
-    LD A,0
-    ADC A,A
-    LD D,A              ; D = carry (D is 0 at every boundary)
-    LD A,H
+    RL D                ; D = carry (D is 0 at every boundary)
     AND L
     JR NZ,kzb1
     SET 6,D
