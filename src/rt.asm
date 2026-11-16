@@ -374,18 +374,17 @@ zxl:
     DEC D
     JR Z,kzx_n
     LD H,(HL)
-    LD L,A
     RRCA
     RRCA
     RRCA
+    LD L,A              ; L = BBC low byte rotated right 3
     AND 31
     ADD A,H
     LD H,A              ; CPC low byte, for now
     LD A,L
-    AND 7
-    RLCA
-    RLCA
-    RLCA
+    AND 0xE0            ; (b&7)<<5
+    RRCA
+    RRCA                ; (b&7)<<3
     ADD A,D
     LD L,H
     LD H,A

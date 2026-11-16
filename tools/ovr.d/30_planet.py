@@ -307,7 +307,6 @@ JR Z,zrs0
 LD HL,zkb1
 zrs0:
 LD (zkbj+1),HL
-LD A,(IX+12)
 LD E,A
 LD A,(IX+11)
 SRL A
@@ -1129,9 +1128,6 @@ INC (HL)
 LD H,0x18
 LD (HL),E
 RET
-zrow_x:
-JP M,zflip
-RET
 zput:
 LD H,0x0F
 LD L,C
@@ -1155,6 +1151,8 @@ INC (HL)
 LD H,0x18
 LD (HL),E
 RET
+zrow_x:
+RET P
 zflip:
 LD H,0x0E
 LD L,C
@@ -1545,16 +1543,15 @@ SUB C
 JR NC,zqp1
 NEG
 zqp1:
-LD E,A
+LD L,A
 LD A,B
 ADD A,C
-LD L,A
+LD E,A
 LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
+ADC A,0
+LD D,A
+LD A,(DE)
 SUB (HL)
 LD B,A
 INC H
