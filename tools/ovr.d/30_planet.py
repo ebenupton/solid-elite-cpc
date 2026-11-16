@@ -1143,17 +1143,23 @@ O('B7',0xADA1,0xB181,_pfx(_ROWS))
 # ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8
 refs['B7'].add(0xB1B5); refs['B7'].add(0xB1CD); refs['M'].add(0x7000)
 def _divsteps():
-    # q = floor(U' 2^11 / V'), 12 steps, unrolled: DE = -V', the 17th bit of R in C, quotient bits by RLA (top 4 kept in B)
-    o=['XOR A','SUB E','LD E,A','SBC A,A','SUB D','LD D,A','OR A']; side=[]
-    for i in range(12):
-        o+=[f'JR C,zdb{i}','ADD HL,DE',f'JR C,zds{i}','SBC HL,DE',f'zds{i}:','RLA']
-        if i==3: o.append('LD B,A')
-        if i<11: o.append('ADD HL,HL')
-        side+=[f'zdb{i}:','ADD HL,DE','SCF',f'JR zds{i}']
-        if i==5:
-            o+=['JP zdj1']+side+['zdj1:']; side=[]
-    o+=['JP zdj2']+side+['zdj2:']
-    return '\n'.join(o)
+    # q = floor(U' 2^11 / V'), 12 steps, unrolled: DE = -V', the 17th bit of R in C, quotient bits by RLA (top 4 kept in B).
+    # The main path falls through; a step with the 17th bit set goes to the side chain (zdb), which stays there
+    # while the next step also has it and rejoins at the next step's ADD (zdq).  Step 0 enters with C clear and
+    # step 11 leaves R dead (only the quotient bit is used), so neither needs its 17th-bit branch / restore.
+    pre=['XOR A','SUB E','LD E,A','SBC A,A','SUB D','LD D,A']; m=[[],[]]; s=[[],[]]
+    for i in range(11):
+        h=i>5
+        if i: m[h].append(f'JR C,zdb{i}')
+        m[h]+=[f'zdq{i}:','ADD HL,DE',f'JR C,zds{i}','SBC HL,DE',f'zds{i}:','RLA']
+        b=[f'zdb{i}:','ADD HL,DE','SCF','RLA']
+        if i==3: m[h].append('LD B,A'); b.append('LD B,A')
+        m[h].append('ADD HL,HL'); b+=['ADD HL,HL',f'JR NC,zdq{i+1}']
+        if i==5: b.append('JR zdb6')
+        if i==10: b.append('JR zds11')
+        if i: s[h]+=b
+    m[1]+=['JR C,zds11','zdq11:','ADD HL,DE','zds11:','RLA']
+    return '\n'.join(pre+m[0]+['JP NC,zdq6']+s[1]+s[0]+m[1])
 _MATH=f'''CALL LB7_A96E
 LD HL,(0x1A)
 LD A,H
@@ -1214,26 +1220,23 @@ LD A,E
 OR B
 OR C
 JP Z,zf_s
-PUSH HL
-PUSH DE
-LD H,B
+EX DE,HL
+LD A,L
 LD L,C
-LD A,E
+LD C,H
+LD H,B
+LD B,C
 CALL zfnorm
-ADD A,0
+EX DE,HL
+LD E,D
 LD D,A
-LD E,H
 LD A,C
 ADD A,5
 LD (zfeu+1),A
-POP BC
-POP HL
 LD A,B
-PUSH DE
 CALL zfnorm
 LD L,H
 LD H,A
-POP DE
 zfeu:
 LD A,0
 SUB C

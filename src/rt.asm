@@ -208,40 +208,36 @@ zacc_tsb:
     PUSH AF
     LD HL,zaccv
     OR (HL)
-    LD (HL),A
-    JR zacc_go
+    JR kzacs
+zacc_sta:
+    PUSH AF
+    LD HL,zaccv
+    JR kzacs
 zacc_trb:
     PUSH AF
     CPL
     LD HL,zaccv
     AND (HL)
+kzacs:
     LD (HL),A
-    JR zacc_go
-zacc_sta:
-    PUSH AF
-    LD (zaccv),A
-; A = the new ACCCON: only a change of X (bit 2; zcfg bit 1) touches the gate array
+; A = the new ACCCON, HL = zaccv: only a change of X (bit 2; zcfg bit 1) touches the gate array
 zacc_go:
     RRCA
-    AND 2
-    LD L,A              ; the X bit wanted (zcfg bit 1)
-    LD A,(zcfg)
-    XOR L
+    INC HL              ; HL = zcfg (link_tail.py defines zcfg as the byte right after zaccv)
+    XOR (HL)
     AND 2
     JR NZ,kz2ax
 zacc_nc:
     POP AF
     RET
-kz2ax:
-    LD A,(zcfg)         ; one read-modify-write of zcfg: an interrupt in between restores what it saw
-    AND 0xFD
-    OR L
-    LD L,A
+kz2ax:                  ; A = 2: zcfg with X flipped (interrupts leave zcfg as they found it)
+    XOR (HL)
+    PUSH BC
+    LD C,A
     AND 7
     LD (zxs),A          ; the low config bits for the local far thunks: before zcfg, so an interrupt
-    LD A,L              ; in between (its far returns use zxs) cannot put the old X back
-    LD (zcfg),A
-    PUSH BC
+    LD A,C              ; in between (its far returns use zxs) cannot put the old X back
+    LD (HL),A
     LD B,0x7F
     OUT (C),A
     POP BC

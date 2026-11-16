@@ -725,18 +725,33 @@ LD A,D
 CP 4
 JP NZ,szq3s
 tz2s:
-{_TZPAIR}JR NC,$+5
-LD A,L
-LD L,H
-LD H,A
-PUSH HL
-{_ndx(0)}LD IYH,A
-{_bdx(0,'LD E,(HL)')}LD (HL),A
-{_ndx(1)}LD IYL,A
-{_bdx(1,'LD D,(HL)')}LD (HL),A
-{_SZBASE}LD A,D
+LD B,0x0E
+LD A,(BC)
+RLA
+BIT 0,C
 EXX
-POP BC
+LD BC,(szcae)
+JR Z,$+6
+LD BC,(szcao)
+JR NC,$+5
+LD A,C
+LD C,B
+LD B,A
+EXX
+{_ndx(0)}LD IYH,A
+{_bdx(0,'LD E,(HL)').replace('LD L,C'+chr(10),'')}LD (HL),A
+LD H,{_NDX[1]>>8}
+LD A,(HL)
+LD IYL,A
+{_bdx(1,'LD D,(HL)').replace('LD L,C'+chr(10),'')}LD (HL),A
+LD H,HIGH zrl
+LD A,(HL)
+INC H
+LD H,(HL)
+LD L,A
+LD (szw_b+1),HL
+LD A,D
+EXX
 LD E,A
 LD HL,0xFF00
 EXX
@@ -997,19 +1012,23 @@ LD A,IXL
 SUB 0xD5
 LD C,A
 JP szm_nx
+tz_d1:
+JP sz1_d
+tz_d2:
+JP tzl_1
 tzl:
 LD A,D
 tzl_cl:
 CP 0
-JP C,sz1_d
+JR C,tz_d1
+LD H,(IX-0x60)
 LD A,E
-CP (IX-0x60)
-JP Z,tzl_1
+CP H
+JR Z,tz_d2
 tzl_cr:
 LD A,0
 CP E
-JP C,sz1_d
-LD H,(IX-0x60)
+JR C,tz_d1
 LD L,(IX+0x60)
 LD A,E
 CP D
@@ -1018,13 +1037,12 @@ LD A,H
 CP L
 JP C,sz1_d
 CP D
-JP C,sz1_d
+JR C,tz_d1
 LD A,E
 CP L
-JP C,sz1_d
+JR C,tz_d1
 LD (IX-0x60),E
 LD (IX+0x60),D
-LD A,E
 CP H
 JR NC,$+3
 LD A,H

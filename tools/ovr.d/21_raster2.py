@@ -1190,6 +1190,7 @@ INC A
 LD (rzsp_cb+1),A
 LD A,({_SCOL})
 LD (rzsp_col+1),A
+LD (rzsp_ic+1),A
 LD A,(LB5_99AE)
 OR A
 LD HL,zsrec0
@@ -1255,13 +1256,44 @@ JR NC,rzsp_sl
 CALL rzsp_pr
 INC B
 rzsp_2:
-CALL rzsp_pr
+; inline copy of rzsp_pr (falls into rzsp_nx)
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+JR NZ,rzsp_nx
+rzsp_ic:
+LD A,0
+AND D
+LD (HL),A
+LD A,D
+CPL
+PUSH HL
+EXX
+POP BC
+LD (HL),C
+INC HL
+LD (HL),B
+INC HL
+LD (HL),A
+INC HL
+LD (HL),0xFF
+INC HL
+EXX
 rzsp_nx:
 INC C
 LD A,C
 rzsp_n:
 CP 0
-JP C,rzsp_l
+JR C,rzsp_l
 rzsp_x:
 CALL uzsp_k
 PUSH AF
