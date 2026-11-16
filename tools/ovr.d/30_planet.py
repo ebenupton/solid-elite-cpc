@@ -369,18 +369,13 @@ EX AF,AF'
 LD IY,0
 LD A,C
 LD B,0
-LD DE,zk_dl2
-LD HL,zkE2
-OR A
-JR NZ,zr5
-LD A,(zD3+1)
-OR A
-JR NZ,zr5
 LD DE,zk_dl
 LD HL,0x9579
+OR A
 LD A,0xD9
-JR zr6
-zr5:
+JR Z,zr6
+LD DE,zk_dl2
+LD HL,zkE2
 LD A,0xC3
 zr6:
 LD (zkE),A
@@ -1356,15 +1351,13 @@ CALL zfnorm
 EX DE,HL
 LD E,D
 LD D,A
-LD A,C
-ADD A,5
-LD (zfeu+1),A
 LD A,B
+LD B,C
 CALL zfnorm
 LD L,H
 LD H,A
-zfeu:
-LD A,0
+LD A,B
+ADD A,5
 SUB C
 LD (zfeu2+1),A
 {_divsteps()}

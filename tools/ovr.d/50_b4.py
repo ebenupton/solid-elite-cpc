@@ -3692,32 +3692,32 @@ JR NC,dzdv2
 JR czCDvl
 czCDo1:
 SUB B
-OR A
-JR czCDq1
+SLA L
+JR czCDr1
 czCDo2:
 SUB B
-OR A
-JR czCDq2
+SLA L
+JR czCDr2
 czCDo3:
 SUB B
-OR A
-JR czCDq3
+SLA L
+JR czCDr3
 czCDo4:
 SUB B
-OR A
-JR czCDq4
+SLA L
+JR czCDr4
 czCDo5:
 SUB B
-OR A
-JR czCDq5
+SLA L
+JR czCDr5
 czCDo6:
 SUB B
-OR A
-JR czCDq6
+SLA L
+JR czCDr6
 czCDo7:
-SUB B
-OR A
-JR czCDq7
+LD A,L
+ADD A,A
+JR czCDc7
 czCDv6a:
 LD HL,(0xA2)
 czCDv6b0:
@@ -3747,6 +3747,7 @@ JR C,czCDq1
 SUB B
 czCDq1:
 RL L
+czCDr1:
 ADD A,A
 JR C,czCDo2
 CP B
@@ -3754,6 +3755,7 @@ JR C,czCDq2
 SUB B
 czCDq2:
 RL L
+czCDr2:
 ADD A,A
 JR C,czCDo3
 CP B
@@ -3761,6 +3763,7 @@ JR C,czCDq3
 SUB B
 czCDq3:
 RL L
+czCDr3:
 ADD A,A
 JR C,czCDo4
 CP B
@@ -3768,6 +3771,7 @@ JR C,czCDq4
 SUB B
 czCDq4:
 RL L
+czCDr4:
 ADD A,A
 JR C,czCDo5
 CP B
@@ -3775,6 +3779,7 @@ JR C,czCDq5
 SUB B
 czCDq5:
 RL L
+czCDr5:
 ADD A,A
 JR C,czCDo6
 CP B
@@ -3782,14 +3787,14 @@ JR C,czCDq6
 SUB B
 czCDq6:
 RL L
+czCDr6:
 ADD A,A
 JR C,czCDo7
 CP B
-JR C,czCDq7
-SUB B
 czCDq7:
-RL L
 LD A,L
+RLA
+czCDc7:
 CPL
 LD L,A
 XOR A

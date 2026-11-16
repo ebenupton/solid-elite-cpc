@@ -565,18 +565,25 @@ INC H
 LD H,(HL)
 LD L,A
 LD (szw_b+1),HL
-LD A,(IX-0x60)
-INC A
-LD IYH,A
-LD IYL,A
 LD A,D
 AND 3
-JR Z,szg_o9
+JR Z,szg_oz
 {_bdx(0,'LD A,(HL)')}LD IYH,A
 LD A,D
 AND 2
-JR Z,szg_o9
+JR Z,szg_oy
 {_bdx(1,'LD A,(HL)')}LD IYL,A
+JR szg_o9
+szg_oz:
+LD A,(IX-0x60)
+INC A
+LD IYH,A
+JR szg_oyl
+szg_oy:
+LD A,(IX-0x60)
+INC A
+szg_oyl:
+LD IYL,A
 szg_o9:
 LD A,C
 ADD A,0x35

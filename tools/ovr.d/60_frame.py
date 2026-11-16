@@ -1554,6 +1554,20 @@ LD C,A
 LD B,0
 LD D,B
 RET
+fzgk_x:
+LD A,E
+OR A
+LD A,0xFF
+JR NZ,$+4
+LD A,0x33
+LD (fzgl_lm+1),A
+LD A,E
+CP 31
+LD A,0xFF
+JR NZ,$+4
+LD A,0xCC
+LD (fzgl_rm+1),A
+JR fzgk_y
 ; f_glyph: A = character, E = column, (fz_i) = text row
 fzt_glyph:
 LD C,A
@@ -1581,18 +1595,10 @@ DEC A
 CP 30
 SBC A,A
 LD (fzv_gm),A
-LD A,E
-OR A
-LD A,0xFF
-JR NZ,$+4
-LD A,0x33
+JR Z,fzgk_x
 LD (fzgl_lm+1),A
-LD A,E
-CP 31
-LD A,0xFF
-JR NZ,$+4
-LD A,0xCC
 LD (fzgl_rm+1),A
+fzgk_y:
 LD A,(0xDE)
 ADD A,A
 ADD A,A
