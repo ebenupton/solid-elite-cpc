@@ -83,24 +83,71 @@ SUB E
 LD D,A
 LD H,0x0E
 LD L,E
-AND 7
-JR Z,zf7
-LD B,A
+CPL
+ADD A,A
+AND 30
+LD (zfrm+1),A
 LD A,C
+zfrm:
+JR zf6
 zf6:
 LD (HL),A
 INC L
-DJNZ zf6
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
 zf7:
 LD A,D
 RRCA
 RRCA
 RRCA
-AND 31
+RRCA
+AND 15
 JR Z,zf9
 LD B,A
 LD A,C
 zf8:
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+INC L
 LD (HL),A
 INC L
 LD (HL),A
@@ -122,7 +169,7 @@ zf9:
 LD E,L
 LD A,(0x1134)
 CP L
-JR NC,zf1
+JP NC,zf1
 zrec:
 LD A,(zrn)
 OR A
@@ -934,12 +981,11 @@ SBC A,A
 CPL
 RET
 zrow_b:
-LD A,D
-OR A
-RET Z
 LD A,H
 OR A
 JR NZ,zrow_bs
+OR D
+RET Z
 LD A,L
 SUB D
 JR C,zrb1
