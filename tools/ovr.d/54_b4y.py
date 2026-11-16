@@ -924,6 +924,62 @@ LD A,(0x85)
 CP 128
 RET''')
 
+# WPLS2-reset / WPLS (9DD4-9DFB): LSP=1, LSX2=&FF (flags as LDA #&FF via DEC 0); WPLS walks the sun line heap
+# LSO+191..LSO+1 with a falling pointer, unrolled by two (191 is odd: enter at the second half), carry kept
+# (INC/DEC tests), Y=E exact at every HLOIN2 call (HLOIN2 keeps Y); HL rebuilt from E after the call.
+O('B4',0x9DD4,0x9DFB,'''LD A,1
+LD (93),A
+DEC A
+DEC A
+LD (2174),A
+LB4_9DDD:
+RET
+LB4_9DDE:
+LD A,(212)
+INC A
+DEC A
+RET M
+LD HL,(64)
+LD (62),HL
+LD HL,0x0B3D
+LD E,191
+JR bwpl2b
+bwpl2a:
+LD A,(HL)
+INC A
+DEC A
+JR NZ,bwpl2ca
+bwpl2na:
+DEC HL
+DEC E
+bwpl2b:
+LD A,(HL)
+INC A
+DEC A
+JR NZ,bwpl2cb
+bwpl2nb:
+DEC HL
+DEC E
+JR NZ,bwpl2a
+DEC E
+LD HL,212
+LD (HL),E
+RET
+bwpl2ca:
+@C LM_37F8
+EX AF,AF'
+LD HL,0x0A7E
+ADD HL,DE
+EX AF,AF'
+JR bwpl2na
+bwpl2cb:
+@C LM_37F8
+EX AF,AF'
+LD HL,0x0A7E
+ADD HL,DE
+EX AF,AF'
+JR bwpl2nb''')
+
 # CHKON/PL31 (9E2C-9E69, with the RTS stubs PLS3/4/5): carry set = off screen.  X = K4 - K (low) when PL31 gets
 # that far, as the 6502; Y kept.
 O('B4',0x9E2C,0x9E69,'''LD HL,(0x14)

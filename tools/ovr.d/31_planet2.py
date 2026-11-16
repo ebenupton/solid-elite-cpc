@@ -129,53 +129,85 @@ DEC A
 LD (HL),A
 LD HL,({_q(0xB21C)})
 LD DE,({_q(0xB790)})
+LD ({_q(0xB790)}),HL
 OR A
 SBC HL,DE
 LD ({_q(0xB796)}),HL
 LD HL,({_q(0xB21E)})
 LD DE,({_q(0xB792)})
+LD ({_q(0xB792)}),HL
 OR A
 SBC HL,DE
 LD ({_q(0xB798)}),HL
-LD HL,({_q(0xB21C)})
-LD ({_q(0xB790)}),HL
-LD HL,({_q(0xB21E)})
-LD ({_q(0xB792)}),HL
 LD A,({_q(0xB794)})
 OR A
 JR Z,qzo3
 LD B,A
+EX DE,HL
+LD IY,({_q(0xB796)})
 LD IX,{_q(0xB23B)}
-LD IY,{_q(0xB22F)}
+LD HL,{_q(0xB22F)}
+EXX
+LD BC,24
+EXX
 qzo2:
-LD L,(IX+15)
-LD H,(IX+16)
-LD DE,({_q(0xB796)})
-ADD HL,DE
-LD (IX+15),L
-LD (IX+16),H
-LD L,(IX+17)
-LD H,(IX+18)
-LD DE,({_q(0xB798)})
-ADD HL,DE
-LD (IX+17),L
-LD (IX+18),H
-LD L,(IY+0)
-LD H,(IY+1)
-ADD HL,DE
-LD (IY+0),L
-LD (IY+1),H
-{_clamp('a')}LD (IX+20),A
-LD L,(IY+2)
-LD H,(IY+3)
-ADD HL,DE
-LD (IY+2),L
-LD (IY+3),H
-{_clamp('b')}LD (IX+21),A
-LD DE,24
-ADD IX,DE
-LD DE,4
-ADD IY,DE
+LD A,(IX+17)
+ADD A,E
+LD (IX+17),A
+LD A,(IX+18)
+ADC A,D
+LD (IX+18),A
+LD A,(HL)
+ADD A,E
+LD (HL),A
+LD C,A
+INC HL
+LD A,(HL)
+ADC A,D
+LD (HL),A
+INC HL
+JP M,qzc0a
+JR NZ,qzc1a
+LD A,C
+CP 193
+JR C,qzc2a
+qzc1a:
+LD A,192
+JR qzc2a
+qzc0a:
+XOR A
+qzc2a:
+LD (IX+20),A
+LD A,(HL)
+ADD A,E
+LD (HL),A
+LD C,A
+INC HL
+LD A,(HL)
+ADC A,D
+LD (HL),A
+INC HL
+JP M,qzc0b
+JR NZ,qzc1b
+LD A,C
+CP 193
+JR C,qzc2b
+qzc1b:
+LD A,192
+JR qzc2b
+qzc0b:
+XOR A
+qzc2b:
+LD (IX+21),A
+LD A,(IX+15)
+ADD A,IYL
+LD (IX+15),A
+LD A,(IX+16)
+ADC A,IYH
+LD (IX+16),A
+EXX
+ADD IX,BC
+EXX
 DJNZ qzo2
 qzo3:
 LD A,({_q(0xB794)})

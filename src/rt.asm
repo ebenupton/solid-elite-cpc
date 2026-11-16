@@ -307,6 +307,16 @@ zoscli:
 zdrop:
     EX AF,AF'
     POP HL
+    EX (SP),HL          ; the return address takes the dropped slot; HL = the dropped address
+    LD A,H
+    AND 0xFD
+    CP HIGH(zfar_ret & 0xFDFF)
+    JR Z,kz2dx          ; page of zfar_ret or of the zret<k> thunks: maybe a far frame, the slow path
+    EX AF,AF'
+    RET
+    ASSERT HIGH(zret0 & 0xFDFF)==HIGH(zfar_ret & 0xFDFF)
+kz2dx:
+    EX (SP),HL          ; undo: as the old code had it (return address in zdr_ret, HL = dropped)
     LD (zdr_ret),HL
     POP HL
     LD A,H
