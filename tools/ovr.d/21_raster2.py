@@ -1387,13 +1387,10 @@ RET
 ; A = the record count: (HL' - base) / 4 (clobbers DE')
 uzsp_k:
 EXX
-PUSH HL
 uzsp_b:
 LD DE,0
-OR A
-SBC HL,DE
 LD A,L
-POP HL
+SUB E
 EXX
 RRCA
 RRCA

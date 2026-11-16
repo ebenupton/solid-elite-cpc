@@ -370,3 +370,18 @@ LD A,(LM_22A4)
 @J  LM_22A5''')
 _nztk(0x2302,0x231D,5,'LM_2439','LB5_B0BF')
 _nztk(0x2350,0x236B,5,'LM_2439','LB5_B2BF')
+
+# ---- MA8 tail (after LL9): INWK+35 -> (INF),35, then NEWB bit 7 -> KS1S, INWK+31 bit 7 clear -> MAC1.
+# IX = INF (no ADD, so the 6502 carry survives without the AF' swaps); BIT 7,(HL) for the NEWB test.
+O('M',0x3291,0x329F,'''LD IX,(56)
+LD HL,191
+LD A,(HL)
+LD (IX+35),A
+INC L
+BIT 7,(HL)
+@J NZ LM_32C8
+LD L,187
+LD A,(HL)
+INC A
+DEC A
+@J P LM_32CB''')
