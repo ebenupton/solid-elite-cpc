@@ -847,7 +847,6 @@ OR A
 JR Z,czCYd2
 LD HL,(0x0C82)
 LD DE,(czCYcxy)
-OR A
 SBC HL,DE
 JR NZ,czCYd1
 LD A,(0x2F00)
@@ -855,23 +854,16 @@ LD HL,czCYccc
 CP (HL)
 JR NZ,czCYd1
 LD (0x11),A
-LD B,A
-LD A,(0x0C82)
-LD (0x4A),A
-LD A,B
 CP 0x0F
-LD A,(0x0C83)
 JR NZ,czCYd0
-DEC A
+DEC D
 czCYd0:
-LD (0x4B),A
+LD (0x4A),DE
 LD HL,(czCYcsc)
 LD (0x0A),HL
-LD A,(czCYcvc)
-LD C,A
-LD A,(czCYcve)
-LD E,A
-LD B,0
+LD HL,(czCYcvc)
+LD C,L
+LD E,H
 LD D,B
 LD HL,(czCYcaf)
 PUSH HL

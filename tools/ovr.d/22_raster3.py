@@ -1092,7 +1092,11 @@ tzr_cx:
 LD C,D
 LD D,A
 CALL szw
-JP tz_rw
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
 tzr_cb:
 BIT 0,C
 LD A,(0x17F6)

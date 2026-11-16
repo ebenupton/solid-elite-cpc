@@ -70,13 +70,6 @@ CALL LB7_AC3A
 LD ({PV_D}),HL
 LD A,H
 OR L
-LD ({PC_DN}),A
-LD A,({PM_NZ}+2)
-RLCA
-AND 1
-LD ({PV_HY}),A
-LD A,H
-OR L
 JP Z,vzd0
 LD A,0x80
 LD ({PC_DNZ}),A
@@ -92,15 +85,15 @@ LD ({PV_HX}),A
 LD C,2
 CALL vzunit
 LD ({PV_HY}),A
-LD BC,{O_D}
-LD DE,{O_HX}
+LD C,{O_D}
+LD E,{O_HX}
 CALL LB7_A7E6
 LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
 LD ({R_C0}),HL
-LD BC,{O_D}
-LD DE,{O_HY}
+LD C,{O_D}
+LD E,{O_HY}
 CALL LB7_A7E6
 LD HL,(0x19)
 LD ({PM_Y2}+1),HL
@@ -108,12 +101,17 @@ LD A,({PM_SY})
 LD HL,({PCBX}+2)
 CALL vzoff
 LD ({R_C0}+2),HL
-LD BC,{O_D}
+LD C,{O_D}
 CALL LB7_A7FD
 LD HL,(0x1A)
 JR vzp5
 vzd0:
 LD ({PC_DNZ}),A
+LD ({PC_DN}),A
+LD A,({PM_NZ}+2)
+RLCA
+AND 1
+LD ({PV_HY}),A
 LD HL,({PCBX})
 LD ({R_C0}),HL
 LD HL,({PCBX}+2)
@@ -129,7 +127,7 @@ LD DE,({PV_DD})
 OR A
 SBC HL,DE
 LD ({PV_RC}),HL
-LD BC,{O_RC}
+LD C,{O_RC}
 LD DE,{O_T}
 CALL LB7_A7E6
 LD HL,0x18
@@ -354,9 +352,9 @@ LD ({PC_NN}+5),A
 '''
 for _i in range(2):      # pct1: the two thresholds
     _m,_n=f'{R_M1}+{_i}',f'{PC_NN}+{3*_i}'
-    _t+=f"""LD A,({PC_ST})
-CPL
-LD HL,{_m}
+    _t+=(f"LD A,({PC_ST})\n" if _i==0 else "LD A,C\n")+f"""LD HL,{_m}
+XOR (HL)
+LD C,A
 AND (HL)
 ADD A,0xFF
 LD HL,({_n})

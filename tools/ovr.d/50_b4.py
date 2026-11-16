@@ -1878,7 +1878,10 @@ AND 0x7F
 CP D
 JR NC,bznti4
 LD H,D
-''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
+''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*5 + '''ADD A,A
+CP H
+LD A,B
+RLA
 CPL
 AND 0x3F
 LD (124),A
@@ -2365,7 +2368,9 @@ LD HL,0
 ADD HL,DE
 EX DE,HL
 CALL czv51
-{_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD HL,(0xA2)
+{_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD B,H
+LD C,L
+LD HL,(0xA2)
 LD A,(0x54)
 LD E,A
 LD A,(0x55)
@@ -2373,8 +2378,17 @@ OR A
 JP M,bzv56
 ADD HL,DE
 JR bzv57a
+bzv57s:
+SRL D
+RR E
+SRL B
+RR C
+SRL H
+RR L
+SRL A
+JR NZ,bzv57s
+JR czsh9
 bzv56:
-OR A
 SBC HL,DE
 JR C,bzv140
 LD A,H
@@ -2387,7 +2401,6 @@ bzv140:
 LD HL,4
 bzv57a:
 LD DE,(0x4A)
-LD BC,(0x4D)
 LD A,H
 OR D
 OR B
@@ -2421,19 +2434,8 @@ czsh0:
 LD L,H
 LD E,D
 LD C,B
-LD H,0
-LD D,H
-LD B,H
-JR czsh9
-bzv57s:
-SRL D
-RR E
-SRL B
-RR C
-SRL H
-RR L
-SRL A
-JR NZ,bzv57s
+LD D,0
+LD B,D
 czsh9:
 LD (0x4A),DE
 LD (0x4D),BC
