@@ -1334,16 +1334,12 @@ JP rzsp_nx
 ; its byte is wholly black (r_strow's split case).  D = size - 1.
 rzsp_split:
 DEC D
-JR Z,rzsp_sp1
+JR Z,rzsp_ps
 LD A,B
 LD HL,rzsp_c3+1
 CP (HL)
 JP NC,rzsp_sl
-CALL rzsp_ps
-INC B
-rzsp_sp1:
-CALL rzsp_ps
-JP rzsp_nx
+LD D,1
 rzsp_ps:
 LD L,B
 LD H,HIGH zrl
@@ -1355,49 +1351,62 @@ OR (HL)
 INC H
 LD H,(HL)
 LD L,A
-LD D,0xFF
 LD A,(HL)
 OR A
-JR NZ,rzsp_ps1
+JR NZ,rzsp_pn
 LD A,(rzsp_col+1)
 AND 0x11
 LD (HL),A
-LD D,0xEE
-rzsp_ps1:
 INC L
 LD A,(HL)
 OR A
 LD A,0xFF
-JR NZ,rzsp_ps2
+JR NZ,rzsp_pe
 LD A,(rzsp_col+1)
 AND 0x88
 LD (HL),A
 LD A,0x77
-rzsp_ps2:
+rzsp_pe:
 DEC L
-PUSH AF
-AND D
-INC A
-JR Z,uzps_n
-POP AF
 PUSH HL
-PUSH DE
 EXX
-POP DE
 POP BC
 LD (HL),C
 INC HL
 LD (HL),B
 INC HL
-LD (HL),D
+LD (HL),0xEE
 INC HL
 LD (HL),A
 INC HL
 EXX
-RET
-uzps_n:
-POP AF
-RET
+rzsp_pz:
+DEC D
+JP M,rzsp_nx
+INC B
+JR rzsp_ps
+rzsp_pn:
+INC L
+LD A,(HL)
+OR A
+JR NZ,rzsp_pz
+LD A,(rzsp_col+1)
+AND 0x88
+LD (HL),A
+DEC L
+PUSH HL
+EXX
+POP BC
+LD (HL),C
+INC HL
+LD (HL),B
+INC HL
+LD (HL),0xFF
+INC HL
+LD (HL),0x77
+INC HL
+EXX
+JR rzsp_pz
 ; one row: B = y, D = mask, E = x (keeps B, C, D, E)
 rzsp_pr:
 LD L,B

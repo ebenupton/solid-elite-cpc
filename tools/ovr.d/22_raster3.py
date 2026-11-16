@@ -47,11 +47,9 @@ LD (HL),A
 INC L
 LD A,C
 OR 3
-LD B,A
-LD A,E
-SUB B
-CP 5
-JR NC,szw_r
+SUB E
+CP 252
+JR C,szw_r
 LD B,{_RM}
 LD C,E
 LD A,(BC)
@@ -63,14 +61,13 @@ XOR (HL)
 LD (HL),A
 RET
 szw_r:
-DEC A
 RRCA
 AND 0x7E
-CPL
-ADD A,125
 LD (szw_j+1),A
 szw_j:
 JR $
+LD (HL),D
+INC L
 {_SZW_RUN}szw_l:
 LD B,{_RM}
 LD C,E
@@ -447,10 +444,12 @@ LD (szc0),HL
         elif j==c+1: t+='LD A,(IX-0x60)\nINC A\n'
         else: t+=f'LD A,{OI[j-1]}\n'
         t+=f"CP {Nj}\nJR Z,{p}_n{j}\nJR NC,{p}_l{j}\n"
-        if j>=1: t+=f"CP {N[j-1]}\nJR NC,$+3\nLD A,{N[j-1]}\nCP {Nj}\nJR NC,{p}_n{j}\n"
+        if j>=1: t+=f"CP {N[j-1]}\nJR C,{p}_f{j}\n{p}_w{j}:\n"
         t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\nJR {p}_n{j}\n"
+        if j>=1: t+=f"{p}_f{j}:\nLD A,{N[j-1]}\nCP {Nj}\nJR C,{p}_w{j}\nJR {p}_n{j}\n"
+        if j<=c: t+=f"{p}_k{j}:\nLD A,{N[j+1]}\nCP {Nj}\nJR NZ,{p}_m{j}\nJR {p}_n{j}\n"
         t+=f"{p}_l{j}:\n"
-        if j<=c: t+=f"CP {N[j+1]}\nJR C,$+3\nLD A,{N[j+1]}\nCP {Nj}\nJR Z,{p}_n{j}\n"
+        if j<=c: t+=f"CP {N[j+1]}\nJR NC,{p}_k{j}\n{p}_m{j}:\n"
         t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\n"+WL+f"{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
     if span: t+=f'LD A,{N[c+1]}\nDEC A\nLD (IX-0x60),A\n'
     if c==3: t+='LD A,(szwl3)\nLD H,A\n'
@@ -1138,6 +1137,14 @@ JP tz_rw
 _SZQ+=_TZ1
 # splice it into 21's r_dmb (keeping its set-up, dirty split and dirty-row loop)
 _i0=_RZM.index('rzm0_lp:'); _i1=_RZM.index('rzm1_lp:')
+# hot-loop layout: szm_nz's block just before szm_nx and szm_ch just after the loop body (after JP tzr), so the
+# loop's two early exits can be JR (not taken 2 NOPs instead of JP's 3; taken 3 either way)
+_szj=_SZM.index('; count 1..3, the same count and colour'); _szk=_SZM.index('szm_ch:\n')
+_szt=_SZM[:_szj]
+for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+'szm_nx:\n'),('JP tzr\nsz1_c:\n','JP tzr\n'+_SZM[_szk:]+'sz1_c:\n'),
+                  ('JP NZ,szm_ch\nADD A,A\nJP NZ,szm_nz\n','JR NZ,szm_ch\nADD A,A\nJR NZ,szm_nz\n')):
+    assert _szt.count(_sza)==1,_sza; _szt=_szt.replace(_sza,_szb)
+_SZM=_szt
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_go').replace('(rzm0_e+1)','(szm_e+1)')
 _SZMT=_SZMT.replace('LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\nLD (sz_cl+1),A\nLD (sz_cl2+1),A\n')
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\nLD (sz_cr+1),A\n')
