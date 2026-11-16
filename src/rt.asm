@@ -311,12 +311,13 @@ zdrop:
     POP HL
     LD A,H
     CP HIGH zfar_ret
-    JR NZ,kz2dr
+    JR NZ,kz2dq
     LD A,L
     CP LOW zfar_ret
     JR Z,kz2do
 kz2dr:                  ; a local-thunk far frame: just the return into zret<k>
     LD A,H
+kz2dq:                  ; from zdrop with A = H already
     CP HIGH zret0
     JR NZ,zdrop1
     LD A,L

@@ -3643,8 +3643,7 @@ LD HL,(12)
 LD B,H
 AND 0x7F
 JR NZ,czCDv9
-LD A,B
-OR A
+OR H
 JP M,czCDv9b
 LD A,L
 OR 1
