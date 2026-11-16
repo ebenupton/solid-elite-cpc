@@ -604,16 +604,17 @@ LD D,A'''
 def _rot(t,src,s,done):
     # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
     # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
+    # dispatch on the term's sign (S after XOR s) then D's sign; after _accs, S = bit 7 of D and A = D.
+    # The q block is last and FALLS THROUGH: every caller must place the {done} label right after _rot.
     return f'''AND 127
 JR Z,{t}z
 LD L,A
 LD A,{src}
 {s}:
 XOR 0
-XOR D
 JP M,{t}o
 BIT 7,D
-JR NZ,{t}n
+JR NZ,{t}m
 {_accs(t+'p',False)}
 JP {done}
 {t}z:
@@ -625,17 +626,11 @@ OR A
 JP NZ,{done}
 LD D,A
 JP {done}
-{t}n:
-{_accs(t+'q',False)}
-SET 7,D
-JP {done}
 {t}o:
 BIT 7,D
-JR NZ,{t}m
+JR NZ,{t}n
 {_accs(t+'r',True)}
-BIT 7,D
-JR NZ,{t}f
-LD A,D
+JP M,{t}f
 OR E
 JP NZ,{done}
 {t}f:
@@ -649,9 +644,7 @@ LD D,A
 JP {done}
 {t}m:
 {_accs(t+'s',True)}
-BIT 7,D
-JR Z,{t}g
-LD A,D
+JP P,{t}g
 XOR 0x80
 OR E
 JP NZ,{done}
@@ -663,7 +656,10 @@ SBC A,A
 SUB D
 AND 0x7F
 LD D,A
-JP {done}'''
+JP {done}
+{t}n:
+{_accs(t+'q',False)}
+SET 7,D'''
 refs['M'].add(0x228F)
 _thr=[255,255]+[min(255,-(-256//_b)) for _b in range(2,32)]
 _body=f'''lz_body:

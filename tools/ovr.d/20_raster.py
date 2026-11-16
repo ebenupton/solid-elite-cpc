@@ -51,28 +51,25 @@ LD A,E
 XOR C
 CP 4
 JR C,zspan_1
+LD A,C
+OR 3
+SUB E
+AND 0xFC
+RRCA
+SUB 2
+LD (zspan_j+1),A
 LD A,(BC)
-LD B,A
+LD C,A
 LD A,D
 XOR (HL)
-AND B
+AND C
 XOR (HL)
 LD (HL),A
 INC L
-LD A,C
-AND 0xFC
-LD B,A
-LD A,E
-AND 0xFC
-SUB B
-RRCA
-CPL
-ADD A,127
-LD (zspan_j+1),A
 zspan_j:
 JR $
 {_RUN}
-LD B,{_RM}
+INC B
 LD C,E
 LD A,(BC)
 LD B,A

@@ -375,61 +375,78 @@ LD L,tk+7
 CP (HL)
 JP NC,zrec
 zg1:
+INC E
 LD L,tk
 LD C,255
 LD A,(zbd)
 LD D,A
-LD A,E
-CP (HL)
-JR C,zxc0
+LD A,(HL)
+CP E
+JR NC,zxc0
 LD A,(zm1)
 XOR D
 LD D,A
-JR zxn0
-zxc0:
-LD A,(HL)
-CP C
-JR NC,zxn0
-LD C,A
 zxn0:
 INC L
-LD A,E
-CP (HL)
-JR C,zxc1
+LD A,(HL)
+CP E
+JR NC,zxc1
 LD A,(zm2)
 XOR D
 LD D,A
 JR zxn1
+zxc0:
+CP C
+JR NC,zxn0
+LD C,A
+JR zxn0
+zxc2:
+CP C
+JR NC,zxn2
+LD C,A
+JR zxn2
+zxt3:
+LD A,D
+XOR 0x80
+LD D,A
+JR zxn3
+zxc4:
+CP C
+JR NC,zxn4
+LD C,A
+JR zxn4
+zxc5:
+CP C
+JR NC,zxn5
+LD C,A
+JR zxn5
+zxc6:
+CP C
+JR NC,zxn6
+LD C,A
+JR zxn6
+zxt7:
+LD A,D
+XOR 0x80
+LD D,A
+JR zxn7
 zxc1:
-LD A,(HL)
 CP C
 JR NC,zxn1
 LD C,A
 zxn1:
 INC L
-LD A,E
-CP (HL)
-JR C,zxc2
+LD A,(HL)
+CP E
+JR NC,zxc2
 LD A,D
 XOR 0x80
 LD D,A
-JR zxn2
-zxc2:
-LD A,(HL)
-CP C
-JR NC,zxn2
-LD C,A
 zxn2:
 INC L
-LD A,E
-CP (HL)
-JR C,zxc3
-LD A,D
-XOR 0x80
-LD D,A
-JR zxn3
-zxc3:
 LD A,(HL)
+CP E
+JR C,zxt3
 CP C
 JR NC,zxn3
 LD C,A
@@ -439,61 +456,38 @@ LD A,D
 LD (zfd),A
 LD A,(zbu)
 LD D,A
-LD A,E
-CP (HL)
-JR C,zxc4
+LD A,(HL)
+CP E
+JR NC,zxc4
 LD A,(zm1)
 XOR D
 LD D,A
-JR zxn4
-zxc4:
-LD A,(HL)
-CP C
-JR NC,zxn4
-LD C,A
 zxn4:
 INC L
-LD A,E
-CP (HL)
-JR C,zxc5
+LD A,(HL)
+CP E
+JR NC,zxc5
 LD A,(zm2)
 XOR D
 LD D,A
-JR zxn5
-zxc5:
-LD A,(HL)
-CP C
-JR NC,zxn5
-LD C,A
 zxn5:
 INC L
-LD A,E
-CP (HL)
-JR C,zxc6
+LD A,(HL)
+CP E
+JR NC,zxc6
 LD A,D
 XOR 0x80
 LD D,A
-JR zxn6
-zxc6:
-LD A,(HL)
-CP C
-JR NC,zxn6
-LD C,A
 zxn6:
 INC L
-LD A,E
-CP (HL)
-JR C,zxc7
-LD A,D
-XOR 0x80
-LD D,A
-JR zxn7
-zxc7:
 LD A,(HL)
+CP E
+JR C,zxt7
 CP C
 JR NC,zxn7
 LD C,A
 zxn7:
+DEC E
 INC L
 LD A,C
 LD (zke),A
