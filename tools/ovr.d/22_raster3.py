@@ -445,7 +445,7 @@ LD (szc0),HL
     else:
         t+=('LD B,0x0F\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
         for j in range(1,c+1):
-            t+=_ndx(j-1)+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
+            t+=(_ndx(j-1) if j==1 else _ndx(j-1).replace('\nLD L,C\n','\n',1))+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)').replace('\nLD L,C\nLD E,(HL)\n','\nLD E,(HL)\n')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
         t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
         t+=(f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n' if c<3 else 'LD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n')
     if span: t+=f'{p}_go:\n'
@@ -840,10 +840,26 @@ LD H,A
 LD A,C
 EXX
 LD D,A
-LD A,IYL
-LD C,A
+LD C,IYL
 CALL szw
-JR tz2_n2
+LD A,IXL
+SUB 0xD5
+LD C,A
+LD B,0x1D
+EXX
+LD A,H
+EXX
+LD D,A
+EXX
+LD A,L
+EXX
+OR A
+JR Z,tz2_x
+LD (BC),A
+LD B,0x10
+LD A,D
+LD (BC),A
+JP szm_nx
 tz2_r2:
 CP IYH
 JR NC,$+4
@@ -1047,9 +1063,10 @@ LD D,0
 CALL szw
 tz_rw:
 LD A,IXL
-SUB 0xD5
+SUB 0xD4
 LD C,A
-JP szm_nx
+INC IX
+JP szm_lp
 tz_d1:
 JP sz1_d
 tz_d2:

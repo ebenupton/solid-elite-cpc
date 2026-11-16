@@ -1011,8 +1011,7 @@ LD L,C
 LD A,(HL)
 ADD A,A
 JR NZ,zrb_g
-INC (HL)
-INC (HL)
+SET 1,(HL)
 LD H,0x18
 LD (HL),E
 INC H
@@ -1105,8 +1104,8 @@ zrow_r:
 LD A,L
 ADD A,D
 LD E,A
-LD A,H
-ADC A,0
+ADC A,H
+SUB E
 JR NZ,zrow_x
 LD H,0x0F
 LD L,C
@@ -1124,7 +1123,7 @@ LD H,0x0E
 LD L,C
 LD A,(HL)
 ADD A,A
-JP NZ,zpn
+JR NZ,zpn
 INC (HL)
 LD H,0x18
 LD (HL),E
