@@ -83,7 +83,7 @@ O('B5',0x976A,0x97FE,f'''LD A,(9)
 LD E,A
 LD A,(22)
 JP zspan
-{_SPAN}''')
+{_SPAN.replace('SUB 2'+chr(10)+'LD (zspan_j+1),A','LD (zspan_j+1),A',1).replace('zspan_j:'+chr(10)+'JR $','zspan_j:'+chr(10)+'JR $'+chr(10)+'DW 0',1)}''')
 # r_sbpoly: phase B reads R_PRBUF itself
 O('B5',0x97FE,0x982B,'LD A,5\nLD (0xF4),A\nRET')
 
