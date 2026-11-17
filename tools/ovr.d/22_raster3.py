@@ -458,7 +458,8 @@ LD (szc0),HL
         if j==0: t+='LD A,(IX+0x60)\n'
         elif j==c+1: t+='LD A,(IX-0x60)\nINC A\n'
         else: t+=f'LD A,{OI[j-1]}\n'
-        t+=f"CP {Nj}\nJR Z,{p}_n{j}\n"+("LD (IX+0x60),B\n" if j==0 else "")+f"JR NC,{p}_l{j}\n"
+        zt=f'{p}_z' if span and j==c+1 else f'{p}_n{j}'
+        t+=f"CP {Nj}\nJR Z,{zt}\n"+("LD (IX+0x60),B\n" if j==0 else "")+f"JR NC,{p}_l{j}\n"
         if j>=1: t+=f"CP {N[j-1]}\nJR C,{p}_f{j}\n{p}_w{j}:\n"
         t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\n"
         t+=(('LD (IX-0x60),L\n'+('LD A,(szwl3)\nLD H,A\n' if c==3 else '')+'LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n') if span and j==c+1 else f"JR {p}_n{j}\n")

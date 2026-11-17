@@ -1282,11 +1282,11 @@ PUSH HL
 EXX
 POP BC
 LD (HL),C
-INC HL
+INC L
 LD (HL),B
-INC HL
+INC L
 LD (HL),A
-INC HL
+INC L
 LD (HL),0xFF
 INC HL
 EXX
@@ -1317,15 +1317,19 @@ PUSH HL
 EXX
 POP BC
 LD (HL),C
-INC HL
+INC L
 LD (HL),B
-INC HL
+INC L
 LD (HL),A
-INC HL
+INC L
 LD (HL),0xFF
 INC HL
 EXX
-rzsp_nx:
+'''
+# star records: zsrec0/zsrec1 are 4-aligned (192 = 48*4) and HL' only ever moves by whole 4-byte records
+# (rzsp_*, zstrow), so a record never crosses a page: INC L inside it, INC HL only after its last byte
+_STAR=_STAR.replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n')
+_RZSP+=f'''rzsp_nx:
 INC C
 LD A,C
 rzsp_n:

@@ -396,12 +396,8 @@ RET
 qzi0:
 LD A,H
 OR A
-JR NZ,qzi1
-LD H,L
-LD L,0
-LD B,4
+JR Z,qzs
 qzi1:
-LD A,H
 CP 64
 JR NC,qzi3
 qzi2:
@@ -455,6 +451,55 @@ LD D,(HL)
 LD HL,(0x20)
 SBC HL,DE
 LD (0x20),HL
+LD A,C
+LD E,0
+LD D,E
+RET
+qzs:
+LD A,L
+CP 64
+JR NC,qzs3
+qzs2:
+ADD A,A
+ADD A,A
+INC B
+CP 64
+JR C,qzs2
+ADD A,LOW({_q(0xACE1)}-64)
+LD E,A
+ADC A,HIGH({_q(0xACE1)}-64)
+SUB E
+LD D,A
+LD A,(DE)
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+qzs5:
+SRL A
+DJNZ qzs5
+JR qzs6
+qzs3:
+ADD A,LOW({_q(0xACE1)}-64)
+LD E,A
+ADC A,HIGH({_q(0xACE1)}-64)
+SUB E
+LD D,A
+LD A,(DE)
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+qzs6:
+LD C,A
+LD A,L
+LD L,C
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+SUB (HL)
+LD (0x20),A
 LD A,C
 LD E,0
 LD D,E

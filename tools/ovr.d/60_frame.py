@@ -2474,18 +2474,8 @@ LD A,(LB6_8DB8)
 LD (LB6_8DB9),A
 LD D,0
 JP LB6_8EA5
-gzsh_f:
-LD (0xE0),A
-LD C,A
-LD A,(HL)
-AND 15
-LD (0xDF),A
-CP 3
-JR C,gzsh_nx
-LD (0x0FC8),A
-PUSH BC
-PUSH DE
-PUSH HL
+; colour index >= 9 (never seen in the gate): the generic LB6_9028 call
+gzsh_cs:
 LD A,C
 AND 31
 LD C,A
@@ -2504,6 +2494,56 @@ INC HL
 INC HL
 INC HL
 EX DE,HL
+JP gzsh_cr
+gzsh_f:
+LD (0xE0),A
+LD C,A
+LD A,(HL)
+AND 15
+LD (0xDF),A
+CP 3
+JR C,gzsh_nx
+LD (0x0FC8),A
+PUSH BC
+PUSH DE
+PUSH HL
+; LB6_9028 inlined for index v>>4 < 9: HL = gzct + (v>>4)*128 + (C&31)*4
+LD A,(HL)
+CP 0x90
+JR NC,gzsh_cs
+INC HL
+INC HL
+INC HL
+INC HL
+EX DE,HL
+RLCA
+RLCA
+RLCA
+LD L,A
+AND 7
+LD H,A
+LD A,C
+AND 31
+ADD A,A
+ADD A,A
+XOR L
+AND 0x7F
+XOR L
+LD L,A
+LD BC,gzct
+ADD HL,BC
+LD A,(HL)
+LD (6),A
+INC HL
+LD A,(HL)
+LD (7),A
+INC HL
+LD A,(HL)
+LD (0x0FC9),A
+INC HL
+LD A,(HL)
+LD (0x0FCA),A
+gzsh_cr:
 LD A,(0xDF)
 LD B,A
 LD H,1
