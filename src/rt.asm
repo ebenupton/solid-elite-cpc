@@ -41,18 +41,32 @@ zirqx:
     EI
 zirqr:
     RET
+; miss counter = how far before kzirqc zirqj points (k misses so far: entry kzirqc-k runs k NOPs first),
+; so finding vsync (zirqv) needs no counter reset: it just points zirqj at zirq1
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
 kzirqc:
+ ASSERT HIGH(kzirqc-7)==HIGH(kzirqc)
     PUSH AF
     PUSH BC
     LD A,0xF5
     IN A,(0xF5)
     RRA
     JR C,zirqv
-    LD A,(zirqm)        ; not the vsync one yet: look again next time,
-    INC A               ; unless the chain has lost its frame (zirqrs)
-    LD (zirqm),A
-    CP 8
-    JP NC,zirqrs
+    LD A,(zirqj)        ; not the vsync one yet: look again next time (one entry earlier),
+    DEC A               ; unless the chain has lost its frame (8 misses: zirqrs)
+    CP LOW(kzirqc-7)
+    JR NC,kzirqm
+    LD A,LOW kzirqc
+    LD (zirqj),A
+    JP zirqrs
+kzirqm:
+    LD (zirqj),A
     POP BC
     JR zirqx
 ; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
@@ -106,8 +120,6 @@ zirq5:
     POP BC
     JR zirqx
 zirqv:
-    XOR A
-    LD (zirqm),A
     LD A,LOW zirq1
     LD (zirqj),A
     LD BC,0xBC0C        ; next view's start: the front buffer

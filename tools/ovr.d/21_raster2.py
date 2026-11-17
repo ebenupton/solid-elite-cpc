@@ -470,6 +470,7 @@ JP rzs
 '''
 def _rze(j):
     cr='rzc0' if (j-1)%2==0 else 'rzc1'; cl='rzc0' if j%2==0 else 'rzc1'
+    # rzput inlined (A = C on the greater path; E' set from A = E on the left path)
     return f'''rze{j}:
 LD A,(rzN+{j})
 LD HL,rzO+{j}
@@ -487,9 +488,21 @@ LD A,C
 CP E
 JR NC,rze{j}_n
 DEC E
-LD A,({cr})
+LD HL,{cr}
+LD D,(HL)
+EXX
+CP D
+JR NC,rze{j}_c
 LD D,A
-CALL rzput
+rze{j}_c:
+EXX
+LD A,E
+EXX
+LD E,A
+EXX
+LD A,IYL
+LD L,A
+CALL rzs
 JR rze{j}_n
 rze{j}_l:
 LD C,A
@@ -503,13 +516,44 @@ CP C
 JR Z,rze{j}_n
 DEC A
 LD E,A
+EXX
+LD E,A
+EXX
 LD A,({cl})
 LD D,A
-CALL rzput
+LD A,C
+EXX
+CP D
+JR NC,rze{j}_d
+LD D,A
+rze{j}_d:
+EXX
+LD A,IYL
+LD L,A
+CALL rzs
 rze{j}_n:
 '''
 def _rzR(k):
     j=k+1; cr='rzc0' if k%2==0 else 'rzc1'
+    put=f'''LD HL,{cr}
+LD D,(HL)
+EXX
+CP D
+JR NC,rzR{k}_c
+LD D,A
+rzR{k}_c:
+EXX
+LD A,E
+EXX
+LD E,A
+EXX
+LD A,IYL
+LD L,A
+JP rzs
+''' if k==3 else f'''LD A,({cr})
+LD D,A
+JP rzput
+'''
     return f'''rzR{k}:
 LD A,(rzN+{j})
 LD HL,rzO+{j}
@@ -527,10 +571,7 @@ LD A,C
 CP E
 RET NC
 DEC E
-LD A,({cr})
-LD D,A
-JP rzput
-rzR{k}_l:
+{put}rzR{k}_l:
 LD C,A
 LD A,(HL)
 DEC A

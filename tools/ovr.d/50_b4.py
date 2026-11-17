@@ -1948,47 +1948,37 @@ JR C,dzqx{s}
 INC D
 dzqx{s}:
 '''
-O('B4',0xA438,0xA482,'''LD H,HIGH(LM_7000)
-LD A,(0x4A)
-AND 0x7F
+O('B4',0xA438,0xA482,'''LD HL,(0x4A)
+LD A,L
+ADD A,A
+LD E,A
+LD A,H
 ADD A,A
 LD L,A
-LD C,(HL)
-INC H
-INC H
-LD B,(HL)
-DEC H
-DEC H
-LD A,(0x4B)
-AND 0x7F
-ADD A,A
-LD L,A
-LD A,(HL)
-ADD A,C
+LD H,HIGH(LM_7000)
+LD D,H
+LD A,(DE)
+ADD A,(HL)
 LD C,A
 INC H
 INC H
 LD A,(HL)
-ADC A,B
+LD L,E
+ADC A,(HL)
 LD B,A
-DEC H
-DEC H
 LD A,(0x4C)
-AND 0x7F
 ADD A,A
 LD L,A
-LD A,(HL)
+LD E,A
+LD A,(DE)
 LD (12),A
 ADD A,C
-LD C,A
-INC H
-INC H
+LD E,A
 LD A,(HL)
 ADC A,B
+LD L,E
 LD (122),A
 LD H,A
-LD L,C
-LD E,C
 CP 64
 JP C,dzqk1
 '''+_dzlk(0)+'''dzqr:
@@ -2857,6 +2847,52 @@ JR czx3
 czx255:
 LD A,255
 JR czx3
+; y >= Q (rare): LL61 path, D = (0x78) may be nonzero, so the general form
+czyge:
+CALL bzll61
+LD A,(0x78)
+LD D,A
+LD A,(122)
+LD E,A
+LD A,IYL
+ADD A,2
+LD L,A
+LD H,1
+LD A,(0x4F)
+OR A
+JP M,czyg4
+LD A,96
+SUB E
+LD (HL),A
+INC L
+LD A,0
+SBC A,D
+JR czyg5
+czyg4:
+LD A,E
+ADD A,96
+LD (HL),A
+INC L
+LD A,D
+ADC A,0
+czyg5:
+LD (HL),A
+LD B,0
+LD C,L
+LD D,B
+JP bzv50
+czy255:
+LD A,255
+JR czy2z
+; sign(0x4F) clear, D = 0
+czy4p:
+LD A,96
+SUB E
+LD (HL),A
+INC L
+SBC A,A
+LD (HL),A
+JR czy5
 czx4:
 LD A,128
 SUB E
@@ -2871,12 +2907,7 @@ LD (0x78),A
 LD D,A
 LD A,C
 CP B
-JR C,czy28
-CALL bzll61
-LD A,(0x78)
-LD D,A
-LD A,(122)
-JR czy3
+JR NC,czyge
 czy28:
 LD (0x97),A
 OR A
@@ -2893,40 +2924,27 @@ LD L,A
 INC H
 INC H
 LD A,(HL)
-JR czy2z
-czy255:
-LD A,255
 czy2z:
+; D = 0 on every path into here
 LD (122),A
-czy3:
 LD E,A
 LD A,IYL
 ADD A,2
 LD L,A
 LD H,1
 LD A,(0x4F)
-OR A
-JP M,czy4
-LD A,96
-SUB E
-LD (HL),A
-INC L
-LD A,0
-SBC A,D
-LD (HL),A
-JR czy5
-czy4:
+RLA
+JR NC,czy4p
 LD A,E
 ADD A,96
 LD (HL),A
 INC L
 LD A,D
-ADC A,0
+ADC A,D
 LD (HL),A
 czy5:
-LD BC,0
+LD B,D
 LD C,L
-LD D,B
 bzv50:
 LD A,IYL
 ADD A,4
