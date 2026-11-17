@@ -92,9 +92,9 @@ LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
 LD ({R_C0}),HL
-LD C,{O_D}
-LD E,{O_HY}
-CALL LB7_A7E6
+LD HL,({PV}+{O_HY})
+LD (0x14),HL
+CALL LB7_AAFD
 LD HL,(0x19)
 LD ({PM_Y2}+1),HL
 LD A,({PM_SY})
@@ -127,9 +127,10 @@ LD DE,({PV_DD})
 OR A
 SBC HL,DE
 LD ({PV_RC}),HL
-LD C,{O_RC}
-LD DE,{O_T}
-CALL LB7_A7E6
+LD (0x10),HL
+LD HL,({PV}+{O_T})
+LD (0x14),HL
+CALL LB7_AAFD
 LD HL,(0x18)
 LD ({R_K0}),HL
 LD HL,(0x1A)

@@ -805,18 +805,59 @@ LD L,0xA3
 OR (HL)
 AND 0xC0
 JR NZ,czse0
-CALL czspar
-LD A,(0x0CC5)
-LD (0x0CCA),A
-LD A,(0x0CC8)
-LD (0x0CCB),A
-LD A,(0x4D)
+LD HL,(0x9D)
+LD A,L
+BIT 7,H
+JR Z,czsi2
+NEG
+czsi2:
+ADD A,125
+LD (0x0CC5),A
+LD D,A
+AND 0xFE
+LD B,A
+LD HL,(0xA3)
+LD A,L
+SRL A
+SRL A
+BIT 7,H
+JR NZ,czsi3
+NEG
+czsi3:
+ADD A,220
+LD (0x4D),A
 LD (0x0CCD),A
+LD C,A
+LD HL,(0xA0)
+LD A,L
+SRL A
+BIT 7,H
+JR NZ,czsi4
+NEG
+czsi4:
+ADD A,C
+SUB 194
+CP 53
+JR NC,czsi5
+ADD A,194
+czsi6:
+LD H,A
+LD L,B
+LD (0x0CC7),HL
+LD (0x4A),HL
+LD L,D
+LD (0x0CCA),HL
 LD A,1
 LD (0x0CC9),A
 LD B,0
 LD D,0
 RET
+czsi5:
+CP 190
+LD A,246
+JR C,czsi6
+LD A,194
+JR czsi6
 czse0:
 XOR A
 LD (0x0CC9),A

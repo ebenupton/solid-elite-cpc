@@ -742,7 +742,7 @@ DEC IXH
 JP NZ,zk_top
 LD A,(zke)
 LD (zK),A
-JP zseg
+JP zseg+3
 zkcT:
 JP zkc
 zkE2:

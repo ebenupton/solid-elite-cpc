@@ -283,23 +283,78 @@ zjphl:
     JP (HL)
 
 ; BIT helper: HL -> M.  S=bit7 M, PV=bit6 M, Z=(A&M)==0, C kept, A kept
+; branch tree on carry, Z and bit 6; each leaf builds F = M7<<7 | Z<<6 | M6<<2 | C with LD A,2F' : RRA
+; (carry = M7 from ADD A,A). D is not touched (0 at every boundary, as before).
 zbit:
     LD L,(HL)
     LD H,A
-    RL D                ; D = carry (D is 0 at every boundary)
+    JR C,kzbc
     AND L
-    JR NZ,kzb1
-    SET 6,D
-kzb1:
     LD A,L
-    AND 0x80
-    OR D
-    BIT 6,L
-    JR Z,kzb2
-    OR 4
-kzb2:
+    JR NZ,kzbn0
+    ADD A,A             ; carry = bit 7 of M, S = bit 6 of M
+    JP M,kzbv0
+    LD A,0x80
+    RRA
     LD L,A
-    LD D,0
+    PUSH HL
+    POP AF
+    RET
+kzbv0:
+    LD A,0x88
+    RRA
+    LD L,A
+    PUSH HL
+    POP AF
+    RET
+kzbn0:
+    ADD A,A
+    JP M,kzbw0
+    LD A,0x00
+    RRA
+    LD L,A
+    PUSH HL
+    POP AF
+    RET
+kzbw0:
+    LD A,0x08
+    RRA
+    LD L,A
+    PUSH HL
+    POP AF
+    RET
+kzbc:
+    AND L
+    LD A,L
+    JR NZ,kzbn1
+    ADD A,A
+    JP M,kzbv1
+    LD A,0x82
+    RRA
+    LD L,A
+    PUSH HL
+    POP AF
+    RET
+kzbv1:
+    LD A,0x8A
+    RRA
+    LD L,A
+    PUSH HL
+    POP AF
+    RET
+kzbn1:
+    ADD A,A
+    JP M,kzbw1
+    LD A,0x02
+    RRA
+    LD L,A
+    PUSH HL
+    POP AF
+    RET
+kzbw1:
+    LD A,0x0A
+    RRA
+    LD L,A
     PUSH HL
     POP AF
     RET
