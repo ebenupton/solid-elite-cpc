@@ -288,61 +288,60 @@ OR A
 JP P,vzm1
 OR A
 SBC HL,DE
-LD E,0
-JR NC,vzm0
-INC E
-vzm0:
-LD L,1
-JR vzm4
-vzm1:
-EX DE,HL
-OR A
-SBC HL,DE
-LD L,0
-RL L
-LD E,0
-vzm4:
-LD A,L
-XOR E
+JR NC,vzmQ
+XOR A
 LD ({PC_TB}),A
-LD H,A
-LD A,({PM_SY})
-OR A
-JP P,vzm5
-LD E,L
-vzm5:
-LD A,E
+INC A
 LD ({PC_T}),A
-OR A
-JR Z,vzm6
 LD A,3
-vzm6:
 LD ({R_F}),A
 LD ({PC_ST}),A
 LD A,({PC_DNZ})
 OR A
 JP P,vzm7
-BIT 0,H
-JR NZ,vzm7
-LD A,({PC_DN})
-LD HL,{PM_SX}
-XOR (HL)
-ADD A,A
-LD A,2
-JR NC,vzm8
-DEC A
-vzm8:
+LD A,({PM_SX})
+RLCA
+AND 1
+INC A
 LD ({R_M1}),A
 JR vzm9
+vzm1:
+EX DE,HL
+OR A
+SBC HL,DE
+JR C,vzmQ
+XOR A
+LD ({PC_TB}),A
+LD ({PC_T}),A
+LD ({R_F}),A
+LD ({PC_ST}),A
+LD A,({PC_DNZ})
+OR A
+JP P,vzm7
+LD A,({PM_SX})
+ADD A,A
+SBC A,A
+ADD A,2
+LD ({R_M1}),A
+JR vzm9
+vzmQ:
+LD A,1
+LD ({PC_TB}),A
+LD A,({PM_SY})
+ADD A,A
+SBC A,A
+AND 3
+LD ({R_F}),A
+LD ({PC_ST}),A
+AND 1
+LD ({PC_T}),A
 vzm7:
 LD A,({PM_SX})
 LD HL,{PM_SY}
 XOR (HL)
 ADD A,A
-LD A,2
-JR NC,vzma
-DEC A
-vzma:
+SBC A,A
+ADD A,2
 LD ({R_M1}),A
 XOR 3
 vzm9:
@@ -353,13 +352,14 @@ OR A
 SBC HL,DE
 LD ({PC_NN}),HL
 LD A,({PC_A9}+2)
+LD C,A
 LD HL,{PC_S9}+2
 SBC A,(HL)
 LD ({PC_NN}+2),A
 LD HL,({PC_A9})
 ADD HL,DE
 LD ({PC_NN}+3),HL
-LD A,({PC_A9}+2)
+LD A,C
 LD HL,{PC_S9}+2
 ADC A,(HL)
 LD ({PC_NN}+5),A

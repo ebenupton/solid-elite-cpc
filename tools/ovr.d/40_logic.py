@@ -1369,8 +1369,7 @@ LD H,0x11
 LD (HL),B
 DEC IYL
 DEC IXL
-LD A,IXL
-CP 0xA0
+DEC A
 JP NZ,lz_body
 JP lz_xx
 lz_yro:
@@ -1379,7 +1378,7 @@ JR Z,lz_ksto
 LD A,(IX+84)
 CP 16
 JR C,lz_kcto
-LD (IY+0),0
+LD (IY+0),B
 DEC IYL
 DEC IXL
 LD A,IXL

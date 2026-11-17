@@ -1247,27 +1247,15 @@ AND 0xFC
 LD B,0x10
 LD (BC),A
 LD A,H
+INC A
 LD IYH,A
 LD A,L
 LD IYL,A
-LD A,D
-EXX
-LD D,A
-EXX
-{_SZBASE}{_szcol()}EXX
-LD E,A
-EXX
-LD A,IYH
-INC A
-LD C,A
-EXX
-LD A,E
-EXX
+{_SZBASE}{_szcol()}LD C,IYH
+LD IYH,D
 LD D,A
 CALL szw
-EXX
-LD A,D
-EXX
+LD A,IYH
 CP IYL
 JR NC,tzb_lb
 LD C,A
@@ -1706,10 +1694,9 @@ EXX
 LD A,(23)
 LD C,A
 LD B,0
-{_slp()}LD A,({_gnL})
-LD (HL),A
-{_p16('0x1375','0x1675')}LD A,({_gnR})
-LD (HL),A
+{_nm()[:0]}{_nm()[:0]}LD HL,({_gnL})
+LD (IX+0x60),L
+LD (IX-0x60),H
 {_p16('0x11F5','0x14F5')}LD (HL),255
 {_p16('0x12B5','0x15B5')}LD (HL),0
 LD E,C

@@ -1214,7 +1214,16 @@ O('B5d',0x8501,0x8781,'; zrl via zspan\n'+_RZQ+_RZP)
 
 # ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest
 _i0=_STAR.index('LB5_B869:'); _i1=_STAR.index('zstrow:')
-_RZSP=f'''LB5_B869:
+_RZSP=f'''rzsp_z:
+INC C
+INC L
+LD A,C
+rzsp_nz:
+CP 0
+LD A,L
+JP C,rzsp_ld
+JP rzsp_x
+LB5_B869:
 LD A,(10)
 LD (rzsp_cl+1),A
 LD (zsw_cl+1),A
@@ -1254,17 +1263,18 @@ LD A,({_SN})
 OR A
 JP Z,rzsp_x
 LD (rzsp_n+1),A
+LD (rzsp_nz+1),A
 XOR A
 LD C,A
 rzsp_l:
 ADD A,{_SS&255}
 LD L,A
 LD H,{_SS>>8}
-LD A,(HL)
-OR A
-JR Z,rzsp_nx
-LD D,A
-LD A,L
+rzsp_ld:
+LD D,(HL)
+INC D
+DEC D
+JR Z,rzsp_z
 ADD A,{_SX-_SS}
 LD L,A
 LD E,(HL)

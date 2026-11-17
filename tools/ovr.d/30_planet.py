@@ -647,18 +647,14 @@ zxsu:
 LD (zkUr+1),HL
 LD HL,0x7CDD
 LD (zkU),HL
-LD A,0xC6
-LD (zkU+2),A
 JR zxe
 zxid:
 LD A,0x18
 LD (zkD),A
 JR zk_ent
 zxiu:
-LD A,0xC3
-LD (zkU),A
-LD HL,zkE
-LD (zkU+1),HL
+LD HL,0x18+256*((zkE-zkU-2)&255)
+LD (zkU),HL
 zxe:
 LD A,(zfd)
 zold:
