@@ -781,29 +781,19 @@ LD A,H
 LD IXL,A
 LD (zD3+1),A
 JP zkX
+zkb0:
+EXX
+JR zkb4
 zkb:
 LD A,(zE3+1)
 OR A
-JR Z,zkb1
+JR Z,zkb0
 DEC A
 LD (zE3+1),A
 JP zk_dl
 zkb1:
 LD A,B
 EXX
-LD E,D
-SRL E
-JR Z,zkb4
-DEC D
-ADD A,D
-JR NC,zkb2
-LD E,A
-LD A,D
-LD (zs_s+1),A
-LD A,E
-EXX
-LD B,A
-JP zk_dl
 zkb2:
 DEC D
 JR Z,zkb4
@@ -963,9 +953,13 @@ ADD A,0x20
 LD C,A
 EXX
 ADC HL,DE
-JR C,zd2
+JR C,zd2z
 SCF
 RET
+zd2z:
+LD A,zkb0-zkbj-2
+LD (zkbj+1),A
+JR zd2
 zlim:
 LD A,(0x1134)
 INC A
@@ -2063,6 +2057,12 @@ LD D,B""")
 
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB182); refs['B7'].add(0xB1CE)
+# pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
+_e,_tt=OV[('B7',0xA956)]
+_p1='LB7_AAFD:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\n'
+_p2='LB7_ABDF:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
+assert _tt.count(_p1)==1 and _tt.count(_p2)==1
+OV[('B7',0xA956)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
 O('B7',0xA7E6,0xA80A,f"""LD HL,{_h(0xB182)}
 ADD HL,BC
 LD C,(HL)
@@ -2072,11 +2072,12 @@ LD (0x10),BC
 LD A,E
 ADD A,LOW({_h(0xB182)})
 LD L,A
-LD E,(HL)
+LD A,C
+LD C,(HL)
 INC L
-LD D,(HL)
-LD (0x14),DE
-JP LB7_AAFD
+LD B,(HL)
+LD (0x14),BC
+JP pc_aafdq
 ASSERT HIGH({_h(0xB182)})==HIGH({_h(0xB182)}+0x15)
 LB7_A7FD:
 LD HL,{_h(0xB182)}
@@ -2085,7 +2086,7 @@ LD C,(HL)
 INC L
 LD B,(HL)
 LD (0x10),BC
-JP LB7_ABDF""")
+JP pc_abdfq""")
 O('B7',0xB4A6,0xB4B0,f'LD HL,0x10\nLD DE,{_h(0xB1CE)}\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
 O('B7',0xB4FA,0xB504,f'LD HL,{_h(0xB1CE)}\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
 

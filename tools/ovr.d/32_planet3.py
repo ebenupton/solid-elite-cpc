@@ -511,7 +511,34 @@ assert _tt.count(_sv)==1 and _tt.count(_rs)==1
 OV[('B7',0xB484)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
 
 # ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them
-O('B7c',0x860A,0x8631,'''LD HL,(0x5E)
+O('B7c',0x8604,0x8631,'''LD A,B
+LD HL,(0x5E)
+LD DE,(0x60)
+LD BC,(0x62)
+ADD HL,DE
+ADD HL,BC
+EX DE,HL
+ADD HL,BC
+ADD HL,DE
+LD (0x5E),HL
+ADD HL,DE
+EX DE,HL
+LD H,B
+LD L,C
+ADD HL,DE
+LD (0x60),HL
+ADD HL,DE
+LD (0x62),HL
+LD B,A
+LD C,E
+LD E,D
+LD D,0
+LD A,H
+INC A
+DEC A
+RET
+LB7c_860A:
+LD HL,(0x5E)
 LD DE,(0x60)
 ADD HL,DE
 LD (0x5E),DE

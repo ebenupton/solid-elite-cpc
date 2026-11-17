@@ -45,9 +45,27 @@ for t in sorted(far):
     o=owner_of[t]
     thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
 # inline zirqcall's body (minus label and RET) at rt.asm's CALL zirqcall: saves CALL+RET in the vsync interrupt
+# The caller's zcfg is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the zfN/zret thunks
+# touch only B', leaving it 0x7F) and is put back whole: low config bits only change through zxs, and the one window
+# where zxs!=zcfg&7 (kz2ax) rewrites zcfg and the gate array right after, so the result is the same as the merge.
+def _zirqin():
+    ts=(Lb('M',0x2618),Lb('M',0x2A24)); sgs=[owner_of[t].seg for t in ts]; seg=any(s is not None for s in sgs)
+    o=['    EXX','    PUSH BC']
+    if seg: o+=['  LD A,(zcfg)','  LD C,A']
+    cur=sgs[0]
+    if cur is not None: o+=['  AND 7',f'  OR {segbits(cur)}','  LD (zcfg),A','  LD B,0x7F','  OUT (C),A']
+    o+=['    EXX','    LD D,0','    LD A,(zvscan1)','    LD (0x5C),A']+(['  LD B,0'] if cur is not None else [])
+    for t,sg in zip(ts,sgs):
+        if sg is not None and sg!=cur: o+=['  LD A,(zcfg)','  AND 7',f'  OR {segbits(sg)}','  LD (zcfg),A','  LD B,0x7F','  OUT (C),A','  LD B,0']; cur=sg
+        o+=[f'  CALL {t}']
+    o+=['zirq9:','    EXX']
+    if seg: o+=['  LD A,C','  LD (zcfg),A']+(['  LD B,0x7F'] if sgs[0] is None else [])+['  OUT (C),A']
+    return o+['    POP BC','    EXX']
 _zl=rt.split('\n'); _zi=[i for i,s in enumerate(_zl) if s.split(';')[0].strip()=='CALL zirqcall']
 assert len(_zi)==1
-_zl[_zi[0]:_zi[0]+1]=_zirqcall()[1:-1]; rt='\n'.join(_zl)
+_i=_zi[0]
+assert [s.split(';')[0].strip() for s in _zl[_i-6:_i+5]]==['EXX','PUSH BC','EXX','LD D,0','LD A,(zvscan1)','LD (0x5C),A','CALL zirqcall','zirq9:','EXX','POP BC','EXX']
+_zl[_i-6:_i+5]=_zirqin(); rt='\n'.join(_zl)
 # local far calls: zfN<s> maps segment s and jumps to (HL); zret<k> (17 bytes each, one page) maps k back
 thunks+=[f' IF LOW($)+{17*len(segs)}>256',' DS 256-LOW($),0',' ENDIF']
 for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']

@@ -656,7 +656,6 @@ CP (HL)
 JR Z,gzcc1
 LD (HL),A
 LD (gzs_cr1+1),A
-LD (gzs_cr2+1),A
 LD (gzs_cr3+1),A
 LD (gzs_cr4+1),A
 LD (gzt_cr1+1),A
@@ -672,12 +671,19 @@ LD (gzs_cl3+1),A
 LD (gzt_cl2+1),A
 LD (gzt_cl3+1),A
 RET
+; gzs loops: main set DE = &HW[k], HL = &1100+&35+cy-k, BC = &1100+&35+cy+k (H = B = &11);
+; shadow HL = &0F00+cy-k, DE = &0F00+cy+k, B = count, C = CL in gzs_b2.  D' restored from L' on return.
 gzs_go:
+LD L,D
+LD D,H
 EXX
+LD L,B
+LD B,H
 LD A,(DE)
 gzs_disp:
+PUSH HL
 CALL gzd_calc
-LD H,0x11
+POP HL
 JR C,gzs_pe
 LD A,IYL
 DEC A
@@ -714,21 +720,18 @@ gzs_be:
 EXX
 gzs_pe:
 XOR A
-LD L,B
 LD (HL),A
-LD L,C
-LD (HL),A
+LD (BC),A
 DEC A
-DEC B
+DEC L
 INC C
 EXX
-LD L,D
 LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
+LD (DE),A
+DEC L
 INC E
 DJNZ gzs_be
+LD D,L
 RET
 gzs_b2:
 EXX
@@ -739,21 +742,19 @@ JR C,gzs_disp
 gzs_p2:
 gzs_c1c:
 ADD A,0
-LD L,B
 LD (HL),A
-LD L,C
-LD (HL),A
+LD (BC),A
 INC DE
-DEC B
+DEC L
 INC C
 EXX
-LD L,D
 LD (HL),C
-LD L,E
-LD (HL),C
-DEC D
+LD A,C
+LD (DE),A
+DEC L
 INC E
 DJNZ gzs_b2
+LD D,L
 RET
 gzs_b1:
 EXX
@@ -765,23 +766,22 @@ gzs_p1:
 NEG
 gzs_c1b:
 ADD A,0
-LD L,B
+EXX
+LD (HL),A
+LD (DE),A
+DEC L
+INC E
+EXX
 gzs_cr1:
-LD (HL),0
-LD L,C
-gzs_cr2:
-LD (HL),0
+LD A,0
+LD (HL),A
+LD (BC),A
 INC DE
-DEC B
+DEC L
 INC C
 EXX
-LD L,D
-LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
-INC E
 DJNZ gzs_b1
+LD D,L
 RET
 gzs_b0:
 EXX
@@ -792,24 +792,21 @@ JP C,gzs_disp
 gzs_p0:
 gzs_c1a:
 ADD A,0
-LD L,B
 LD (HL),A
-LD L,C
-LD (HL),A
+LD (BC),A
 CPL
 gzs_c2a:
 ADD A,0
 INC DE
-DEC B
+DEC L
 INC C
 EXX
-LD L,D
 LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
+LD (DE),A
+DEC L
 INC E
 DJNZ gzs_b0
+LD D,L
 RET
 gzs_b3:
 EXX
@@ -818,25 +815,23 @@ gzs_t3:
 CP 0
 JP C,gzs_disp
 gzs_p3:
-LD L,B
 gzs_cr3:
 LD (HL),0
-LD L,C
 gzs_cr4:
-LD (HL),0
+LD A,0
+LD (BC),A
 gzs_cl3:
 LD A,0
 INC DE
-DEC B
+DEC L
 INC C
 EXX
-LD L,D
 LD (HL),A
-LD L,E
-LD (HL),A
-DEC D
+LD (DE),A
+DEC L
 INC E
 DJNZ gzs_b3
+LD D,L
 RET
 ; tail: DE = &HW[k], HL = R_NDISCR + y, BC = R_NDISCL + y, C = first row; rows to fzgt_e (direction fzgt_d1)
 gzt_go:
