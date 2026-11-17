@@ -1433,12 +1433,8 @@ LD L,A
 zvtq:
 LD H,0
 LD B,0
-LD D,B
 zfeu2:
 LD A,0
-OR A
-JP M,zfr
-LD E,A
 CP 8
 JR NC,zfhi
 XOR 7
@@ -1469,6 +1465,10 @@ LD (0x1A),HL
 LD D,B
 RET
 zfhi:
+LD D,B
+OR A
+JP M,zfr
+LD E,A
 AND 7
 JR Z,zfb
 XOR 7
