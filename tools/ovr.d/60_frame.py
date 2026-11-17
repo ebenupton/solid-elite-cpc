@@ -1989,14 +1989,14 @@ OR (HL)
 LD (HL),A
 DEC L
 gzgu6:
+LD A,(DE)
+OR A
+RET Z
+LD C,A
 LD A,H
 ADD A,8
 LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzgu7
-LD C,A
+LD A,C
 RRCA
 RRCA
 RRCA
@@ -2014,10 +2014,6 @@ AND 0xF0
 XOR C
 OR (HL)
 LD (HL),A
-DEC L
-gzgu7:
-LD B,0
-LD D,B
 RET
 ; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
 ; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
