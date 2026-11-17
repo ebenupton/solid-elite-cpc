@@ -2417,10 +2417,36 @@ dzv48c:
 CP 0
 JP C,bzv50
 INC HL
-{_nib(0)}{_nib(1)}INC HL
-{_nib(0)}{_nib(1)}JP bzv50
+LD A,(HL)
+AND 0x0F
+ADD A,0x14
+LD C,A
+LD A,(BC)
+OR A
+JR NZ,bzv48w
+LD A,(HL)
+RRCA
+RRCA
+RRCA
+RRCA
+AND 0x0F
+ADD A,0x14
+LD C,A
+LD A,(BC)
+OR A
+JR NZ,bzv48w
+INC HL
+LD A,(HL)
+AND 0x0F
+ADD A,0x14
+LD C,A
+LD A,(BC)
+OR A
+JR NZ,bzv48w
+{_nib(1)}JP bzv50
 bzv48v:
 LD E,IYH
+bzv48w:
 dzv48a:
 LD HL,0
 ADD HL,DE
@@ -3204,7 +3230,6 @@ ADD A,0x14
 LD (czfend+1),A
 LD BC,(0x3A)
 LD D,HIGH(LB4_9300)
-LD IY,0
 EXX
 LD HL,0x14
 EXX
@@ -3218,8 +3243,6 @@ czfxx4:
 CP 0
 JP C,czfinv
 EXX
-LD IYL,C
-LD IYH,B
 LD A,(BC)
 INC BC
 OR A
@@ -3369,19 +3392,24 @@ DEC BC
 DEC BC
 LD A,(BC)
 LD (0x51),A
-LD A,IYH
-OR A
-JR Z,czfx1
-LD A,(IY-1)
+LD HL,czfxx4+1
+AND 0x1F
+CP (HL)
+JR C,czfxs
+czfxf:
+LD A,(BC)
 ADD A,A
 LD (0x53),A
 ADD A,A
 LD (0x55),A
-LD A,(IY+0)
+INC BC
+LD A,(BC)
 LD (0x50),A
-LD A,(IY+1)
+INC BC
+LD A,(BC)
 LD (0x52),A
-LD A,(IY+2)
+INC BC
+LD A,(BC)
 LD (0x54),A
 LD A,(100)
 LD (74),A
@@ -3407,6 +3435,24 @@ LD BC,0
 LD D,B
 SCF
 JP LB4_AC5E
+czfxs:
+EXX
+LD A,L
+EXX
+SUB 0x14
+LD D,A
+czfxs1:
+DEC D
+JR Z,czfx1
+DEC BC
+DEC BC
+DEC BC
+DEC BC
+LD A,(BC)
+AND 0x1F
+CP (HL)
+JR C,czfxs1
+JR czfxf
 bzf86:
 LD HL,(0x3A)
 ADD HL,DE

@@ -721,7 +721,7 @@ LD B,0x10
 LD A,D
 LD (BC),A
 tz1s_a:
-{_SZBASE}LD B,0x0E
+LD B,0x0E
 LD A,(BC)
 RLA
 LD A,C
@@ -731,10 +731,14 @@ ASSERT HIGH(szcae)==HIGH(szcae+3)
 ADD A,LOW(szcae)
 LD L,A
 LD H,HIGH(szcae)
-LD A,(HL)
+LD B,(HL)
+{_SZBASE}LD A,D
+RRCA
+RRCA
+AND 63
 LD C,D
-LD D,A
-CALL szw
+LD D,B
+CALL szw_b+3
 LD A,IXL
 SUB 0xD5
 LD C,A

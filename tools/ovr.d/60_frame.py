@@ -1614,43 +1614,42 @@ fzt24_7:
 LD A,D
 OR A
 JR Z,fzt2x
-LD A,E
-RRCA
-RRCA
-RRCA
-AND 31
-LD (fzv_wl),A
 LD A,D
 RRCA
 RRCA
 RRCA
 AND 31
-LD E,A
+LD L,A
+LD A,E
+RRCA
+RRCA
+RRCA
+AND 31
+LD E,L
 fzt27:
 LD HL,(fzv_rp)
 LD D,0
 ADD HL,DE
-fzt27b:
-LD A,(HL)
-OR A
-JR Z,fzt28
-JP M,fzt28
-PUSH DE
-CALL fzt_glyph
-POP DE
-LD A,(fzv_wl)
-CP E
-JR Z,fzt2x
-DEC E
-JP fzt27
+LD D,A
+JR fzt27b
 fzt28:
-LD A,(fzv_wl)
+LD A,D
 CP E
 JR Z,fzt2x
 DEC E
 JR NC,fzt27
 DEC HL
-JR fzt27b
+fzt27b:
+LD A,(HL)
+OR A
+JR Z,fzt28
+JP M,fzt28
+PUSH HL
+PUSH DE
+CALL fzt_glyph
+POP DE
+POP HL
+JR fzt28
 fzt2x:
 LD A,(0xDE)
 LD C,A
