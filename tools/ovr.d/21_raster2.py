@@ -650,28 +650,37 @@ LD (rz{lst}+3),A
 '''
 # colours: A bit 7 = colour B at the left end -> rzc0, rzc1 (C = row)
 _RZCOL='''rzcol:
-LD L,A
+RLA
 BIT 0,C
 JR NZ,rzcol1
+JR C,rzcol3
 LD A,(14)
-LD H,A
+LD L,A
 LD A,(0x17F6)
-JR rzcol2
-rzcol1:
-LD A,(15)
 LD H,A
-LD A,(0x17F7)
-rzcol2:
-BIT 7,L
-JR NZ,rzcol3
-LD (rzc1),A
-LD A,H
-LD (rzc0),A
+LD (rzc0),HL
 RET
 rzcol3:
-LD (rzc0),A
-LD A,H
-LD (rzc1),A
+LD A,(0x17F6)
+LD L,A
+LD A,(14)
+LD H,A
+LD (rzc0),HL
+RET
+rzcol1:
+JR C,rzcol4
+LD A,(15)
+LD L,A
+LD A,(0x17F7)
+LD H,A
+LD (rzc0),HL
+RET
+rzcol4:
+LD A,(0x17F7)
+LD L,A
+LD A,(15)
+LD H,A
+LD (rzc0),HL
 RET
 '''
 # r_dq: C = row, D = 2 count (1..3), same span, count and colour, no dirty.  The ends do not move:

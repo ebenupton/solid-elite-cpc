@@ -1474,25 +1474,19 @@ JR tzdg_dn
 tzdg_sg:
 LD IYL,1
 tzdg_dn:
-{_p16('0x11F5','0x14F5')}LD A,(HL)
-LD E,0xC0
-EXX
-LD D,A
-EXX
-ADD HL,DE
-LD A,(HL)
-EXX
-LD E,A
-EXX
-ADD HL,DE
-LD A,(HL)
+LD A,C
 EXX
 LD C,A
-EXX
-ADD HL,DE
+LD B,0
+{_p16('0x11F5','0x14F5')}LD C,0xC0
+LD D,(HL)
+ADD HL,BC
+LD E,(HL)
+ADD HL,BC
 LD A,(HL)
-EXX
-LD B,A
+ADD HL,BC
+LD B,(HL)
+LD C,A
 EXX
 LD A,(10)
 LD D,A

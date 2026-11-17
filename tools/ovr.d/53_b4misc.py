@@ -33,12 +33,6 @@ RL B
 SLA E
 RL D
 JP bzta1
-bzta2:
-LD (0x14),HL
-LD (0x17),BC
-LD (0x1A),DE
-LD A,IXL
-LD (0x1D),A
 LB4_A423:
 LD A,(0x15)
 SRL A
@@ -55,8 +49,31 @@ SRL A
 LD L,0x1C
 OR (HL)
 LD (0x4C),A
-LD B,0
-LD D,0''')
+JR bzta3
+bzta2:
+LD (0x14),HL
+LD (0x17),BC
+LD (0x1A),DE
+LD A,IXL
+LD (0x1D),A
+LD A,H
+SRL A
+LD HL,0x16
+OR (HL)
+LD (0x4A),A
+LD A,B
+SRL A
+LD L,0x19
+OR (HL)
+LD (0x4B),A
+LD A,D
+SRL A
+LD L,0x1C
+OR (HL)
+LD (0x4C),A
+bzta3:
+LD B,H
+LD D,H''')
 
 # H_MVS4 (M:7F4C) is dead: its only caller (B4:B2B8) is inside the native MVEIT, which inlines it.  Its
 # JMP MV5 would otherwise bind M's unit to MVEIT's entry for the partitioner.

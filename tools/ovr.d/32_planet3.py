@@ -85,9 +85,11 @@ LD ({PV_HX}),A
 LD C,2
 CALL vzunit
 LD ({PV_HY}),A
-LD C,{O_D}
-LD E,{O_HX}
-CALL LB7_A7E6
+LD HL,({PV_D})
+LD (0x10),HL
+LD HL,({PV}+{O_HX})
+LD (0x14),HL
+CALL LB7_AAFD
 LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
@@ -481,30 +483,25 @@ vzu8:
 LD A,255
 RET
 vzoff:
-LD BC,({PC_DN})
+LD C,A
+LD A,({PC_DN})
 XOR C
 LD DE,(0x19)
-LD C,0
-JP P,vzo1
-XOR A
-SUB E
-LD E,A
-LD A,0
-SBC A,D
-LD D,A
-SBC A,A
-LD C,A
+JP M,vzo1
+RL E
+LD E,D
+LD D,B
+ADC HL,DE
+RET
 vzo1:
-LD A,E
-CP 0x80
-CCF
-LD A,D
-ADC A,L
-LD L,A
-LD A,C
-ADC A,H
-LD H,A
-LD B,0
+LD A,0x80
+SUB E
+LD A,B
+SBC A,D
+LD E,A
+SBC A,A
+LD D,A
+ADD HL,DE
 LD D,B
 RET'''
 O('B7',0xA3AA,0xA7E6,_t)

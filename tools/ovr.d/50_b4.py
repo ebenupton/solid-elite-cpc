@@ -2446,29 +2446,22 @@ DEC DE
 LD (121),A
 LD L,A
 OR A
-JR Z,czl4e
+JR Z,czl4z
 LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
-czl4e:
 LD IXL,A
-LD A,L
+DEC H
+LD A,(HL)
 LD IXH,A
+czl4e:
 LD A,(DE)
 LD L,A
 OR A
 JR Z,czl4c
-LD E,(HL)
-DEC H
 LD D,(HL)
 INC H
-JR czm4c
-czl4c:
-LD E,A
-LD D,A
-czm4c:
+LD E,(HL)
 INC H
+czm4c:
 EXX
 LD A,(0x7C)
 LD D,A
@@ -2545,6 +2538,17 @@ JR czk1d
 czk2z0:
 XOR A
 JR czk2d
+czl4z:
+LD IXL,A
+LD IXH,A
+DEC H
+JR czl4e
+czl4c:
+LD E,A
+LD D,A
+INC H
+INC H
+JR czm4c
 czr0n:
 LD A,B
 SUB L
