@@ -1956,22 +1956,22 @@ RET C
 LD E,(HL)
 LD A,(23)
 LD C,A
-LD B,0x0E
-LD A,(BC)
-LD L,A
-AND 0x7F
-LD IYH,A
 LD A,({_gcA})
 LD H,A
 LD A,({_gcB})
 XOR H
 {''.join(f'LD (rzsg_x{i}+1),A{chr(10)}' for i in range(4))}XOR H
-BIT 7,L
-JR NZ,rzsg_c
-LD A,H
-rzsg_c:
 LD D,A
-{''.join(_sgb(i) for i in range(4))}rzsg_last:
+LD B,0x0E
+LD A,(BC)
+ADD A,A
+JR C,rzsg_c
+LD D,H
+rzsg_c:
+RRCA
+LD IYH,A
+JP Z,rzsg_last
+{_sgb(0).split(chr(10),3)[3]}{''.join(_sgb(i) for i in range(1,4))}rzsg_last:
 LD A,D
 LD (22),A
 LD C,E

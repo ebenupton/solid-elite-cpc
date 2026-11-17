@@ -1673,8 +1673,6 @@ DEC A
 CP 30
 SBC A,A
 JR Z,fzgk_x
-LD (fzgl_lm+1),A
-LD (fzgl_rm+1),A
 fzgk_y:
 LD A,(0xDE)
 LD D,A
@@ -3191,22 +3189,24 @@ hzsc_xo:
 INC IXL
 RET
 hzsc_t:
-DW hzsc_0
-DW hzsc_1
-DW hzsc_2
-DW hzsc_3
-DW hzsc_4
-DW hzsc_5
-DW hzsc_6
-DW hzsc_7
-DW hzsc_8
-DW hzsc_9
-DW hzsc_10
-DW hzsc_11
-DW hzsc_12
-DW hzsc_13
-DW hzsc_14
-DW hzsc_15
+; entries skip the y min/max test of the first vertex (14 bytes: LD A,(nn) CP D JR NC LD D,A LD IYL,n CP E JR C LD E,A):
+; gzp_8 already set D = E = its y and IYL = its index, so that test changes nothing
+DW hzsc_0+14
+DW hzsc_1+14
+DW hzsc_2+14
+DW hzsc_3+14
+DW hzsc_4+14
+DW hzsc_5+14
+DW hzsc_6+14
+DW hzsc_7+14
+DW hzsc_8+14
+DW hzsc_9+14
+DW hzsc_10+14
+DW hzsc_11+14
+DW hzsc_12+14
+DW hzsc_13+14
+DW hzsc_14+14
+DW hzsc_15+14
 hzsc_15:
 LD A,(3823)
 CP D

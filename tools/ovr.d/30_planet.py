@@ -1427,10 +1427,10 @@ LD A,B
 ADD A,5
 SUB C
 LD (zfeu2+1),A
-{_divsteps()}
+{_divsteps().replace('LD (zvtq+1),A',"EX AF,AF'")}
 LD L,A
-zvtq:
-LD H,0
+EX AF,AF'
+LD H,A
 LD B,0
 zfeu2:
 LD A,0

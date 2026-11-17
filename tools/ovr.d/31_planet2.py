@@ -145,18 +145,32 @@ JR Z,qzo3
 LD B,A
 EX DE,HL
 LD IY,({_q(0xB796)})
-LD IX,{_q(0xB23B)}
 LD HL,{_q(0xB22F)}
 EXX
-LD BC,24
+LD BC,({_q(0xB798)})
+LD DE,18
+LD HL,{_q(0xB23B)}+15
 EXX
 qzo2:
-LD A,(IX+17)
-ADD A,E
-LD (IX+17),A
-LD A,(IX+18)
-ADC A,D
-LD (IX+18),A
+EXX
+LD A,(HL)
+ADD A,IYL
+LD (HL),A
+INC HL
+LD A,(HL)
+ADC A,IYH
+LD (HL),A
+INC HL
+LD A,(HL)
+ADD A,C
+LD (HL),A
+INC HL
+LD A,(HL)
+ADC A,B
+LD (HL),A
+INC HL
+INC HL
+EXX
 LD A,(HL)
 ADD A,E
 LD (HL),A
@@ -166,18 +180,17 @@ LD A,(HL)
 ADC A,D
 LD (HL),A
 INC HL
-JP M,qzc0a
-JR NZ,qzc1a
+JR NZ,qzk1a
 LD A,C
 CP 193
 JR C,qzc2a
 qzc1a:
 LD A,192
-JR qzc2a
-qzc0a:
-XOR A
 qzc2a:
-LD (IX+20),A
+EXX
+LD (HL),A
+INC HL
+EXX
 LD A,(HL)
 ADD A,E
 LD (HL),A
@@ -187,26 +200,16 @@ LD A,(HL)
 ADC A,D
 LD (HL),A
 INC HL
-JP M,qzc0b
-JR NZ,qzc1b
+JR NZ,qzk1b
 LD A,C
 CP 193
 JR C,qzc2b
 qzc1b:
 LD A,192
-JR qzc2b
-qzc0b:
-XOR A
 qzc2b:
-LD (IX+21),A
-LD A,(IX+15)
-ADD A,IYL
-LD (IX+15),A
-LD A,(IX+16)
-ADC A,IYH
-LD (IX+16),A
 EXX
-ADD IX,BC
+LD (HL),A
+ADD HL,DE
 EXX
 DJNZ qzo2
 qzo3:
@@ -217,6 +220,14 @@ LD ({_q(0xB21B)}),A
 LD D,0
 SCF
 RET
+qzk1a:
+JP P,qzc1a
+XOR A
+JR qzc2a
+qzk1b:
+JP P,qzc1b
+XOR A
+JR qzc2b
 qzo0:
 OR A
 RET''')

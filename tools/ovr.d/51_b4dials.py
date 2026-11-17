@@ -842,16 +842,18 @@ O('B4',0x8FAF,0x9061,'RET')
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
 O('B4',0x9997,0x99A5,"@J  czCYcomp")
-O('B4',0x99F7,0x99FA,'''LD A,(czCYcfl)
+O('B4',0x99F7,0x99FA,'''czCYcfl:
+LD A,0
 OR A
 JR Z,czCYd2
 LD HL,(0x0C82)
-LD DE,(czCYcxy)
+czCYcxy:
+LD DE,0xFFFF
 SBC HL,DE
 JR NZ,czCYd1
 LD A,(0x2F00)
-LD HL,czCYccc
-CP (HL)
+czCYccc:
+CP 0xFF
 JR NZ,czCYd1
 LD (0x11),A
 CP 0x0F
@@ -859,13 +861,16 @@ JR NZ,czCYd0
 DEC D
 czCYd0:
 LD (0x4A),DE
-LD HL,(czCYcsc)
+czCYcsc:
+LD HL,0
 LD (0x0A),HL
-LD HL,(czCYcvc)
-LD C,L
-LD E,H
+czCYcvc:
+LD C,0
+czCYcve:
+LD E,0
 LD D,B
-LD HL,(czCYcaf)
+czCYcaf:
+LD HL,0
 PUSH HL
 POP AF
 RET
@@ -874,9 +879,9 @@ LD HL,(0x0C82)
 PUSH HL
 LD A,(0x2F00)
 PUSH AF
-LD HL,(czCYcxy)
+LD HL,(czCYcxy+1)
 LD (0x0C82),HL
-LD A,(czCYccc)
+LD A,(czCYccc+1)
 LD (0x2F00),A
 LD B,0
 LD D,0
@@ -891,38 +896,38 @@ LD D,0
 @C LB4_89CB
 PUSH AF
 LD A,C
-LD (czCYcvc),A
+LD (czCYcvc+1),A
 LD A,E
-LD (czCYcve),A
+LD (czCYcve+1),A
 POP HL
-LD (czCYcaf),HL
+LD (czCYcaf+1),HL
 PUSH HL
 LD HL,(0x0A)
-LD (czCYcsc),HL
+LD (czCYcsc+1),HL
 LD HL,(0x0C82)
-LD (czCYcxy),HL
+LD (czCYcxy+1),HL
 LD A,(0x2F00)
-LD (czCYccc),A
+LD (czCYccc+1),A
 LD B,0
 LD D,0
 POP AF
 RET
 czCYcomp:
 LD HL,(0x0C82)
-LD DE,(czCYcxy)
+LD DE,(czCYcxy+1)
 OR A
 SBC HL,DE
 JR NZ,czCYc1
 LD A,(0x2F00)
-LD HL,czCYccc
+LD HL,czCYccc+1
 CP (HL)
 JR NZ,czCYc1
 LD A,1
-LD (czCYcfl),A
+LD (czCYcfl+1),A
 JR czCYc2
 czCYc1:
 XOR A
-LD (czCYcfl),A
+LD (czCYcfl+1),A
 LD B,A
 LD D,A
 @C LB4_89CB
@@ -933,18 +938,4 @@ LD A,(0x0850)
 OR A
 @J NZ LB4_99D0
 @C LB4_A3F1
-@J  LB4_99D3
-czCYcxy:
-DW 0xFFFF
-czCYccc:
-DB 0xFF
-czCYcfl:
-DB 0
-czCYcsc:
-DW 0
-czCYcvc:
-DB 0
-czCYcve:
-DB 0
-czCYcaf:
-DW 0''')
+@J  LB4_99D3''')
