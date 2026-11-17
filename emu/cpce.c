@@ -87,17 +87,17 @@ static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]==
     fprintf(stderr,"REPLAY: events ended\n"); stopped=true; return 0; }
 static uint16_t A_ZMOTOFF, A_ZIRQJ, A_KZIRQC, A_GSTASH; static int discfix=0; static long ndisc=0;
 static void crtc_w(int r,int v){ uint64_t p=MC6845_CS; MC6845_SET_DATA(p,r); mc6845_iorq(&cpc.crtc,p); p=MC6845_CS|MC6845_RS; MC6845_SET_DATA(p,v); mc6845_iorq(&cpc.crtc,p); }
+#endif
 static unsigned symval(const char *out,const char *name){ char p[700],ln[256]; snprintf(p,sizeof p,"%selite.sym",out); FILE*f=fopen(p,"r"); unsigned v=0;
     if(!f) return 0; size_t n=strlen(name);
     while(fgets(ln,sizeof ln,f)) if(!strncmp(ln,name,n)&&ln[n]==':'){ char*q=strstr(ln,"0x"); if(q) v=strtoul(q,0,16); break; }
     fclose(f); return v; }
-#endif
 static int invchk=0;
 static uint64_t shotpend=0;
 static long trace=0;
 static int wcode=0; static unsigned A_XX21;
 static int scrbad=0;
-static int cmpfrom=-1, cmpon=0; static int wlog=-1;
+static int cmpfrom=-1, cmpon=0; static int wlog=-1; static unsigned A_ZXL; static long nzxlhi=0;
 static bool stopped=false;
 static uint64_t ticks=0;
 static const char *OUT, *REF;
@@ -349,6 +349,9 @@ static void dbg(void *ud,uint64_t pins){
         uint16_t pc=Z80_GET_ADDR(pins);
         curkey=pc; curseg=pc>=0xC000?((cpc.ga.ram_config>>3)&7):0;
         if(profc) profc[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
+        /* zxl with a pointer into &C000-&FFFF: it reads/writes the KZSCR scratch page, not the paged segment (a
+           pointer to segment data here is a link bug: tools/link.py ZXL check) */
+        if(pc==A_ZXL&&A_ZXL&&cpc.cpu.h>=0xC0){ if(nzxlhi++<5) fprintf(stderr,"ZXLHI ptr=%02x%02x seg=%d ret=%02x%02x iter=%d\n",cpc.cpu.h,cpc.cpu.l,(cpc.ga.ram_config>>3)&7,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp),iter); }
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
@@ -414,6 +417,7 @@ int main(int argc,char**argv){
     { static char ob[600]; snprintf(ob,sizeof ob,"%sbuild/out/",getenv("ELITE_ROOT")?getenv("ELITE_ROOT"):"/Users/ebenupton/elite_cpc/"); OUT=argc>1?argv[1]:ob; }
     REF=argc>2?argv[2]:"/Users/ebenupton/elite_cpc/ref/gate/";
     if(argc>3) maxit=atoi(argv[3]);
+    A_ZXL=symval(OUT,"zxl");
     if(getenv("V")) verbose=atoi(getenv("V")); if(getenv("TRACE")) trace=atol(getenv("TRACE"));
     const char *roms="/Users/ebenupton/CLK/ROMImages/AmstradCPC"; char p[1024]; size_t n;
     snprintf(p,sizeof p,"%s/os6128.rom",roms); void*os=slurp(p,&n);
@@ -519,6 +523,7 @@ int main(int argc,char**argv){
 #ifdef AGENT
     if(amode) fprintf(stderr,"disc commands: %ld\n",ndisc);
 #endif
+    if(nzxlhi) fprintf(stderr,"ZXLHI: %ld zxl calls with a pointer at &C000+\n",nzxlhi);
     if(flightIters) fprintf(stderr,"flight: %d iters, %.0f NOPs/iter, %.3f it/s\n",flightIters,(double)flightTicks/flightIters/4,4e6/((double)flightTicks/flightIters));
     return 0;
 }

@@ -214,9 +214,11 @@ for p in pieces:
             elif m[0]=='O' and o.seg!=p.seg: W(f'SMC cross seg {m} written from seg {p.seg} target seg {o.seg}')
 for c in data:
     for l in c.lines:
-        for m in LRE.findall(l):
+        if ' EQU ' in l: continue
+        for m in LRE.findall(re.sub(r'^\w+:','',l)):
             o=owner_of.get(m)
-            if o is not None and o.kind=='data' and o is not c: o.users.add(-1)
+            # an address stored as data, its own chunk's included: fixed RAM (zxl, see kzpart.py)
+            if o is not None and o.kind=='data': o.users.add(-1)
 for m in RTREF:
     o=owner_of.get(m)
     if o is not None and o.kind=='data': o.users.add(-1)
@@ -229,6 +231,26 @@ for c in data:
         s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=segpad(fill[s_],c)+c.size
     else: fixed.append(c); c.seg=None
 print('fixed data',sum(c.size for c in fixed),'segs',fill)
+# segment data must never be reached through zxl (x6z: (zp),Y on a SCRZP pointer): zxl sends pages &C0-&FF to the
+# KZSCR scratch page, so a pointer to data in the paged window reads scratch.  Checked here: a segment-data label
+# stored as data (DW / DB LOW,HIGH), or loaded as LOW/HIGH and stored to a SCRZP pointer within a few instructions.
+_SZ=set(SCRZP)|{z+1 for z in SCRZP}
+_segd={id(c) for c in data if c.seg is not None}
+def _zxlchk(lines,where):
+    for i,l in enumerate(lines):
+        if ' EQU ' in l: continue
+        for m in LRE.findall(re.sub(r'^\w+:','',l)):
+            o=owner_of.get(m)
+            if o is None or id(o) not in _segd: continue
+            if where=='data': W(f'ZXL segment data {m} (seg {o.seg}) has its address stored as data'); continue
+            if 'LOW' not in l and 'HIGH' not in l: continue
+            for l2 in lines[i+1:i+6]:
+                m2=re.match(r'\s*LD \((\d+)\),[A-E]$',l2)
+                if m2 and int(m2[1]) in _SZ: W(f'ZXL segment data {m} (seg {o.seg}) stored to SCRZP pointer {int(m2[1]):#x}')
+for c in data: _zxlchk(c.lines,'data')
+for p in pieces: _zxlchk(p.lines,'code')
+for k in warn:
+    if k.startswith('ZXL'): print(k)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
@@ -351,6 +373,6 @@ far=set(); cnt[0]=0; locfar.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
 # fail loudly: the gate must not run on a partial layout
 _bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
-if _bad or any(k.startswith('undefined') or k.startswith('NO ROOM') for k in warn):
+if _bad or any(k.startswith('undefined') or k.startswith('NO ROOM') or k.startswith('ZXL') for k in warn):
     print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
     sys.exit(2)

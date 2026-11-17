@@ -57,4 +57,7 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
 - tools/at.sh ITER: instruction+write differential vs BBC from an iteration (stops at first wrong register/screen write).
 - emu/cpce env vars: WLOG=addr (log writes), TAIL=n, TRACE=n, SHOT=iter SHOTF=file.ppm SHOTSTOP=1, PROF=file (then python3 tools/zprof.py file 50).
 - tools/show.py MAP:START-END prints 6502 with source. BBC source: solid-elite-bbc-master/1-source-files/main-sources/.
+- Data reached through a zero-page pointer in x6z's SCRZP goes through zxl, which sends pages &C0-&FF to a scratch page:
+  such data must sit in fixed low RAM, never in a paged segment. link.py fails with "ZXL ..." if it finds a segment-data
+  address stored as data or stored to a SCRZP pointer; cpce prints ZXLHI (a gate failure) when zxl gets a &C000+ pointer.
 - Compare is against the listing's exact semantics; a mismatch is a bug in your code until proven otherwise.

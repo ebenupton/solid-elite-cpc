@@ -187,11 +187,18 @@ for ui,u in enumerate(_units):
                 if c is not None:
                     _dusers[id(c)].add(ui)
                     if 'LOW' in l or 'HIGH' in l: _desc.add(id(c))
+# a data label stored AS DATA (DW / DB LOW,HIGH in any data chunk, its own included: the ship blueprint table
+# B6 &9907/&994B points into its own chunk) is a pointer that 6502 code copies into zero page and reads with
+# (zp),Y.  For the zero-page pointers in x6z's SCRZP that goes through zxl, which sends pages &C0-&FF to the
+# KZSCR scratch page (a BBC address there is HAZEL/MOS), not to the paged segment: such data must sit in fixed
+# low RAM, whichever segment its users end up in.  (Placed in a segment, the blueprints' face-data pointer read
+# &DC/&DD as scratch: c1 replay iteration 2691 lost a polygon edge, only in layouts where the chunk fitted.)
 for c in data:
     for l in c.lines:
-        for m in _KLRE.findall(l):
+        if ' EQU ' in l: continue
+        for m in _KLRE.findall(re.sub(r'^\w+:','',l)):
             o=_dlab.get(m)
-            if o is not None and o is not c: _dfix.add(id(o))
+            if o is not None: _dfix.add(id(o))
     for a_,n_,nm_ in rg:
         if a_>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a_<=int(l[3:7],16)<a_+n_ for l in c.lines): _dfix.add(id(c))
 for m in RTREF:
@@ -214,6 +221,22 @@ if os.path.exists(_cw):
 # the vsync interrupt calls these two back to back (link_tail zirqcall): one segment switch if together
 _a,_b=_lab2u.get('LM_2618'),_lab2u.get('LM_2A24')
 if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=6.4; _W[(_b,_a)]+=6.4
+# a data table of code addresses (DW of routine labels: dispatch tables) gets a global far thunk (fixed RAM, which
+# is nearly full: link.py asserts the runtime end) for every target outside the table's own segment: a small edge
+# between the table's users and its targets keeps them together where it costs nothing else
+KZDW=float(os.environ.get('KZDW','0.2'))
+for c in data:
+    us=_dusers.get(id(c))
+    if not us or KZDW<=0: continue
+    ts=set()
+    for l in c.lines:
+        if 'DW' not in l: continue
+        for m in _KLRE.findall(re.sub(r'^\w+:','',l)):
+            v=_lab2u.get(m)
+            if v is not None: ts.add(v)
+    for u in us:
+        for v in ts:
+            if u!=v: _W[(u,v)]+=KZDW; _W[(v,u)]+=KZDW
 _adj=_kc.defaultdict(dict)
 for (a_,b_),w_ in _W.items(): _adj[a_][b_]=w_
 _NS=len(segs)

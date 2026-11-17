@@ -13,6 +13,8 @@ LM=${LIVEMASK:-/Users/ebenupton/elite_cpc/build/live/gate.dead}
 if [ "${STRICT:-0}" != 0 ] || [ ! -f "$LM" ]; then MODE=strict; LM=; POISON=; else MODE=live; POISON=${POISON:-1}; [ "$POISON" != 0 ] && MODE="live+POISON" || POISON=; fi
 echo "gate mode: $MODE${LM:+ ($LM)}"
 LIVE=$LM POISON=$POISON MAXS=${MAXS:-4000} ./cpce > "$R/build/gate.log" 2>&1
-grep -E "SCREEN|DIVERGED|^end|^flight|WILD|NOPS|^live:" "$R/build/gate.log" | tail -6 | cut -c1-100
-if grep -q "STOP iter 10000" "$R/build/gate.log" && ! grep -qE "SCREEN|DIVERGED" "$R/build/gate.log"; then echo "GATE PASS ($MODE)"; else echo "GATE FAIL ($MODE)"; fi
+grep -E "SCREEN|DIVERGED|^end|^flight|WILD|NOPS|^live:|^ZXLHI" "$R/build/gate.log" | tail -6 | cut -c1-100
+# ZXLHI (cpce): zxl got a pointer into &C000-&FFFF, which it sends to the KZSCR scratch page: never in a good run
+# (data in a paged segment reached through a SCRZP pointer reads scratch; tools/link.py checks for it statically too)
+if grep -q "STOP iter 10000" "$R/build/gate.log" && ! grep -qE "SCREEN|DIVERGED|^ZXLHI" "$R/build/gate.log"; then echo "GATE PASS ($MODE)"; else echo "GATE FAIL ($MODE)"; fi
 if grep -q "error" "$R/build/out/elite.lst"; then grep "error" "$R/build/out/elite.lst" | head -3; echo "ASSEMBLER ERRORS (treat as GATE FAIL)"; fi
