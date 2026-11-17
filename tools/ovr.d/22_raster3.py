@@ -1954,6 +1954,70 @@ INC L
 DJNZ zr81_l2
 zr81_end:
 ''')
+# disc-window fill (B5d:809F-80E2): R_NDISCL[x]=FF / R_NDISCR[x]=0 over lo..lim-1 and max(nb+1,lo)..T0-1
+# as two DJNZ passes (1135+x with INC HL, 0F00+x with INC L); local pe1/pe2 SMC slots dropped (only read here)
+O('B5d',0x809F,0x80E2,'''LD A,(32)
+LB5d_80A1:
+LD HL,LB5_99C1
+LD C,(HL)
+SUB C
+JR Z,pd80_b
+JR C,pd80_b
+LD HL,0x1135
+ADD HL,BC
+LD B,A
+LD D,A
+XOR A
+pd80_z1:
+LD (HL),A
+INC HL
+DJNZ pd80_z1
+LD B,D
+LD D,A
+LD H,15
+LD L,C
+DEC A
+pd80_f1:
+LD (HL),A
+INC L
+DJNZ pd80_f1
+pd80_b:
+LD A,(LB5_99BF)
+INC A
+JR Z,pd80_end
+LD A,(LB5_99C0)
+INC A
+LD HL,LB5_99C1
+CP (HL)
+JR NC,pd80_c
+LD A,(HL)
+pd80_c:
+LD C,A
+LD HL,32
+CP (HL)
+JR NC,pd80_end
+LD A,(HL)
+SUB C
+LD HL,0x1135
+ADD HL,BC
+LD B,A
+LD D,A
+XOR A
+pd80_z2:
+LD (HL),A
+INC HL
+DJNZ pd80_z2
+LD B,D
+LD D,A
+LD H,15
+LD L,C
+DEC A
+pd80_f2:
+LD (HL),A
+INC L
+DJNZ pd80_f2
+pd80_end:
+''')
 import os as _os
 if _os.environ.get('SZDUMP'):
     with open(_os.environ['SZDUMP'],'w') as _f:

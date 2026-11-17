@@ -382,14 +382,32 @@ ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
 LD (zs_s+1),A
-LD E,A
-LD L,zkb-zkbj-2
 OR A
-JR Z,zrs0
-LD L,zkb1-zkbj-2
-zrs0:
-LD A,L
+JR NZ,zr3
+LD A,zkb-zkbj-2
 LD (zkbj+1),A
+EXX
+LD A,(IX+11)
+SRL A
+LD (zE3+1),A
+LD A,(IX+10)
+RRA
+LD B,A
+LD A,(IX+9)
+RRA
+LD C,A
+EXX
+JR zr4
+zr3:
+LD A,zkb1-zkbj-2
+LD (zkbj+1),A
+EXX
+LD A,(IX+14)
+SRL A
+LD D,A
+LD A,(IX+13)
+RRA
+LD E,A
 LD A,(IX+11)
 SRL A
 LD H,A
@@ -398,34 +416,15 @@ RRA
 LD L,A
 LD A,(IX+9)
 RRA
-INC E
-DEC E
-LD E,A
-JR Z,zr3
-LD A,(IX+14)
-SRL A
-LD B,A
-LD A,(IX+13)
-RRA
-LD C,A
-LD A,E
 SUB 0x20
-LD E,A
-SBC HL,BC
-LD B,0
-JR zr4
-zr3:
-OR A
-zr4:
+LD C,A
+SBC HL,DE
 LD A,H
 LD (zE3+1),A
-LD H,L
-LD L,E
-PUSH HL
-EXX
-POP BC
+LD B,L
 EXX
 CALL C,zdrop
+zr4:
 LD A,(IX+7)
 LD (zK3+1),A
 LD C,A

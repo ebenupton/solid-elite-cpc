@@ -3721,32 +3721,28 @@ JR NC,dzdv2
 JR czCDvl
 czCDo1:
 SUB B
-SLA L
+SET 6,L
 JR czCDr1
 czCDo2:
 SUB B
-SLA L
+SET 5,L
 JR czCDr2
 czCDo3:
 SUB B
-SLA L
+SET 4,L
 JR czCDr3
 czCDo4:
 SUB B
-SLA L
+SET 3,L
 JR czCDr4
 czCDo5:
 SUB B
-SLA L
+SET 2,L
 JR czCDr5
 czCDo6:
 SUB B
-SLA L
+SET 1,L
 JR czCDr6
-czCDo7:
-LD A,L
-ADD A,A
-JR czCDc7
 czCDv6a:
 LD HL,(0xA2)
 czCDv6b0:
@@ -3762,70 +3758,70 @@ LD A,H
 RRA
 czCDv9q:
 LD B,A
+LD L,0
 LD A,IYH
 ADD A,A
 CP B
 JR C,czCDq0
 SUB B
+SET 7,L
 czCDq0:
-RL L
 ADD A,A
 JR C,czCDo1
 CP B
 JR C,czCDq1
 SUB B
+SET 6,L
 czCDq1:
-RL L
 czCDr1:
 ADD A,A
 JR C,czCDo2
 CP B
 JR C,czCDq2
 SUB B
+SET 5,L
 czCDq2:
-RL L
 czCDr2:
 ADD A,A
 JR C,czCDo3
 CP B
 JR C,czCDq3
 SUB B
+SET 4,L
 czCDq3:
-RL L
 czCDr3:
 ADD A,A
 JR C,czCDo4
 CP B
 JR C,czCDq4
 SUB B
+SET 3,L
 czCDq4:
-RL L
 czCDr4:
 ADD A,A
 JR C,czCDo5
 CP B
 JR C,czCDq5
 SUB B
+SET 2,L
 czCDq5:
-RL L
 czCDr5:
 ADD A,A
 JR C,czCDo6
 CP B
 JR C,czCDq6
 SUB B
+SET 1,L
 czCDq6:
-RL L
 czCDr6:
 ADD A,A
 JR C,czCDo7
 CP B
+JR C,czCDc7
 czCDq7:
-LD A,L
-RLA
+czCDo7:
+INC L
 czCDc7:
-CPL
-LD L,A
 XOR A
 LD B,A
 LD (0x57),A
