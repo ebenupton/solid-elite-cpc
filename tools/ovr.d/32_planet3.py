@@ -101,8 +101,7 @@ LD A,({PM_SY})
 LD HL,({PCBX}+2)
 CALL vzoff
 LD ({R_C0}+2),HL
-LD C,{O_D}
-CALL LB7_A7FD
+CALL LB7_ABDF
 LD HL,(0x1A)
 JR vzp5
 vzd0:
