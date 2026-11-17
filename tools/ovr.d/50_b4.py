@@ -165,7 +165,7 @@ LD H,A
 def _cv5(x,y,last):
     # MVS5 inline: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512) - x/16 (M's ADD rules, a tie takes
     # the term's sign).  t = (x ^ y ^ RAT2) & &80 = 0: x' is a same-sign add, y' a magnitude subtract; t = &80
-    # the reverse.  RAT2 in IXH, a = |x|>>4 in IY.  Only the group's last call leaves P/T1/K as the 6502 does.
+    # the reverse.  RAT2 in IXH, a = |x|>>4 in IY.  Only the group's last call, and only for QQ11 <> 0, leaves P/T1/K as the 6502 does.
     t1=_cv5l('t'); e=_cv5l('e')
     lt=f"""LD (12),A
 LD A,IXH
@@ -238,7 +238,11 @@ LD A,L
 SBC A,0
 LD ({rat}),A
 """
-    for n,(x,y) in enumerate(pairs): t+=_cv5(0x9C+x,0x9C+y,n==len(pairs)-1)
+    # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
+    # LL9 rewrites them first
+    for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5(0x9C+x,0x9C+y,False)
+    x,y=pairs[-1]
+    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True)+f'bzlw{rat}:\n'
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
