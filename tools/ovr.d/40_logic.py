@@ -30,7 +30,26 @@ LD B,0
 LD DE,255
 EX AF,AF'
 JP LM_316C''')
+# Slots 0-5: INF = UNIV(X) = K% + 37 * X, the same address as the copy's source, so it is not looked up.
 O('M',0x34F9,0x35CC,f'''EX AF,AF'
+LD HL,LM_35CC
+ADD HL,BC
+LD A,(HL)
+OR A
+JP M,zmalc1
+LD L,A
+LD H,4
+LD (56),HL
+zmalc2:
+LD DE,156
+LD A,C
+{_LDI37}LD C,A
+LD B,0
+LD DE,255
+EX AF,AF'
+JP M,LM_315C
+JP LM_312F
+zmalc1:
 LD A,C
 ADD A,A
 LD E,A
@@ -41,26 +60,7 @@ INC HL
 LD H,(HL)
 LD L,A
 LD (56),HL
-LD HL,LM_35CC
-ADD HL,BC
-LD A,(HL)
-LD E,A
-OR A
-JP P,zmalc1
-LD HL,(56)
-JR zmalc2
-zmalc1:
-LD H,4
-LD L,E
-zmalc2:
-LD DE,156
-LD A,C
-{_LDI37}LD C,A
-LD B,0
-LD DE,255
-EX AF,AF'
-JP M,LM_315C
-JP LM_312F''')
+JP zmalc2''')
 
 # ---- M:312F-3140: XX0 = XX21[2*TYPE-2] as one 16-bit store, no EX AF,AF' wrapping (carry is 0 throughout:
 # ADD A,A of TYPE 0..127, ADD HL,DE cannot overflow). BOMB's INC/DEC give the same S,Z,H,V,N,C as before.
