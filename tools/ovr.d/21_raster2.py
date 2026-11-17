@@ -844,19 +844,28 @@ LD DE,0xFF00
 EXX
 CALL rze0
 JP rzpst
+rzp_rq:
+LD D,0
+LD B,0
+LD E,C
+JP LB5d_89FF
+rzp_nq:
+CALL rz2
+LD E,C
+JP LB5_963B
 rzp_df:
 LD A,D
 CP 0x40
-JP Z,rzp_rp
-LD B,0x0F
+JR Z,rzp_rq
+INC B
 LD A,(BC)
 LD B,0
 INC A
-JP Z,rzp_ne
+JR Z,rzp_nq
 LD A,E
 AND 7
 CP 4
-JP NC,rzp_rp
+JR NC,rzp_rq
 LD (rznk),A
 LD A,D
 AND 3

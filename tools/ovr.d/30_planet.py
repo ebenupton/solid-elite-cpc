@@ -2165,30 +2165,40 @@ LD ({_h(0xB1AA)}),A
 LD B,0
 LD C,B
 CALL LB7_A7FD
-{_stp(0xB1B5)}LD C,2
+EXX
+LD HL,(0x18)
+LD ({_h(0xB1B5)}),HL
+LD D,H
+LD E,L
+LD HL,(0x1A)
+LD ({_h(0xB1B7)}),HL
+LD B,H
+LD C,L
+EXX
+LD C,2
 CALL LB7_A7FD
+EXX
 LD HL,(0x18)
 LD ({_h(0xB1B9)}),HL
-LD DE,({_h(0xB1B5)})
 ADD HL,DE
 LD ({_h(0xB1C9)}),HL
 LD HL,(0x1A)
 LD ({_h(0xB1BB)}),HL
-LD DE,({_h(0xB1B7)})
-ADC HL,DE
+ADC HL,BC
 LD ({_h(0xB1CB)}),HL
+EXX
 LD C,4
 CALL LB7_A7FD
+EXX
 LD HL,(0x18)
 LD ({_h(0xB1BD)}),HL
-LD DE,({_h(0xB1B5)})
 ADD HL,DE
 LD ({_h(0xB1C5)}),HL
 LD HL,(0x1A)
 LD ({_h(0xB1BF)}),HL
-LD DE,({_h(0xB1B7)})
-ADC HL,DE
+ADC HL,BC
 LD ({_h(0xB1C7)}),HL
+EXX
 LD C,0
 LD DE,2
 CALL LB7_A7E6
