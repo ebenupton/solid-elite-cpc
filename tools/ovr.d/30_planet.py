@@ -1418,14 +1418,6 @@ DEC L
 LD L,(HL)
 LD H,A
 zfa:
-LD A,B
-OR D
-OR E
-JR Z,zfz0
-LD A,C
-OR H
-OR L
-JR Z,zfzs
 LD A,C
 CALL zfnorm
 EX DE,HL
@@ -1434,6 +1426,7 @@ LD D,A
 LD A,B
 LD B,C
 CALL zfnorm
+zfrn:
 LD L,H
 LD H,A
 LD A,B
@@ -1584,6 +1577,16 @@ LD HL,0xFFFF
 LD (0x18),HL
 LD (0x1A),HL
 RET
+zfdz:
+POP HL
+LD A,L
+CP LOW(zfrn)
+JR Z,zf_0
+LD A,B
+OR D
+OR E
+JR Z,zf_0
+JR zf_s
 zfnorm:
 LD C,0
 OR A
@@ -1598,6 +1601,7 @@ LD A,H
 LD H,0
 LD C,16
 OR A
+JR Z,zfdz
 zfn2:
 RET M
 INC C

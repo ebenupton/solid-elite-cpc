@@ -547,18 +547,8 @@ LD H,A
 LD A,D
 XOR E
 RLA
-LD A,szg_k0-szg_n9-2
-JR NC,szg_v
-LD A,H
-CP L
-LD A,szg_k1-szg_n9-2
-JR C,szg_v
-LD A,L
-CP 2
-JP NC,szg_rz
-LD A,0
+JR C,szg_nk
 szg_v:
-LD (szg_n9+1),A
 LD L,C
 {_bdn()}LD (HL),E
 LD A,C
@@ -578,11 +568,39 @@ AND 2
 JR Z,szg_oy
 {_bdx(1,'LD A,(HL)')}LD IYL,A
 JR szg_o9
+szg_nk:
+LD A,H
+CP L
+JR C,szg_v
+LD A,L
+CP 2
+JR C,szg_v
+JP szg_rz
 szg_oz:
 LD A,(IX-0x60)
 INC A
 LD IYH,A
 JR szg_oyl
+szg_k12:
+AND 3
+CP L
+JR C,szg_k1
+EXX
+LD D,C
+LD C,B
+EXX
+JR NZ,$+3
+INC A
+LD L,A
+LD A,D
+JR szg_cc
+szg_k1:
+LD A,IYH
+LD IYL,A
+LD A,(IX+0x60)
+LD IYH,A
+LD A,E
+JR szg_cc
 szg_oy:
 LD A,(IX-0x60)
 INC A
@@ -616,38 +634,14 @@ JR Z,szg_n9
 LD D,A
 EXX
 szg_n9:
-JR szg_k0
-EXX
-LD D,C
-LD C,B
-EXX
-LD A,E
-AND 7
-INC A
-LD L,A
-LD A,D
-AND 3
-CP L
-JR NC,$+3
-LD A,L
-LD L,A
-LD A,D
-JR szg_cc
-szg_k1:
-LD A,IYH
-LD IYL,A
-LD A,(IX+0x60)
-LD IYH,A
-LD A,E
-AND 7
-LD L,A
-LD A,E
-JR szg_cc
-szg_k0:
 LD A,E
 AND 7
 LD L,A
 LD A,D
+XOR E
+RLA
+LD A,D
+JR C,szg_k12
 AND 3
 CP L
 JR C,$+3
@@ -782,6 +776,8 @@ tz_b2:
 LD A,D
 CP 4
 JP NZ,szq3s
+LD H,{_NDX[0]>>8}
+LD E,(HL)
 tz2s:
 LD B,0x0E
 LD A,(BC)
@@ -800,7 +796,8 @@ XOR 1
 LD L,A
 LD B,(HL)
 EXX
-{_ndx(0)}LD IYH,A
+LD A,E
+LD IYH,A
 {_bdx(0,'LD E,(HL)').replace('LD L,C'+chr(10),'')}LD (HL),A
 LD H,{_NDX[1]>>8}
 LD A,(HL)
@@ -1826,6 +1823,84 @@ def _szsetbuf():
 O('B5',0x9662,0x976A,_szsetbuf())
 # r_dbm's boundary-array operand patching: only the operands that are still real code
 O('B5d',0x8148,0x81BA,_szpatch('B5d',0x8148,0x81BA))
+# R_DISCROWS lo/hi merge + buffer reset (B5d:803B-80A1): the R_PR* block (99AF..99C4, one page) walked with L,
+# DYT/DYB/NT held in D/B instead of LD HL,nn/ADD HL,BC per access; B,D back to 0 before every exit/call
+for _a in (0x99AF,0x99B5,0x99BF,0x99C0,0x99C1,0x99C2,0x99C4): refs['B5'].add(_a)
+O('B5d',0x803B,0x80A1,'''ASSERT HIGH(LB5_99AF)==HIGH(LB5_99C4)
+ASSERT LB5_99C4-LB5_99AF==0x15
+LD HL,LB5_99AF
+ADD HL,BC
+LD D,(HL)
+INC L
+INC L
+LD B,(HL)
+CP D
+JR C,dsc5_a
+LD A,D
+dsc5_a:
+LD L,LOW(LB5_99BF)
+CP (HL)
+JR C,dsc5_b
+LD A,(HL)
+dsc5_b:
+INC L
+INC L
+LD (HL),A
+INC L
+INC L
+LD (HL),D
+INC L
+LD (HL),B
+LD A,C
+ADD A,LOW(LB5_99B5)
+LD L,A
+LD A,(HL)
+CP B
+JR NC,dsc5_c
+LD A,B
+dsc5_c:
+LD L,LOW(LB5_99C0)
+CP (HL)
+JR NC,dsc5_d
+LD A,(HL)
+dsc5_d:
+INC L
+INC L
+LD (HL),A
+LD B,0
+LD D,B
+CALL @FLB5_B7BF@
+LD HL,LB5_99AF
+ADD HL,BC
+LD (HL),255
+INC L
+INC L
+LD (HL),B
+INC L
+INC L
+LD A,(LB5_99BF)
+LD (HL),A
+LD D,A
+INC L
+INC L
+LD A,(LB5_99C0)
+LD (HL),A
+LD A,(LB5_99C2)
+LD L,LOW(LB5_99C1)
+CP (HL)
+JR NC,dsc5_go
+LD D,B
+CALL @FLB5d_8137@
+RET
+dsc5_go:
+INC A
+LD (32),A
+CP D
+JR C,dsc5_k
+LD A,D
+dsc5_k:
+LD D,B
+''')
 # r_dbm tail (B5d:81CF-821F): set PRBMODE/r_bon, then zero R_NDN over lo..min(nt-1,hi) and nb+1..hi
 # (or lo..hi when R_NDF=0); zr inlined twice as DJNZ fills, SMC zre slot dropped
 for _a in (0x99BD,0x99BF,0x99C0,0x99C1,0x99C2,0xAACB): refs['B5'].add(_a)
