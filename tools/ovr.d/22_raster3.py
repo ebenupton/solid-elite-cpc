@@ -812,10 +812,6 @@ INC H
 LD H,(HL)
 LD L,A
 LD (szw_b+1),HL
-LD A,D
-EXX
-LD E,A
-EXX
 LD A,E
 CP IYH
 JR Z,tz2_z1
@@ -829,6 +825,10 @@ EXX
 LD L,A
 LD A,IYH
 LD H,A
+EXX
+LD A,D
+EXX
+LD E,A
 LD A,B
 EXX
 LD D,A
@@ -842,21 +842,22 @@ JR NZ,tz2_d1
 JR tz2_z1
 tz2_k1:
 CP IYH
+LD C,A
 JR C,tz2_e1
 tz2_z1:
+LD A,D
 EXX
 LD HL,0xFF00
-LD A,E
+LD E,A
 EXX
 JR tz2_n1x
 tz2_r1:
-LD D,A
-LD A,(IX+0x60)
-CP D
-JR NC,tz2_k1
-LD A,D
-tz2_e1:
 LD C,A
+LD A,(IX+0x60)
+CP C
+JR NC,tz2_k1
+LD A,C
+tz2_e1:
 EXX
 LD H,A
 LD A,IYH
@@ -864,7 +865,9 @@ DEC A
 LD L,A
 EXX
 LD E,A
+LD A,D
 EXX
+LD E,A
 LD A,C
 EXX
 LD D,A
@@ -1355,7 +1358,6 @@ JP C,sz1_d
 assert _TZ1.count(_tzh_old)==1 and _SZM.count('LD E,(HL)\nJP tzl\nsz1_d:\n')==1
 _TZ1=_TZ1.replace(_tzh_old,'tzl:\n')
 _SZM=_SZM.replace('LD E,(HL)\nJP tzl\nsz1_d:\n','''LD E,(HL)
-LD A,D
 tzl_cl:
 CP 0
 JR C,sz1_d
@@ -1375,6 +1377,7 @@ LD A,H
 CP L
 JR C,sz1_d
 JP tzl
+NOP
 tz_d2:
 JP tzl_1
 sz1_d:

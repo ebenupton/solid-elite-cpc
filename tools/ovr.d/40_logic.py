@@ -1450,9 +1450,11 @@ LD (lz_lg),HL
 lz_z2:
 LD HL,(118)
 LD A,L
+CPL
 LD (lz_d4l+1),A
 LD A,H
-LD (lz_d4h+1),A
+CPL
+LD (lz_d4h+1),A{(_body:=_body.replace('CCF'+chr(10)+'LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'SBC A,0','LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'ADC A,0xFF',1).replace('lz_d4h:'+chr(10)+'SBC A,0','lz_d4h:'+chr(10)+'ADC A,0xFF',1))[:0]}{'' if _body.count('ADC A,0xFF')==2 and 'CCF' not in _body else 1/0}
 LD A,(71)
 AND 31
 mzl_a:
