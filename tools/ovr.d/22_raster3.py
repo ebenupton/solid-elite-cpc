@@ -1528,8 +1528,7 @@ CP D
 JR C,tzi_w
 LD A,D
 SUB B
-JR NC,$+3
-XOR A
+JR C,tzi_h0
 LD H,A
 LD A,C
 SUB E
@@ -1539,10 +1538,7 @@ CP H
 JR Z,tzi_l
 JR C,tzi_l
 LD A,E
-INC A
-LD H,A
-LD L,C
-JR tzi_x
+JR tzi_hx
 tzi_l:
 LD A,H
 OR A
@@ -1558,6 +1554,15 @@ LD L,C
 JR tzi_x
 tzi_e:
 LD HL,0xFF00
+JR tzi_x
+tzi_h0:
+LD A,E
+CP C
+JR NC,tzi_e
+tzi_hx:
+INC A
+LD H,A
+LD L,C
 tzi_x:
 EXX
 LD HL,LB5_AAC3

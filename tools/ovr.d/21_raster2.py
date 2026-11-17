@@ -1502,11 +1502,11 @@ PUSH HL
 EXX
 POP BC
 LD (HL),C
-INC HL
+INC L
 LD (HL),B
-INC HL
+INC L
 LD (HL),0xEE
-INC HL
+INC L
 LD (HL),A
 INC HL
 EXX
@@ -1528,17 +1528,18 @@ PUSH HL
 EXX
 POP BC
 LD (HL),C
-INC HL
+INC L
 LD (HL),B
-INC HL
+INC L
 LD (HL),0xFF
-INC HL
+INC L
 LD (HL),0x77
 INC HL
 EXX
 JR rzsp_pz
 '''
-O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:])
+# star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 4-byte records): INC L inside a record
+O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
 _OV=0xABBF

@@ -312,23 +312,50 @@ OR A
 JR Z,gzdc_m
 LD HL,LB6_80BB
 LD DE,gzdc_key
-LD B,5
-gzdc_c1:
 LD A,(DE)
 CP (HL)
-JR NZ,gzdc_m
-INC HL
+JR NZ,gzdc_mm
+INC L
 INC DE
-DJNZ gzdc_c1
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC L
+INC DE
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC L
+INC DE
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC L
+INC DE
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC DE
 LD HL,0x0A
-LD B,4
-gzdc_c2:
 LD A,(DE)
 CP (HL)
-JR NZ,gzdc_m
-INC HL
+JR NZ,gzdc_mm
+INC L
 INC DE
-DJNZ gzdc_c2
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC L
+INC DE
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC L
+INC DE
+LD A,(DE)
+CP (HL)
+JR NZ,gzdc_mm
+INC DE
 LD HL,(gzdc_o)
 LD (0x1133),HL
 LD HL,(gzdc_o+2)
@@ -339,13 +366,15 @@ LD A,(gzdc_o+6)
 LD (0xDF),A
 LD HL,(gzdc_o+7)
 LD (0xE0),HL
-LD D,B
 XOR A
+LD B,A
+LD D,A
 RET
 gzdc_m:
+OR 1
+gzdc_mm:
 LD B,0
 LD D,B
-OR 1
 RET
 gzdc_end:
 LD A,(gzdc_pl)
@@ -1345,15 +1374,16 @@ RET Z
 fzt_row2:
 LD A,C
 LD (0xDE),A
+RRCA
+RRCA
+RRCA
+LD H,A
+AND 0xE0
 LD L,A
-LD H,0
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
-LD DE,LB6_B6FF
-ADD HL,DE
+XOR H
+ADD A,HIGH(LB6_B6FF+1)
+LD H,A
+DEC HL
 LD (fzv_rp),HL
 LD HL,LB6_8001
 ADD HL,BC

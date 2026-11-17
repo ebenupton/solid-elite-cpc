@@ -744,17 +744,16 @@ LD H,B
 LD B,0
 RET
 czspar:
-LD A,(0x9E)
-RLA
-LD A,(0x9D)
-JR NC,bzsc2p
+LD HL,(0x9D)
+LD A,L
+BIT 7,H
+JR Z,bzsc2p
 NEG
 bzsc2p:
 ADD A,125
 LD (0x0CC5),A
 AND 0xFE
-LD (0x0CC7),A
-LD (0x4A),A
+LD B,A
 LD HL,(0xA3)
 LD A,L
 SRL A
@@ -774,19 +773,22 @@ JR NZ,bzsc4p
 NEG
 bzsc4p:
 ADD A,C
-JP P,bzsc5p
-CP 194
-JR NC,bzsc4cp
-LD A,194
-bzsc4cp:
-CP 247
-JR C,bzsc5bp
-bzsc5p:
-LD A,246
+SUB 194
+CP 53
+JR NC,bzsc5p
+ADD A,194
 bzsc5bp:
-LD (0x0CC8),A
-LD (0x4B),A
+LD H,A
+LD L,B
+LD (0x0CC7),HL
+LD (0x4A),HL
 RET
+bzsc5p:
+CP 190
+LD A,246
+JR C,bzsc5bp
+LD A,194
+JR bzsc5bp
 
 ; ---- deferred erase.  MVEIT's first SCAN (czscan_e) only records the blip it would XOR away (valid, dX1, Y1,
 ; Y2 at &CC9-&CCD, scratch: the native SCAN does not use dstab); its second SCAN (czscan_d) draws the new blip,
