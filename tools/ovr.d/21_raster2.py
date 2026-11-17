@@ -866,19 +866,18 @@ LD A,E
 AND 7
 CP 4
 JR NC,rzp_rq
-LD (rznk),A
+LD H,A
 LD A,D
 AND 3
-LD (rzok),A
+LD L,A
+LD (rzok),HL
 LD A,(IX+0x60)
 INC A
 JP Z,rzp_oe
-LD A,(rzok)
-CP 2
-JR NC,rzp_gen
-LD A,(rznk)
-CP 2
-JR NC,rzp_gen
+LD A,D
+OR E
+AND 2
+JR NZ,rzp_gen
 LD A,E
 XOR D
 RLA
@@ -1036,12 +1035,6 @@ JP Z,rzpst
 rzld:
 LD A,(IX+0x60)
 LD (rzO),A
-LD A,(IX-0x60)
-INC A
-LD (rzO+4),A
-LD B,0x0F
-LD A,(BC)
-LD (rzN),A
 LD A,C
 ADD A,0x35
 LD L,A
@@ -1049,12 +1042,18 @@ LD H,0x11
 LD A,(HL)
 INC A
 LD (rzN+4),A
-LD B,0
-LD A,(rzok)
-LD HL,rznk
-CP (HL)
-JR NC,rzld1
+LD H,0x0F
+LD L,C
 LD A,(HL)
+LD H,A
+LD L,(IX-0x60)
+INC L
+LD (rzO+4),HL
+LD HL,(rzok)
+LD A,L
+CP H
+JR NC,rzld1
+LD A,H
 rzld1:
 OR A
 RET Z

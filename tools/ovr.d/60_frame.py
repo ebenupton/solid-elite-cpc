@@ -2114,10 +2114,9 @@ def _term(k):
         pa='LD E,(HL)\nINC H\nINC H\nLD D,(HL)\n'
     else:
         pa='LD A,E\nADD A,(HL)\nLD E,A\nINC H\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\n'
-    if k<2:
-        ma='LD A,D\nSUB (HL)\nLD D,A\nDEC H\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nJR NC,$+3\nDEC D\n'
-    else:
-        ma='LD H,HIGH(LM_7000)\nLD A,E\nSUB (HL)\nLD E,A\nINC H\nINC H\nLD A,D\nSBC A,(HL)\nLD D,A\n'
+    # m: H = HIGH+2 on entry (after pa); park the hi byte in C (the a copy is dead by now), then lo with
+    # borrow into hi via SBC A,C. H ends HIGH for every k, so the next pa needs no LD H.
+    ma='LD C,(HL)\nDEC H\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nLD A,D\nSBC A,C\nLD D,A\n'
     return f'''LD A,(IX+{k+1})
 LD C,A
 fzl_p{k}:

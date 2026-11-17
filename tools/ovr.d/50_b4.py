@@ -51,12 +51,16 @@ ADC A,0
 LD (14),A'''
 
 # ---------------- MVEIT .. MVT6 (B179-B416); MV40 stays compiled and rejoins at MV45 ----------------
-_fml=''
-for _nose,_co in ((166,0x9C),(168,0x9F),(170,0xA2)):
+_fml=''; _fmx=''
+for _i,(_nose,_co) in enumerate(((166,0x9C),(168,0x9F),(170,0xA2))):
     _s=_u('fs'); _x=_u('fx')
     _fml+=f'''LD A,({_nose})
+LD C,A
 AND 0x7F
 JR Z,{_s}
+XOR C
+LD B,A
+XOR C
 EXX
 LD L,A
 LD H,HIGH(LB4_9200)
@@ -72,13 +76,18 @@ INC H
 LD A,(HL)
 EXX
 LD D,A
-LD A,({_nose})
-AND 0x80
-LD B,A
 LD HL,{_co}
 CALL bzmt1
+'''
+    if _i<2:
+        _fmx+=f'''{_x}:
+EXX
 JR {_s}
-{_x}:
+'''
+        _fml+=f'{_s}:\n'
+    else:
+        _fml+=f'''JR {_s}
+{_fmx}{_x}:
 EXX
 {_s}:
 '''
@@ -1572,6 +1581,12 @@ def _czstep(rat,src,flip,coord,k0=False,a_src2=False):
     fl='XOR 0x80\n' if flip else ''
     pre='LD C,A\n' if a_src2 else ''
     s2='LD A,C\n' if a_src2 else f'LD A,({src+2})\nLD C,A\n'
+    # src 148 (bzmv40's second step) is entered just after C, E, D were stored to 148..150 and nothing
+    # between touches C, D, E: take (150) from D, (149) from E and keep (148) in C.
+    rg=src==148
+    if rg: s2='LD A,D\n'
+    ac='LD A,D' if rg else 'LD A,C'
+    bcl='LD B,E' if rg else f'LD BC,({src})'
     # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
     return f"""{pre}LD A,({rat})
 LD H,A
@@ -1581,10 +1596,10 @@ LD L,A
 {s2}XOR H
 {fl}AND 0x80
 LD IXH,A
-LD A,C
+{ac}
 AND 0x7F
 LD IYL,A
-LD BC,({src})
+{bcl}
 LD A,L
 CALL dzm24
 LD C,H
@@ -2801,6 +2816,63 @@ JP M,bzv56
 ADD HL,DE
 JR bzv57a
 bzv57s:
+CP 4
+JR C,czvq12
+CP 8
+JR NC,czvq4
+LD A,E
+AND 0xF8
+OR D
+RRCA
+RRCA
+RRCA
+LD E,A
+LD A,C
+AND 0xF8
+OR B
+RRCA
+RRCA
+RRCA
+LD C,A
+LD A,L
+AND 0xF8
+OR H
+RRCA
+RRCA
+RRCA
+LD L,A
+LD D,0
+LD B,D
+JR czsh9
+czvq4:
+LD A,E
+AND 0xF0
+OR D
+RRCA
+RRCA
+RRCA
+RRCA
+LD E,A
+LD A,C
+AND 0xF0
+OR B
+RRCA
+RRCA
+RRCA
+RRCA
+LD C,A
+LD A,L
+AND 0xF0
+OR H
+RRCA
+RRCA
+RRCA
+RRCA
+LD L,A
+LD D,0
+LD B,D
+JR czsh9
+czvq12:
 SRL D
 RR E
 SRL B
@@ -2808,7 +2880,7 @@ RR C
 SRL H
 RR L
 SRL A
-JR NZ,bzv57s
+JR NZ,czvq12
 JR czsh9
 bzv56:
 SBC HL,DE
