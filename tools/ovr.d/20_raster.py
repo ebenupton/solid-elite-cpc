@@ -1881,3 +1881,79 @@ RET
 ''')
 # ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0
 O('B5d',0x880C,0x8843,'LD A,(LB5_99BC)\nLD HL,LB5_99BB\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
+# ---- r_disc head (B5d:8000-8070): r_wclear inlined (no far-call thunk), PRNT/PRNB kept in C/D, R_PR* tables walked with L
+for _a in (0x99AE,0x99BB,0x99BC,0x99BF,0x99C0,0x99C1,0x99C2,0x99C3,0x99C4): refs['B5'].add(_a)
+_wcl=OV[('B5d',0x880C)][1]
+assert _wcl.endswith('\nRET') and _wcl.count('\nRET C\n')==1
+_wcl=_wcl[:-4].replace('zwc_','zwd_').replace('\nRET C\n','\nJR C,zwd_x\n')
+assert 'RET' not in _wcl
+O('B5d',0x8000,0x8070,'''@J C LB5_BBBE
+LD HL,12
+LD A,(4403)
+CP (HL)
+JR NC,dsc_t1
+LD A,(HL)
+dsc_t1:
+LD C,A
+INC L
+LD A,(4404)
+CP (HL)
+JR C,dsc_t2
+LD A,(HL)
+dsc_t2:
+CP C
+JR NC,dsc_t3
+LD C,255
+XOR A
+dsc_t3:
+LD D,A
+LD H,A
+LD L,C
+LD (LB5_99BF),HL
+'''+_wcl+'''
+zwd_x:
+LD HL,0x00FF
+LD (LB5_99BB),HL
+LD HL,LB5_99AE
+LD A,(HL)
+INC L
+ADD A,L
+LD L,A
+LD A,(HL)
+LD (LB5_99C3),A
+INC L
+INC L
+INC L
+INC L
+CP (HL)
+JR C,dsc_t4
+LD A,(HL)
+dsc_t4:
+CP C
+JR C,dsc_t5
+LD A,C
+dsc_t5:
+LD (LB5_99C1),A
+INC L
+INC L
+LD A,(HL)
+DEC L
+DEC L
+DEC L
+DEC L
+CP (HL)
+JR NC,dsc_t6
+LD A,(HL)
+dsc_t6:
+CP D
+JR NC,dsc_t7
+LD A,D
+dsc_t7:
+LD (LB5_99C2),A
+LD A,(HL)
+LD (LB5_99C4),A
+LD D,0
+ASSERT HIGH(LB5_99AE)==HIGH(LB5_99AE+8)
+ASSERT LB5_99C0==LB5_99BF+1
+ASSERT LB5_99BC==LB5_99BB+1
+''')

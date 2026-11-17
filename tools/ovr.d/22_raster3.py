@@ -36,8 +36,8 @@ OR 3
 SUB E
 JR NC,szw_1
 szw_m:
-CPL
-LD E,A
+CP 0xFC
+JR C,szw_r
 LD B,{_LM}
 LD A,(BC)
 LD B,A
@@ -47,9 +47,6 @@ AND B
 XOR (HL)
 LD (HL),A
 INC L
-LD A,3
-SUB E
-JR C,szw_r
 LD B,{_RM}
 LD C,E
 LD A,(BC)
@@ -64,10 +61,17 @@ szw_r:
 RRCA
 AND 0x7E
 LD (szw_j+1),A
+LD B,{_LM}
+LD A,(BC)
+LD B,A
+LD A,D
+XOR (HL)
+AND B
+XOR (HL)
+LD (HL),A
+INC L
 szw_j:
 JR $
-LD (HL),D
-INC L
 {_SZW_RUN}szw_l:
 LD B,{_RM}
 LD C,E
@@ -1179,38 +1183,42 @@ LD A,L
 AND 0xFC
 LD B,0x10
 LD (BC),A
-LD A,H
-LD IYH,A
 LD A,L
 LD IYL,A
-LD A,D
-EXX
-LD D,A
-EXX
-{_SZBASE}{_szcol()}EXX
-LD E,A
-EXX
+LD IYH,D
+LD B,HIGH zrl
+LD A,(BC)
+LD (szw_b+1),A
+INC B
+LD A,(BC)
+LD (szw_b+2),A
 LD A,E
-tzb_rb:
 INC A
 LD C,A
-LD A,IYH
-LD E,A
+LD E,H
 LD D,0
 CALL szw
-EXX
-LD A,D
-EXX
+LD A,IYH
 CP IYL
 JR NC,tzb_lb2
+LD A,IXL
+SUB 0xD5
 LD C,A
+LD B,0x0E
+LD A,(BC)
+RLA
+LD A,C
+RLA
+AND 3
+ADD A,LOW(szcae)
+LD C,A
+LD B,HIGH(szcae)
+LD A,(BC)
+LD D,A
+LD C,IYH
 LD A,IYL
 DEC A
 LD E,A
-EXX
-LD A,E
-EXX
-LD D,A
 CALL szw
 LD A,IXL
 SUB 0xD4

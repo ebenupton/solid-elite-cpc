@@ -171,58 +171,9 @@ JP NC,zf1
 zrec:
 LD A,(zrn)
 OR A
-JR NZ,zrec1
+JP NZ,zrec1
 LD D,A
 RET
-zrfs:
-LD A,zkdg-zkdj-2
-LD H,zkug-zkuj-2
-JR zrf1
-zrec1:
-DEC A
-LD (zrn),A
-LD IX,(zrp)
-LD HL,(zrp)
-LD DE,24
-ADD HL,DE
-LD (zrp),HL
-LD A,(IX+20)
-LD L,(IX+21)
-CP L
-JR C,zr1
-LD H,A
-LD A,L
-LD L,H
-zr1:
-LD (zlo),A
-LD A,L
-LD (zhi),A
-LD L,(IX+17)
-LD H,(IX+18)
-LD (zyc),HL
-LD E,L
-LD D,H
-INC HL
-INC HL
-LD (zkuy+1),HL
-XOR A
-SUB E
-LD L,A
-SBC A,A
-SUB D
-LD H,A
-LD (zkdy+1),HL
-LD A,D
-OR A
-JR NZ,zrfs
-LD A,E
-CP 254
-JR NC,zrfs
-LD (zkdj+3),A
-ADD A,2
-LD (zkuj+4),A
-XOR A
-LD H,A
 zrf1:
 LD (zkdj+1),A
 LD A,H
@@ -283,6 +234,138 @@ CP C
 JR NC,zim2
 LD A,C
 zim2:
+JP zrqa
+zrfs:
+LD A,zkdg-zkdj-2
+LD H,zkug-zkuj-2
+JP zrf1
+zrec1:
+DEC A
+LD (zrn),A
+LD IX,(zrp)
+LD HL,(zrp)
+LD DE,24
+ADD HL,DE
+LD (zrp),HL
+LD A,(IX+20)
+LD L,(IX+21)
+CP L
+JR C,zr1
+LD H,A
+LD A,L
+LD L,H
+zr1:
+LD (zlo),A
+LD A,L
+LD (zhi),A
+LD L,(IX+17)
+LD H,(IX+18)
+LD (zyc),HL
+LD E,L
+LD D,H
+INC HL
+INC HL
+LD (zkuy+1),HL
+XOR A
+SUB E
+LD L,A
+SBC A,A
+SUB D
+LD H,A
+LD (zkdy+1),HL
+LD A,D
+OR A
+JR NZ,zrfs
+LD A,E
+CP 254
+JR NC,zrfs
+LD (zkdj+3),A
+INC A
+LD L,A
+INC A
+LD (zkuj+4),A
+XOR A
+LD (zkdj+1),A
+LD (zkuj+1),A
+LD A,(IX+22)
+LD (zm1),A
+LD H,A
+LD A,(IX+23)
+LD (zm2),A
+XOR H
+LD H,A
+LD A,(IX+19)
+LD (zbd),A
+XOR H
+LD (zbu),A
+LD A,(IX+20)
+SUB E
+JR NC,zrq1
+XOR A
+zrq1:
+LD (tk),A
+LD A,(IX+21)
+SUB E
+JR NC,zrq2
+XOR A
+zrq2:
+LD (tk+1),A
+LD A,(0x1133)
+SUB E
+JR NC,zrq3
+XOR A
+zrq3:
+LD (tk+2),A
+LD B,A
+LD A,L
+SUB (IX+20)
+JR NC,zrq4
+XOR A
+zrq4:
+LD (tk+4),A
+LD A,L
+SUB (IX+21)
+JR NC,zrq5
+XOR A
+zrq5:
+LD (tk+5),A
+LD A,(0x1134)
+INC A
+LD H,A
+LD A,E
+SUB H
+JR NC,zrq6
+XOR A
+zrq6:
+INC A
+LD (tk+6),A
+LD C,A
+LD A,0x40
+LD (zolu+1),A
+LD (zold+1),A
+XOR A
+LD (zpast),A
+LD (zK),A
+LD A,(0x1134)
+INC A
+SUB E
+JR C,zrq7
+CP B
+JR NC,zrq8
+zrq7:
+LD A,B
+zrq8:
+LD (tk+3),A
+LD A,(0x1133)
+LD H,A
+LD A,L
+SUB H
+JR C,zrq9
+CP C
+JR NC,zrqa
+zrq9:
+LD A,C
+zrqa:
 LD (tk+7),A
 LD L,(IX+0)
 LD H,(IX+1)
