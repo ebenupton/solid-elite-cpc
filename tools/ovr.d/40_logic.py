@@ -1333,12 +1333,8 @@ SBC A,D
 lz_b7:
 XOR 0x80
 JP lz_8d
-lz_o8z:
-LD A,D
 lz_b8:
-SUB 0x80
-CP 0x81
-JR NC,lz_o8a
+SUB 0x80 ; unreachable: SMC slot kept only because mzs patches lz_b8+1
 lz_b9:
 LD A,0
 SUB D
@@ -1346,13 +1342,16 @@ lz_b10:
 XOR 0x80
 JR lz_o8t
 lz_o8:
-LD A,E
-OR A
-JR Z,lz_o8z
 LD A,D
 lz_b4:
 SUB 0x80
-JP P,lz_o8b
+CP 0x81
+JR NC,lz_o8a
+INC E
+DEC E
+JR Z,lz_b9
+CP 0x80
+JR NZ,lz_o8b
 lz_o8a:
 lz_b5:
 XOR 0x80
