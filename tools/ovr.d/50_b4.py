@@ -1614,6 +1614,7 @@ INC L
 LD H,(HL)
 LD L,A
 JP (HL)
+ALIGN 64,0
 dzm24t:
 ASSERT HIGH(dzm24t)==HIGH(dzm24t+63)
 '''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
@@ -1952,6 +1953,7 @@ LD C,A
 RET''')
 
 # NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
+# Only XX15 is made: the 6502's P, Q, R, S, T leftovers are dead (TIDY, the only caller, rewrites them first).
 _TIS='''LD E,A
 AND 0x7F
 CP D
@@ -2027,13 +2029,11 @@ ADD A,A
 LD L,A
 LD E,A
 LD A,(DE)
-LD (12),A
 ADD A,C
 LD E,A
 LD A,(HL)
 ADC A,B
 LD L,E
-LD (122),A
 LD H,A
 CP 64
 JP C,dzqk1
@@ -2045,11 +2045,8 @@ ADD HL,HL
 LD A,E
 SUB (HL)
 LD C,A
-LD A,D
-LD (121),A
 XOR A
 LD B,A
-LD (123),A
 LD A,(0x4A)
 '''+_TIS.replace('JR NC,bznti4\n','JR C,bzntd0\nLD A,E\nAND 0x80\nOR 0x60\nJR bzntz0\nbzntd0:\n').replace('BIT 7,E\nLD B,0\nRET Z\nOR 0x80\nRET\nbznti4:\nLD A,E\nAND 0x80\nOR 0x60\nRET','XOR E\nAND 0x7F\nXOR E').replace('LD (124),A\n','')+'''
 bzntz0:
@@ -2059,7 +2056,7 @@ LD A,(0x4B)
 bzntz1:
 LD (0x4B),A
 LD A,(0x4C)
-'''+_TIS.replace('bznti4','bznti42').replace('bznti42:\n','bznti42:\nLD A,B\nLD (124),A\n').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60\nLD B,0')+'''
+'''+_TIS.replace('bznti4','bznti42').replace('LD (124),A\n','').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60\nLD B,0')+'''
 bzntz2:
 LD (0x4C),A
 LD D,0
@@ -2077,7 +2074,6 @@ dzSQT:
 O('B4',0xA862,0xA88C,'''LD HL,121
 CP (HL)
 JR NC,bzll2
-LD (0x97),A
 OR A
 JR Z,bzllfx
 LD D,A
@@ -2241,7 +2237,8 @@ O('B4',0xA93F,0xA9D9,'RET')
 
 # ---------------- LL48..LL50: vertex loop (explosions and the gun), LL61, LL62, LL70 ----------------
 # Per vertex: visibility, LL51 rotate, add the ship position (16-bit HL), z clamp, LL57S shift in registers,
-# two divisions, XX3 screen coordinates.  Every zero-page temporary the 6502 writes is written too.
+# two divisions, XX3 screen coordinates.  Zero-page temporaries that are dead after the loop (the shifted XX15
+# but for XX15+4, T, Q, R, S, widget) are not left as the 6502 leaves them.
 def _nib(hi):
     return ('LD A,(HL)\nRRCA\nRRCA\nRRCA\nRRCA\nAND 0x0F\n' if hi else 'LD A,(HL)\nAND 0x0F\n')+'LD C,A\nADD A,0x14\nLD E,A\nLD A,(DE)\nOR A\nJR NZ,bzv48v\n'
 def _xy(sgn_src,pos,v,vs,dst,sgn_dst):
@@ -2481,7 +2478,6 @@ LD B,A
 czm4a:
 LD A,(DE)
 DEC DE
-LD (121),A
 LD L,A
 OR A
 JR Z,czl4z
@@ -2797,7 +2793,6 @@ czq2d:
 LD (84),A
 LD A,C
 LD (85),A
-LD (123),A
 EXX
 LD D,0
 {_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD B,H
@@ -2926,13 +2921,13 @@ LD C,B
 LD D,0
 LD B,D
 czsh9:
-LD (0x4A),DE
-LD (0x4D),BC
+LD A,B
+LD (0x4E),A
 bzv60:
 ; H = 0 here (z fits a byte), L = Q, E = x, C = y.  log Q goes to IX for the two inline LL28s (LL61 when the
-; coordinate is >= Q).  R/U/widget are stored as the 6502 leaves them after the y division.
+; coordinate is >= Q).  U = 0 and XX15+4 (the shifted y_hi) are left as the 6502 leaves them: both are live at
+; MLOOP in the gate's last 111 iterations.
 LD A,L
-LD (0x7C),A
 LD (121),A
 LD B,L
 LD H,HIGH(LB4_9200)
@@ -3051,7 +3046,6 @@ LD A,C
 CP B
 JR NC,czyge
 czy28:
-LD (0x97),A
 OR A
 JR Z,czy2z
 LD L,A
@@ -3068,7 +3062,6 @@ INC H
 LD A,(HL)
 czy2z:
 ; D = 0 on every path into here
-LD (122),A
 LD E,A
 LD A,IYL
 ADD A,2
@@ -3818,8 +3811,8 @@ RET
 # division with the 254 sentinel kept inverted in D (the Z80 carry after CP/SUB is the inverted quotient bit).
 # DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent (0 on exit, as the 6502 leaves it).
 # Numerator normalised into 64..127 (A) with P+1 in B; denominator to 8 bits; the 8 quotient bits by an
-# unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; P+2 is
-# stored, the 6502's P+1/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
+# unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; the
+# 6502's P+1/P+2/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
 O('B4',0x9400,0x94B5,'''LB4_9418:
 LD E,A
 LD A,(0xA4)
@@ -3864,7 +3857,6 @@ RLA
 INC E
 czCDv14:
 LD IYH,A
-LD (14),A
 LD A,(0xA4)
 AND 0x7F
 JR NZ,czCDv6a
@@ -4041,7 +4033,7 @@ RET
 ''')
 
 # LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
-# LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q/widget left as the 6502 leaves them; X/Y dead.
+# LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q left as the 6502 leaves them (widget is dead); X/Y dead.
 O('B4',0xAA97,0xAACA,'''LD HL,(0xB1)
 LD (0x24),HL
 LD HL,(0xB3)
@@ -4069,8 +4061,6 @@ LD IXL,A
 DEC H
 LD A,(HL)
 LD IXH,A
-LD A,(0x97)
-LD IYL,A
 LD HL,(52)
 LD A,L
 RLA
@@ -4078,7 +4068,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt16f
-LD IYL,A
 OR A
 JR Z,czt16d
 LD L,A
@@ -4105,7 +4094,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt14f
-LD IYL,A
 OR A
 JR Z,czt14d
 LD L,A
@@ -4132,7 +4120,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt12f
-LD IYL,A
 OR A
 JR Z,czt12d
 LD L,A
@@ -4159,7 +4146,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt10f
-LD IYL,A
 OR A
 JR Z,czt10d
 LD L,A
@@ -4186,7 +4172,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt8f
-LD IYL,A
 OR A
 JR Z,czt8d
 LD L,A
@@ -4213,7 +4198,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt6f
-LD IYL,A
 OR A
 JR Z,czt6d
 LD L,A
@@ -4240,7 +4224,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt4f
-LD IYL,A
 OR A
 JR Z,czt4d
 LD L,A
@@ -4267,7 +4250,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt2f
-LD IYL,A
 OR A
 JR Z,czt2d
 LD L,A
@@ -4294,7 +4276,6 @@ LD A,H
 RLA
 CP 197
 JR NC,czt0f
-LD IYL,A
 OR A
 JR Z,czt0d
 LD L,A
@@ -4315,8 +4296,6 @@ LD A,255
 czt0d:
 LD (36),A
 LD (122),A
-LD A,IYL
-LD (0x97),A
 LD HL,(0x9C)
 LD (0x64),HL
 LD HL,(0x9E)

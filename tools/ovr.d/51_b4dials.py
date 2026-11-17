@@ -1,12 +1,13 @@
-# Native Z80 for B4: the dashboard dials (DIALS, DIL, DIL2, DSEG, PZW; ADDK only for its T/T1 side effects).
-# DSEG writes the CPC screen directly (bzcpc from 50_b4.py: BBC SC/SCH + line -> CPC address); SC/SCH are kept
-# in BBC layout as the 6502 leaves them.  The DILQ/DILC caches (&8F8F, &8F9F) stay where they are.
+# Native Z80 for B4: the dashboard dials (DIALS, DIL, DIL2, DSEG, PZW; ADDK, whose leftovers are dead, not at all).
+# DSEG writes the CPC screen directly (bzcpc from 50_b4.py: BBC SC/SCH + line -> CPC address); SC/SCH are set
+# in BBC layout for each dial drawn.  The DILQ/DILC caches (&8F8F, &8F9F) stay where they are.
 # The d* workspace (&0CAD-&0CC4) is not in the compared state; it is written only where read again.
 for _a in (0x8D0B,0x8D12,0x8D19,0x8F8F,0x8F9F): refs['B4'].add(_a)
 refs['M'].add(0x2F19)
 def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
 # DIALS: each dial's index into the DILQ/DILC caches is fixed by its position (SC), so the per-dial check of
-# an unchanged dial is a colour select and two compares; SC, K, T1, R, S, T end as the 6502 leaves them.
+# an unchanged dial is a colour select and two compares.  The 6502's leftovers (SC, K, T1, R, S, T, and ADDK's
+# Q and XX15) are dead (COMPAS, TT17 and M% write them before reading) and are not made.
 _DIALS='''LD A,4
 CALL zacc_tsb
 LD C,0x3F
@@ -70,14 +71,6 @@ CALL bzqdil2
 czCQn5:
 LD A,(67)
 OR A
-LD A,(0x42)
-JR Z,czCQdr3
-DEC A
-czCQdr3:
-AND 0x80
-LD (0x7C),A
-LD A,(67)
-OR A
 JR Z,czCQdp1
 ADD A,A
 DEC A
@@ -97,12 +90,6 @@ ADD A,32
 LD H,A
 LD L,0
 LD (0x0CC1),HL
-SRL A
-LD H,A
-LD (0x4A),HL
-LD (0x79),A
-LD HL,0x1010
-LD (0x4C),HL
 LD HL,0x2020
 LD (0x0CC3),HL
 XOR A
@@ -111,23 +98,14 @@ czCQw1:
 LD H,A
 LD L,0
 LD (0x0CC3),HL
-SRL A
-LD H,A
-LD (0x4C),HL
 JR czCQwz
 czCQw2:
 SUB 32
 LD L,A
 LD H,32
 LD (0x0CC3),HL
-SRL A
-LD L,A
-LD H,16
-LD (0x4C),HL
 czCQwz:
-LD (0x79),A
 LD HL,0
-LD (0x4A),HL
 LD (0x0CC1),HL
 XOR A
 JR czCQen6
@@ -157,12 +135,6 @@ JR C,czCQw2
 SUB 96
 JR C,czCQw3
 LD C,A
-SRL A
-LD (0x79),A
-LD HL,0x1010
-LD (0x4C),HL
-LD L,A
-LD (0x4A),HL
 LD H,32
 LD L,C
 LD (0x0CC1),HL
@@ -489,17 +461,6 @@ PUSH DE
 CALL bzqdil
 POP DE
 czCQn45:
-LD HL,0x7C20
-LD (0x0A),HL
-LD A,0x0F
-LD (0x56),A
-LD (0x57),A
-LD A,240
-LD (6),A
-XOR A
-LD (0x7A),A
-LD A,8
-LD (0x7B),A
 LD BC,5
 LD D,B
 LD A,4

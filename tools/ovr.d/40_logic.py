@@ -511,7 +511,7 @@ LD D,A'''
 # ---- Stardust, front view: STARS1 + STL1 + PIX1 + PIXEL2 + H_STAR as one native loop (record mode).
 # IX = SX+y (tables 21 apart: SX 0, SXL 21, SY 42, SYL 63, SZ 84, SZL 105), IY = R_SS+y (R_SX at +21).
 # The X chain runs in the main registers, the Y chain in the shadow set: Y' (S R) in DE', then YY in DE'
-# (left there for the exit: the last star's YY is the 6502's R S leftover), X' X'' in DE, X''' in HL.
+# (left there for lz_fb, the GFORCE exit, whose compiled PIX1 reads R S), X' X'' in DE, X''' in HL.
 # Coordinates are 16-bit sign-magnitude words. Products m*k (m <= 127, k <= 63) come from mzTL/mzTH, a
 # symmetric quarter-square table (QS(i), and QS(256-i) for i >= 193, so m-k may be negative) accumulated
 # straight into the word: raw adds (the 6502's MLUQ, and MLSA's same-sign add, whose sign bit is re-set),
@@ -519,8 +519,10 @@ LD D,A'''
 # (DELTA >= z_hi) uses zm3h. alpha = 0 (patched JP mz_a0) skips the two roll products, and a pitch product
 # below 256 (m < mz_t's threshold) adds nothing. mzXS/mzYS map X/Y high bytes to the screen bytes, 0 = kill
 # (X) / off (Y), &FF = kill (Y). Frame constants are patched in by STARS1. Per star only the tables and
-# R_SS/R_SX/R_SY are stored; the zero-page leftovers (X1 Y1 ZZ T T1 YY P Q R S widget) are rebuilt from
-# star 1 at the exit. With GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star
+# R_SS/R_SX/R_SY are stored; the 6502's zero-page leftovers (XX X1 Y1 ZZ T T1 YY P Q R S widget) are dead
+# after STARS (TT100, then MLOOP, rewrite them before reading) and are not made.  Of the exit's registers only
+# the carry is live (hframe and TT100 keep it into DORND when MCNT wraps): PIXEL2's for star 1, C = |Y1| >= 96
+# OR ZZ >= 80 (Y1 = SY+1, ZZ = SZ+1; YY+1, the killed star's, is dead). With GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star
 # leaves to the compiled PIX1 / kill / PIXEL2 path at &39F4, which loops to LM_3919.
 _hz=bytearray(snap['hazel'])
 def _qs4(i): return (i*i)//4
@@ -825,7 +827,6 @@ LD E,A
 LD A,D
 SBC A,C
 LD D,A
-LD (60),DE
 lz_st4:
 LD A,D
 EXX
@@ -970,82 +971,15 @@ LD A,IXL
 CP 0xA0
 JP NZ,lz_body
 lz_xx:
-EXX
-LD (122),DE
-EXX
-CALL lz_qq
-LD A,(lz_b2+1)
-LD (6),A
-LD A,(122)
-LD (62),A
-XOR A
-LD (12),A
-LD A,(117)
-OR A
-JR Z,lz_x4
-lz_dvf:
-LD A,0
-CP 0xA1
-JR Z,lz_x4
-LD A,(lz_lh+1)
-LD (151),A
-lz_x4:
-LD A,(0x0BA1)
-LD (74),A
-LD B,A
-LD A,(0x0BF5)
-LD (130),A
-LD D,A
-lz_kf:
-LD A,0
-CP 0xA1
 LD A,(0x0BCB)
-JR Z,lz_x9
-LD (63),A
-lz_x9:
-LD (75),A
-OR A
-JP P,lz_x1
 AND 127
 CP 96
-JR NC,lz_x2
-NEG
-JR lz_x3
-lz_x1:
-CP 96
-JR NC,lz_x2
-lz_x3:
-LD (124),A
-LD C,D
-LD A,D
+CCF
+JR C,lz_xr
+LD A,(0x0BF5)
 CP 80
-JR C,lz_x5
-XOR A
-LD A,2
-SCF
-LD B,0
-LD DE,0
-RET
-lz_x5:
-XOR A
-LD A,3
-LD B,0
-LD DE,0
-RET
-lz_x2:
-LD A,(lz_b3+1)
-LD (124),A
-LD A,B
-OR A
-JP P,lz_x7
-NEG
-JR lz_x8
-lz_x7:
-XOR 128
-lz_x8:
-LD C,A
-XOR A
-SCF
+CCF
+lz_xr:
 LD B,0
 LD DE,0
 RET'''
@@ -1095,10 +1029,6 @@ JR lz_kk
 lz_ks:
 SCF
 lz_kk:
-LD A,C
-LD (63),A
-LD A,IXL
-LD (lz_kf+1),A
 lz_k:
 LD HL,(4)
 EX DE,HL
@@ -1240,21 +1170,6 @@ JP LM_39F4
 lz_dvs:
 LD A,C
 LD (121),A
-LD A,IXL
-INC A
-LD L,A
-LD A,(lz_dvf+1)
-CP L
-JR Z,lz_v1
-LD A,(117)
-OR A
-JR Z,lz_v1
-LD A,(lz_lh+1)
-LD (151),A
-lz_v1:
-LD A,IXL
-LD (lz_dvf+1),A
-LD A,C
 CP 64
 JR NC,lz_vr
 ADD A,A
@@ -1268,8 +1183,6 @@ OR A
 JR Z,lz_vm
 LD B,A
 INC HL
-LD A,(HL)
-LD (151),A
 INC HL
 LD A,(HL)
 ADD A,A
@@ -1284,11 +1197,8 @@ DEC D
 JR Z,lz_vz
 LD (HL),B
 INC HL
-LD E,A
-LD A,(151)
-LD (HL),A
 INC HL
-LD (HL),E
+LD (HL),A
 JR lz_vz
 lz_vr:
 CALL lz_vd
@@ -1318,7 +1228,6 @@ LD D,(IX+0)
 LD E,(IX+21)
 ADD HL,DE
 EX DE,HL
-LD (60),DE
 EXX
 POP DE
 EXX
@@ -1572,12 +1481,8 @@ LD (lz_b5+1),A
 LD (lz_b7+1),A
 LD (lz_b10+1),A
 mzs_e1:
-XOR A
-LD (lz_kf+1),A
 LD A,(227)
 LD E,A
-ADD A,0xA1
-LD (lz_dvf+1),A
 LD D,0
 LD A,(129)
 LD HL,LM_228F
@@ -2112,7 +2017,7 @@ O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+''.j
 
 # ---- DVID4 (+DVID4z, DVdiv): (P R) = 256*A/Q. A >= Q: 8 restoring-division steps on (A P) = 2A, the
 # 6502's 8-bit compares and dropped ROL A carries included, P = quotient; then R from the remainder by
-# logs (DVID4z, which also sets widget). Carry and X on exit follow the 6502 paths.
+# logs (DVID4z; widget, a dead temporary, is not set). Carry and X on exit follow the 6502 paths.
 def _dvstep(last=False):
     return 'CP B\nJR C,$+3\nSUB B\nCCF\nRL L'+('' if last else '\nRLA')
 O('M',0x7ECC,0x7F4C,f'''LD HL,121
@@ -2176,8 +2081,6 @@ LD L,A
 zdvnz:
 LD H,HIGH(LB4_9100)
 LD D,(HL)
-LD A,D
-LD (151),A
 INC H
 LD A,(HL)
 LD L,B
