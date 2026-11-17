@@ -652,8 +652,7 @@ def _accs(t,sub):
     # DE (+/-)= m*a raw, L = m; immediates t+'a' (a) and t+'b' (2a). add: -T[m-a] +T[m+a];
     # subtract: -T[m+a] +T[m-a]
     o1,o2=('ADD A,0','SUB 0') if sub else ('SUB 0','ADD A,0')
-    return f'''LD A,L
-{t}a:
+    return f'''{t}a:
 {o1}
 LD L,A
 LD H,{_TL}
@@ -679,12 +678,12 @@ LD D,A'''
 def _rot(t,src,s,done):
     # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
     # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
-    # dispatch on the term's sign (S after XOR s) then D's sign; after _accs, S = bit 7 of D and A = D.
+    # dispatch on the term's sign (S after CP src: m-src = 0 or 0x80) then D's sign; A = m = |src| on entry
+    # to _accs; after _accs, S = bit 7 of D and A = D.
     # The q block is last and FALLS THROUGH: every caller must place the {done} label right after _rot.
     return f'''AND 127
 JR Z,{t}z
-LD L,A
-XOR {src}
+CP {src}
 {s}j:
 JP M,{t}o
 BIT 7,D

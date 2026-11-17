@@ -1574,22 +1574,48 @@ dzm24t:
                 first=False
         t+='RET\n'
     return t
+# Steps 2 and 3 both use rat (0x42): if step 2 takes its zero path (A=0) so does step 3, and step 2's zero path
+# only reloads 0xA2..A4 into C,E,D and stores them back unchanged, so jump straight to step 3's zero path.  On the
+# nonzero path step 3's rat test always fails and its src bytes are already in C,E,D.  _czl call order is kept.
+_c1=_czstep(0x86,0x9C,True,0x9F)
+_c2=_czstep(0x42,148,False,0xA2)
+_c3z=_czl('s'); _c3e=_czl('e')
+_i=_c2.index('JP Z,')+5; _j=_c2.index('\n',_i)
+_c2=_c2[:_i]+_c3z+_c2[_j:_c2.rindex('JP ')]
 _MV40=f'''
 bzmv40:
 LD H,{_TLB}
-{_czstep(0x86,0x9C,True,0x9F)}LD A,C
+{_c1}LD A,C
 LD (148),A
 LD A,E
 LD (149),A
 LD A,D
 LD (150),A
-{_czstep(0x42,148,False,0xA2)}LD A,C
-LD (0xA2),A
-LD A,E
-LD (0xA3),A
+{_c2}LD L,C
+LD H,E
+LD (0xA2),HL
 LD A,D
 LD (0xA4),A
-{_czstep(0x42,0xA2,True,None,True)}LD A,(150)
+LD A,(0x42)
+LD H,A
+AND 0x7F
+LD L,A
+LD A,D
+XOR H
+CPL
+AND 0x80
+LD IXH,A
+LD A,D
+AND 0x7F
+LD IYL,A
+LD B,E
+LD A,L
+CALL dzm24
+LD C,H
+LD A,L
+LD IXL,A
+{_c3e}:
+LD A,(150)
 XOR IXH
 JP M,czmv1
 LD A,(147)
@@ -1603,6 +1629,13 @@ LD (0xA0),A
 LD A,(150)
 ADC A,D
 JP czmv2
+{_c3z}:
+LD IXH,A
+LD C,A
+LD D,A
+LD E,A
+LD IXL,A
+JP {_c3e}
 czmv1:
 LD A,(150)
 AND 0x7F
