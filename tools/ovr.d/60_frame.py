@@ -1052,10 +1052,22 @@ DEC DE
 JR NC,fzhw2
 fzhw1:
 EXX
-LD (HL),D
+LD (HL),A
 INC HL
 DJNZ fzhw6
-LD A,D
+JR fzhwt
+fzhw2:
+ADD HL,BC
+DEC BC
+DEC BC
+DEC A
+JR NC,fzhw2
+EXX
+LD (HL),A
+INC HL
+DJNZ fzhw6
+fzhwt:
+LD D,A
 DEC HL
 DEC HL
 CP (HL)
@@ -1074,16 +1086,6 @@ LD E,A
 LD B,0
 LD D,B
 RET
-fzhw2:
-ADD HL,BC
-DEC BC
-DEC BC
-EXX
-DEC D
-EXX
-BIT 7,H
-JR Z,fzhw1
-JR fzhw2
 fzhw0:
 EXX
 LD A,L
@@ -3530,27 +3532,53 @@ INC L
 ADD A,C
 DJNZ gzp_zl
 RET
+gzp_dq1:
+ADD A,C
+LD D,1
+RET
+gzp_dq2:
+ADD A,C
+LD D,2
+RET
+gzp_dq3:
+ADD A,C
+LD D,3
+RET
+gzp_dq4:
+ADD A,C
+LD D,4
+RET
+gzp_dq5:
+ADD A,C
+LD D,5
+RET
+gzp_dq6:
+ADD A,C
+LD D,6
+RET
+gzp_dq7:
+ADD A,C
+LD D,7
+RET
 ; A / C -> D = quotient, A = remainder (A >= C > 0); keeps B, E, HL
+; quotients 1..7 by unrolled subtraction, >= 8 (so C <= 31) by the restoring division at gzp_dv2
 gzp_div:
 LD D,A
-LD A,C
-CP 16
-JR NC,gzp_dv0
-ADD A,A
-ADD A,A
-ADD A,A
-CP D
-JR C,gzp_dv2
-JR Z,gzp_dv2
-gzp_dv0:
-LD A,D
-LD D,0xFF
-gzp_dv1:
-INC D
 SUB C
-JR NC,gzp_dv1
-ADD A,C
-RET
+SUB C
+JR C,gzp_dq1
+SUB C
+JR C,gzp_dq2
+SUB C
+JR C,gzp_dq3
+SUB C
+JR C,gzp_dq4
+SUB C
+JR C,gzp_dq5
+SUB C
+JR C,gzp_dq6
+SUB C
+JR C,gzp_dq7
 gzp_dv2:
 XOR A
 {_dv8}RET'''

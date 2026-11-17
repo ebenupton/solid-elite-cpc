@@ -2095,54 +2095,10 @@ O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+''.j
 # logs (DVID4z, which also sets widget). Carry and X on exit follow the 6502 paths.
 def _dvstep(last=False):
     return 'CP B\nJR C,$+3\nSUB B\nCCF\nRL L'+('' if last else '\nRLA')
-O('M',0x7ECC,0x7F4C,f'''LD L,A
-XOR A
-LD (12),A
-LD A,(121)
-LD B,A
-LD A,L
+O('M',0x7ECC,0x7F4C,f'''LD HL,121
+LD B,(HL)
 CP B
-JR NC,LM_7EF5
-CCF
-LM_7ED2:
-LD C,A
-INC A
-DEC A
-JR Z,LM_7EED
-LD A,(121)
-LD B,A
-LD L,C
-LD H,HIGH(LB4_9100)
-LD D,(HL)
-LD A,D
-LD (151),A
-INC H
-LD A,(HL)
-LD L,B
-CP (HL)
-DEC H
-LD A,D
-SBC A,(HL)
-LD C,B
-LD B,0
-LD D,B
-JR NC,LM_7EF0
-LD L,A
-LD H,HIGH(LB4_9300)
-LD A,(HL)
-LD (122),A
-OR A
-RET
-LM_7EED:
-LD (122),A
-LD B,0
-RET
-LM_7EF0:
-LD A,255
-LD (122),A
-OR A
-SCF
-RET
+JR C,zdvsm
 LM_7EF5:
 ADD A,A
 LD L,A
@@ -2192,7 +2148,50 @@ LD A,L
 CPL
 LD (12),A
 LD A,H
-JP LM_7ED2''')
+LM_7ED2:
+INC A
+DEC A
+JR Z,LM_7EED
+LD L,A
+zdvnz:
+LD H,HIGH(LB4_9100)
+LD D,(HL)
+LD A,D
+LD (151),A
+INC H
+LD A,(HL)
+LD L,B
+CP (HL)
+DEC H
+LD A,D
+SBC A,(HL)
+LD C,B
+LD B,0
+LD D,B
+JR NC,LM_7EF0
+LD L,A
+LD H,HIGH(LB4_9300)
+LD A,(HL)
+LD (122),A
+OR A
+RET
+zdvsm:
+LD L,A
+XOR A
+LD (12),A
+OR L
+JR NZ,zdvnz
+LM_7EED:
+LD C,A
+LD (122),A
+LD B,A
+RET
+LM_7EF0:
+LD A,255
+LD (122),A
+OR A
+SCF
+RET''')
 
 # ---- MLTU2: (A P+1 P) = (A ~P) * Q (entry -2 sets Q = X first). Leaves X = Q-P-1 and Y = |255-P-Q|,
 # the 6502's last TAX/TAY, and the carry of the final ADC #0.
