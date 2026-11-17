@@ -68,7 +68,13 @@ assert [s.split(';')[0].strip() for s in _zl[_i-6:_i+5]]==['EXX','PUSH BC','EXX'
 _zl[_i-6:_i+5]=_zirqin(); rt='\n'.join(_zl)
 # local far calls: zfN<s> maps segment s and jumps to (HL); zret<k> (17 bytes each, one page) maps k back
 thunks+=[f' IF LOW($)+{17*len(segs)}>256',' DS 256-LOW($),0',' ENDIF']
-for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
+# zret6 (the hot one) holds its config byte as an SMC immediate, patched by kz2ax whenever zxs changes;
+# 3 padding bytes keep the 17-byte stride that zdrop and the ASSERTs rely on
+_zhot=6
+for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'"]+([f'  LD A,{segbits(k)|1}'] if k==_zhot else ['  LD A,(zxs)',f'  OR {segbits(k)}'])+['  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']+([' DS 3,0'] if k==_zhot else [])
+_zk='    LD A,B              ; in between'
+assert rt.count(_zk)==1
+rt=rt.replace(_zk,f'    OR {segbits(_zhot)}\n    LD (zret{_zhot}+2),A\n'+_zk)
 thunks+=[f'zretn EQU {len(segs)}',f' ASSERT zret{len(segs)-1}-zret0=={17*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{17*len(segs)-1})']
 for k in range(len(segs)): thunks+=[f'zfN{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  LD (zcfg),A','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP (HL)']
 for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zcfg)','  PUSH AF','  AND 7',f'  OR {segbits(k)}',
