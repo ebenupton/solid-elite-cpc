@@ -461,13 +461,15 @@ LD (szc0),HL
         zt=f'{p}_z' if span and j==c+1 else f'{p}_n{j}'
         t+=f"CP {Nj}\nJR Z,{zt}\n"+("LD (IX+0x60),B\n" if j==0 else "")+f"JR NC,{p}_l{j}\n"
         if j>=1: t+=f"CP {N[j-1]}\nJR C,{p}_f{j}\n{p}_w{j}:\n"
-        t+=WL+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\n"
+        # j=0 (span only) runs with WL = H' = 0xFF (both szq{c}c_go entries load HL,0xFF00), so min(H,A) = A
+        wl=WL if (j or c>=3) else 'LD H,A\nEXX\nLD C,A\n'
+        t+=wl+f"EXX\nLD A,{Nj}\nDEC A\nLD L,A\nEXX\nLD E,A\n{col(j-1)}CALL szw\nEXX\n"
         t+=(('LD (IX-0x60),L\n'+('LD A,(szwl3)\nLD H,A\n' if c==3 else '')+'LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n') if span and j==c+1 else f"JR {p}_n{j}\n")
         if j>=1: t+=f"{p}_f{j}:\nLD A,{N[j-1]}\nCP {Nj}\nJR C,{p}_w{j}\nJR {p}_n{j}\n"
         if j<=c: t+=f"{p}_k{j}:\nLD A,{N[j+1]}\nCP {Nj}\nJR NZ,{p}_m{j}\nJR {p}_n{j}\n"
         t+=f"{p}_l{j}:\n"
         if j<=c: t+=f"CP {N[j+1]}\nJR NC,{p}_k{j}\n{p}_m{j}:\n"
-        t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\n"+WL+f"{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
+        t+=f"DEC A\nLD L,A\nEXX\nLD E,A\nEXX\nLD A,{Nj}\n"+wl+f"{col(j)}CALL szw\nEXX\n{p}_n{j}:\n"
     if span: t+=f'LD A,{N[c+1]}\nDEC A\nLD (IX-0x60),A\n{p}_z:\n'
     if c==3: t+='LD A,(szwl3)\nLD H,A\n'
     t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
@@ -1404,7 +1406,15 @@ assert _SZQW.count('JP szm_nx\n')==1 and _SZQW.endswith('LD C,A\nJP szm_nx\n'),_
 _SZQW=_SZQW.replace('JP szm_nx\n','')
 _SZQ=_SZQ[:_szw0]+_SZQ[_szw1:]
 assert _SZM[_szj:_szk].endswith('JP szq3c\n')
-for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+_SZQW+'szm_nx:\n'),('JP tzr\nsz1_c:\n','JP tzr\n'+_SZM[_szk:]+'sz1_c:\n'),
+# szg moved so szm_ch falls through into it (drops JP szg, 14.25x/iter); szg_rz goes just before szm_ch (in reach of
+# szg's JRs).  szg_rz / szm_ch / szg go after tz_d2 (sz1_c follows JP tzr directly), and the sz1_c block's four
+# JR C,sz1_d (5.2x/iter taken) go via the trampoline sz1_dt.  szg is 260 bytes (a multiple of 4): szcae's
+# ASSERT (LOW(szcae)&3)==0 still holds after it moves by that much.
+_szgr='szg_rz:\nLD B,0\nCALL rzp\nJP szm_rl\n'
+assert _SZQ.count(_SZG)==1 and _SZQ.count(_szgr)==1 and _szt.count('JR C,sz1_d\n')==4 and _SZM[_szk:].endswith('LD D,(HL)\nJP szg\n')
+_SZQ=_SZQ.replace(_SZG,'').replace(_szgr,'')
+_szt=_szt.replace('JR C,sz1_d\n','JR C,sz1_dt\n')
+for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+_SZQW+'szm_nx:\n'),('JP tzl_1\nsz1_d:\n','JP tzl_1\nsz1_dt:\nJP sz1_d\n'+_szgr+_SZM[_szk:-len('JP szg\n')]+_SZG+'sz1_d:\n'),
                   ('JP NZ,szm_ch\nADD A,A\nJP NZ,szm_nz\n','JR NZ,szm_ch\nADD A,A\nJR NZ,szm_nz\n')):
     assert _szt.count(_sza)==1,_sza; _szt=_szt.replace(_sza,_szb)
 _SZM=_szt
@@ -1731,7 +1741,11 @@ POP IY
 RET
 """
 _i=_RZG.index('; rzbmn: black on')
-O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_TZDG+_RZG[_i:]+_dum('OB5d_8A47','OB5d_8C0B','OB5d_8A4D','OB5d_8C10','OB5d_8A3B','OB5d_8C00','OB5d_8A41','OB5d_8C06','OB5d_8A23'))
+# rzbmn / rzdw move into the r_dp2 unit (21's O B5d:88AF) in place of the unused rzs_a entry, so rzdw falls into rzs (no JP rzs)
+_j=_RZG.index('LD A,(23)\nLD L,A\nJP rzs\n',_i)
+assert _RZG[_j:]=='LD A,(23)\nLD L,A\nJP rzs\n' and _RZS.count('rzs_a:\nLD D,A\nLD A,(23)\nLD L,A\nrzs:\n')==1
+O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS.replace('rzs_a:\nLD D,A\n',_RZG[_i:_j])+_dum('OB5d_88C0','OB5d_88C5'))
+O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_TZDG+_dum('OB5d_8A47','OB5d_8C0B','OB5d_8A4D','OB5d_8C10','OB5d_8A3B','OB5d_8C00','OB5d_8A41','OB5d_8C06','OB5d_8A23'))
 
 # ---- r_bstore: Y = row (keeps X, Y): BDN / BDX := NDN / NDX, the relaid-out r_bdx (see 21's _BDX).  The r_dbm
 # patch still stores the BBC layout's high bytes into OB5_964C/9652/9658: dummies now.

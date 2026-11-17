@@ -385,3 +385,20 @@ LD A,(HL)
 INC A
 DEC A
 @J P LM_32CB''')
+
+# ---- MA8 TYPE/FAROF test + INWK+31 -> (INF),31 + XSAV+1 -> MAL1.  Entered only from the override above
+# (JP P / LM_32A1 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX) and H = 0
+# (both entries, and FAROF returns H=0).  No ADD HL,DE so the 6502 carry needs no AF' swaps.
+O('M',0x32CB,0x32E0,'''LD L,133
+BIT 7,(HL)
+JR NZ,MA27_32D4
+@C LB4_A331
+@J NC LM_32C8
+MA27_32D4:
+LD E,31
+LD A,(187)
+LD (IX+31),A
+LD L,125
+LD C,(HL)
+INC C
+@J LM_3112''')

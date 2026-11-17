@@ -100,7 +100,9 @@ LD (OA_838B),DE
 LD D,0''')
 def _pbk(k):
     n=(k+1)&3
-    return f'''zpb{k}:
+    pre='zpbx:\nLD B,0\nLD D,B\nRET\n' if k==0 else ''
+    ex='JR Z,zpbx' if k==0 else ('JR Z,zpb_end' if k<3 else 'JP NZ,zpb0')
+    return f'''{pre}zpb{k}:
 EXX
 LD A,(DE)
 INC E
@@ -127,12 +129,12 @@ zpbc{k}:
 LD D,0
 LD A,IYH
 LD L,A
-CALL zspan_y
+CALL rzs
 zpbs{k}:
 INC IX
 INC IYH
 DEC IYL
-{"RET Z" if k<3 else "JP NZ,zpb0"}
+{ex}
 '''
 O('A',0x81EF,0x8237,f'''LD A,(0xFCB)
 LD E,A
