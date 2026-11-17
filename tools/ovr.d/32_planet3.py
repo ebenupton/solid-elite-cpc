@@ -400,12 +400,10 @@ vztc0{_i}:
 XOR A
 vztc2{_i}:
 LD ({_v(0xB20F)}+{_i}),A
-LD A,({PC_ST})
-LD HL,{_m}
-XOR (HL)
-LD ({PC_ST}),A
 """
-_t+=f'''LD A,({R_F})
+_t+=f'''LD A,C
+LD ({PC_ST}),A
+LD A,({R_F})
 LD C,A
 AND 1
 LD HL,{PM_INV}

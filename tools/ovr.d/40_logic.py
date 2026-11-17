@@ -1145,16 +1145,11 @@ LD E,A
 LD A,C
 AND 127
 CP 96
-JP NC,lz_off
+JP NC,lz_poff
 BIT 7,C
 JR NZ,lz_p3
 CPL
 ADD A,0x61
-JR lz_p4
-lz_p3:
-CP 1
-ADC A,0x60
-lz_p4:
 LD (IY+21),E
 LD C,A
 LD A,IYL
@@ -1162,12 +1157,37 @@ SUB 0xD0
 LD L,A
 LD H,0x11
 LD (HL),C
-LD A,D
-CP 80
-LD A,2
-ADC A,0
-LD (IY+0),A
-JP lz_next
+LD (IY+0),2
+DEC IYL
+DEC IXL
+LD A,IXL
+CP 0xA0
+JP NZ,lz_body
+JP lz_xx
+lz_p3:
+ADD A,0x60
+LD (IY+21),E
+LD C,A
+LD A,IYL
+SUB 0xD0
+LD L,A
+LD H,0x11
+LD (HL),C
+LD (IY+0),2
+DEC IYL
+DEC IXL
+LD A,IXL
+CP 0xA0
+JP NZ,lz_body
+JP lz_xx
+lz_poff:
+LD (IY+0),0
+DEC IYL
+DEC IXL
+LD A,IXL
+CP 0xA0
+JP NZ,lz_body
+JP lz_xx
 lz_qq:
 LD A,(123)
 AND 127

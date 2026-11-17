@@ -211,16 +211,22 @@ LD ({y}),HL
 """
 def _mvs5(rat,pairs):
     t=f"""LD A,({rat})
+ADD A,A
+JR NZ,bzNZ{rat}
+RRA
+LD (146),A
+LD IXH,A
+JP {{done}}
+bzNZ{rat}:
+RRA
+LD L,A
 AND 0x80
 LD (146),A
 LD IXH,A
-LD A,({rat})
-AND 0x7F
-JP Z,{{done}}
+XOR L
 CP 0x7F
+LD A,L
 SBC A,0
-LD HL,146
-OR (HL)
 LD ({rat}),A
 """
     for n,(x,y) in enumerate(pairs): t+=_cv5(0x9C+x,0x9C+y,n==len(pairs)-1)
@@ -1506,20 +1512,20 @@ def _czmvt3(c):
     return f'''LD A,({c+2})
 XOR IXH
 JP M,{n}
+LD L,A
 LD A,({c})
 ADD A,C
 LD C,A
 LD A,({c+1})
 ADC A,E
 LD E,A
-LD A,({c+2})
+LD A,L
 ADC A,D
 AND 0x7F
 OR IXH
 LD D,A
 JP {z}
 {n}:
-LD A,({c+2})
 AND 0x7F
 LD L,A
 LD A,({c})
@@ -1531,10 +1537,8 @@ LD E,A
 LD A,L
 SBC A,D
 JR C,{g}
-LD D,A
-LD A,IXH
+OR IXH
 XOR 0x80
-OR D
 LD D,A
 JP {z}
 {g}:
