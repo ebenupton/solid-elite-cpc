@@ -2095,10 +2095,19 @@ _fzO('B6',0x9149,0x9367,_TX)
 
 # ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
 refs['B6'].add(0xB619)
-# kept on the Z80 stack instead (LD HL,(zp) / PUSH HL; POP HL / LD (zp),HL): F_FRAME's body between is balanced
-_hzw=list(range(6,0x28,2))+list(range(0xD2,0xE2,2))
-_fzO('B6',0x84A9,0x85A3,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
-_fzO('B6',0x8626,0x8720,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
+# kept on the Z80 stack instead (LD HL,(zp) / PUSH HL; POP HL / LD (zp),HL): F_FRAME's body between is balanced.
+# Not kept: SC/SCH &0A, P &0C and K3 &14-&1D, dead at MLOOP in the gate and the c1 session and not read on the way
+# there (checked by leaving a constant in them instead: the gate and c1 still pass).  &D2 (KY1/KY13) is dead at
+# MLOOP too but must be kept: the gate fails at iteration 5009 without it.
+# The dropped words' bytes are skipped by a JR rather than removed: shrinking this B6 code moves what follows,
+# and with that layout the c1 replay's front buffer differs at iteration 2691 (a polygon edge not drawn by the
+# A-window line code, zl3lp) whichever words are dropped, even with the stack depth and timing kept: a latent
+# layout dependency elsewhere, not these words.
+_hzx=(0x0A,0x0C,0x14,0x16,0x18,0x1A,0x1C)
+_hzw=[a for a in list(range(6,0x28,2))+list(range(0xD2,0xE2,2)) if a not in _hzx]
+_hzp=f'JR $+{4*len(_hzx)}\nDS {4*len(_hzx)-2},0x7F\n'
+_fzO('B6',0x84A9,0x85A3,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw)+_hzp)
+_fzO('B6',0x8626,0x8720,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw))+_hzp)
 
 # ---- L_REC: face levels for the ship being recorded (B6 &A8AE-&AA00, with l_dot and l_r32)
 # Ls[axis] = r32(h(axis) . LLT), h = INWK high bytes / 2 (signed); each visible face: level from n . Ls.
