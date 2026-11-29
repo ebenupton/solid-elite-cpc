@@ -3865,7 +3865,7 @@ _fzO('B6',0x8305,0x842D,_FS)
 # B4 &9B82 override: both PLA:PLA drop a constant near return address (CIRCLE+3, then the return into the
 # 9B82 code), never a far frame, so each is POP HL instead of CALL zdrop.  X = K, Y = CNT value, A = STP value.
 # G_PLANET and G_PFHOOK in line (one far call each instead of two; gback's &F4 = 4 once, at the end).
-O('M',0x27F3,0x2800,'''LD A,(129)
+O('M',0x27F3,0x282A,'''LD A,(129)
 LD HL,LM_22BE
 OR (HL)
 RET NZ
@@ -3887,7 +3887,6 @@ LD A,4
 LD (0xF4),A
 XOR A
 LD (2174),A
-LD (137),A
 LD A,(86)
 LD C,A
 CP 8

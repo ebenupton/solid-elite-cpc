@@ -971,14 +971,54 @@ SCF
 RET
 bzMV45b:
 CALL czv4
+; (b4c11a0/deb6a50) a planet's half steps are in MVS5 itself, every iteration: the compiled MVS5 for planets
 LD A,(133)
 OR A
 JP P,bzhsp9
-LD A,(132)
-RRA
-JR NC,bzhsp9
-XOR A
-LD (146),A
+LD A,(0xBA)
+AND 0x80
+LD (0x92),A
+LD A,(0xBA)
+AND 0x7F
+JR Z,bzpl8
+CP 0x7F
+JR NC,$+3
+DEC A
+LD HL,0x92
+OR (HL)
+LD (0xBA),A
+LD C,15
+LD E,9
+CALL LM_3E62
+LD C,17
+LD E,11
+CALL LM_3E62
+LD C,19
+LD E,13
+CALL LM_3E62
+bzpl8:
+LD A,(0xB9)
+AND 0x80
+LD (0x92),A
+LD A,(0xB9)
+AND 0x7F
+JR Z,bzpl5
+CP 0x7F
+JR NC,$+3
+DEC A
+LD HL,0x92
+OR (HL)
+LD (0xB9),A
+LD C,15
+LD E,21
+CALL LM_3E62
+LD C,17
+LD E,23
+CALL LM_3E62
+LD C,19
+LD E,25
+CALL LM_3E62
+bzpl5:
 JP bzMV5
 bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13))).replace('{done}','bzMV8')}bzMV8:
@@ -1492,10 +1532,8 @@ LD IXL,A
 LD A,(150)
 XOR IXH
 JP M,czmv1
-LD A,(147)
-ADD A,IXL
 LD A,(148)
-ADC A,C
+ADD A,C
 LD (0x9F),A
 LD A,(149)
 ADC A,E
@@ -1514,14 +1552,10 @@ czmv1:
 LD A,(150)
 AND 0x7F
 LD IYL,A
-LD A,(147)
-LD L,A
-LD A,IXL
-SUB L
 LD A,(148)
 LD L,A
 LD A,C
-SBC A,L
+SUB L
 LD C,A
 LD A,(149)
 LD L,A

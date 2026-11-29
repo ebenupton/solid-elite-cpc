@@ -5,7 +5,7 @@ R=$(cd "$(dirname "$0")/.." && pwd)/
 export ELITE_ROOT=$R
 S=${ELITE_SHARED:-/Users/ebenupton/elite_cpc/}
 export ELITE_SHARED=$S
-[ -f $S/build/trace_$I.bin ] || node $S/tools/reftrace2.mjs $S/build/trace_$I.bin $N $I > $R/build/rt_$I.log 2>&1
+[ -f $S/build/trace_$I.bin ] || node $R/tools/reftrace2.mjs $S/build/trace_$I.bin $N $I > $R/build/rt_$I.log 2>&1
 cd "$R/emu"; TRC=$S/build/trace_$I.bin CMPFROM=$I WTOL=1 MAXS=${MAXS:-3500} ./cmp.sh > $R/build/c.txt
 grep -E "^CMP|^end|^STOP|DIVERG" $R/build/c.txt | tail -6 | cut -c1-130
 grep -E "^WRITE" $R/build/c.txt | grep -v "\[003[6-7ab]\|\[000[a-f]\|\[0013\|\[001[def]" | head -8 | cut -c1-90
