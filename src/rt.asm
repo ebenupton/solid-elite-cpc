@@ -1,5 +1,6 @@
 ; Z80 runtime for the CPC port (hand written)
-; zcfg: gate array RAM configuration in force (0xC0|page<<3|1 or 3, bit 1 = ACCCON X)
+; The gate array RAM configuration in force is (zsid) | (zxs): zsid (0xFFFF) holds 0xC0|page<<3 in every segment
+; (link_tail.py), zxs the low config bits (1 or 3, bit 1 = ACCCON X).  Nothing stores the configuration itself.
 zstart:
     DI
     IM 2
@@ -8,8 +9,6 @@ zstart:
     LD SP,zstack
     LD BC,0x7F00+0x8D      ; mode 1, ROMs off
     OUT (C),C
-    LD A,0xC1
-    LD (zcfg),A
     LD B,0
     LD D,0
     CALL zvideo
@@ -220,7 +219,7 @@ zirqrs:
     POP BC
     JP zirqx
 zirqm: DB 0
-; ---- ACCCON.  zcfg = the gate array RAM byte in force: 0xC0 | segment<<3 | 1 or 3 (bit 1 = ACCCON X)
+; ---- ACCCON.  The gate array RAM byte in force is (zsid) | (zxs), zxs = 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF
     LD HL,zaccv
@@ -237,42 +236,40 @@ zacc_trb:
     AND (HL)
 kzacs:
     LD (HL),A
-; A = the new ACCCON, HL = zaccv: only a change of X (bit 2; zcfg bit 1) touches the gate array
+; A = the new ACCCON, HL = zaccv: only a change of X (bit 2; zxs bit 1) touches the gate array
 zacc_go:
     RRCA
-    INC HL              ; HL = zcfg (link_tail.py defines zcfg as the byte right after zaccv)
+    INC HL              ; HL = zxs (link_tail.py defines zxs as the byte right after zaccv)
     XOR (HL)
     AND 2
     JR NZ,kz2ax
 zacc_nc:
     POP AF
     RET
-kz2ax:                  ; A = 2: zcfg with X flipped (interrupts leave zcfg as they found it)
-    XOR (HL)
+kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in between maps (zsid)|(zxs),
+    XOR (HL)            ; the new X early, which the OUT below repeats
+    LD (HL),A
+    LD L,A
+    OR zhotbits
+    LD (zrethot+2),A    ; the hot zret's SMC config byte
+    LD A,(zsid)
+    OR L
     EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
-    LD B,A
-    AND 7
-    LD (zxs),A          ; the low config bits for the local far thunks: before zcfg, so an interrupt
-    LD A,B              ; in between (its far returns use zxs) cannot put the old X back
-    LD (zcfg),A
     LD B,0x7F
     OUT (C),A
     EXX
     POP AF
     RET
 
-; ---- far calls: zfarS<k> (made by link_tail.py) pushes zcfg, maps segment k, CALLs (HL) via zjphl and
-; comes back to zfar_ret.  A, F, BC, DE kept; AF', BC' and HL lost.
+; ---- far calls: zfarS<k> (made by link_tail.py) pushes the caller's (zsid), maps segment k, CALLs (HL) via
+; zjphl and comes back to zfar_ret.  A, F, BC, DE kept; AF', BC' and HL lost.
 zfar_call:
     CALL zjphl
 zfar_ret:
     EX AF,AF'
     POP AF
-    LD HL,zcfg
-    XOR (HL)
-    AND 0xF8
-    XOR (HL)            ; the caller's segment, the screen bit as it is now
-    LD (HL),A
+    LD HL,zxs
+    OR (HL)             ; the caller's segment, the screen bit as it is now
     EXX
     LD B,0x7F
     OUT (C),A
@@ -396,7 +393,7 @@ kz2dq:                  ; from zdrop with A = H already
     JR NZ,zdrop1
     LD A,L
     SUB LOW zret0
-    CP zretn*17
+    CP zretn*zrets
     JR NC,zdrop1
     INC SP
     INC SP              ; the caller's return address goes
@@ -417,10 +414,11 @@ zdr_ret:
 zfw:
     EX AF,AF'
     PUSH BC
-    LD A,(zcfg)
-    LD C,A
-    AND 7
+    LD A,(zxs)
     LD B,A
+    LD A,(zsid)
+    OR B
+    LD C,A
     LD A,(zfws)
     OR B
     LD B,0x7F
