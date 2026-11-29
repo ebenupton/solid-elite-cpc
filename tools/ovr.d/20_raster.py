@@ -1073,11 +1073,24 @@ JR Z,zse_0
 LD HL,zsrec1
 zse_0:
 LD E,C
-LD A,B
-OR A
-JR Z,zse_x
 XOR A
+SRL B
+JR NC,zse_e
+LD E,(HL)
+INC L
+LD D,(HL)
+INC HL
+LD (DE),A
+zse_e:
+INC B
+DEC B
+JR Z,zse_x
 zse_l:
+LD E,(HL)
+INC L
+LD D,(HL)
+INC HL
+LD (DE),A
 LD E,(HL)
 INC L
 LD D,(HL)
