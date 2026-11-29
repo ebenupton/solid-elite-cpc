@@ -1076,32 +1076,15 @@ LD E,C
 LD A,B
 OR A
 JR Z,zse_x
+XOR A
 zse_l:
 LD E,(HL)
-INC HL
+INC L
 LD D,(HL)
 INC HL
-LD A,(DE)
-AND (HL)
 LD (DE),A
-INC HL
-LD A,(HL)
-INC HL
-INC A
-JR Z,zse_t
-DEC A
-INC E
-EX DE,HL
-AND (HL)
-LD (HL),A
-EX DE,HL
 DJNZ zse_l
 zse_x:
-LD D,B
-RET
-zse_t:
-DJNZ zse_l
-LD A,0xFF
 LD D,B
 RET
 LB5_B869:
@@ -1371,7 +1354,7 @@ LD A,E
 zsw_set:
 LD E,A
 LD A,(zsp_k)
-CP 48
+CP 95
 RET NC
 LD A,(zsw_y)
 LD L,A
@@ -1416,22 +1399,29 @@ LD C,A
 zsw_bf:
 DEC L
 zsw_bb:
-LD A,B
-AND C
-INC A
-RET Z
 EX DE,HL
-LD HL,zsp_k
-INC (HL)
 LD HL,(zsp_r)
+INC B
+JR Z,zsw_b1
 LD (HL),E
-INC HL
+INC L
 LD (HL),D
 INC HL
-LD (HL),B
+LD A,(zsp_k)
+INC A
+LD (zsp_k),A
+zsw_b1:
+INC C
+JR Z,zsw_b2
+INC E
+LD (HL),E
+INC L
+LD (HL),D
 INC HL
-LD (HL),C
-INC HL
+LD A,(zsp_k)
+INC A
+LD (zsp_k),A
+zsw_b2:
 LD (zsp_r),HL
 RET
 zsw_px:

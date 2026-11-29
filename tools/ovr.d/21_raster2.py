@@ -1344,18 +1344,14 @@ rzsp_col:
 LD A,0
 AND D
 LD (HL),A
-LD A,D
-CPL
-PUSH HL
+LD A,L
 EXX
-POP BC
-LD (HL),C
-INC L
-LD (HL),B
-INC L
 LD (HL),A
 INC L
-LD (HL),0xFF
+EXX
+LD A,H
+EXX
+LD (HL),A
 INC HL
 EXX
 rzsp_3n:
@@ -1379,22 +1375,19 @@ rzsp_ic:
 LD A,0
 AND D
 LD (HL),A
-LD A,D
-CPL
-PUSH HL
+LD A,L
 EXX
-POP BC
-LD (HL),C
-INC L
-LD (HL),B
-INC L
 LD (HL),A
 INC L
-LD (HL),0xFF
+EXX
+LD A,H
+EXX
+LD (HL),A
 INC HL
 EXX
 '''
-# star records: zsrec0/zsrec1 are 4-aligned (192 = 48*4) and HL' only ever moves by whole 4-byte records
+# star records: 2 bytes (the address of a byte that was black and holds only the star's pixels: erased by a store of 0);
+# zsrec0/zsrec1 are 4-aligned (192 = 96*2) and HL' only ever moves by whole 2-byte records
 # (rzsp_*, zstrow), so a record never crosses a page: INC L inside it, INC HL only after its last byte
 _STAR=_STAR.replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n')
 _RZSP+=f'''rzsp_nx:
@@ -1465,8 +1458,7 @@ LD A,L
 SUB E
 EXX
 RRCA
-RRCA
-AND 63
+AND 127
 RET
 ; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
 ; its byte is wholly black (r_strow's split case).  D = size - 1.
@@ -1495,34 +1487,16 @@ JR NZ,rzsp_pn
 LD A,(rzsp_col+1)
 AND 0x11
 LD (HL),A
-INC L
-LD A,(HL)
-OR A
-LD A,0xFF
-JR NZ,rzsp_pe
-LD A,(rzsp_col+1)
-AND 0x88
-LD (HL),A
-LD A,0x77
-rzsp_pe:
-DEC L
-PUSH HL
+LD A,L
 EXX
-POP BC
-LD (HL),C
+LD (HL),A
 INC L
-LD (HL),B
-INC L
-LD (HL),0xEE
-INC L
+EXX
+LD A,H
+EXX
 LD (HL),A
 INC HL
 EXX
-rzsp_pz:
-DEC D
-JP M,rzsp_nx
-INC B
-JR rzsp_ps
 rzsp_pn:
 INC L
 LD A,(HL)
@@ -1531,22 +1505,23 @@ JR NZ,rzsp_pz
 LD A,(rzsp_col+1)
 AND 0x88
 LD (HL),A
-DEC L
-PUSH HL
+LD A,L
 EXX
-POP BC
-LD (HL),C
+LD (HL),A
 INC L
-LD (HL),B
-INC L
-LD (HL),0xFF
-INC L
-LD (HL),0x77
+EXX
+LD A,H
+EXX
+LD (HL),A
 INC HL
 EXX
-JR rzsp_pz
+rzsp_pz:
+DEC D
+JP M,rzsp_nx
+INC B
+JR rzsp_ps
 '''
-# star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 4-byte records): INC L inside a record
+# star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 2-byte records): INC L inside a record
 O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
