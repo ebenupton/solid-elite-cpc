@@ -1186,54 +1186,7 @@ LD A,C
 LD (LB6_80F1),A
 XOR 3
 LD (LB6_80F2),A
-LD HL,LB6_8001
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
+LD A,(fzv_tany)
 AND C
 RET Z
 LD BC,23
@@ -1359,7 +1312,11 @@ CP (HL)
 CCF
 RET
 LB6_921D:
-{_scan2}LD D,0
+{_scan2}LD A,(LB6_80F2)
+LD HL,fzv_tany
+AND (HL)
+LD (HL),A
+LD D,0
 RET
 {_stubs}fzt_pair:
 PUSH HL
@@ -1680,7 +1637,54 @@ fzt_glyph:
 LD C,A
 LD A,(LM_229C)
 OR A
-JP P,fzgk
+JP M,fzgk_km
+; fast path: not an edge column, all 8 lines inside R_CT..R_CB
+LD A,E
+DEC A
+CP 30
+JR NC,fzgk
+LD A,(0xDE)
+LD D,A
+ADD A,A
+ADD A,A
+ADD A,A
+LD HL,(0x0C)
+CP L
+JR C,fzgk_y
+LD B,A
+LD A,H
+SUB B
+CP 7
+JR C,fzgk_y
+; screen &4000 + (row >> 2) * 256 + (row AND 3) * 64 + 2 * column, font &2C00 + (char - 32) * 8
+LD A,D
+RRCA
+RRCA
+LD D,A
+AND 0x3F
+ADD A,0x40
+LD H,A
+LD A,D
+AND 0xC0
+LD L,A
+LD A,E
+ADD A,A
+ADD A,L
+LD L,A
+LD A,C
+SUB 32
+RLCA
+RLCA
+RLCA
+LD C,A
+AND 7
+ADD A,HIGH(LM_2C00)
+LD D,A
+LD A,C
+AND 0xF8
+LD E,A
+JP gzgu_8
+fzgk_km:
 PUSH BC
 PUSH DE
 LD A,(0xDE)
@@ -1701,7 +1705,7 @@ LD A,E
 DEC A
 CP 30
 SBC A,A
-JR Z,fzgk_x
+JP Z,fzgk_x
 fzgk_y:
 LD A,(0xDE)
 LD D,A
@@ -1833,6 +1837,7 @@ gzgu:
 LD A,IXL
 CP 8
 JP NZ,fzgm
+gzgu_8:
 LD A,(DE)
 INC E
 OR A
@@ -2090,8 +2095,16 @@ DB 0
 fzv_rp:
 DW 0
 fzv_wl:
-DB 0'''
+DB 0
+; bit b: some F_TCH row has changed for buffer b (every F_TCH store sets both; f_text2 clears its buffer's)
+fzv_tany:
+DB 3'''
 _fzO('B6',0x9149,0x9367,_TX)
+# the F_TCH stores (A = 3 at each) also set fzv_tany
+_fzO('B6',0x8144,0x8147,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x8268,0x826B,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x82AE,0x82B1,"LD HL,LB6_8001\nADD HL,BC\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0xABC8,0xABCB,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
 
 # ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
 refs['B6'].add(0xB619)
