@@ -63,3 +63,38 @@ addresses (30_planet LD HL,0x9579 = opcode bytes LD A,C / SUB L: reverted).
 - More debug: cpce PCDUMP=z80addr PCDCFG=cfg PCDIT=iter (prints polygon edge tables/colours at a PC; edit the
   printf for other data), SCRALL=1 (every iteration whose screen differs); reftrace2.mjs ALLW=1 records every
   write (banked RAM too) in the .w file.
+
+## GATE PASS (f4212b0): live+POISON, 10000 iterations, 105,892 NOPs/iter, no assembler errors
+Last fix: the native f_bufpatch now also patches the (compiled again) text steps' ft_wd1/ft_wd2 operands (the
+text overlay was redrawn a frame late: screen difference at 4480); fpl1's GSUNON comes from ff_stars (docking).
+
+### Overrides switched off (tools/rebase_off.json), now compiled: candidates for native rewrites (speed)
+- B7:B806 PF_HOOK..pf_beach (new record policy, pf_hold)
+- M:392C, M:3A62, M:3B8B, M:3BCD: stardust STL1/MLUQ/mlbz../stld.. (STLZT divide cache, live state)
+- B4:BBC3 S_SUN head (gone) and L_SUN (sun parking)
+- B6:9350 text steps _TX (f_tlo..f_thi tracking)
+- M:3E2E MVS5 (planet half steps)
+- B7:A500 pc_circ (+ pms_core)
+- B7:AA87 planet maths (pm_fdiv, pm_mul16, pm_sq16, pm_mul8, pc_mul, pc_sq)
+- B7:ADB5 pm_isqrt
+- B4:BD26 lighting helpers lv_ll/lv_rot/lv_mul (their register interface is the old native L_SUN's)
+Also disabled inside a kept override: PC_ROWS's 'records unchanged' cache (30_planet, JR zcmiss).
+
+### Open problems / next steps (speed: 105.9k -> 60.3k target)
+- PC_ROWS cache: re-key it on the records themselves (PC_N, pc_inv, the PCB slots) plus the disc rows kept
+  flag (LB6_B804) and the window: the old key (pm_zsave byte, MCNT) is invalid with records every frame.
+  Measured: cache off cost about +80k NOPs/iter at the time (166k vs 86k), so this is the first item.
+- Native maths (30_planet AA87-ADB5) disagree with the compiled pc_circ: record K0's top byte off by one at
+  iteration 61 (pv_rc and pm_tq equal): find which routine (pc_mul/pm_mul16 most likely) and restore.
+- Native pc_circ (32) produced a different K0 as well (same maths): restore after the maths.
+- Native L_SUN with SUNPF/SST parking test, then the lighting helpers back on.
+- Native PF_HOOK with pf_hold/pf_note (upstream policy), MVS5 with BIT TYPE half steps, stardust STL1 with the
+  STLZT cache (must keep exact tag semantics), text steps with f_tlo/f_thi.
+- Native pm_isqrt must leave pmi_n/pmi_c (&23-&26) as upstream (F_FRAME's save keeps them live).
+- Upstream speed-ups not yet mirrored natively: LL9 inline parts (CPC native already fast), L_REC in line,
+  the circle engine's PC_ROWS row heads (native PC_ROWS is its own algorithm).
+- Dead code still compiled (space): A:82CC-83CE (8-bit r_e8 path, stubbed), B5:9861 r_pdiv (stubbed),
+  B4:A99A LL42M (RET).  Code space is tight: turning off more natives overflows the 8 segments.
+- Tools: tools/at.sh's differential compare gets lost on WSCAN waits and native code; the scratchpad aligners
+  (align2.py etc.) were more useful.  reftrace2.mjs: ALLW=1, 0x1F1E low-RAM limit.  The BBC trace iteration
+  numbering is one less than cpce's 'iter' at the same point (cpce counts the iteration ending at MLOOP n as n).
