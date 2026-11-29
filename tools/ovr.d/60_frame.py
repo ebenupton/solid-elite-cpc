@@ -1637,7 +1637,54 @@ fzt_glyph:
 LD C,A
 LD A,(LM_229C)
 OR A
-JP P,fzgk
+JP M,fzgk_km
+; fast path: not an edge column, all 8 lines inside R_CT..R_CB
+LD A,E
+DEC A
+CP 30
+JR NC,fzgk
+LD A,(0xDE)
+LD D,A
+ADD A,A
+ADD A,A
+ADD A,A
+LD HL,(0x0C)
+CP L
+JR C,fzgk_y
+LD B,A
+LD A,H
+SUB B
+CP 7
+JR C,fzgk_y
+; screen &4000 + (row >> 2) * 256 + (row AND 3) * 64 + 2 * column, font &2C00 + (char - 32) * 8
+LD A,D
+RRCA
+RRCA
+LD D,A
+AND 0x3F
+ADD A,0x40
+LD H,A
+LD A,D
+AND 0xC0
+LD L,A
+LD A,E
+ADD A,A
+ADD A,L
+LD L,A
+LD A,C
+SUB 32
+RLCA
+RLCA
+RLCA
+LD C,A
+AND 7
+ADD A,HIGH(LM_2C00)
+LD D,A
+LD A,C
+AND 0xF8
+LD E,A
+JP gzgu_8
+fzgk_km:
 PUSH BC
 PUSH DE
 LD A,(0xDE)
@@ -1658,7 +1705,7 @@ LD A,E
 DEC A
 CP 30
 SBC A,A
-JR Z,fzgk_x
+JP Z,fzgk_x
 fzgk_y:
 LD A,(0xDE)
 LD D,A
@@ -1790,6 +1837,7 @@ gzgu:
 LD A,IXL
 CP 8
 JP NZ,fzgm
+gzgu_8:
 LD A,(DE)
 INC E
 OR A
