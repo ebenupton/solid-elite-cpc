@@ -1,7 +1,8 @@
 // replay inputs recorded by cpca on the BBC reference: node replay_bbc.mjs DIR ITERS
 import { createHash } from "crypto";
 import { readFileSync, writeFileSync, openSync, writeSync, closeSync } from "fs";
-const H = "/Users/ebenupton/elite_cpc/solid-elite-bbc-master/6-harness/";
+const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/";
+const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const D = process.argv[2], ITERS = +process.argv[3];

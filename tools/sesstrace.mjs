@@ -2,7 +2,8 @@
 // As reftrace2.mjs (OUT.bin + OUT.bin.w for cpce/cpca CMP=, from iteration START), with the inputs of replay_bbc.mjs.
 // CPC side: tools/sessat.sh (cpca REPLAY + CMP from START)
 import { openSync, writeSync, closeSync, readFileSync } from "fs";
-const H = "/Users/ebenupton/elite_cpc/solid-elite-bbc-master/6-harness/";
+const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/";
+const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const D = process.argv[2], OUT = process.argv[3], MAX = +process.argv[4], START = +process.argv[5];

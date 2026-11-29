@@ -1,6 +1,7 @@
 // instruction trace of the BBC reference: node reftrace2.mjs OUT.bin MAXINSTR [startIter]
 import { openSync, writeSync, closeSync } from "fs";
-const H = "/Users/ebenupton/elite_cpc/solid-elite-bbc-master/6-harness/";
+const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/";
+const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const OUT = process.argv[2], MAX = +process.argv[3], START = +(process.argv[4] || -1);

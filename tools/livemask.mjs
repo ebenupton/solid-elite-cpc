@@ -16,14 +16,15 @@
 // Each snapshot is checked against the reference snapshots (ref/gate/snaps.bin or DIR/bbc.snaps): the masks belong to
 // that exact run or the tool fails.
 import { readFileSync, writeFileSync, statSync } from "fs";
-const H = "/Users/ebenupton/elite_cpc/solid-elite-bbc-master/6-harness/";
+const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/";
+const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, regionsFor, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const MODE = process.argv[2];
 if (MODE !== "gate" && MODE !== "session") { console.log("usage: livemask.mjs gate OUT [ITERS] | session DIR OUT"); process.exit(1); }
 const D = MODE === "session" ? process.argv[3] : null;
 const OUT = MODE === "session" ? process.argv[4] : process.argv[3];
-const REFSNAPS = MODE === "session" ? `${D}/bbc.snaps` : "/Users/ebenupton/elite_cpc/ref/gate/snaps.bin";
+const REFSNAPS = MODE === "session" ? `${D}/bbc.snaps` : SH + "ref/gate/snaps.bin";
 const refSnaps = readFileSync(REFSNAPS);
 const sy = loadSyms(CAND_SYMS), rsy = loadSyms(REF_SYMS);
 const ref = await runElite({ disc: REF_DISC, syms: rsy, pilot: makePilot(), iters: 1, maxSecs: 200, patch: patchCommander });

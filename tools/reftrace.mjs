@@ -1,7 +1,7 @@
 // Record the BBC reference: run from 6-harness dir.  node reftrace.mjs OUTDIR ITERS
 import { createHash } from "crypto";
 import { writeFileSync, mkdirSync, openSync, writeSync, closeSync } from "fs";
-const H = process.env.HARNESS || "/Users/ebenupton/elite_cpc/solid-elite-bbc-master/6-harness/";
+const H = process.env.HARNESS || (process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/") + "solid-elite-bbc-master/6-harness/";
 const { runElite, loadSyms, excludeSet, TIMING_EXCLUDE, RELOC_EXCLUDE, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const OUT = process.argv[2], ITERS = +(process.argv[3] || 10000);

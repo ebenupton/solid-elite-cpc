@@ -3,7 +3,8 @@
 LIVE=file (env): liveness masks of the BBC replay (tools/livemask.mjs session): bytes dead at an iteration are skipped"""
 import sys,json,os
 D=sys.argv[1]
-R='/Users/ebenupton/elite_cpc/ref/gate/'
+import os
+R=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc/')+'ref/gate/'
 reg=json.load(open(R+'regions.json')); ex=set(json.load(open(R+'excl.json')))
 n=sum(r[1] for r in reg)
 offs=[]
