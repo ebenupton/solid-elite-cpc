@@ -1,7 +1,10 @@
 # Frame layer round 3 (hz).  The T_ trampolines' targets called straight (one far hop, not two): each leaves the
 # trampoline's tA (= the routine's A) and &F4 (= GFXBANK) as tback does.
-O('B6',0x85EC,0x85EF,_hzT(5,'LB5_B800'))
-O('B6',0x861B,0x861E,_hzT(5,'LB5_B869'))
+# T_STARERASE, T_STARPLOT, T_SETBUF: their (native) targets never read &F4 or tA, and A and the flags are dead
+# after them (f_discs, f_gz's LD A and f_text1 load A first): only the trampoline's leftovers are made
+def _hzL(target): return f'@C {target}\nLD (LM_22A4),A\nLD A,6\nLD (0xF4),A\n'
+O('B6',0x85EC,0x85EF,_hzL('LB5_B800'))
+O('B6',0x861B,0x861E,_hzL('LB5_B869'))
 O('B6',0x9490,0x9493,_hzT(7,'LB7_ADA1',False)+'RET\n')
 O('B6',0x85C7,0x85CA,_hzT(5,'LB5_9662'))
 # BIT tests through zbit, natively (A kept; only N is tested)
