@@ -27,7 +27,7 @@ const res = await runElite({
     onInit: (cpu) => {
         cpu.debugWrite.add((a, v) => {
             if (inirq || !on || done) return false;
-            if (a >= 0x4000 ? (a >= 0x8000 || (a >= 0x7000 && !(cpu.acccon & 4))) : a >= 0x1f13) return false;
+            if (!process.env.ALLW && (a >= 0x4000 ? (a >= 0x8000 || (a >= 0x7000 && !(cpu.acccon & 4))) : a >= 0x1f1e)) return false;
             if ((a >= 0x100 && a < 0x400) || (a >= 0xd00 && a < 0xe00) || (a >= 0xc2 && a <= 0xd4)) return false;
             wb[wp++] = a & 255; wb[wp++] = a >> 8; wb[wp++] = v;
             if (wp >= (1 << 22) - 8) wflush();

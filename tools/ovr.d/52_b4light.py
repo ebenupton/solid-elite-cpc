@@ -133,3 +133,5 @@ LD H,A
 LD L,A
 RET
 '''+_MVBODY+chr(10)+_dzllt)
+if ('B4',0xBD26) not in OV:     # lighting compiled: the MVEIT body moves into MVEIT's own override
+    _e,_tt=OV[('B4',0xB59D)]; OV[('B4',0xB59D)]=(_e,_tt+'\n'+_MVBODY+chr(10)+_dzllt)
