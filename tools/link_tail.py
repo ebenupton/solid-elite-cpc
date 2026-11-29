@@ -38,25 +38,22 @@ for t in sorted(far):
 # The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the
 # zfN/zret thunks touch only B', leaving it 0x7F) and mapped back with the zxs in force at the end.
 def _zirqin():
-    ts=(Lb('M',0x2618),Lb('M',0x2A24)); sgs=[owner_of[t].seg for t in ts]; seg=any(s is not None for s in sgs)
+    t=Lb('M',0x2A24); sg=owner_of[t].seg
     o=['    EXX','    PUSH BC']
-    if seg: o+=['  LD A,(zsid)','  LD C,A']
-    cur=sgs[0]
-    if cur is not None: o+=['  LD A,(zxs)',f'  OR {segbits(cur)}','  LD B,0x7F','  OUT (C),A']
-    o+=['    EXX','    LD D,0','    LD A,(zvscan1)','    LD (0x5C),A']+(['  LD B,0'] if cur is not None else [])
-    for t,sg in zip(ts,sgs):
-        if sg is not None and sg!=cur: o+=['  LD A,(zxs)',f'  OR {segbits(sg)}','  LD B,0x7F','  OUT (C),A','  LD B,0']; cur=sg
-        o+=[f'  CALL {t}']
+    if sg is not None: o+=['  LD A,(zsid)','  LD C,A','  LD A,(zxs)',f'  OR {segbits(sg)}','  LD B,0x7F','  OUT (C),A']
+    o+=['    EXX','    LD D,0']+(['  LD B,0'] if sg is not None else [])+[f'  CALL {t}']
     o+=['zirq9:','    EXX']
-    if seg: o+=['  LD A,(zxs)','  OR C']+(['  LD B,0x7F'] if sgs[0] is None else [])+['  OUT (C),A']
+    if sg is not None: o+=['  LD A,(zxs)','  OR C','  OUT (C),A']
     return o+['    POP BC','    EXX']
 _zl=rt.split('\n'); _zi=[i for i,s in enumerate(_zl) if s.split(';')[0].strip()=='CALL zirqcall']
 assert len(_zi)==1
 _i=_zi[0]
-assert [s.split(';')[0].strip() for s in _zl[_i-6:_i+5]]==['EXX','PUSH BC','EXX','LD D,0','LD A,(zvscan1)','LD (0x5C),A','CALL zirqcall','zirq9:','EXX','POP BC','EXX']
-_zl[_i-6:_i+5]=_zirqin(); rt='\n'.join(_zl)
+assert [s.split(';')[0].strip() for s in _zl[_i-4:_i+5]]==['EXX','PUSH BC','EXX','LD D,0','CALL zirqcall','zirq9:','EXX','POP BC','EXX']
+_zl[_i-4:_i+5]=_zirqin(); rt='\n'.join(_zl)
 # local far calls: zfN<s> maps segment s and jumps to (HL); zret<k> (17 bytes each, one page) maps k back
-thunks+=[f' IF LOW($)+{14*len(segs)}>256',' DS 256-LOW($),0',' ENDIF']
+# zfar_call/zfar_ret (rt) share zret<k>'s page: zdrop tells a far frame by that page
+_zfr=open(ROOT+'src/zfar.asm').read()
+thunks+=[f' IF LOW($)+{14*len(segs)+24}>256',' DS 256-LOW($),0',' ENDIF',_zfr]
 # zret<k>: zrets bytes each; the hot one (_zhot) holds its config byte as an SMC immediate, patched by kz2ax
 # whenever zxs changes (padding keeps the stride that zdrop and the ASSERTs rely on)
 _zhot=6

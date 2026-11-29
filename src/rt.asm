@@ -132,6 +132,57 @@ zirqv1:
     INC B
     OUT (C),A
  ASSERT HIGH(kz2n2)==HIGH(zirqv1)
+    LD A,(zvscan1)
+    LD (0x5C),A
+; H_VSYNC (M:2618: the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0) done here with A and C only,
+; the same logic as the 40_logic.py override: no segment switch, no register saves
+    LD A,(LM_2289)
+    OR A
+    JR NZ,kzhvf
+kzhv3:
+    LD (LM_228B),A
+kzhv0:
+    LD A,(LM_2287)
+    OR A
+    JP M,kzhv1
+    LD A,1
+    LD (LM_2288),A
+    LD A,(zaccv)
+    OR 1
+    JR kzhv9
+kzhvf:
+    LD A,(LM_228B)
+    OR A
+    LD A,0
+    JR NZ,kzhv3
+    LD A,(LM_228A)
+    LD (LM_2288),A
+    XOR A
+    LD (LM_2289),A
+    DEC A
+    LD (LM_228B),A
+    JR kzhv0
+kzhv1:
+    LD A,(LM_2288)
+    AND 1
+    LD C,A
+    LD A,(zaccv)
+    AND 0xFE
+    OR C
+kzhv9:
+    LD (zaccv),A
+; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
+    LD A,(LM_2A85)
+    LD C,A
+    LD A,(LM_2A85+1)
+    OR C
+    LD C,A
+    LD A,(LM_2A85+2)
+    OR C
+    JR NZ,kzso
+    POP BC
+    JP zirqx
+kzso:
     PUSH DE
     PUSH HL
     EX AF,AF'
@@ -141,9 +192,7 @@ zirqv1:
     PUSH BC
     EXX
     LD D,0
-    LD A,(zvscan1)
-    LD (0x5C),A
-    CALL zirqcall       ; zhvsync then zsoint, one segment switch (made by link_tail.py)
+    CALL zirqcall       ; zsoint with its segment mapped (made by link_tail.py)
 zirq9:
     EXX
     POP BC
@@ -260,24 +309,6 @@ kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in 
     EXX
     POP AF
     RET
-
-; ---- far calls: zfarS<k> (made by link_tail.py) pushes the caller's (zsid), maps segment k, CALLs (HL) via
-; zjphl and comes back to zfar_ret.  A, F, BC, DE kept; AF', BC' and HL lost.
-zfar_call:
-    CALL zjphl
-zfar_ret:
-    EX AF,AF'
-    POP AF
-    LD HL,zxs
-    OR (HL)             ; the caller's segment, the screen bit as it is now
-    EXX
-    LD B,0x7F
-    OUT (C),A
-    EXX
-    EX AF,AF'
-    RET
-zjphl:
-    JP (HL)
 
 ; BIT helper: HL -> M.  S=bit7 M, PV=bit6 M, Z=(A&M)==0, C kept, A kept
 ; branch tree on carry, Z and bit 6; each leaf builds F = M7<<7 | Z<<6 | M6<<2 | C with LD A,2F' : RRA
