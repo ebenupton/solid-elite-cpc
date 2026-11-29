@@ -741,11 +741,9 @@ _body=f'''lz_body:
 LD A,(IX+84)
 LD L,A
 LD H,HIGH mzqc
-LD A,(HL)
-OR A
+LD B,(HL)
+SRL B
 JR Z,lz_qm
-RRA
-LD B,A
 CCF
 lz_q2:
 LD A,(IX+105)
@@ -828,6 +826,7 @@ ADD A,A
 mz_t:
 CP 0
 JR NC,mz6t
+mz6k:
 EX DE,HL
 LD A,H
 CP 0x80
@@ -1473,6 +1472,13 @@ LD HL,mzthr
 ADD HL,DE
 LD A,(HL)
 LD (mz_t+1),A
+LD HL,0x8778
+LD A,E
+OR A
+JR NZ,mzs_b2
+LD HL,0x18+256*((mz6k-mz6-2)&255)
+mzs_b2:
+LD (mz6),HL
 mzs_b1:
 LD A,(116)
 LD (lz_s3+1),A
