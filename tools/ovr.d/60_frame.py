@@ -1186,54 +1186,7 @@ LD A,C
 LD (LB6_80F1),A
 XOR 3
 LD (LB6_80F2),A
-LD HL,LB6_8001
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
+LD A,(fzv_tany)
 AND C
 RET Z
 LD BC,23
@@ -1359,7 +1312,11 @@ CP (HL)
 CCF
 RET
 LB6_921D:
-{_scan2}LD D,0
+{_scan2}LD A,(LB6_80F2)
+LD HL,fzv_tany
+AND (HL)
+LD (HL),A
+LD D,0
 RET
 {_stubs}fzt_pair:
 PUSH HL
@@ -2090,8 +2047,16 @@ DB 0
 fzv_rp:
 DW 0
 fzv_wl:
-DB 0'''
+DB 0
+; bit b: some F_TCH row has changed for buffer b (every F_TCH store sets both; f_text2 clears its buffer's)
+fzv_tany:
+DB 3'''
 _fzO('B6',0x9149,0x9367,_TX)
+# the F_TCH stores (A = 3 at each) also set fzv_tany
+_fzO('B6',0x8144,0x8147,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x8268,0x826B,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x82AE,0x82B1,"LD HL,LB6_8001\nADD HL,BC\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0xABC8,0xABCB,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
 
 # ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
 refs['B6'].add(0xB619)
