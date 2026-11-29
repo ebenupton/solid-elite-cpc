@@ -760,6 +760,7 @@ LD A,C
 lz_d4h:
 SBC A,0
 LD (IX+84),A
+EX AF,AF'
 lz_st2:
 LD A,B
 EXX
@@ -917,7 +918,7 @@ LD B,A
 INC A
 CP 2
 JR C,lz_yr
-LD A,(IX+84)
+EX AF,AF'
 CP 16
 JR C,lz_kct
 ADD A,176
@@ -949,7 +950,7 @@ JP lz_kc
 lz_yr:
 OR A
 JR Z,lz_kst
-LD A,(IX+84)
+EX AF,AF'
 CP 16
 JR C,lz_kct
 LD (IY+0),0
@@ -1199,6 +1200,7 @@ LD A,C
 INC L
 SBC A,(HL)
 LD (IX+84),A
+EX AF,AF'
 LD A,B
 CP 64
 JP C,lz_st2
@@ -1270,7 +1272,7 @@ LD B,A
 INC A
 CP 2
 JR C,lz_yro
-LD A,(IX+84)
+EX AF,AF'
 CP 16
 JR C,lz_kcto
 ADD A,176
@@ -1291,7 +1293,7 @@ JP lz_xx
 lz_yro:
 OR A
 JR Z,lz_ksto
-LD A,(IX+84)
+EX AF,AF'
 CP 16
 JR C,lz_kcto
 LD (IY+0),B
