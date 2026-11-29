@@ -508,8 +508,9 @@ _ZS='pzv_zs'      # (upstream's pm_zsave is now 4 bytes, PF_HOOK's own: the engi
 def _rz(t):
     t=_re.sub(r'\(0x(1[0-9A-F]|2[0-6])\)',lambda m:f'({_ZS}+{int(m[1],16)-16})',t)
     return t.replace('LD HL,0x18\n',f'LD HL,{_ZS}+8\n')
-for _k in (0xAA87,0xADB5,0xA500):
-    _e,_tt=OV[('B7',_k)]; OV[('B7',_k)]=(_e,_rz(_tt))
+# (rebase: pc_circ is compiled from the new 6502, which keeps its scratch in zero page as the BBC does: the native
+# maths it calls stay on zero page too; _rz is not applied)
+
 # (PF_HOOK: compiled from the new 6502, see 31)
 
 # ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them

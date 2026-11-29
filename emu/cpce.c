@@ -258,7 +258,8 @@ static void hook(int id){
             fwrite(b,1,o,asn); poison_dead(iter);
             { static uint8_t t1[0x4000],t3[0x4000]; unsigned char dg[20]; char o0[17],o1[17];
               for(int y=0;y<248;y++)for(int c=0;c<64;c++){ t1[(y>>3)*512+c*8+(y&7)]=cpc.ram[1][(y&7)*0x800+(y>>3)*64+c]; t3[(y>>3)*512+c*8+(y&7)]=cpc.ram[3][(y&7)*0x800+(y>>3)*64+c]; }
-              CC_SHA1(t1,0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]); CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
+              if(getenv("SCRDUMP")&&iter==atoi(getenv("SCRDUMP"))){ char q[700]; snprintf(q,sizeof q,"%s0.bin",getenv("SCRDIR")); FILE*f=fopen(q,"wb"); fwrite(t1,1,0x4000,f); fclose(f); snprintf(q,sizeof q,"%s1.bin",getenv("SCRDIR")); f=fopen(q,"wb"); fwrite(t3,1,0x4000,f); fclose(f); }
+            CC_SHA1(t1,0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]); CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
               /* GSTASH bit 7: since a disc command buffer 0 holds no frame (the BBC stashed HAZEL there for DFS, the port
                  doesn't) until f_b0new clears it: its contents are compared again from then on */
               if(A_GSTASH&&(zrd(A_GSTASH)&0x80)) strcpy(o0,"stashed");
@@ -279,6 +280,7 @@ static void hook(int id){
             for(int y=0;y<248;y++)for(int c=0;c<64;c++){ t1[(y>>3)*512+c*8+(y&7)]=cpc.ram[1][(y&7)*0x800+(y>>3)*64+c]; t3[(y>>3)*512+c*8+(y&7)]=cpc.ram[3][(y&7)*0x800+(y>>3)*64+c]; }
             CC_SHA1(t1,0x3000,dg); for(int i=0;i<8;i++) sprintf(o0+2*i,"%02x",dg[i]);
             CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
+            if(getenv("MEMDUMP")&&iter==atoi(getenv("MEMDUMP"))){ char q[700]; snprintf(q,sizeof q,"%sram.bin",getenv("SCRDIR")); FILE*f=fopen(q,"wb"); for(int k=0;k<8;k++) fwrite(cpc.ram[k],1,0x4000,f); fclose(f); }
             int d0=strcmp(o0,h0),d1=strcmp(o1,h1);
             if((d0||d1)&&!scrbad){ scrbad=1; fprintf(stderr,"SCREEN differs first at iter %d: buf0 %s buf1 %s\n",iter,d0?"DIFF":"ok",d1?"DIFF":"ok"); 
               FILE*f=fopen("/tmp/scr1.bin","wb"); fwrite(t1,1,0x4000,f); fclose(f); f=fopen("/tmp/scr3.bin","wb"); fwrite(t3,1,0x4000,f); fclose(f);
