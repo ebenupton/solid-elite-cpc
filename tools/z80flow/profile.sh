@@ -5,5 +5,5 @@
 R=$(cd "$(dirname "$0")/../.." && pwd)/
 export ELITE_ROOT=$R
 cd "$R/emu" && clang -O2 -w -I. -o cpce cpce.c || exit 1
-MAXS=${MAXS:-4000} PROF="$R/build/prof.bin" PROFCNT="$R/build/profcnt.bin" ./cpce > "$R/build/prof.log" 2>&1
+LIVE=${LIVEMASK:-/Users/ebenupton/elite_cpc/build/live/gate.dead} MAXS=${MAXS:-4000} PROF="$R/build/prof.bin" PROFCNT="$R/build/profcnt.bin" ./cpce > "$R/build/prof.log" 2>&1
 grep -E "flight|STOP" "$R/build/prof.log" | tail -2
