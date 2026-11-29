@@ -722,10 +722,23 @@ LD A,0xC3
 LD HL,zkCg
 JR zr8
 zr7:
+LD (zfp+1),A
+LD HL,0x2B23
+CP 0xD2
+JR Z,zr7a
+LD HL,0x232B
+zr7a:
+LD A,L
+LD (zkCo1),A
+LD A,H
+LD (zkCo2),A
 LD HL,zkCe
+LD (zfq+1),HL
+JR zr9
 zr8:
 LD (zfp+1),A
 LD (zfq+1),HL
+zr9:
 LD HL,(zal+1)
 LD A,L
 OR A
@@ -965,17 +978,14 @@ LD DE,0
 ADD IY,DE
 zCj:
 JP zkCg
-zkCg:
+zkCid:
 LD HL,(zChi+1)
-zah:
-LD DE,0
-ADC HL,DE
+zkCo1:
+INC HL
 LD (zChi+1),HL
-EX DE,HL
-z2C0:
-LD HL,0
-OR A
-SBC HL,DE
+LD HL,(zcu+1)
+zkCo2:
+DEC HL
 LD (zcu+1),HL
 zkCe:
 INC C
@@ -1156,6 +1166,19 @@ LD (zke),A
 LD A,1
 LD IXH,A
 JP zkC
+zkCg:
+LD HL,(zChi+1)
+zah:
+LD DE,0
+ADC HL,DE
+LD (zChi+1),HL
+EX DE,HL
+z2C0:
+LD HL,0
+OR A
+SBC HL,DE
+LD (zcu+1),HL
+JP zkCe
 zdrop:
 EXX
 LD A,B
@@ -1242,7 +1265,8 @@ CPL
 RET
 {_ROWCODE}
 zrp:
-DW 0'''
+DW 0
+ASSERT zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
