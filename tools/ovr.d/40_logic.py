@@ -739,10 +739,6 @@ refs['M'].add(0x228F)
 _thr=[255,255]+[min(255,2*-(-256//_b)) for _b in range(2,32)]
 _body=f'''lz_body:
 LD A,(IX+84)
-LD C,A
-lz_dl:
-CP 1
-JR C,lz_dvs0
 LD L,A
 LD H,HIGH mzqc
 LD A,(HL)
@@ -756,7 +752,7 @@ LD A,(IX+105)
 lz_d4l:
 SBC A,0
 LD (IX+105),A
-LD A,C
+LD A,L
 lz_d4h:
 SBC A,0
 LD (IX+84),A
@@ -1516,7 +1512,11 @@ LD IY,0x0FD0
 ADD IY,DE
 JP lz_body
 lz_qm:
-LD A,C
+LD C,L
+LD A,L
+lz_dl:
+CP 1
+JP C,lz_dvs
 lz_lg:
 LD L,A
 LD H,HIGH(LB4_9200)
@@ -1547,8 +1547,6 @@ JR lz_r
 lz_r0:
 XOR A
 JR lz_r
-lz_dvs0:
-JP lz_dvs
 mzs_g1:
 LD HL,0xC3+((lz_fb&255)<<8)
 LD A,lz_fb>>8
