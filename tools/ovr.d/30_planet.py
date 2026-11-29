@@ -629,6 +629,7 @@ ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
 LD (zs_s+1),A
+LD D,A
 OR A
 JR NZ,zr3
 LD A,zkb-zkbj-2
@@ -938,9 +939,9 @@ LD (zkDr+1),HL
 LD A,0x3E
 LD (zkD),A
 zk_ent:
-zk_top:
 zs_s:
 LD D,0
+zk_top:
 zkD:
 JR zkU
 zChi:
@@ -973,9 +974,11 @@ EX AF,AF'
 zkX:
 EXX
 zkC:
+LD A,D
 zal:
 LD DE,0
 ADD IY,DE
+LD D,A
 zCj:
 JP zkCg
 zkCid:
@@ -992,6 +995,8 @@ INC C
 DEC B
 DEC IXH
 JP NZ,zk_top
+LD A,D
+LD (zs_s+1),A
 LD A,(zke)
 LD (zK),A
 JP zseg+3
@@ -1041,27 +1046,26 @@ JP zk_dl
 zkb1:
 LD A,B
 EXX
+LD E,D
 zkb2:
 DEC D
-JR Z,zkb4
+JR Z,zkb4r
 ADD A,D
 JR NC,zkb2
-LD E,A
-LD A,D
-LD (zs_s+1),A
-LD A,E
 EXX
 LD B,A
 JP zk_dl
+zkb4r:
+LD D,E
 zkb4:
 LD A,0xFF
 LD (zE3+1),A
 EXX
 zslow:
-LD A,(zs_s+1)
-OR A
-JR Z,zsl1
 EXX
+LD A,D
+OR A
+JR Z,zsl2
 CALL zdrop
 JR C,zsl2
 EXX
@@ -1081,6 +1085,7 @@ LD (zkret+1),HL
 POP HL
 JP zkX
 zkF:
+PUSH AF
 LD HL,(zChi+1)
 LD DE,(zah+1)
 ADC HL,DE
@@ -1097,8 +1102,11 @@ LD (zCj),A
 zfq:
 LD HL,0
 LD (zCj+1),HL
+POP AF
+LD D,A
 JP zkCe
 zkCB:
+PUSH AF
 LD HL,(zchw)
 LD DE,(zah+1)
 ADC HL,DE
@@ -1115,11 +1123,11 @@ JR Z,zkCB1
 INC HL
 zkCB1:
 LD (zChi+1),HL
+POP AF
+LD D,A
 JP zkCe
 zchw:
 DW 0
-zsl1:
-EXX
 zsl2:
 LD A,0x80
 LD (zpast),A
@@ -1165,6 +1173,7 @@ SUB E
 LD (zke),A
 LD A,1
 LD IXH,A
+LD D,0
 JP zkC
 zkCg:
 LD HL,(zChi+1)
@@ -1178,6 +1187,7 @@ LD HL,0
 OR A
 SBC HL,DE
 LD (zcu+1),HL
+LD D,A
 JP zkCe
 zdrop:
 EXX
@@ -1186,8 +1196,7 @@ EXX
 LD L,A
 LD A,(zE3+1)
 LD H,A
-LD A,(zs_s+1)
-LD E,A
+LD E,D
 LD D,0
 zd1:
 DEC E
