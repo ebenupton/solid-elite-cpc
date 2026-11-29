@@ -26,18 +26,20 @@ DEC E
 LD A,HIGH LB6_B836
 RET''')
 
-# ---- f_bufpatch (B6 &8814-&8842): only f_wcov (compiled) still reads patched operands; f_discdirty and the
+# ---- f_bufpatch (B6 &8814-&8842): f_wcov's (native) and the text steps' (compiled again: ft_wd1/ft_wd2) operands; f_discdirty and the
 # text overlay are native and look at F_BACK themselves.
-_gzO('B6',0x8837,0x8865,'''LD A,(LB6_8000)
+_gzO('B6',0x8837,0x8865,f'''LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_8865
 ADD HL,BC
 LD A,(HL)
 LD (gzwc_dl+2),A
+LD ({lab('B6',0x94C0)}),A
 INC HL
 INC HL
 LD A,(HL)
 LD (gzwc_dr+2),A
+LD ({lab('B6',0x94B3)}),A
 LD A,(LM_22CB)
 OR A
 RET P
@@ -142,17 +144,17 @@ LD A,0xFF
 LD (LB6_80BA),A
 OR A
 RET''')
-_gzO('B6',0x84A4,0x84C4,'''LD HL,(0x14)
+_gzO('B6',0x84A4,0x84C4,f'''LD HL,(0x14)
 LD (0x1DDF),HL
 LD HL,(0x22)
 LD (0x1DE1),HL
 LD A,(0x56)
 LD (LM_22C4),A
-LD A,0xFF
+LD A,({lab('B6',0x862E)})
 LD (LM_22C3),A
 OR A
 SCF
-RET''')
+RET''')   # (38d6769) GSUNON = the star count at ff_stars (0 inside the station)
 
 # ---- f_sdot (B6 &8D2D-&8DB7): ship X as a dot: x = 128 +- 256 F_RP0/Z, y = 96 -+ 256 F_RP3/Z (fsd_div: HL / DE)
 _gzO('B6',0x8F37,0x8FC1,'''LD IX,LB6_B479
