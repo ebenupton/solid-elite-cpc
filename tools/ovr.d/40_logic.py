@@ -1480,8 +1480,6 @@ LD HL,0x18+256*((mz6k-mz6-2)&255)
 mzs_b2:
 LD (mz6),HL
 mzs_b1:
-LD A,(116)
-LD (lz_s3+1),A
 LD A,(66)
 mzl_e:
 CP 0
@@ -1590,6 +1588,8 @@ lz_r0:
 XOR A
 JR lz_r
 mzs_g1:
+LD A,(116)
+LD (lz_s3+1),A
 LD HL,0xC3+((lz_fb&255)<<8)
 LD A,lz_fb>>8
 LD (lz_c1),HL
