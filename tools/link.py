@@ -162,17 +162,23 @@ for grp in GROUPS:
         for p in split(c):
             if fill[-1]+p.size>CAP: segs.append([]);fill.append(0)
             segs[-1].append(p);fill[-1]+=p.size;p.seg=len(segs)-1;pieces.append(p)
-# platform code (keyboard, sound...) lives in the emptiest segment
-if RTX:
-    p_=Chunk('code','M',0); p_.lines=[]
-    for blk,(sf_,sl_) in zip(RTX,RTXSITE):
-        p_.lines.append(f'; @rtx {sf_}:{sl_}')
-        for ln in blk.split('\n'):
-            if not ln.strip() or ln.strip().startswith(';'): continue
-            ln=ln.split(';')[0].rstrip()
-            t_=ln.strip()
-            p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
-    p_.size=sum(lsize(l) for l in p_.lines)+1800
+# platform code (keyboard, sound, disc...): one piece per RTX block, each first in the emptiest segment (kzpart
+# then places it by its call edges)
+def _rtxsize(l):
+    t=l.strip()
+    m_=re.match(r'\w+:\s*DS\s+(\d+)',t)
+    if m_: return int(m_[1])
+    m_=re.match(r'\w+:\s*DB\s+(.*)$',t)
+    if m_: return m_[1].count(',')+1
+    return lsize(l)
+for blk,(sf_,sl_) in zip(RTX,RTXSITE):
+    p_=Chunk('code','M',0); p_.lines=[f'; @rtx {sf_}:{sl_}']
+    for ln in blk.split('\n'):
+        if not ln.strip() or ln.strip().startswith(';'): continue
+        ln=ln.split(';')[0].rstrip()
+        t_=ln.strip()
+        p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
+    p_.size=sum(_rtxsize(l) for l in p_.lines)+16
     k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
 print('segs',fill)
 LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')

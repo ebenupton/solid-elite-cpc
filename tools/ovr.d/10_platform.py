@@ -287,6 +287,12 @@ zkey4:
     LD H,0
     DEC (HL)
     RET
+''')
+RTX.append(r'''
+zsnl: DB 0
+zsnvn: DB 0
+zsnf: DB 0,0,0,0
+zsnr: DB 3,7,14,14
 ; SN76489 byte in A -> AY registers
 zsn:
     PUSH BC
@@ -436,10 +442,6 @@ zay:                    ; AY register A := C
     LD BC,0xF600
     OUT (C),C
     RET
-zsnl: DB 0
-zsnvn: DB 0
-zsnf: DB 0,0,0,0
-zsnr: DB 3,7,14,14
 ''')
 OV.pop(('B4',0xB6B1),None); OV.pop(('B4',0xB72A),None); OV.pop(('M',0x2987),None)
 O('B4',0xB6B1,0xB728,'@J  zfill')

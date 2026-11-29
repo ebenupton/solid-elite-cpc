@@ -501,7 +501,7 @@ _FXCAP0=_FXCAP
 def _kz_search():
     global _kzbest
     _kzbest=None
-    for _st in range(int(os.environ.get('KZSTARTS','24'))):
+    for _st in range(int(os.environ.get('KZSTARTS','80'))):
         if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
         else:
             # iterated local search: kick a few units of the best layout into other segments (seeded, so the
