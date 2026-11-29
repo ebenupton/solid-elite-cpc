@@ -243,7 +243,7 @@ LD B,0
 RET''')
 
 # ---- f_discs (B6 &884A-&88D2) and f_discdirty (B6 &88D4-&88F2)
-_gzO('B6',0x886D,0x88D2,'''LD A,(LM_22C3)
+_gzO('B6',0x886D,0x88F5,'''LD A,(LM_22C3)
 OR A
 JR Z,gzds_ns
 LD A,(LB6_80BA)

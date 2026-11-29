@@ -282,6 +282,7 @@ static void hook(int id){
             CC_SHA1(t3,0x3E00,dg); for(int i=0;i<8;i++) sprintf(o1+2*i,"%02x",dg[i]);
             if(getenv("MEMDUMP")&&iter==atoi(getenv("MEMDUMP"))){ char q[700]; snprintf(q,sizeof q,"%sram.bin",getenv("SCRDIR")); FILE*f=fopen(q,"wb"); for(int k=0;k<8;k++) fwrite(cpc.ram[k],1,0x4000,f); fclose(f); }
             int d0=strcmp(o0,h0),d1=strcmp(o1,h1);
+            if((d0||d1)&&getenv("SCRALL")) fprintf(stderr,"SCRDIFF %d %d %d\n",iter,d0!=0,d1!=0);
             if((d0||d1)&&!scrbad){ scrbad=1; fprintf(stderr,"SCREEN differs first at iter %d: buf0 %s buf1 %s\n",iter,d0?"DIFF":"ok",d1?"DIFF":"ok"); 
               FILE*f=fopen("/tmp/scr1.bin","wb"); fwrite(t1,1,0x4000,f); fclose(f); f=fopen("/tmp/scr3.bin","wb"); fwrite(t3,1,0x4000,f); fclose(f);
               if(getenv("SCRSTOP")) stopped=true; }
@@ -354,6 +355,7 @@ static void dbg(void *ud,uint64_t pins){
         /* zxl with a pointer into &C000-&FFFF: it reads/writes the KZSCR scratch page, not the paged segment (a
            pointer to segment data here is a link bug: tools/link.py ZXL check) */
         if(pc==A_ZXL&&A_ZXL&&cpc.cpu.h>=0xC0){ if(nzxlhi++<5) fprintf(stderr,"ZXLHI ptr=%02x%02x seg=%d ret=%02x%02x iter=%d\n",cpc.cpu.h,cpc.cpu.l,(cpc.ga.ram_config>>3)&7,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp),iter); }
+        { static int pcd=-2; if(pcd==-2) pcd=getenv("PCDUMP")?strtol(getenv("PCDUMP"),0,16):-1; if(pc==pcd&&iter>=atoi(getenv("PCDIT")?getenv("PCDIT"):"0")){ fprintf(stderr,"PD it=%d cfg=%02x ys=%d yl=%d A:",iter,cpc.ga.ram_config,mrd(0xFCB),mrd(0xFCC)); for(int y=mrd(0xFCB);y<=mrd(0xFCC)&&y<192;y++) fprintf(stderr," %d:%d-%d",y,mrd(0x1135+y),mrd(0xF00+y)); fprintf(stderr,"\n"); } }
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
