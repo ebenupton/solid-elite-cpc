@@ -170,3 +170,6 @@ LD D,0
 OR A
 RET'''
 # (_RSW: superseded by the r_sw override in 21_raster2)
+# STARS1's patch of stlk's BNE into BRA when DELTA = 255 (an opcode patch x6z cannot compile): DELTA <= 40 always
+# in flight (the cache is used): dropped (X is reloaded after it, the flags by the next LDA)
+O('M',0x394F,0x395A,'')
