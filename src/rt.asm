@@ -24,11 +24,17 @@ zstart:
 kz2n2:
     PUSH AF
     LD A,LOW kz2n3
-    JR kz2nx
+    LD (zirqj),A
+    POP AF
+    EI
+    RET
 kz2n3:
     PUSH AF
     LD A,LOW kz2n4
-    JR kz2nx
+    LD (zirqj),A
+    POP AF
+    EI
+    RET
 kz2n4:
     PUSH AF
     LD A,LOW zirq5
@@ -96,7 +102,9 @@ zirq1:
     LD BC,0xBD33
     OUT (C),C
     POP BC
-    JR zirqx
+    POP AF
+    EI
+    RET
 ; in the dashboard section: its limits
 zirq5:
     PUSH AF
@@ -117,7 +125,9 @@ zirq5:
     LD BC,0xBD0A
     OUT (C),C
     POP BC
-    JR zirqx
+    POP AF
+    EI
+    RET
 zirqv:
     LD A,LOW zirq1
     LD (zirqj),A
@@ -181,7 +191,9 @@ kzhv9:
     OR C
     JR NZ,kzso
     POP BC
-    JP zirqx
+    POP AF
+    EI
+    RET
 kzso:
     PUSH DE
     PUSH HL
