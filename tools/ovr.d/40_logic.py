@@ -743,27 +743,15 @@ LD C,A
 lz_dl:
 CP 1
 JR C,lz_dvs0
-lz_lg:
 LD L,A
-LD H,HIGH(LB4_9200)
-lz_ll:
-LD A,0
-CP (HL)
-DEC H
-ASSERT HIGH(LB4_9100)+1==HIGH(LB4_9200)
-lz_lh:
-LD A,0
-SBC A,(HL)
-JR NC,lz_ff
-LD L,A
-LD H,HIGH(LB4_9300)
+LD H,HIGH mzqc
 LD A,(HL)
-lz_r:
-SRL A
-OR 2
+OR A
+JR Z,lz_qm
 RRA
 LD B,A
 CCF
+lz_q2:
 LD A,(IX+105)
 lz_d4l:
 SBC A,0
@@ -1340,6 +1328,9 @@ LD B,A
 CCF
 RET
 mzdc:
+DS 256,0
+ALIGN 256,0
+mzqc:
 DS 256,0'''
 O('M',0x38D2,0x39F4,f'''LM_3906:
 CALL LM_2FA3
@@ -1348,10 +1339,30 @@ mzl_d:
 CP 0xFF
 JR Z,lz_z2
 LD (mzl_d+1),A
+LD HL,mzqc
+LD B,32
+LD C,0
+lz_qcl:
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+DJNZ lz_qcl
 LD HL,mzdc
 LD DE,4
 LD B,64
-LD C,0
 lz_dcl:
 LD (HL),C
 ADD HL,DE
@@ -1382,7 +1393,7 @@ CPL
 LD (lz_d4l+1),A
 LD A,H
 CPL
-LD (lz_d4h+1),A{(_body:=_body.replace('CCF'+chr(10)+'LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'SBC A,0','LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'ADC A,0xFF',1).replace('lz_d4h:'+chr(10)+'SBC A,0','lz_d4h:'+chr(10)+'ADC A,0xFF',1))[:0]}{'' if _body.count('ADC A,0xFF')==2 and 'CCF' not in _body else 1/0}
+LD (lz_d4h+1),A{(_body:=_body.replace('CCF'+chr(10)+'lz_q2:'+chr(10)+'LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'SBC A,0','lz_q2:'+chr(10)+'LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'ADC A,0xFF',1).replace('lz_d4h:'+chr(10)+'SBC A,0','lz_d4h:'+chr(10)+'ADC A,0xFF',1))[:0]}{'' if _body.count('ADC A,0xFF')==2 and 'CCF' not in _body else 1/0}
 LD A,(71)
 AND 31
 mzl_a:
@@ -1502,6 +1513,32 @@ ADD IX,DE
 LD IY,0x0FD0
 ADD IY,DE
 JP lz_body
+lz_qm:
+LD A,C
+lz_lg:
+LD L,A
+LD H,HIGH(LB4_9200)
+lz_ll:
+LD A,0
+CP (HL)
+DEC H
+ASSERT HIGH(LB4_9100)+1==HIGH(LB4_9200)
+lz_lh:
+LD A,0
+SBC A,(HL)
+JR NC,lz_ff
+LD L,A
+LD H,HIGH(LB4_9300)
+LD A,(HL)
+lz_r:
+SRL A
+OR 2
+LD L,C
+LD H,HIGH mzqc
+LD (HL),A
+RRA
+LD B,A
+JP lz_q2
 lz_ff:
 LD A,255
 JR lz_r
