@@ -11,6 +11,252 @@ OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
 # zero page scratch (&10-&27: the frame has saved it)
 _Z=dict(zlt=0x10,tk=0x10,zltn=0x18,zlo=0x19,zhi=0x1A,zbd=0x1B,zbu=0x1C,zfd=0x1D,zfu=0x1E,zke=0x1F,
         zK=0x20,zm1=0x21,zm2=0x22,zyc=0x23,zpast=0x25,zrn=0x26)   # zyc 2 bytes
+
+# A row's crossings: one copy of the routines per side, reached by JP from the row loop and leaving by JP to
+# the loop's next part (down: zkU, up: zkE).  The row is in C (down: Yc + k) or B (up: Yc - k), both stepped
+# by the loop; HL = the row's centre, D = s; A, E, H, L are scratch.  zpnc_* is zpn ending in RET (zrb_g's).
+# zpn: insert x (E) into row L's sorted crossings, the count (2 count in A, its colour shifted out) not 0;
+# HL = R_NDN + L.  The row is only ever in L (the NDX3 address, &1AC0 + L, is made with L kept on the stack).
+def _zpn(n,E,ENC):
+    nx='LD A,L\nADD A,0xC0\nLD L,A\nLD A,0x1A\nADC A,0\nLD H,A'
+    return f'''zpn{n}:
+CP 4
+JR NC,zpn2{n}
+INC (HL)
+LD H,0x18
+LD A,E
+CP (HL)
+JR C,zp1m{n}
+INC H
+LD (HL),E
+{E}
+zpn2{n}:
+JR NZ,zpn3{n}
+INC (HL)
+LD H,0x19
+LD A,E
+CP (HL)
+JR C,zp2m{n}
+LD H,0x1A
+LD (HL),E
+{E}
+zpn3{n}:
+CP 8
+JR NC,zpo{n}
+INC (HL)
+zp3{n}:
+LD H,0x1A
+LD A,E
+CP (HL)
+JR C,zp3m{n}
+{nx}
+LD (HL),E
+{E}
+zp3m{n}:
+LD A,(HL)
+PUSH HL
+PUSH AF
+{nx}
+POP AF
+LD (HL),A
+POP HL
+LD H,0x19
+LD A,E
+CP (HL)
+JR C,zp2m{n}
+LD H,0x1A
+LD (HL),E
+{E}
+zp2m{n}:
+LD A,(HL)
+LD H,0x1A
+LD (HL),A
+LD H,0x18
+LD A,E
+CP (HL)
+JR C,zp1m{n}
+INC H
+LD (HL),E
+{E}
+zp1m{n}:
+LD A,(HL)
+LD (HL),E
+INC H
+LD (HL),A
+{E}
+zpo{n}:
+DEC (HL)
+PUSH HL
+{nx}
+LD A,E
+CP (HL)
+POP HL
+{ENC}
+JR zp3{n}
+'''
+def _rowside(s,R,X):
+    def ex(cc=None): return f'JP {cc},{X}' if cc else f'JP {X}'
+    def zpn(n,E,ENC): return _zpn(n,E,ENC)
+    def body(lab):
+        # x in E (0..255): left of the span's left end flips, right of its right end is dropped, else inserted
+        return f'''LD A,{R}
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+CP E
+LD H,0x0F
+LD L,{R}
+LD A,(HL)
+JR C,zrlx_{s}
+CP E
+JR NC,zflip_{s}
+DEC H
+LD A,(HL)
+ADD A,A
+JR NZ,zpn_{s}
+INC (HL)
+LD H,0x18
+LD (HL),E
+{ex()}
+'''
+    return f'''zrow_b_{s}:
+LD A,H
+OR A
+JR NZ,zrow_bs_{s}
+OR D
+{ex('Z')}
+LD A,L
+SUB D
+JR C,zrb1_{s}
+LD E,A
+LD A,L
+ADD A,D
+JP C,zput_{s}
+LD H,0x0F
+LD L,{R}
+LD A,(HL)
+CP E
+JR NC,zrb_f1_{s}
+LD A,{R}
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,E
+ADD A,D
+ADD A,D
+DEC A
+CP (HL)
+JR NC,zrb_r2_{s}
+LD H,0x0E
+LD L,{R}
+LD A,(HL)
+ADD A,A
+JR NZ,zrb_g_{s}
+SET 1,(HL)
+LD H,0x18
+LD (HL),E
+INC H
+LD A,E
+ADD A,D
+ADD A,D
+LD (HL),A
+{ex()}
+zrb_f1_{s}:
+LD A,E
+ADD A,D
+ADD A,D
+LD E,A
+LD H,0x0E
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput_{s}
+zrb_r2_{s}:
+LD A,(HL)
+CP E
+{ex('C')}
+JP zins_{s}
+zrb_g_{s}:
+CALL zpnc
+LD A,E
+ADD A,D
+ADD A,D
+LD E,A
+JP zins_{s}
+zrb1_{s}:
+LD A,L
+ADD A,D
+JP C,zflip_{s}
+LD E,A
+LD H,0x0E
+LD L,{R}
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput_{s}
+zrow_bs_{s}:
+LD A,H
+INC A
+JR NZ,zbs0_{s}
+LD A,L
+ADD A,D
+{ex('NC')}
+LD E,A
+LD H,0x0E
+LD L,{R}
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+JP zput_{s}
+zbs0_{s}:
+CP 2
+{ex('NZ')}
+LD A,L
+SUB D
+{ex('NC')}
+LD E,A
+JP zput_{s}
+zrlx_{s}:
+CP E
+{ex('C')}
+JP zflip_{s}
+zrow_l_{s}:
+LD A,L
+SUB D
+LD E,A
+SBC A,A
+ADD A,H
+JR NZ,zrow_x_{s}
+{body('l')}zrow_r_{s}:
+LD A,L
+ADD A,D
+LD E,A
+ADC A,H
+SUB E
+JR NZ,zrow_x_{s}
+{body('r')}zput_{s}:
+{body('p')}zins_{s}:
+LD H,0x0E
+LD L,{R}
+LD A,(HL)
+ADD A,A
+JR NZ,zpn_{s}
+INC (HL)
+LD H,0x18
+LD (HL),E
+{ex()}
+zrow_x_{s}:
+{ex('P')}
+zflip_{s}:
+LD H,0x0E
+LD L,{R}
+LD A,(HL)
+XOR 0x80
+LD (HL),A
+{ex()}
+{zpn('_'+s,ex(),ex('NC'))}'''
+_ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
 _ROWS=f'''LD A,({_PC_N})
 LD (zrn),A
 LD HL,{_PCB}
@@ -173,6 +419,7 @@ LD A,(zrn)
 OR A
 JP NZ,zrec1
 LD D,A
+LD B,A
 RET
 zrf1:
 LD (zkdj+1),A
@@ -616,17 +863,17 @@ JR NC,zxn7
 LD C,A
 zxn7:
 DEC E
-LD A,(zyc)
-ADD A,C
-LD (zRD+1),A
-SUB C
-SUB C
-LD (zRU+1),A
 LD A,C
 LD (zke),A
 SUB E
 LD IXH,A
+LD A,(zyc)
+LD L,A
+ADD A,E
 LD C,A
+LD A,L
+SUB E
+LD B,A
 LD A,D
 zolu:
 CP 0x40
@@ -635,26 +882,26 @@ LD (zolu+1),A
 ADD A,A
 JR NC,zxiu
 AND 6
-LD HL,zrow_b
+LD HL,zrow_b_u
 JR Z,zxsu
 CP 6
 JR Z,zxiu
-LD HL,zrow_r
+LD HL,zrow_r_u
 CP 2
 JR Z,zxsu
-LD HL,zrow_l
+LD HL,zrow_l_u
 zxsu:
 LD (zkUr+1),HL
-LD HL,0x7CDD
-LD (zkU),HL
+LD A,0x3E
+LD (zkU),A
 JR zxe
 zxid:
 LD A,0x18
 LD (zkD),A
 JR zk_ent
 zxiu:
-LD HL,0x18+256*((zkE-zkU-2)&255)
-LD (zkU),HL
+LD A,0x18
+LD (zkU),A
 zxe:
 LD A,(zfd)
 zold:
@@ -665,14 +912,14 @@ LD D,A
 ADD A,A
 JR NC,zxid
 AND 6
-LD HL,zrow_b
+LD HL,zrow_b_d
 JR Z,zxsd
 CP 6
 JR Z,zxid
-LD HL,zrow_r
+LD HL,zrow_r_d
 CP 2
 JR Z,zxsd
-LD HL,zrow_l
+LD HL,zrow_l_d
 zxsd:
 LD (zkDr+1),HL
 LD A,0x3E
@@ -685,21 +932,14 @@ zkD:
 JR zkU
 zChi:
 LD HL,0
-zRD:
-LD A,0
-SUB IXH
-LD C,A
 zkDr:
-CALL zrow_b
+JP zrow_b_d
 zkU:
-LD A,IXH
-zRU:
-ADD A,0
-LD C,A
+JR zkE
 zcu:
 LD HL,0
 zkUr:
-CALL zrow_b
+JP zrow_b_u
 zkE:
 EXX
 LD A,C
@@ -738,6 +978,8 @@ OR A
 SBC HL,DE
 LD (zcu+1),HL
 zkCe:
+INC C
+DEC B
 DEC IXH
 JP NZ,zk_top
 LD A,(zke)
@@ -1035,282 +1277,7 @@ ADD A,A
 SBC A,A
 CPL
 RET
-zrow_b:
-LD A,H
-OR A
-JR NZ,zrow_bs
-OR D
-RET Z
-LD A,L
-SUB D
-JR C,zrb1
-LD E,A
-LD A,L
-ADD A,D
-JR C,zrbj
-LD B,A
-LD H,0x0F
-LD L,C
-LD A,(HL)
-CP E
-JR NC,zrb_f1
-LD A,L
-ADD A,0x35
-LD L,A
-LD H,0x11
-LD A,(HL)
-CP B
-JR C,zrb_r2
-LD H,0x0E
-LD L,C
-LD A,(HL)
-ADD A,A
-JR NZ,zrb_g
-SET 1,(HL)
-LD H,0x18
-LD (HL),E
-INC H
-LD (HL),B
-LD B,A
-RET
-zrb_f1:
-LD E,B
-LD B,0
-LD H,0x0E
-LD A,(HL)
-XOR 0x80
-LD (HL),A
-zrbj:
-JP zput
-zrb_r2:
-LD B,0
-CP E
-RET C
-JP zins
-zrb_g:
-PUSH BC
-LD B,0
-CALL zpn
-POP AF
-LD E,A
-JP zins
-zrb1:
-LD A,L
-ADD A,D
-JP C,zflip
-LD E,A
-LD H,0x0E
-LD L,C
-LD A,(HL)
-XOR 0x80
-LD (HL),A
-JP zput
-zrow_bs:
-LD A,H
-INC A
-JR NZ,zbs0
-LD A,L
-ADD A,D
-RET NC
-LD E,A
-LD H,0x0E
-LD L,C
-LD A,(HL)
-XOR 0x80
-LD (HL),A
-JP zput
-zbs0:
-CP 2
-RET NZ
-zbs1:
-LD A,L
-SUB D
-RET NC
-LD E,A
-JP zput
-zrlx:
-CP E
-RET C
-JP zflip
-zrow_l:
-LD A,L
-SUB D
-LD E,A
-SBC A,A
-ADD A,H
-JR NZ,zrow_x
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
-LD A,(HL)
-CP E
-LD H,0x0F
-LD L,C
-LD A,(HL)
-JR C,zrlx
-CP E
-JR NC,zflip
-DEC H
-LD A,(HL)
-ADD A,A
-JR NZ,zpn
-INC (HL)
-LD H,0x18
-LD (HL),E
-RET
-zrrx:
-CP E
-RET C
-JP zflip
-zrow_r:
-LD A,L
-ADD A,D
-LD E,A
-ADC A,H
-SUB E
-JR NZ,zrow_x
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
-LD A,(HL)
-CP E
-LD H,0x0F
-LD L,C
-LD A,(HL)
-JR C,zrrx
-CP E
-JR NC,zflip
-DEC H
-LD A,(HL)
-ADD A,A
-JR NZ,zpn
-INC (HL)
-LD H,0x18
-LD (HL),E
-RET
-zpux:
-CP E
-RET C
-JP zflip
-zput:
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
-LD A,(HL)
-CP E
-LD H,0x0F
-LD L,C
-LD A,(HL)
-JR C,zpux
-CP E
-JR NC,zflip
-DEC H
-LD A,(HL)
-ADD A,A
-JR NZ,zpn
-INC (HL)
-LD H,0x18
-LD (HL),E
-RET
-zins:
-LD H,0x0E
-LD L,C
-LD A,(HL)
-ADD A,A
-JR NZ,zpn
-INC (HL)
-LD H,0x18
-LD (HL),E
-RET
-zrow_x:
-RET P
-zflip:
-LD H,0x0E
-LD L,C
-LD A,(HL)
-XOR 0x80
-LD (HL),A
-RET
-zpn:
-CP 4
-JR NC,zpn2
-INC (HL)
-LD H,0x18
-LD A,E
-CP (HL)
-JR C,zp1m
-INC H
-LD (HL),E
-RET
-zpn2:
-JR NZ,zpn3
-INC (HL)
-LD H,0x19
-LD A,E
-CP (HL)
-JR C,zp2m
-LD H,0x1A
-LD (HL),E
-RET
-zpn3:
-CP 8
-JR NC,zpo
-INC (HL)
-zp3:
-LD H,0x1A
-LD L,C
-LD A,E
-CP (HL)
-JR C,zp3m
-LD HL,0x1AC0
-ADD HL,BC
-LD (HL),E
-RET
-zp3m:
-LD A,(HL)
-LD HL,0x1AC0
-ADD HL,BC
-LD (HL),A
-zp2:
-LD H,0x19
-LD L,C
-LD A,E
-CP (HL)
-JR C,zp2m
-LD H,0x1A
-LD L,C
-LD (HL),E
-RET
-zp2m:
-LD A,(HL)
-LD H,0x1A
-LD L,C
-LD (HL),A
-zp1:
-LD H,0x18
-LD A,E
-CP (HL)
-JR C,zp1m
-INC H
-LD (HL),E
-RET
-zp1m:
-LD A,(HL)
-LD (HL),E
-INC H
-LD (HL),A
-RET
-zpo:
-DEC (HL)
-LD HL,0x1AC0
-ADD HL,BC
-LD A,E
-CP (HL)
-RET NC
-JR zp3
+{_ROWCODE}
 zrp:
 DW 0'''
 def _pfx(t):
