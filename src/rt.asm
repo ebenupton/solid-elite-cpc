@@ -1,5 +1,6 @@
 ; Z80 runtime for the CPC port (hand written)
-; zcfg: gate array RAM configuration in force (0xC0|page<<3|1 or 3, bit 1 = ACCCON X)
+; The gate array RAM configuration in force is (zsid) | (zxs): zsid (0xFFFF) holds 0xC0|page<<3 in every segment
+; (link_tail.py), zxs the low config bits (1 or 3, bit 1 = ACCCON X).  Nothing stores the configuration itself.
 zstart:
     DI
     IM 2
@@ -8,8 +9,6 @@ zstart:
     LD SP,zstack
     LD BC,0x7F00+0x8D      ; mode 1, ROMs off
     OUT (C),C
-    LD A,0xC1
-    LD (zcfg),A
     LD B,0
     LD D,0
     CALL zvideo
@@ -25,11 +24,17 @@ zstart:
 kz2n2:
     PUSH AF
     LD A,LOW kz2n3
-    JR kz2nx
+    LD (zirqj),A
+    POP AF
+    EI
+    RET
 kz2n3:
     PUSH AF
     LD A,LOW kz2n4
-    JR kz2nx
+    LD (zirqj),A
+    POP AF
+    EI
+    RET
 kz2n4:
     PUSH AF
     LD A,LOW zirq5
@@ -97,7 +102,9 @@ zirq1:
     LD BC,0xBD33
     OUT (C),C
     POP BC
-    JR zirqx
+    POP AF
+    EI
+    RET
 ; in the dashboard section: its limits
 zirq5:
     PUSH AF
@@ -118,7 +125,9 @@ zirq5:
     LD BC,0xBD0A
     OUT (C),C
     POP BC
-    JR zirqx
+    POP AF
+    EI
+    RET
 zirqv:
     LD A,LOW zirq1
     LD (zirqj),A
@@ -133,6 +142,59 @@ zirqv1:
     INC B
     OUT (C),A
  ASSERT HIGH(kz2n2)==HIGH(zirqv1)
+    LD A,(zvscan1)
+    LD (0x5C),A
+; H_VSYNC (M:2618: the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0) done here with A and C only,
+; the same logic as the 40_logic.py override: no segment switch, no register saves
+    LD A,(LM_2289)
+    OR A
+    JR NZ,kzhvf
+kzhv3:
+    LD (LM_228B),A
+kzhv0:
+    LD A,(LM_2287)
+    OR A
+    JP M,kzhv1
+    LD A,1
+    LD (LM_2288),A
+    LD A,(zaccv)
+    OR 1
+    JR kzhv9
+kzhvf:
+    LD A,(LM_228B)
+    OR A
+    LD A,0
+    JR NZ,kzhv3
+    LD A,(LM_228A)
+    LD (LM_2288),A
+    XOR A
+    LD (LM_2289),A
+    DEC A
+    LD (LM_228B),A
+    JR kzhv0
+kzhv1:
+    LD A,(LM_2288)
+    AND 1
+    LD C,A
+    LD A,(zaccv)
+    AND 0xFE
+    OR C
+kzhv9:
+    LD (zaccv),A
+; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
+    LD A,(LM_2A85)
+    LD C,A
+    LD A,(LM_2A85+1)
+    OR C
+    LD C,A
+    LD A,(LM_2A85+2)
+    OR C
+    JR NZ,kzso
+    POP BC
+    POP AF
+    EI
+    RET
+kzso:
     PUSH DE
     PUSH HL
     EX AF,AF'
@@ -142,9 +204,7 @@ zirqv1:
     PUSH BC
     EXX
     LD D,0
-    LD A,(zvscan1)
-    LD (0x5C),A
-    CALL zirqcall       ; zhvsync then zsoint, one segment switch (made by link_tail.py)
+    CALL zirqcall       ; zsoint with its segment mapped (made by link_tail.py)
 zirq9:
     EXX
     POP BC
@@ -220,7 +280,7 @@ zirqrs:
     POP BC
     JP zirqx
 zirqm: DB 0
-; ---- ACCCON.  zcfg = the gate array RAM byte in force: 0xC0 | segment<<3 | 1 or 3 (bit 1 = ACCCON X)
+; ---- ACCCON.  The gate array RAM byte in force is (zsid) | (zxs), zxs = 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF
     LD HL,zaccv
@@ -237,50 +297,30 @@ zacc_trb:
     AND (HL)
 kzacs:
     LD (HL),A
-; A = the new ACCCON, HL = zaccv: only a change of X (bit 2; zcfg bit 1) touches the gate array
+; A = the new ACCCON, HL = zaccv: only a change of X (bit 2; zxs bit 1) touches the gate array
 zacc_go:
     RRCA
-    INC HL              ; HL = zcfg (link_tail.py defines zcfg as the byte right after zaccv)
+    INC HL              ; HL = zxs (link_tail.py defines zxs as the byte right after zaccv)
     XOR (HL)
     AND 2
     JR NZ,kz2ax
 zacc_nc:
     POP AF
     RET
-kz2ax:                  ; A = 2: zcfg with X flipped (interrupts leave zcfg as they found it)
-    XOR (HL)
-    EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
-    LD B,A
-    AND 7
-    LD (zxs),A          ; the low config bits for the local far thunks: before zcfg, so an interrupt
-    LD A,B              ; in between (its far returns use zxs) cannot put the old X back
-    LD (zcfg),A
-    LD B,0x7F
-    OUT (C),A
-    EXX
-    POP AF
-    RET
-
-; ---- far calls: zfarS<k> (made by link_tail.py) pushes zcfg, maps segment k, CALLs (HL) via zjphl and
-; comes back to zfar_ret.  A, F, BC, DE kept; AF', BC' and HL lost.
-zfar_call:
-    CALL zjphl
-zfar_ret:
-    EX AF,AF'
-    POP AF
-    LD HL,zcfg
-    XOR (HL)
-    AND 0xF8
-    XOR (HL)            ; the caller's segment, the screen bit as it is now
+kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in between maps (zsid)|(zxs),
+    XOR (HL)            ; the new X early, which the OUT below repeats
     LD (HL),A
-    EXX
+    LD L,A
+    OR zhotbits
+    LD (zrethot+2),A    ; the hot zret's SMC config byte
+    LD A,(zsid)
+    OR L
+    EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
     LD B,0x7F
     OUT (C),A
     EXX
-    EX AF,AF'
+    POP AF
     RET
-zjphl:
-    JP (HL)
 
 ; BIT helper: HL -> M.  S=bit7 M, PV=bit6 M, Z=(A&M)==0, C kept, A kept
 ; branch tree on carry, Z and bit 6; each leaf builds F = M7<<7 | Z<<6 | M6<<2 | C with LD A,2F' : RRA
@@ -396,7 +436,7 @@ kz2dq:                  ; from zdrop with A = H already
     JR NZ,zdrop1
     LD A,L
     SUB LOW zret0
-    CP zretn*17
+    CP zretn*zrets
     JR NC,zdrop1
     INC SP
     INC SP              ; the caller's return address goes
@@ -417,10 +457,11 @@ zdr_ret:
 zfw:
     EX AF,AF'
     PUSH BC
-    LD A,(zcfg)
-    LD C,A
-    AND 7
+    LD A,(zxs)
     LD B,A
+    LD A,(zsid)
+    OR B
+    LD C,A
     LD A,(zfws)
     OR B
     LD B,0x7F

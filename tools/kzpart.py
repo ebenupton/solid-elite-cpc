@@ -203,6 +203,20 @@ for c in data:
         if a_>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a_<=int(l[3:7],16)<a_+n_ for l in c.lines): _dfix.add(id(c))
 for m in RTREF:
     if m in _dlab: _dfix.add(id(_dlab[m]))
+# data whose address is loaded (LOW/HIGH) and stored to a SCRZP pointer is read through zxl: fixed RAM too
+# (the same test as link.py's ZXL check)
+_SZk=set(SCRZP)|{z+1 for z in SCRZP}
+for _u in _units:
+    for _p in _u:
+        _L=_p.lines
+        for _i,_l in enumerate(_L):
+            if ('LOW' not in _l and 'HIGH' not in _l) or ' EQU ' in _l: continue
+            for _m in _KLRE.findall(re.sub(r'^\w+:','',_l)):
+                _c=_dlab.get(_m)
+                if _c is None: continue
+                for _l2 in _L[_i+1:_i+6]:
+                    _m2=re.match(r'\s*LD \((\d+)\),[A-E]$',_l2)
+                    if _m2 and int(_m2[1]) in _SZk: _dfix.add(id(_c))
 _dby={id(c):c for c in data}
 print('kzpart: data with escaping addresses',len(_desc),sum(_dby[k].size for k in _desc),[(_dby[k].mp,hex(_dby[k].addr),_dby[k].size) for k in _desc if _dby[k].size>100])
 _udata=_kc.defaultdict(list)

@@ -47,7 +47,7 @@ for a,n,nm in rg:
     if a>=LOWTOP:
         mp='M'; refs[mp].add(a); refs[mp].add(a+n)
 refs["M"].add(0x2B0A)   # VSCAN+1, read by the vsync interrupt (zvscan1)
-RTREF={'LM_2B0A'}         # data read by the runtime (any segment mapped): must be in fixed RAM
+RTREF={'LM_2B0A','LM_2287','LM_2288','LM_2289','LM_228A','LM_228B','LM_2A85'}         # data read by the runtime (any segment mapped): must be in fixed RAM
 RUNO={f'O{m}_{a:04X}' for m,a in RUNSLOT}
 ORDER=['M','B4','B7c','B7','B5','B5d','A','B6','HZ']
 for rnd in range(2):
