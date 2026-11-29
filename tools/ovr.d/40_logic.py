@@ -9,23 +9,13 @@
 # MALC's ASL leaves carry clear and V alone, hence the restored F plus SCF/CCF on both of its exits.
 refs['M'].add(0x35CC)
 _LDI37='LDI\n'*37
+# The destination is INF for every slot: MALC set it to UNIV(X) (= K% + malct(X) for slots 0-5) and nothing
+# between changes it (MAL3s, the 6502's own path for the other slots, stores through it too).
 O('M',0x3431,0x34F9,f'''EX AF,AF'
-LD A,(125)
-LD C,A
-LD HL,LM_35CC
-ADD HL,BC
-LD A,(HL)
-LD E,A
-OR A
-JP P,zmalw1
 LD DE,(56)
-JR zmalw2
-zmalw1:
-LD D,4
-zmalw2:
 LD HL,156
-LD A,C
-{_LDI37}LD C,A
+{_LDI37}LD A,(125)
+LD C,A
 LD B,0
 LD DE,255
 EX AF,AF'

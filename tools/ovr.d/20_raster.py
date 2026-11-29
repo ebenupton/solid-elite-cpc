@@ -1883,13 +1883,21 @@ RET
 ''')
 # ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0
 O('B5d',0x880C,0x8843,'LD A,(LB5_99BC)\nLD HL,LB5_99BB\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
+# ---- r_dstars (B5d:8137): r_cwb5 (B5 &B7D1) in line: R_PRWB = max(R_PRWB, R_PRCWB), the 6502 carry of its CMP
+O('B5d',0x8137,0x813A,'''LD A,(LB5_99C5)
+LD HL,LB5_99BC
+CP (HL)
+CCF
+RET NC
+LD (HL),A
+RET''')
 # ---- r_disc head (B5d:8000-8070): r_wclear inlined (no far-call thunk), PRNT/PRNB kept in C/D, R_PR* tables walked with L
-for _a in (0x99AE,0x99BB,0x99BC,0x99BF,0x99C0,0x99C1,0x99C2,0x99C3,0x99C4): refs['B5'].add(_a)
+for _a in (0x99AE,0x99BB,0x99BC,0x99BF,0x99C0,0x99C1,0x99C2,0x99C3,0x99C4,0x99C5): refs['B5'].add(_a)
 _wcl=OV[('B5d',0x880C)][1]
 assert _wcl.endswith('\nRET') and _wcl.count('\nRET C\n')==1
 _wcl=_wcl[:-4].replace('zwc_','zwd_').replace('\nRET C\n','\nJR C,zwd_x\n')
 assert 'RET' not in _wcl
-O('B5d',0x8000,0x8070,'''@J C LB5_BBBE
+O('B5d',0x8000,0x8073,'''@J C LB5_BBBE
 LD HL,12
 LD A,(4403)
 CP (HL)
@@ -1955,6 +1963,18 @@ LD (LB5_99C2),A
 LD A,(HL)
 LD (LB5_99C4),A
 LD D,0
+; r_crep5 (B5 &B7BF) in line: R_PRCWB = 0, r7_crep if R_PRDYZ >= R_PRDYA, X = R_PRBUF
+LD HL,LB5_99C5
+LD (HL),D
+LD L,LOW(LB5_99C3)
+CP (HL)
+JR C,dsc_c4
+@C LB5d_8C53
+dsc_c4:
+LD A,(LB5_99AE)
+LD C,A
+LD B,0
+ASSERT HIGH(LB5_99C5)==HIGH(LB5_99C3)
 ASSERT HIGH(LB5_99AE)==HIGH(LB5_99AE+8)
 ASSERT LB5_99C0==LB5_99BF+1
 ASSERT LB5_99BC==LB5_99BB+1
