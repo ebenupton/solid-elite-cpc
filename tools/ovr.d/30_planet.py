@@ -1922,7 +1922,7 @@ LD L,B
 LD B,0
 LD D,B
 RET'''
-O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32: DS 8\npzv_tw: DS 4\npzv_zs: DS 23')
+O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32:\nDS 8\npzv_tw:\nDS 4\npzv_zs:\nDS 23')
 
 # ---- the loops of pc_circ and pms_core
 for _a in (0xB1AD,0xB581,0xB589,0xB575,0xB578,0xB579,0xB57A,0xB57B,0xB57E,0xB580,0xB54E,0xB550,0xB552,0xB554,0xB556,0xB558,0xB55E,0xB560,0xB562,0xB564,
@@ -1954,7 +1954,6 @@ OR E
 LD E,A
 """
 O('B7',0xA514,0xA553,_pfx('LD E,0\n'+_t+f'LD A,E\nLD ({_h(0xB56B)}),A'))
-O('B7',0xA3F8,0xA6BB,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB581)}\nLD BC,8\n'+'LDI\n'*8+'\nLD D,B')
 O('B7',0xA7A4,0xA7AE,f'LD HL,0x18\nLD DE,{_h(0xB589)}\nLD BC,4\n'+'LDI\n'*4+'\nLD D,B')
 O('B7',0xA94B,0xA96F,f"""LD HL,({_h(0xB575)})
 LD DE,({_h(0xB578)})

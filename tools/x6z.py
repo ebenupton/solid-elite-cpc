@@ -924,7 +924,7 @@ def emit_data(g,mp,it):
                     if bv is None or (bv&0xFFFF)!=(b[0]|b[1]<<8): W(f'DW UNVERIFIED {mp}:{it.addr:04X} {ex} = {bv}')
                     else:
                         SYMD.add((mp,it.addr)); SYMD.add((mp,it.addr+1)); g.E(f'DW {e}'); return
-            if op.startswith('EQUB') and len(it.bytes)==1 and re.search(r'LO\(|HI\(|MOD 256|DIV 256',ex):
+            if op.startswith('EQUB') and len(it.bytes)==1 and re.search(r'LO\(|HI\(|MOD 256|DIV 256',ex) and not re.search(r'\b[a-z]\b',ex):   # (a FOR variable is not a label)
                 e,isr=zexpr(it,ex,True)
                 if isr and bytes(b)==it.bytes:
                     bv=bbc_eval(it,ex)

@@ -77,7 +77,7 @@ LD D,H''')
 
 # H_MVS4 (M:7F4C) is dead: its only caller (B4:B2B8) is inside the native MVEIT, which inlines it.  Its
 # JMP MV5 would otherwise bind M's unit to MVEIT's entry for the partitioner.
-O('M',0x7F4C,0x7F5F,'RET')
+# (H_MVS4 is gone upstream: the half steps are in MVS5)
 
 # TT51 token scan (B4:9782-9791): HL walks the token table directly instead of being rebuilt from the
 # SMC base + Y for every byte.  The 6502 carry is parked in B bit 7 (RR B, B=0 on entry) so the scan can

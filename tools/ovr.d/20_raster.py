@@ -962,23 +962,23 @@ JP LB5_9639
 zdpe_oe:
 LD E,C
 CALL LB5_9600
-CALL LB5d_8C3C
+CALL LB5_B4D2
 LD H,0x0F
 LD L,E
 LD A,(HL)
-LD (LB5_ABC7),A
+LD (LB5_ABC8),A
 LD HL,0x1135
 ADD HL,DE
 LD A,(HL)
-LD (LB5_ABC8),A
+LD (LB5_ABC9),A
 LD A,255
-LD (LB5_ABCB),A
-XOR A
 LD (LB5_ABCC),A
+XOR A
+LD (LB5_ABCD),A
 CALL LB5d_8784
-LD A,(LB5_ABCB)
-LD IYL,A
 LD A,(LB5_ABCC)
+LD IYL,A
+LD A,(LB5_ABCD)
 LD IYH,A
 JP zdpst
 zld:
@@ -1886,9 +1886,12 @@ LD A,B
 AND (HL)
 LD (HL),A
 RET
-zr1_l: DB 0
-zr1_r: DB 0
-zr1_n: DB 0
+zr1_l:
+DB 0
+zr1_r:
+DB 0
+zr1_n:
+DB 0
 '''+_dum('OB5d_8E05','OB5d_8E0F','OB5d_8E1C','OB5d_8E21'))
 # k_rows: A..X rows whose KF has bit 7 repaired (row1), KF[row] &= k_mask for every marked row
 O('B5d',0x8EC6,0x8EF7,'''LD (LB5d_8F2F),A
@@ -1926,8 +1929,17 @@ O('B5d',0x8E51,0x8E5C,'RET')
 # r_xwd / r_spl / r_fgl: the runs' exit and the long rows' returns (never reached natively)
 O('B5d',0x8000,0x8019,'JP zbadcall\n'+_dum('OB5d_8000'))
 
-# ---- r_pset: X = x, Y = y, keeps X, Y
-O('B5',0xAFC8,0xB000,f'''LD L,E
+# ---- r_pset: X = x, Y = y, keeps X, Y (the pixel's mask to RZ_T6); r_psetm: the mask in RZ_T6 (upstream f9ca9f0);
+# r_pdr: A against r_dr[Y] (R_DOT's two-pixel byte)
+O('B5',0xAFC0,0xB000,f'''LD B,{_LM}
+LD A,(BC)
+INC B
+LD L,A
+LD A,(BC)
+AND L
+LD (0x26),A
+LB5_AFC8:
+LD L,E
 LD H,HIGH zrl
 LD B,(HL)
 INC H
@@ -1938,12 +1950,7 @@ RRCA
 AND 63
 OR B
 LD L,A
-LD B,{_LM}
-LD A,(BC)
-LD D,A
-INC B
-LD A,(BC)
-AND D
+LD A,(0x26)
 LD D,A
 LD B,0
 LD A,E
@@ -1963,9 +1970,9 @@ OB5_AFEE:
 DW 0x11F5
 ADD HL,DE
 CP (HL)
-JR NC,zps_b
+JR NC,LB5_AFF6
 LD (HL),A
-zps_b:
+LB5_AFF6:
 DB 0x21
 OB5_AFF6:
 DW 0x12B5

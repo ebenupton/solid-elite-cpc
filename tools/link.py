@@ -213,7 +213,7 @@ def segpad(f,c):
 SEGLIM=16050
 RTEND=0x2480     # runtime + global far thunks + variables end here (asserted); fixed data above
 KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
-AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
+AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
 exec(open(ROOT+'tools/kzpart.py').read())
 for c in data: c.users=set()
 for p in pieces:
@@ -256,6 +256,7 @@ def _zxlchk(lines,where):
             if o is None or id(o) not in _segd: continue
             if where=='data': W(f'ZXL segment data {m} (seg {o.seg}) has its address stored as data'); continue
             if 'LOW' not in l and 'HIGH' not in l: continue
+            if l.strip().startswith('LD H,HIGH') and i+2<len(lines) and lines[i+2].strip().startswith('LD A,(HL)'): continue   # a table lookup, not a pointer
             for l2 in lines[i+1:i+6]:
                 m2=re.match(r'\s*LD \((\d+)\),[A-E]$',l2)
                 if m2 and int(m2[1]) in _SZ: W(f'ZXL segment data {m} (seg {o.seg}) stored to SCRZP pointer {int(m2[1]):#x}')
@@ -272,6 +273,7 @@ def place(c):
     for f in free:
         lo,hi,A_=f
         st=lo+((c.paddr-lo)&255) if isal(c) else lo
+        if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st+=256     # QSL/QSH: the planet maths assume an even page
         if st+c.size<=hi:
             A_[2].append((st,c))
             free.remove(f)
@@ -335,7 +337,7 @@ def conv(lines,src):
             f=far_loc(t,src)
             if f==t:
                 j='JP'
-                if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
+                if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and t in owner_of and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
                 out.append(f'  {j} {cond},{t}' if cond else f'  {j} {t}')
             else:
                 if cond:

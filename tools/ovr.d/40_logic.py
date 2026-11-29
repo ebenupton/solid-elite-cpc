@@ -225,7 +225,7 @@ RET''')
 # ---- tail of the 7EA4 routine (TAX..RTS of DVL3 divide-by-96): T = sign, T1 = 7-bit quotient built in C
 # (inverted: RL C takes the Z80 CP borrow = NOT the 6502 carry; CPL at the end). Unrolled x8; the last
 # step needs no subtraction (A is discarded). Exit: A = T1 OR T, Z80 carry = 0 as before; C/H/L dead.
-O('M',0x7FE3,0x9400,'''LD L,A
+O('M',0x7FE3,0x7FFD,'''LD L,A
 AND 128
 LD (124),A
 LD H,A
@@ -2090,7 +2090,7 @@ O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+''.j
 # logs (DVID4z; widget, a dead temporary, is not set). Carry and X on exit follow the 6502 paths.
 def _dvstep(last=False):
     return 'CP B\nJR C,$+3\nSUB B\nCCF\nRL L'+('' if last else '\nRLA')
-O('M',0x9407,0x7F4C,f'''LD HL,121
+O('B4',0x9407,0x9487,f'''LD HL,121
 LD B,(HL)
 CP B
 JR C,zdvsm

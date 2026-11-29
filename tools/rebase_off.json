@@ -3,5 +3,35 @@
 "B7",
 47110,
 "31_planet2 PF_HOOK..pf_beach: upstream PF_HOOK changed (records every frame close up / every other iteration, pf_hold policy, pm_zsave 4 bytes): compiled"
+],
+[
+"M",
+14636,
+"40_logic STL1 (stlff..stld): upstream STL1 inline + STLZT divide cache (live state): compiled"
+],
+[
+"M",
+14946,
+"40_logic MLUQ: restructured upstream: compiled"
+],
+[
+"M",
+15243,
+"40_logic mlbz..KILL1: restructured upstream: compiled"
+],
+[
+"M",
+15309,
+"40_logic stld+17..STC1: restructured upstream: compiled"
+],
+[
+"B4",
+48067,
+"54_b4y S_SUN head (gfx-ssun gone upstream) and L_SUN (sun parking: SUNPF/SST test): compiled"
+],
+[
+"B6",
+37712,
+"60_frame _TX text steps (f_rowptr..f_glyph): upstream 69bea80 rows f_tlo..f_thi, f_tany: compiled"
 ]
 ]

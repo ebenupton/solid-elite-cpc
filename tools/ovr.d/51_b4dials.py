@@ -804,7 +804,7 @@ O('B4',0x8FA2,0x9054,'RET')
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
 O('B4',0x9A15,0x9A32,"@J  czCYcomp")
-O('B4',0x99F7,0x9B00,'''czCYcfl:
+O('B4',0x9A84,0x9AF9,'''czCYcfl:
 LD A,0
 OR A
 JR Z,czCYd2

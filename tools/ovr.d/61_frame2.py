@@ -118,7 +118,7 @@ gzft9:
 @J  LB6_9433''')
 
 # ---- F_PLANET (B6 &8442-&849C, F_PLZH/L data kept): record the planet (TYPE even) or the sun
-_gzO('B6',0x8469,0x847B,'''LD A,(0x85)
+_gzO('B6',0x8469,0x84A2,'''LD A,(0x85)
 RRA
 JP C,LB6_84A4
 LD HL,(0x14)
@@ -460,7 +460,7 @@ XOR A
 LD (0x1134),A
 JP gzd22''')
 # f_enter uses F_HW as scratch: the planet rows' keep ends
-_gzO('B6',0x878C,0x876B,'XOR A\nLD (LB6_B804),A\nLD A,64')
+_gzO('B6',0x878C,0x878E,'XOR A\nLD (LB6_B804),A\nLD A,64')
 
 # R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
 _gzpi='XOR A\nLD (LB6_B804),A\n'
@@ -502,11 +502,51 @@ INC A
 LD E,A
 CP 0x75
 JR C,gzsg1
+RET
+; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
+; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
+; K mode records too: through the trampoline.
+gz_mdy:
+LD A,(LM_22CB)
+OR A
+JP M,gz_mdk
+LD HL,(gzwc_dl+1)
+ADD HL,DE
+LD A,(8)
+CP (HL)
+JR NC,$+3
+LD (HL),A
+LD HL,(gzwc_dr+1)
+ADD HL,DE
+LD A,(9)
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5_99CA
+ADD HL,BC
+LD A,E
+CP (HL)
+JR NC,$+3
+LD (HL),A
+INC HL
+INC HL
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD (LM_22D3),A
+LD A,6
+LD (0xF4),A
+LD A,E
+RET
+gz_mdk:
+@C LM_237F
 RET''')
 
 # ---- ff_stars9 (B6 &861E-&8626): f_gback when f_gz is set
 refs['B6'].add(0x995E)
-_gzO('B6',0x8641,0x87BD,'''LD A,(LB6_995E)
+_gzO('B6',0x8641,0x8649,'''LD A,(LB6_995E)
 OR A
 JP P,gzfs9
 @C LB6_99C7
@@ -514,7 +554,7 @@ gzfs9:''')
 
 # ---- T_KCOMMIT (B6 &85FB) only in K mode.  (f_lines inline at ff_lin diverged after the round-2 runtime merge:
 # left compiled.)
-_gzO('B6',0x861E,0x85FE,'''LD A,(LM_22CB)
+_gzO('B6',0x861E,0x8621,'''LD A,(LM_22CB)
 OR A
 JP P,gzkc9
 @C LM_2569

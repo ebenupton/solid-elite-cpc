@@ -36,7 +36,7 @@ JP bzta1''')
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,
 # carry = DVID4's.  SPS4 copies the station's coordinates to K3 and jumps to TAS2.
 refs['B4'].add(0x9407)
-O('B4',0x9A32,0x99F7,'''ADD A,A
+O('B4',0x9A32,0x9A84,'''ADD A,A
 LD E,0
 RR E
 LD C,A

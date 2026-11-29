@@ -1698,7 +1698,7 @@ LD C,A
 LD A,L
 LD B,0
 LD D,B
-CALL @FLM_254C@
+CALL @FLM_257B@
 POP DE
 POP BC
 fzgk:
@@ -2051,46 +2051,6 @@ XOR C
 OR (HL)
 LD (HL),A
 RET
-; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
-; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
-; K mode records too: through the trampoline.
-gz_mdy:
-LD A,(LM_22CB)
-OR A
-JP M,gz_mdk
-LD HL,(gzwc_dl+1)
-ADD HL,DE
-LD A,(8)
-CP (HL)
-JR NC,$+3
-LD (HL),A
-LD HL,(gzwc_dr+1)
-ADD HL,DE
-LD A,(9)
-CP (HL)
-JR C,$+3
-LD (HL),A
-LD A,(LB5_99C9)
-LD C,A
-LD HL,LB5_99CA
-ADD HL,BC
-LD A,E
-CP (HL)
-JR NC,$+3
-LD (HL),A
-INC HL
-INC HL
-CP (HL)
-JR C,$+3
-LD (HL),A
-LD (LM_22D3),A
-LD A,6
-LD (0xF4),A
-LD A,E
-RET
-gz_mdk:
-@C LM_237F
-RET
 fzv_gm:
 DB 0
 fzv_rp:
@@ -2101,11 +2061,6 @@ DB 0
 fzv_tany:
 DB 3'''
 _fzO('B6',0x9350,0x95AB,_TX)
-# the F_TCH stores (A = 3 at each) also set fzv_tany
-_fzO('B6',0x8144,0x8162,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
-_fzO('B6',0x8268,0x8284,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
-_fzO('B6',0x82AE,0x82C8,"LD HL,LB6_8001\nADD HL,BC\nLD (HL),A\nLD (fzv_tany),A")
-_fzO('B6',0xABC8,0xADB6,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
 
 # ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
 refs['B6'].add(0xB804)
@@ -2117,8 +2072,8 @@ refs['B6'].add(0xB804)
 # out of zxl's reach, and c1 failed at iteration 2691. link.py now keeps such data in fixed RAM.)
 _hzx=(0x0A,0x0C,0x14,0x16,0x18,0x1A,0x1C)
 _hzw=[a for a in list(range(6,0x28,2))+list(range(0xD2,0xE2,2)) if a not in _hzx]
-_fzO('B6',0x84D1,0x85A6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
-_fzO('B6',0x8626,0x8720,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
+_fzO('B6',0x84D1,0x85C6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
+_fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
 
 # ---- L_REC: face levels for the ship being recorded (B6 &A8AE-&AA00, with l_dot and l_r32)
 # Ls[axis] = r32(h(axis) . LLT), h = INWK high bytes / 2 (signed); each visible face: level from n . Ls.
@@ -3649,7 +3604,10 @@ for _a in (0x8568,0x8571,0x8573): refs['A'].add(_a)
 _fzO('A',0x81C8,0x82C5,_PA)
 # r_ex/r_exj/r_exr: only the 16-bit path (compiled r7_*, through r7_go8 and the compiled r_lz/r_lsh) reaches them,
 # with r_exj's target r_exr (RTS) always; the 8-bit path is native
-O('A',0x82C5,0x82CC,'RET\nOA_82C8:\nDB 0,0')
+O('A',0x82C5,0x82CC,'LA_82CB:\nRET\nOA_82C8:\nDB 0,0')
+# e_ch, ca, r_e8, e_sel, the steep loops, r_prnz, clipped: the 8-bit path's (native above): dead
+O('A',0x82CC,0x83CE,'JP zbadcall')
+O('B5',0x9861,0x98AF,'JP zbadcall')     # r_pdiv: r_e8's only
 def _tcmp(r):   # Z/C from r_ta[r] - r_tb[r], r in E
     return 'LD A,E\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nLD H,0x0F\nLD L,E\nCP (HL)\n'
 _PCB=f'''LD A,(0x0FCB)
@@ -3780,7 +3738,7 @@ LD A,(LM_22CB)
 OR A
 JP P,LA_851A
 LD A,(OA_8122)
-CALL @FLM_2566@
+CALL @FLM_2595@
 JP LA_851A'''
 _fzO('A',0x8496,0x851A,_PCL)
 
@@ -3807,9 +3765,9 @@ LD A,255
 LD (0x23),A
 XOR A
 LD (0xBB),A
-LD A,LOW(@FLB4_AC61@)
-LD C,HIGH(@FLB4_AC61@)
-CALL @FLM_23DD@
+LD A,LOW(@FLB4_AE96@)
+LD C,HIGH(@FLB4_AE96@)
+CALL @FLM_240C@
 RET'''
 _fzO('B6',0x9892,0x995E,_FPJ)
 
@@ -3820,7 +3778,7 @@ refs['HZ'].add(0xD29D)
 _FS='LD A,E\nLD (LB6_81CF),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\nLD DE,12\n'
 _FS+=''.join(f'LD A,({0x9C+k})\nLD (HL),A\nADD HL,DE\n' for k in range(9))
 _FS+=''.join(f'LD A,({0x24+k})\nLD (HL),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
-_FS+='''LD DE,(LB6_8062)
+_FS+=f'''LD DE,(LB6_8062)
 LD HL,LB6_8032
 ADD HL,BC
 LD (HL),E
@@ -3830,6 +3788,21 @@ LD (HL),D
 LD A,(0x85)
 CP 2
 JR NZ,fzfs_0
+; (38d6769) docking: the station recorded with no face visible (inside it) -> no stars this frame (ff_stars' count 0)
+LD A,(LM_22C1)
+LD IXL,A
+LD HL,0x13
+ADD A,L
+LD L,A
+fzfs_i1:
+LD A,(HL)
+OR A
+JR NZ,fzfs_i8
+DEC HL
+DEC IXL
+JR NZ,fzfs_i1
+LD ({lab('B6',0x862E)}),A
+fzfs_i8:
 LD HL,(0x36)
 LD A,L
 CP LOW(LHZ_D29D)
@@ -3886,7 +3859,7 @@ LD E,A
 LD B,0
 LD D,B
 RET'''
-_fzO('B6',0x8305,0x8406,_FS)
+_fzO('B6',0x8305,0x842D,_FS)
 
 # ---- H_CIRC (M &27C7-&27FF), only called (near) from CIRCLE (B4 &9D1D), and CIRCLE only (near) from the
 # B4 &9B82 override: both PLA:PLA drop a constant near return address (CIRCLE+3, then the return into the

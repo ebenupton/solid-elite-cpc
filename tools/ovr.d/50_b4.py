@@ -2050,7 +2050,14 @@ LD A,(0x4E)
 LD (121),A
 OR A
 RET''')
-O('B4',0xA8F8,0xAB74,'RET')
+O('B4',0xA8F8,0xA992,'RET')
+# (92fdf71) upstream's part 6 takes XX16 untransposed with logs patched by LL42M; the native LL48 (below) takes
+# LL51's (transposed) matrix and patches its own logs: LL42P's and LL48G's LL42M call become the old transpose
+# (XX16 2-3 <-> 6-7, 4-5 <-> 12-13, 10-11 <-> 14-15), and LL42M is dead
+_XX16T="LD HL,(38)\nLD DE,(42)\nLD (38),DE\nLD (42),HL\nLD HL,(40)\nLD DE,(48)\nLD (40),DE\nLD (48),HL\nLD HL,(46)\nLD DE,(50)\nLD (46),DE\nLD (50),HL\nLD D,0\n"
+O('B4',0xA992,0xA99A,_XX16T+'JP LB4_AEB0')
+O('B4',0xA99A,0xAA61,'RET')
+O('B4',0xAE96,0xAE99,_XX16T)
 
 # ---------------- LL48..LL50: vertex loop (explosions and the gun), LL61, LL62, LL70 ----------------
 # Per vertex: visibility, LL51 rotate, add the ship position (16-bit HL), z clamp, LL57S shift in registers,

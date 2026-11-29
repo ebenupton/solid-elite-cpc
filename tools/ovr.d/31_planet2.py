@@ -527,3 +527,6 @@ LD A,C
 LD E,0
 LD D,E
 RET''')
+
+# ---- B7c Ghy: BEQ into the operand of zZ_C's LDA #&60 (an RTS): RET Z
+O('B7c',0x8E29,0x8E2E,'LD HL,0x0C61\nLD C,(HL)\nINC C\nDEC C\nRET Z')

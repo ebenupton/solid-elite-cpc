@@ -391,7 +391,7 @@ DEC A
 # (both entries, and FAROF returns H=0).  No ADD HL,DE so the 6502 carry needs no AF' swaps.
 # FAROF (B4 &A331) in line: 224 >= INWK+1, +4 and +7, else KS1S (where nothing is live); MA27 reads the
 # 6502 carry, which FAROF's last CMP leaves set on the way there.
-O('M',0x32CC,0x330A,'''LD L,133
+O('M',0x32CC,0x32E1,'''LD L,133
 BIT 7,(HL)
 JR NZ,MA27_32D4
 LD A,224
