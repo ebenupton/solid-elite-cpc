@@ -1330,6 +1330,10 @@ DS 256,0
 ALIGN 256,0
 mzqc:
 DS 256,0'''
+# BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
+# takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
+_z8=_rare[_rare.index('lz_o8t:'):_rare.index('mzthr:')]
+_z8=_z8.replace('lz_o8t:','lz_z8:\nLD A,D').replace('lz_ksto','lz_kstz').replace('lz_yro','lz_yrz').replace('lz_kcto','lz_kctz')
 O('M',0x38D2,0x39F4,f'''LM_3906:
 CALL LM_2FA3
 LD A,(117)
@@ -1480,12 +1484,9 @@ LD (mzl_e+1),A
 LD (lz_b6+1),A
 LD (lz_b9+1),A
 XOR 128
-LD (lz_b1+1),A
-LD (lz_b2+1),A
 LD (lz_b4+1),A
 LD (lz_b8+1),A
 AND 128
-LD (lz_b3+1),A
 LD (lz_b5+1),A
 LD (lz_b7+1),A
 LD (lz_b10+1),A
@@ -1496,15 +1497,50 @@ LD D,0
 LD A,(129)
 LD HL,LM_228F
 OR (HL)
-JR NZ,mzs_g1
+JP NZ,mzs_g1
+LD A,(66)
+mzl_c:
+CP 0
+JR NZ,mzs_c1
 mzl_g:
 JR mzs_g2
-LD HL,0x7AD9
-LD A,0xEE
-LD (lz_c1),HL
-LD (lz_c1+2),A
+mzs_c1:
+LD (mzl_c+1),A
 LD A,mzs_g2-mzl_g-2
 LD (mzl_g+1),A
+LD HL,0x7AD9
+LD (lz_c1),HL
+LD A,(66)
+XOR 128
+LD C,A
+AND 127
+JR Z,mzs_cz
+LD H,C
+LD L,0xEE
+LD (lz_b1),HL
+LD A,0xFA
+LD HL,lz_o8
+LD (lz_b1+2),A
+LD (lz_b1+3),HL
+LD H,C
+LD L,0xC6
+LD (lz_b2),HL
+LD A,C
+AND 128
+LD (lz_b3+1),A
+JR mzs_g2
+mzs_cz:
+LD HL,0xB387
+LD (lz_b1),HL
+LD A,0xC2
+LD HL,lz_z8
+LD (lz_b1+2),A
+LD (lz_b1+3),HL
+LD HL,0x00E6
+LD (lz_b2),HL
+LD A,C
+AND 128
+LD (lz_b3+1),A
 mzs_g2:
 LD IX,0x0BA0
 ADD IX,DE
@@ -1573,7 +1609,8 @@ LD A,(lz_lh+1)
 LD (151),A
 {_body}
 {_exit}
-{_rare}''')
+{_rare}
+{_z8}''')
 def _mulw(t):
     # DE = A*B for any A (sums up to 510 use the upper table half). Clobbers A C H L.
     return f'''LD C,A
