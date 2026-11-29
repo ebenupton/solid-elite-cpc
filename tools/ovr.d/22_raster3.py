@@ -1437,7 +1437,7 @@ _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD 
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
-O('B5d',0x8242,0x83FE,_tzt)
+O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
 # (B'/C'), dirty extent (D'/E'), the intact piece (H'/L') in the shadow set, the new span in D/E and in r_nL/r_nR
@@ -1752,7 +1752,7 @@ _i=_RZG.index('; rzbmn: black on')
 _j=_RZG.index('LD A,(23)\nLD L,A\nJP rzs\n',_i)
 assert _RZG[_j:]=='LD A,(23)\nLD L,A\nJP rzs\n' and _RZS.count('rzs_a:\nLD D,A\nLD A,(23)\nLD L,A\nrzs:\n')==1
 O('B5d',0x88B2,0x8A02,'; zrl via zspan\n'+_RZ2+_RZS.replace('rzs_a:\nLD D,A\n',_RZG[_i:_j])+_dum('OB5d_88C3','OB5d_88C8'))
-O('B5d',0x8A02,0x8C3C,'; zrl via zspan\n'+_TZDG+_dum('OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26'))
+O('B5d',0x8A02,0x8C3F,'; zrl via zspan\n'+_TZDG+_dum('OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26'))
 
 # ---- r_bstore: Y = row (keeps X, Y): BDN / BDX := NDN / NDX, the relaid-out r_bdx (see 21's _BDX).  The r_dbm
 # patch still stores the BBC layout's high bytes into OB5_964A/9652/9658: dummies now.

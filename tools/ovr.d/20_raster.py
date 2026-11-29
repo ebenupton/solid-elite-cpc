@@ -178,7 +178,7 @@ DEC A
 JP Z,zpb2
 JP zpb3''')
 refs['B5'].add(0x99C9)
-O('A',0x819D,0x8575,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
+O('A',0x8000,0x81C8,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
 LD B,0
 LD D,0
 RET
@@ -693,8 +693,8 @@ RET
 zdq_cn:
 DB 0
 '''
-O('B5d',0x8242,0x83FE,'; zrl via zspan\n'+_DMB+_DQ)
-O('B5d',0x83FE,0x84EC,'; zrl via zspan\n'+_COLS+'''LB5d_8491:
+O('B5d',0x8242,0x8411,'; zrl via zspan\n'+_DMB+_DQ)
+O('B5d',0x8411,0x84EC,'; zrl via zspan\n'+_COLS+'''LB5d_8491:
 LD (22),A
 LB5d_8493:
 LD A,(22)
@@ -1716,7 +1716,8 @@ DB 0
 O('B5d',0x88B2,0x8A02,'; zrl via zspan\n'+_DP2)
 
 # ---- r7_rowrep's fast row: black row bytes, Y = E; run of black through a jump into straight code
-_FROW=f'''DB 0x21
+_FROW=f'''LD E,C
+DB 0x21
 OB5d_8D58:
 DW 0x12B5
 ADD HL,DE
@@ -1753,8 +1754,10 @@ LD C,A
 CALL zspan_y
 POP DE
 LB5d_8DA4:
-INC E
-LD A,E
+LD C,E
+INC C
+LD E,C
+LD A,C
 LD HL,0x1E
 CP (HL)
 DB 0xDA
@@ -1762,10 +1765,166 @@ OB5d_8DA7:
 DW LB5d_8D58
 RET
 LB5d_8DAC:
-CALL LB5d_8E05
+CALL zrow1
 JP LB5d_8DA4
 '''
+# upstream (513f3d0) frow loops on X (= C here; E kept equal), krow (compiled) joins at frow/fnx with X; row1 is
+# no longer a subroutine (it leaves through r_xw to the caller's loop): native here as zrow1, a subroutine, and
+# k_rows native too.  r_xw (&8000) is never taken by native code: r7_rowrep's and r_xwr's stores to it are dropped.
 O('B5d',0x8D58,0x8DB0,'; zrl via zspan\n'+_FROW+_dum('OB5d_8D79'))
+# row1 (fh, flg: r_ftail's long paths; row1; e0/e63/edge0/edge63/eg): row E (Y) of the disc layer's black
+# repair: R_WR/R_WL from the dirty extents, the extents reset, columns L>>2..R>>2 cleared (columns 0 and 63 masked)
+refs['B5'].add(0x9E00); refs['B5'].add(0x9F00)
+O('B5d',0x8DE5,0x8EC2,f'''JP zbadcall
+zrow1:
+PUSH BC
+LD HL,(OB5d_8D58)
+ADD HL,DE
+LD A,(HL)
+LD (HL),0
+LD (zr1_r),A
+OR 3
+LD H,0x1D
+LD L,E
+LD (HL),A
+LD HL,(OB5d_8D6C)
+ADD HL,DE
+LD A,(HL)
+LD (HL),255
+LD (zr1_l),A
+AND 0xFC
+LD H,0x10
+LD L,E
+LD (HL),A
+LD A,(zr1_l)
+RRCA
+RRCA
+AND 63
+JR NZ,zr1_nl
+LD A,(zr1_r)
+CP 4
+JR C,$+4
+LD A,3
+LD C,A
+LD B,HIGH(LB5_9F00)
+LD A,(BC)
+LD B,A
+LD A,(zr1_l)
+LD C,A
+LD A,B
+LD B,HIGH(LB5_9E00)
+LD H,A
+LD A,(BC)
+AND H
+LD C,0
+CALL zr1_eg
+LD A,1
+zr1_nl:
+LD (zr1_n),A
+LD A,(zr1_r)
+RRCA
+RRCA
+AND 63
+CP 63
+JR NZ,zr1_nr
+LD A,(zr1_l)
+CP 252
+JR NC,$+4
+LD A,252
+AND 3
+LD C,A
+LD B,HIGH(LB5_9E00)
+LD A,(BC)
+LD H,A
+LD A,(zr1_r)
+AND 3
+LD C,A
+LD B,HIGH(LB5_9F00)
+LD A,(BC)
+AND H
+LD C,63
+CALL zr1_eg
+LD A,62
+zr1_nr:
+INC A
+LD HL,zr1_n
+CP (HL)
+JR Z,zr1_x
+JR C,zr1_x
+DEC A
+ADD A,A
+ADD A,A
+OR 3
+LD B,A
+LD A,(HL)
+ADD A,A
+ADD A,A
+LD C,A
+PUSH DE
+LD L,E
+LD E,B
+LD D,0
+CALL zspan_y
+POP DE
+zr1_x:
+POP BC
+LD B,0
+LD D,B
+RET
+; column C of row E: clear the pixels in mask A
+zr1_eg:
+CPL
+LD B,A
+LD H,HIGH zrl
+LD L,E
+LD A,(HL)
+INC H
+LD H,(HL)
+ADD A,C
+LD L,A
+LD A,B
+AND (HL)
+LD (HL),A
+RET
+zr1_l: DB 0
+zr1_r: DB 0
+zr1_n: DB 0
+'''+_dum('OB5d_8E05','OB5d_8E0F','OB5d_8E1C','OB5d_8E21'))
+# k_rows: A..X rows whose KF has bit 7 repaired (row1), KF[row] &= k_mask for every marked row
+O('B5d',0x8EC6,0x8EF7,'''LD (LB5d_8F2F),A
+LD E,A
+LD A,C
+LD (LB5d_8F30),A
+zkr_lp:
+LD H,0x1C
+LD L,E
+LD A,(HL)
+OR A
+JR Z,zkr_nx
+JP P,zkr_m1
+CALL zrow1
+LD H,0x1C
+LD L,E
+LD A,(HL)
+zkr_m1:
+LD HL,LB5d_8F31
+AND (HL)
+LD H,0x1C
+LD L,E
+LD (HL),A
+zkr_nx:
+LD A,E
+LD HL,LB5d_8F30
+CP (HL)
+INC E
+JR C,zkr_lp
+LD C,E
+RET''')
+for _a in (0x8F2F,0x8F30,0x8F31): refs['B5d'].add(_a)
+# r_xwr: puts r_xw back (only run exits use it: none natively)
+O('B5d',0x8E51,0x8E5C,'RET')
+# r_xwd / r_spl / r_fgl: the runs' exit and the long rows' returns (never reached natively)
+O('B5d',0x8000,0x8019,'JP zbadcall\n'+_dum('OB5d_8000'))
 
 # ---- r_pset: X = x, Y = y, keeps X, Y
 O('B5',0xAFC8,0xB000,f'''LD L,E

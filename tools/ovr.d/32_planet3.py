@@ -3,12 +3,13 @@
 # B7 variables outside pc_circ that are read later: the record (wr, then its PCB slot), pc_tw/pc_tu, PC_N, pc_inv;
 # the helpers (pms_core, pc_mul, pc_sq, pm_fdiv) keep their memory interfaces (pv, pm_P, zero page pm_p).
 for _k in (0xA514,0xA3F8,0xA7A4,0xA94B,0xA96F,0xAA05,0xA7D6): OV.pop(('B7',_k),None)
-_v=lambda a:f'LB7_{a:04X}'
-for _a in (0xB523,0xB529,0xB52B,0xB52D,0xB52F,0xB535,0xB537,0xB539,0xB53B,0xB53D,0xB543,0xB5C8,0xB549,0xB54A,0xB54B,
-           0xB1AD,0xB54E,0xB1B7,0xB1B8,0xB552,0xB1BA,0xB1BB,0xB1BC,0xB56B,0xB56C,0xB56D,0xB56E,0xB56F,0xB575,0xB1F1,
-           0xB578,0xB1F4,0xB57B,0xB1F7,0xB1F8,0xB1FA,0xB581,0xB203,0xB204,0xB205,0xB207,0xB208,0xB20A,0xB20E,0xB20F,
-           0xB211,0xB212,0xB59B,0xB5A0,0xB5A1,0xB5A2,0xB5A4,0xB5A6,0xB5A7,0xB223,0xB225,0xB5AD,0xB5AE,0xB5AF,0xB22B,
-           0xB22D,0xB5B1,0xB5BD): refs['B7'].add(_a)
+_v=lambda a:_PRIV.get(a,f'LB7_{a:04X}')
+for _a in (0xB523,0xB529,0xB52B,0xB52D,0xB52F,0xB535,0xB537,0xB539,0xB53B,0xB53D,0xB543,0xB545,0xB549,0xB54A,0xB54B,
+           0xB1AD,0xB54E,0xB550,0xB551,0xB552,0xB553,0xB554,0xB555,0xB56B,0xB56C,0xB56D,0xB56E,0xB56F,0xB575,0xB577,
+           0xB578,0xB57A,0xB57B,0xB57D,0xB57E,0xB580,0xB581,0xB589,0xB58A,0xB58B,0xB58D,0xB58E,0xB590,0xB594,0xB595,
+           0xB597,0xB598,0xB59B,0xB5A0,0xB5A1,0xB5A2,0xB5A4,0xB5A6,0xB5A7,0xB5A9,0xB5AB,0xB5AD,0xB5AE,0xB5AF,0xB22B,
+           0xB22D,0xB5B1,0xB5BD):
+    if _a not in _PRIV: refs['B7'].add(_a)
 PV,PV_HX,PV_HY,PV_D,PV_R,PV_CN,PV_RC,PV_R2,PV_DD=(_v(a) for a in (0xB523,0xB529,0xB52B,0xB52D,0xB52F,0xB535,0xB537,0xB539,0xB53B))
 PM_SG,PM_NZ,PM_SX,PM_SY,PM_INV,PM_A32,PM_X2,PM_Y2=(_v(a) for a in (0xB53D,0xB543,0xB549,0xB54A,0xB54B,0xB1AD,0xB54E,0xB552))
 PC_T,PC_DNZ,PC_DN,PC_TB,PC_ST,PC_A9,PC_S9,PC_NN=(_v(a) for a in (0xB56B,0xB56C,0xB56D,0xB56E,0xB56F,0xB575,0xB578,0xB57B))
@@ -49,7 +50,7 @@ _t+=f'''LD A,E
 LD ({PC_T}),A
 OR A
 RET Z
-CALL LB7_A558
+CALL pz_pmscore
 LD BC,0
 LD HL,({PCN})
 SRL H
@@ -87,14 +88,14 @@ LD HL,({PV_D})
 LD (0x10),HL
 LD HL,({PV}+{O_HX})
 LD (0x14),HL
-CALL LB7_A50C
+CALL LB7_AC45
 LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
 LD ({R_C0}),HL
 LD HL,({PV}+{O_HY})
 LD (0x14),HL
-CALL LB7_A50C
+CALL LB7_AC45
 LD HL,(0x19)
 LD ({PM_Y2}+1),HL
 LD A,({PM_SY})
@@ -129,7 +130,7 @@ LD ({PV_RC}),HL
 LD (0x10),HL
 LD HL,({PV}+{O_T})
 LD (0x14),HL
-CALL LB7_A50C
+CALL LB7_AC45
 LD HL,(0x18)
 LD ({R_K0}),HL
 LD HL,(0x1A)
@@ -398,7 +399,7 @@ JR vztc2{_i}
 vztc0{_i}:
 XOR A
 vztc2{_i}:
-LD ({_v(0xB20F)}+{_i}),A
+LD ({_v(0xB595)}+{_i}),A
 """
 _t+=f'''LD A,C
 LD ({PC_ST}),A
@@ -496,24 +497,20 @@ LD D,A
 ADD HL,DE
 LD D,B
 RET'''
-O('B7',0xA500,0xAC31,_t)
+O('B7',0xA500,0xAA87,_t+'\n'+_PMS)   # pc_circ through pms_stp (pms_core is in line upstream: native here)
 
 
 # ---- the planet engine's scratch (Elite's &10-&26 on the BBC) moved to pm_zsave, so PF_HOOK need not save
 # and restore zero page: every routine PF_HOOK reaches is native (pc_circ, pms_core, pc_mul/pc_sq, the maths,
 # pf_tilt), and these are all the zero page references among them
 import re as _re
-_ZS='LB7_B567'
+_ZS='pzv_zs'      # (upstream's pm_zsave is now 4 bytes, PF_HOOK's own: the engine's scratch is private)
 def _rz(t):
     t=_re.sub(r'\(0x(1[0-9A-F]|2[0-6])\)',lambda m:f'({_ZS}+{int(m[1],16)-16})',t)
     return t.replace('LD HL,0x18\n',f'LD HL,{_ZS}+8\n')
-for _k in (0xA956,0xA558,0xAC31,0xADB5,0xA500):
+for _k in (0xAA87,0xADB5,0xA500):
     _e,_tt=OV[('B7',_k)]; OV[('B7',_k)]=(_e,_rz(_tt))
-_e,_tt=OV[('B7',0xB806)]
-_sv='LD HL,0x10\nLD DE,LB7_B567\nLD BC,23\n'+'LDI\n'*23+'LD D,B'
-_rs='LD HL,LB7_B567\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23
-assert _tt.count(_sv)==1 and _tt.count(_rs)==1
-OV[('B7',0xB806)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
+# (PF_HOOK: compiled from the new 6502, see 31)
 
 # ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them
 O('B7c',0x86EB,0x8718,'''LD A,B

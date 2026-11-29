@@ -28,7 +28,7 @@ for r in range(24):
         if t is not None: SKIPIT.add(t.idx)
 print('run items skipped',len(SKIPIT),hex(_r0))
 refs['M'].add(0x22CB)
-O('B5d',0x8D45,0x8D53,'''LD HL,LB5d_8D58
+O('B5d',0x8D3B,0x8D51,'''LD HL,LB5d_8D58
 LD A,(LM_22CB)
 OR A
 JP P,zfnb0
@@ -145,4 +145,4 @@ LD B,0
 LD D,0
 OR A
 RET'''
-O('B5d',_cross,0x84E6,_RSW)
+# (_RSW: superseded by the r_sw override in 21_raster2)

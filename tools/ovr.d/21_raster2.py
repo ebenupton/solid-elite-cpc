@@ -1225,8 +1225,24 @@ DS 5
 '''
 _RZOLD=['OB5d_8253','OB5d_825B','OB5d_8263','OB5d_8298','OB5d_82A4','OB5d_82B0','OB5d_82B5','OB5d_8321','OB5d_836A','OB5d_83BD',
         'OB5d_850C','OB5d_8529','OB5d_8543','OB5d_8558','OB5d_8759','OB5d_8761','OB5d_8767','OB5d_876D','OB5d_8597','OB5d_859C','OB5d_85A1']
-O('B5d',0x8242,0x83FE,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
-O('B5d',0x83FE,0x84EC,'; zrl via zspan\nLB5d_8434:\nLD (22),A\nLB5d_8436:\nLD A,(22)\nJP zspan\n')
+O('B5d',0x8242,0x8411,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
+# rs_put (r_wmin/r_wmax, then r_sw) and r_sw (A = colour, X..Y on the row set up)
+refs['B5'].add(0xABCC); refs['B5'].add(0xABCD)
+O('B5d',0x8411,0x84EC,'''PUSH AF
+LD A,C
+LD HL,LB5_ABCC
+CP (HL)
+JR NC,$+3
+LD (HL),C
+LD A,E
+LD (LB5_ABCD),A
+POP AF
+LB5d_8491:
+LD (22),A
+LB5d_8493:
+LD A,(22)
+JP zspan
+''')
 O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_RZQ+_RZP)
 
 # ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest
@@ -1911,7 +1927,7 @@ LD A,(23)
 LD L,A
 JP rzs
 '''
-O('B5d',0x8A02,0x8C3C,'; zrl via zspan\n'+_RZG+_dum('OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26'))
+O('B5d',0x8A02,0x8C3F,'; zrl via zspan\n'+_RZG+_dum('OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26'))
 
 # ---- r_segw: the new span r_nL..r_nR segment by segment in r_cA/r_cB (row RZ_Y).  E = segment start,
 # D = its colour, IYH = boundary count.

@@ -1,10 +1,12 @@
+_PRIV={0xB1AD:'pzv_a32',0xB1AF:'pzv_a32+2',0xB1B1:'pzv_a32+4',0xB1B3:'pzv_a32+6',0xB22B:'pzv_tw',0xB22D:'pzv_tw+2'}
 # Native Z80 for the planet circle engine (gfx-merid.asm), map B7.
 # PC_ROWS: the disc layer's boundaries from the records.  Exec'd with x6z's globals by link.py.
 #
 # The row loop's state differs from the 6502's: instead of D and H it steps E = D - H - 1/8 (24 bits),
 # so s only needs looking at when E goes negative.  H is never kept: H(s) = s(s-1)/2 is exactly the sum of
 # the steps still to come, so if s runs out before E is positive then E + H < 0 is the "past the ellipse" test.
-for _a in (0xB5A0,0xB5A1,0xB5BD): refs['B7'].add(_a)
+for _a in (0xB5A0,0xB5A1,0xB5BD):
+    if _a not in _PRIV: refs['B7'].add(_a)
 _PC_N,_PC_INV,_PCB='LB7_B5A0','LB7_B5A1','LB7_B5BD'
 OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
 
@@ -740,7 +742,7 @@ LD IY,0
 LD A,C
 LD B,0
 LD DE,zk_dl
-LD HL,0x96CF
+LD HL,0x9579
 OR A
 LD A,0xD9
 JR Z,zr6
@@ -1626,7 +1628,7 @@ INC C
 ADD HL,HL
 ADC A,A
 RET
-LB7_A50C:
+LB7_AC45:
 LD A,(0x14)
 LD C,A
 LD A,(0x10)
@@ -1920,12 +1922,13 @@ LD L,B
 LD B,0
 LD D,B
 RET'''
-O('B7',0xA956,0xADB5,_pfx(_MATH))
+O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32: DS 8\npzv_tw: DS 4\npzv_zs: DS 23')
 
 # ---- the loops of pc_circ and pms_core
-for _a in (0xB1AD,0xB581,0xB203,0xB575,0xB578,0xB1F3,0xB1F4,0xB57B,0xB1F8,0xB1FA,0xB54E,0xB1B7,0xB552,0xB1BB,0xB556,0xB3C0,0xB1C5,0xB1C7,0xB562,0xB1CB,
-           0xB22B,0xB5B1,0xB59B,0xB5A7,0xB223,0xB225,0xB56B,0xB523,0xB184,0xB186,0xB53D,0xB19E,0xB1A0,0xB543,0xB5C8,0xB1A6,0xB1F7): refs['B7'].add(_a)
-_h=lambda a:f'LB7_{a:04X}'
+for _a in (0xB1AD,0xB581,0xB589,0xB575,0xB578,0xB579,0xB57A,0xB57B,0xB57E,0xB580,0xB54E,0xB550,0xB552,0xB554,0xB556,0xB558,0xB55E,0xB560,0xB562,0xB564,
+           0xB22B,0xB5B1,0xB59B,0xB5A7,0xB5A9,0xB5AB,0xB56B,0xB523,0xB525,0xB527,0xB53D,0xB53F,0xB541,0xB543,0xB545,0xB547,0xB57D):
+    if _a not in _PRIV: refs['B7'].add(_a)
+_h=lambda a:_PRIV.get(a,f'LB7_{a:04X}')
 _t=''
 for _i in range(3):
     _t+=f"""LD HL,({_h(0xB5A7+2*_i)})
@@ -1952,23 +1955,23 @@ LD E,A
 """
 O('B7',0xA514,0xA553,_pfx('LD E,0\n'+_t+f'LD A,E\nLD ({_h(0xB56B)}),A'))
 O('B7',0xA3F8,0xA6BB,f'LD HL,{_h(0xB1AD)}\nLD DE,{_h(0xB581)}\nLD BC,8\n'+'LDI\n'*8+'\nLD D,B')
-O('B7',0xA7A4,0xA7AE,f'LD HL,0x18\nLD DE,{_h(0xB203)}\nLD BC,4\n'+'LDI\n'*4+'\nLD D,B')
+O('B7',0xA7A4,0xA7AE,f'LD HL,0x18\nLD DE,{_h(0xB589)}\nLD BC,4\n'+'LDI\n'*4+'\nLD D,B')
 O('B7',0xA94B,0xA96F,f"""LD HL,({_h(0xB575)})
 LD DE,({_h(0xB578)})
 OR A
 SBC HL,DE
 LD ({_h(0xB57B)}),HL
 LD A,({_h(0xB575+2)})
-LD HL,{_h(0xB1F4)}
+LD HL,{_h(0xB57A)}
 SBC A,(HL)
-LD ({_h(0xB1F7)}),A
+LD ({_h(0xB57D)}),A
 LD HL,({_h(0xB575)})
 ADD HL,DE
-LD ({_h(0xB1F8)}),HL
+LD ({_h(0xB57E)}),HL
 LD A,({_h(0xB575+2)})
-LD HL,{_h(0xB1F4)}
+LD HL,{_h(0xB57A)}
 ADC A,(HL)
-LD ({_h(0xB1FA)}),A
+LD ({_h(0xB580)}),A
 LD D,0""")
 refs['B7'].add(0xB575+2)
 O('B7',0xAA05,0xAA1A,f"""LD A,({_PC_N})
@@ -2030,12 +2033,15 @@ LD D,B""")
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB523); refs['B7'].add(0xB567)
 # pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
-_e,_tt=OV[('B7',0xA956)]
-_p1='LB7_A50C:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\n'
+_e,_tt=OV[('B7',0xAA87)]
+_p1='LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\n'
 _p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
 assert _tt.count(_p1)==1 and _tt.count(_p2)==1
-OV[('B7',0xA956)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
-O('B7',0xAC31,0xA558,f"""LD HL,{_h(0xB523)}
+OV[('B7',0xAA87)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
+_e,_tt=OV[('B7',0xAA87)]
+OV[('B7',0xAA87)]=(_e,_tt+f"""
+LB7_AC31:
+LD HL,{_h(0xB523)}
 ADD HL,BC
 LD C,(HL)
 INC L
@@ -2059,14 +2065,14 @@ INC L
 LD B,(HL)
 LD (0x10),BC
 JP pc_abdfq""")
-O('B7',0xB4A6,0xB839,f'LD HL,0x10\nLD DE,{_h(0xB567)}\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
-O('B7',0xB875,0xB889,f'LD HL,{_h(0xB567)}\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23+'LD D,B')
+# (PF_HOOK's zero page save/restore: PF_HOOK is compiled from the new 6502, which saves only XC COL YC QQ17)
 
 # ---- pct1: the two thresholds
-for _a in (0xB56F,0xB211,0xB212,0xB20F,0xB210,0xB57B,0xB1F7,0xB1F8,0xB1FA,0xB22B,0xB22D,0xB5A4): refs['B7'].add(_a)
+for _a in (0xB56F,0xB597,0xB598,0xB595,0xB596,0xB57B,0xB57D,0xB57E,0xB580,0xB22B,0xB22D,0xB5A4):
+    if _a not in _PRIV: refs['B7'].add(_a)
 _t=''
 for _i in range(2):
-    _m,_n=_h(0xB211+_i),0xB57B+3*_i
+    _m,_n=_h(0xB597+_i),0xB57B+3*_i
     _t+=f"""LD A,({_h(0xB56F)})
 CPL
 LD HL,{_m}
@@ -2099,7 +2105,7 @@ JR ztc2{_i}
 ztc0{_i}:
 XOR A
 ztc2{_i}:
-LD ({_h(0xB20F+_i)}),A
+LD ({_h(0xB595+_i)}),A
 LD A,({_h(0xB56F)})
 LD HL,{_m}
 XOR (HL)
@@ -2108,18 +2114,18 @@ LD ({_h(0xB56F)}),A
 O('B7',0xA96F,0xA9DD,_pfx(_t+'LD D,0'))
 
 # ---- pms_core (with pms_bt, pms_stp and pp_neg, which only it used)
-for _a in (0xB531,0xB532,0xB533,0xB534,0xB53D,0xB19E,0xB1A0,0xB543,0xB5C8,0xB549,0xB54A,0xB54B,0xB54C,0xB1AD,0xB1AF,0xB1B1,0xB1B3,0xB55A,0xB1C3): refs['B7'].add(_a)
+for _a in (0xB531,0xB532,0xB533,0xB534,0xB53D,0xB53F,0xB541,0xB543,0xB545,0xB549,0xB54A,0xB54B,0xB54C,0xB1AD,0xB1AF,0xB1B1,0xB1B3,0xB55A,0xB55C):
+    if _a not in _PRIV: refs['B7'].add(_a)
 def _stp(a): return f"LD HL,(0x18)\nLD ({_h(a)}),HL\nLD HL,(0x1A)\nLD ({_h(a+2)}),HL\n"
-O('B7',0xA7D6,0xAC31)
-refs['B7'].add(0xB1FF); refs['B7'].add(0xB201)
-O('B7',0xA558,0xA956,_pfx(f"""LD A,({_h(0xB53D)})
+refs['B7'].add(0xB585); refs['B7'].add(0xB587)
+_PMS='pz_pmscore:\n'+_pfx(f"""LD A,({_h(0xB53D)})
 LD E,A
-LD A,({_h(0xB19E)})
-LD HL,{_h(0xB5C8)}
+LD A,({_h(0xB53F)})
+LD HL,{_h(0xB545)}
 XOR (HL)
 LD C,A
 LD B,0
-LD A,({_h(0xB1A0)})
+LD A,({_h(0xB541)})
 OR A
 JP P,zc1
 INC B
@@ -2145,7 +2151,7 @@ LD ({_h(0xB54E)}),HL
 LD D,H
 LD E,L
 LD HL,(0x1A)
-LD ({_h(0xB1B7)}),HL
+LD ({_h(0xB550)}),HL
 LD B,H
 LD C,L
 EXX
@@ -2157,9 +2163,9 @@ LD ({_h(0xB552)}),HL
 ADD HL,DE
 LD ({_h(0xB562)}),HL
 LD HL,(0x1A)
-LD ({_h(0xB1BB)}),HL
+LD ({_h(0xB554)}),HL
 ADC HL,BC
-LD ({_h(0xB1CB)}),HL
+LD ({_h(0xB564)}),HL
 EXX
 LD C,4
 CALL LB7_AD1F
@@ -2167,24 +2173,24 @@ EXX
 LD HL,(0x18)
 LD ({_h(0xB556)}),HL
 ADD HL,DE
-LD ({_h(0xB1C5)}),HL
+LD ({_h(0xB55E)}),HL
 LD HL,(0x1A)
-LD ({_h(0xB3C0)}),HL
+LD ({_h(0xB558)}),HL
 ADC HL,BC
-LD ({_h(0xB1C7)}),HL
+LD ({_h(0xB560)}),HL
 EXX
 LD C,0
 LD DE,2
 CALL LB7_AC31
 {_stp(0xB55A)}LD DE,16
 LD C,8
-CALL LB7_A956
+CALL pz_fdiv16
 LD ({_h(0xB531)}),A
 LD A,C
 LD ({_h(0xB532)}),A
 LD DE,20
 LD C,0
-CALL LB7_A956
+CALL pz_fdiv16
 LD ({_h(0xB533)}),A
 LD A,C
 LD ({_h(0xB534)}),A
@@ -2222,26 +2228,26 @@ LD HL,(0x1A)
 LD (0x10),HL
 LD HL,({_h(0xB531)})
 LD (0x14),HL
-CALL LB7_A50C
+CALL LB7_AC45
 LD HL,(0x18)
 LD DE,({_h(0xB531)})
 ADD HL,DE
-LD ({_h(0xB1FF)}),HL
+LD ({_h(0xB585)}),HL
 LD HL,(0x1A)
 LD DE,0
 ADC HL,DE
-LD ({_h(0xB201)}),HL
+LD ({_h(0xB587)}),HL
 LD HL,({_h(0xB54C)})
 LD (0x10),HL
 LD HL,({_h(0xB531)})
 LD (0x14),HL
-CALL LB7_A50C
-LD HL,({_h(0xB1FF)})
+CALL LB7_AC45
+LD HL,({_h(0xB585)})
 LD DE,(0x1A)
 ADD HL,DE
-LD ({_h(0xB1FF)}),HL
+LD ({_h(0xB585)}),HL
 RET NC
-LD HL,({_h(0xB201)})
+LD HL,({_h(0xB587)})
 INC HL
-LD ({_h(0xB201)}),HL
-RET"""))
+LD ({_h(0xB587)}),HL
+RET""")

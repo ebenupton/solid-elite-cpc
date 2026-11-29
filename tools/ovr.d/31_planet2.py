@@ -1,9 +1,8 @@
 # Native Z80 for more of the planet engine (map B7): PF_HOOK with pf_hold, pfo_t, pf_note and pfn_xy (gfx-planet7.asm).
 # Labels here are prefixed qz (exec'd after 30_planet.py, whose O ranges inside are dropped).
-for _a in (0xB567,0xB5A0,0xB5A1,0xB5A2,0xB5A4,0xB5A6,0xB5B1,0xB5BD,0xB786,0xB788,0xBB02,0xBB03,0xBB04,0xBB05,0xBB06,0xBB07,
+for _a in (0xB567,0xB5A0,0xB5A1,0xB5A2,0xB5A4,0xB5A6,0xB5B1,0xB5BD,0xBB02,0xBB03,0xBB04,0xBB05,0xBB06,0xBB07,
            0xBB08,0xBB0A,0xBB0C,0xBB0D,0xBB0E,0xBB10): refs['B7'].add(_a)
 refs['M'].add(0x22C9)
-OV.pop(('B7',0xB4A6),None); OV.pop(('B7',0xB875),None)
 _q=lambda a:f'LB7_{a:04X}'
 def _clamp(n):
     return f'''LD A,H
@@ -277,7 +276,7 @@ SCF
 qzd5:''')
 
 # ---- pf_tilt and pft_add: pcv from INWK vectors (registers: IXL f, IXH x, IYH y, IYL k2; r in DE)
-for _a in (0xB5A7,0xB222,0xB223,0xB224,0xB225,0xB226,0xB5AF,0xB5B0,0xBA9A): refs['B7'].add(_a)
+for _a in (0xB5A7,0xB5A8,0xB5A9,0xB5AA,0xB5AB,0xB5AC,0xB5AF,0xB5B0,0xBA9A): refs['B7'].add(_a)
 def _tilt():
     t=f'''LD IXL,A
 LD IXH,C
@@ -406,7 +405,7 @@ LD ({_q(0xB5A7+i)}),HL
     t+='LD B,0\nLD D,B\nRET'
     return t
 O('B7',0xBA01,0xBA9A,_tilt())
-O('B7',0xBAA6,0xB786)
+O('B7',0xBAA6,0xBB02)      # pft_add (in line in pf_tilt)
 
 # ---- pm_isqrt: A = X = floor(sqrt(pm_tt)), pm_tt = the remainder, Y = 0 (pis_sq inline as a QS lookup)
 refs['B7'].add(0xAE32)

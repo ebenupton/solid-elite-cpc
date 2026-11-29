@@ -3143,7 +3143,7 @@ SUB 0xE0
 LD E,A
 LD B,0
 LD D,B
-CALL LA_850D
+CALL gzp_e8c
 POP HL
 LD B,H
 POP IY
@@ -3171,7 +3171,9 @@ POP BC
 LD IYH,C
 JP hzp_dn{k}
 '''
-_PA=f'''LD A,(0x0FC8)
+_PA=f'''XOR A
+LD (0x1BBA),A
+LD A,(0x0FC8)
 OR A
 RET Z
 CP 17
@@ -3628,8 +3630,26 @@ SUB C
 JR C,gzp_dq7
 gzp_dv2:
 XOR A
-{_dv8}RET'''
-_fzO('A',0x81C8,0x8439,_PA)
+{_dv8}RET
+; the old r7_e8c (gone upstream: its code is r_e8's clipped path): an edge starting above the window,
+; Y = i0, X = RZ_T7 (= i1): r7_esgen, then T0 = S, T1 = dy, A = ea, X = eb
+gzp_e8c:
+LD A,(0x27)
+LD C,A
+CALL LA_8843
+LD A,(0x18)
+LD (0x20),A
+LD A,(LA_8568)
+LD (0x21),A
+LD A,(LA_8573)
+LD C,A
+LD A,(LA_8571)
+RET'''
+for _a in (0x8568,0x8571,0x8573): refs['A'].add(_a)
+_fzO('A',0x81C8,0x82C5,_PA)
+# r_ex/r_exj/r_exr: only the 16-bit path (compiled r7_*, through r7_go8 and the compiled r_lz/r_lsh) reaches them,
+# with r_exj's target r_exr (RTS) always; the 8-bit path is native
+O('A',0x82C5,0x82CC,'RET\nOA_82C8:\nDB 0,0')
 def _tcmp(r):   # Z/C from r_ta[r] - r_tb[r], r in E
     return 'LD A,E\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nLD H,0x0F\nLD L,E\nCP (HL)\n'
 _PCB=f'''LD A,(0x0FCB)
@@ -3662,7 +3682,7 @@ fzq_go:
 LD B,0
 LD D,B
 JP LA_8466'''
-_fzO('A',0x8439,0x813B,_PCB)
+_fzO('A',0x8439,0x8466,_PCB)
 def _clamp(lab):
     return f'''{lab}:
 LD A,(HL)
@@ -3762,9 +3782,7 @@ JP P,LA_851A
 LD A,(OA_8122)
 CALL @FLM_2566@
 JP LA_851A'''
-_fzO('A',0x8496,0x81EF,_PCL)
-# the old r_e8 is unused now (r7_pf16 uses only r_pzl1/r_psh1 after it)
-_fzO('A',0x8301,0x82E7,'RET')
+_fzO('A',0x8496,0x851A,_PCL)
 
 # ---- f_proj's fpj0 (B6 &9651-&970A): the ship's record (F_RP, MAXSH = 12 apart) into INWK 0-8 and XX16,
 # XX4, its levels into XX2, then LL42P through T_GAME
