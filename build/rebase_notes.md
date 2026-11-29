@@ -55,3 +55,11 @@ addresses (30_planet LD HL,0x9579 = opcode bytes LD A,C / SUB L: reverted).
 - Debug tools (scratchpad): align2.py (stream diff of CPC labels vs BBC trace), cnt.py, lastwrite.py,
   firstread.py; cpce MEMDUMP=iter SCRDIR=prefix dumps all CPC RAM at an iteration; reftrace.mjs with
   DUMPIT=n DUMPSTOP=n OUT=scratch dumps the BBC's memory at iteration n.
+- Iteration 1295 screen difference: the ship faces' colours came from a different light vector (LLT): L_SUN is
+  compiled (sun parking) but the native lighting helpers (52_b4light lv_ll/lv_rot/lv_mul) expect the old native
+  L_SUN's register interface: lighting compiled too (the MVEIT body that sat in the lighting override moves
+  into MVEIT's).  Speed item: native L_SUN with the parking test, then the native helpers back.
+- f_discs range fixed (886D-88F5).
+- More debug: cpce PCDUMP=z80addr PCDCFG=cfg PCDIT=iter (prints polygon edge tables/colours at a PC; edit the
+  printf for other data), SCRALL=1 (every iteration whose screen differs); reftrace2.mjs ALLW=1 records every
+  write (banked RAM too) in the .w file.
