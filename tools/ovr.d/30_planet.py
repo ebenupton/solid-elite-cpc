@@ -1197,43 +1197,6 @@ zd2z:
 LD A,zkb0-zkbj-2
 LD (zkbj+1),A
 JR zd2
-zlim:
-LD A,(0x1134)
-INC A
-LD HL,zpast
-BIT 7,(HL)
-JR Z,zl1
-LD HL,zhi
-CP (HL)
-JR C,zl1
-LD A,(HL)
-zl1:
-CALL zkd
-LD HL,tk+2
-CP (HL)
-JR NC,zl2
-LD A,(HL)
-zl2:
-INC L
-LD (HL),A
-LD A,(0x1133)
-LD HL,zpast
-BIT 7,(HL)
-JR Z,zl3
-LD HL,zlo
-CP (HL)
-JR NC,zl3
-LD A,(HL)
-zl3:
-CALL zku
-LD HL,tk+6
-CP (HL)
-JR NC,zl4
-LD A,(HL)
-zl4:
-INC L
-LD (HL),A
-RET
 zkd:
 zkdj:
 JR zkdg
@@ -1332,10 +1295,6 @@ zfnz:
 LD A,255
 LD C,A
 RET
-zfz0:
-JP zf_0
-zfzs:
-JP zf_s
 zfbig:
 LD A,E
 LD B,(HL)
@@ -1592,33 +1551,6 @@ RET M
 INC C
 ADD HL,HL
 ADC A,A
-RET
-zq:
-LD L,A
-SUB C
-JR NC,zq1
-NEG
-zq1:
-LD E,A
-LD A,L
-ADD A,C
-LD L,A
-LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
-LD H,A
-EX DE,HL
-LD A,(DE)
-SUB (HL)
-LD B,A
-INC D
-INC D
-INC H
-INC H
-LD A,(DE)
-SBC A,(HL)
-LD H,A
-LD L,B
 RET
 LB7_AAFD:
 LD A,(0x14)
