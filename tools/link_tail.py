@@ -28,7 +28,7 @@ rt=open(ROOT+'src/rt.asm').read()
 _r=json.load(open(SNAPDIR+'init.regs.json'))
 rt=rt.replace("    LD BC,0\n    LD DE,0\n    JP ztt170",f"    LD BC,{_r['x']}\n    LD DE,{_r['y']}\n    LD A,{_r['a']}\n    JP ztt170")
 def Lb(mp,a): return f'L{mp}_{a:04X}'
-eq=[('ztt170',far_of(Lb('B7c',0x930F),-99))]
+eq=[('ztt170',far_of(Lb('B7c',0x9465),-99))]
 zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
 for t in sorted(far):
@@ -38,7 +38,7 @@ for t in sorted(far):
 # The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the
 # zfN/zret thunks touch only B', leaving it 0x7F) and mapped back with the zxs in force at the end.
 def _zirqin():
-    t=Lb('M',0x2A24); sg=owner_of[t].seg
+    t=Lb('M',0x2A19); sg=owner_of[t].seg
     o=['    EXX','    PUSH BC']
     if sg is not None: o+=['  LD A,(zsid)','  LD C,A','  LD A,(zxs)',f'  OR {segbits(sg)}','  LD B,0x7F','  OUT (C),A']
     o+=['    EXX','    LD D,0']+(['  LD B,0'] if sg is not None else [])+[f'  CALL {t}']
@@ -65,8 +65,8 @@ for k in range(len(segs)): thunks+=[f'zfN{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  
 for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zsid)','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
     '  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
-rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F13']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_3EBC: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
+rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
+ f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256
@@ -82,7 +82,7 @@ def _xtab():
         for k in range(0,256,16): L.append(' DB '+','.join(map(str,t[k:k+16])))
     return L
 imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DW kzirqc',' DS 0x3F3F-$,0','zirq:','  JP kzirqc','zirqj EQU 0x3EFF']
-loadmap.append('rt.bin 0 7955')
+loadmap.append('rt.bin 0 7966')
 loadmap.append('im.bin 0 16127')
 loadmap.append('xt.bin 0 14336')
 print('thunks',len(far))
@@ -94,7 +94,7 @@ r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','
 print((r.stdout+r.stderr)[-900:])
 for _l in (r.stdout+r.stderr).split('\n'):
     if PREV and 'error' in _l.lower(): print(' error:',_l)
-print([ (l) for l in open(OUT+'elite.asm').read().split('\n') if 'OB4_B2E1' in l])
+print([ (l) for l in open(OUT+'elite.asm').read().split('\n') if 'OB4_B705' in l])
 for k,v in warn.most_common(50): print(k,v)
 
 print('MULTI',list(MULTI.items())[:30])
@@ -106,9 +106,9 @@ def hk(nm,l):
     o=owner_of[l]; return f'{nm} {sym[l]:x} {o.seg if o.seg is not None else -1}'
 alt=None
 for it in items:
-    if it.kind=='I' and it.op=='JSR' and it.val==0xA828 and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
+    if it.kind=='I' and it.op=='JSR' and it.val==[a for m,a,_ in P.labels['LL5']][0] and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
         alt=f'L{it.map}_{it.addr:04X}'
-H=[hk('RDK','LB4_B753'),hk('DKS5','LB4_B73B'),hk('NOISE','LM_29CE'),hk('LL5',alt),hk('JOY0','LB4_A544'),hk('JOY1','LB4_A54E'),hk('MLOOP','LB4_A206'),hk('TT100','LB4_A0CC'),hk('QU5','LB7c_9335'),hk('BAY','LB7c_936A'),hk('MT26','LB7c_949E'),hk('SOPR','LM_2A91'),hk('IKNS','LB4_B6A0'),f'ENTRY {sym["zstart"]:x} -1',f'XX21 {sym["LHZ_C000"]:x} -1']
+H=[hk('RDK','LB4_BB77'),hk('DKS5','LB4_BB5F'),hk('NOISE','LM_29C3'),hk('LL5',alt),hk('JOY0','LB4_A4FD'),hk('JOY1','LB4_A507'),hk('MLOOP','LB4_A1B3'),hk('TT100','LB4_A079'),hk('QU5','LB7c_948B'),hk('BAY','LB7c_94C0'),hk('MT26','LB7c_95F4'),hk('SOPR','LM_2A86'),hk('IKNS','LB4_BAC4'),f'ENTRY {sym["zstart"]:x} -1',f'XX21 {sym["LHZ_C000"]:x} -1']
 open(OUT+'hooks.txt','w').write('\n'.join(H)+'\n')
 R=[]
 for a,n,nm in rg:

@@ -79,24 +79,24 @@ LD D,B
 RET
 '''
 # r_spc: X = xl, R_XR, RZ_COL, RZ_Y
-O('B5',0x976A,0x97FE,f'''LD A,(9)
+O('B5',0x9762,0x9813,f'''LD A,(9)
 LD E,A
 LD A,(22)
 JP zspan
 {_SPAN.replace('SUB 2'+chr(10)+'LD (zspan_j+1),A','LD (zspan_j+1),A',1).replace('zspan_j:'+chr(10)+'JR $','zspan_j:'+chr(10)+'JR $'+chr(10)+'DW 0',1)}''')
 # r_sbpoly: phase B reads R_PRBUF itself
-O('B5',0x97FE,0x982B,'LD A,5\nLD (0xF4),A\nRET')
+O('B5',0x9813,0x9840,'LD A,5\nLD (0xF4),A\nRET')
 
 # ---- R_POLY phase B
-O('A',0x813B,0x816B,f'''INC C
+O('A',0x8466,0x8496,f'''INC C
 DEC C
 LD HL,0x1135
 LD DE,0x0F00
 JR Z,zpb_or
 EX DE,HL
 zpb_or:
-LD (OA_8388),HL
-LD (OA_838B),DE
+LD (OA_8122),HL
+LD (OA_8125),DE
 LD D,0''')
 def _pbk(k):
     n=(k+1)&3
@@ -136,15 +136,15 @@ INC IYH
 DEC IYL
 {ex}
 '''
-O('A',0x81EF,0x8237,f'''LD A,(0xFCB)
+O('A',0x851A,0x8562,f'''LD A,(0xFCB)
 LD E,A
-LD HL,(OA_8388)
+LD HL,(OA_8122)
 ADD HL,DE
 PUSH HL
-LD HL,(OA_838B)
+LD HL,(OA_8125)
 ADD HL,DE
 PUSH HL
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 OR A
 LD HL,{_DL0+_DM}
 JR Z,zpb_d
@@ -177,20 +177,20 @@ JP Z,zpb1
 DEC A
 JP Z,zpb2
 JP zpb3''')
-refs['B5'].add(0x99AE)
-O('A',0x8330,0x8503,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
+refs['B5'].add(0x99C9)
+O('A',0x819D,0x8575,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
 LD B,0
 LD D,0
 RET
-OA_8388:
+OA_8122:
 DW 0
-OA_838B:
+OA_8125:
 DW 0
 ''')
 
 # ---- lines
-O('A',_A('rl_lpat','A'),_A('rl_line','A'),'LD A,C\nLD (LB5_B0E0),A\nRET')
-refs['B5'].add(0xB0E0)
+O('A',_A('rl_lpat','A'),_A('rl_line','A'),'LD A,C\nLD (LB5_B0E1),A\nRET')
+refs['B5'].add(0xB0E1)
 def _lx(n,up):
     # x major, x increasing; up: rows decrease
     step=f'''DEC IX
@@ -339,9 +339,9 @@ for n in range(4):
     _smc+=f'LD (zl{n}a+1),A\n'
 _smcb=''.join(f'LD (zl{n}b+1),A\n' for n in range(4))
 _smcx=''.join(f'LD (zl{n}x+1),A\n' for n in range(4))
-O('A',_A('rl_lgo','A'),0x8FDB,f'''LD A,(0x19)
+O('A',_A('rl_lgo','A'),0x8FE2,f'''LD A,(0x19)
 LD E,A
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 OR A
 LD HL,{_DL0+_DM}
 JR Z,zl_d
@@ -402,14 +402,14 @@ RET
 # ---- two-colour discs: r_dmb, r_dq, r_dpe, strips, r_dpst.  C = row, B = 0.  IX = sr ptr + 96: (IX-96) = R_DISCR[row],
 # (IX+96) = R_DISCL[row].  IYL, IYH = r_wmin, r_wmax of the row (zput, zdq, r_dpst).
 _ND=_NDXT[:3]; _BD=[0x9240,0x90C0,0x9180]
-for _a in _BD+[0x9000,0xAAC3,0x963B,0x9600,0xB5BF,0xAAD3,0xABCB,0xABCC,0xABC7,0xABC8]: refs['B5'].add(_a)
+for _a in _BD+[0x9000,0xAAC4,0x9639,0x9600,0xB5C0,0xAAD2,0xADB6,0xADB7,0xABC7,0xABC8]: refs['B5'].add(_a)
 _rc=lambda mp,a:None
 def _reload(): return 'LD A,(23)\nLD C,A\n'
 _DMB=f'''LD (zdm_e+1),A
 LD A,C
 LD (zdm_st+1),A
 DB 0x21
-OB5d_8240:
+OB5d_8253:
 DW 0x13D5
 ADD HL,BC
 PUSH HL
@@ -428,7 +428,7 @@ JR NZ,zdm_ch
 LD H,0x0E
 LD L,C
 LD A,(HL)
-OB5d_8248:
+OB5d_825B:
 LD H,HIGH(LB5_9000)
 CP (HL)
 JR NZ,zdm_ch
@@ -436,12 +436,12 @@ ADD A,A
 JR NZ,zdm_nz
 zdm_sm:
 DB 0x21
-OB5d_8250:
+OB5d_8263:
 DW 0x11F5
 ADD HL,BC
 LD A,(HL)
 INC A
-JP NZ,LB5_AAD3
+JP NZ,LB5_AAD2
 zdm_nx:
 INC C
 INC IX
@@ -450,30 +450,30 @@ LD A,0
 CP C
 JP NZ,zdm_lp
 DEC C
-LD A,(LB5_99BC)
+LD A,(LB5_99D7)
 CP C
 JR Z,zdm_w
 JR NC,zdm_w1
 zdm_w:
 LD A,C
-LD (LB5_99BC),A
+LD (LB5_99D7),A
 zdm_w1:
 zdm_st:
 LD A,0
 LD C,A
-LD HL,LB5_99BB
+LD HL,LB5_99D6
 CP (HL)
 RET NC
 LD (HL),A
 RET
 zdm_ch:
 DB 0x21
-OB5d_8274:
+OB5d_8287:
 DW 0x11F5
 ADD HL,BC
 LD A,(HL)
 INC A
-JR NZ,LB5d_82AF
+JR NZ,LB5d_82C2
 CALL zdpe
 {_reload()}JP zdm_nx
 zdm_nz:
@@ -482,7 +482,7 @@ LD H,{_ND[0]>>8}
 LD L,C
 LD A,(HL)
 DB 0x21
-OB5d_8285:
+OB5d_8298:
 DW LB5_9240
 ADD HL,BC
 CP (HL)
@@ -494,7 +494,7 @@ LD H,{_ND[1]>>8}
 LD L,C
 LD A,(HL)
 DB 0x21
-OB5d_8291:
+OB5d_82A4:
 DW LB5_90C0
 ADD HL,BC
 CP (HL)
@@ -506,23 +506,23 @@ LD H,{_ND[2]>>8}
 LD L,C
 LD A,(HL)
 DB 0x21
-OB5d_829D:
+OB5d_82B0:
 DW LB5_9180
 ADD HL,BC
 CP (HL)
 JP Z,zdm_sm
 zdm_chb:
 DB 0x21
-OB5d_82A2:
+OB5d_82B5:
 DW 0x11F5
 ADD HL,BC
 LD A,(HL)
 INC A
-JR NZ,LB5d_82AF
+JR NZ,LB5d_82C2
 CALL zdq
 {_reload()}LD D,0
 JP zdm_nx
-LB5d_82AF:
+LB5d_82C2:
 LD E,C
 LD H,0x0F
 LD L,C
@@ -530,14 +530,14 @@ LD A,(HL)
 AND (IX+96)
 INC A
 JR NZ,zdm_gg
-LB5d_82BA:
+LB5d_82CD:
 LD E,C
 XOR A
-LD (LB5_AAC3),A
-CALL LB5_B5BF
+LD (LB5_AAC4),A
+CALL LB5_B5C0
 {_reload()}JP zdm_nx
 zdm_gg:
-CALL LB5d_89FF
+CALL LB5d_8A02
 {_reload()}JP zdm_nx
 '''
 # zcols: bit 7 of A: colour B at the left end; row C -> zc0, zc1 (keeps C)
@@ -586,7 +586,7 @@ JP zspan_y
 def _dqb(i,last):
     # boundary i of r_dq; old in (HL)
     nd=_ND[i]; nx=f'zdq_n{i}'
-    rs={0:0x830E,1:0x8357,2:0x83AA}[i]
+    rs={0:0x8321,1:0x836A,2:0x83BD}[i]
     t=f'''LD HL,{nd}
 ADD HL,BC
 LD A,(HL)
@@ -693,10 +693,10 @@ RET
 zdq_cn:
 DB 0
 '''
-O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_DMB+_DQ)
-O('B5d',0x83FE,0x84E6,'; zrl via zspan\n'+_COLS+'''LB5d_8434:
+O('B5d',0x8242,0x83FE,'; zrl via zspan\n'+_DMB+_DQ)
+O('B5d',0x83FE,0x84EC,'; zrl via zspan\n'+_COLS+'''LB5d_8491:
 LD (22),A
-LB5d_8436:
+LB5d_8493:
 LD A,(22)
 JP zspan
 ''')
@@ -768,14 +768,14 @@ LD (23),A
 LD H,0x0E
 LD L,C
 LD A,(HL)
-OB5d_8506:
+OB5d_850C:
 LD H,HIGH(LB5_9000)
 CP (HL)
 JP NZ,zdpe_df
 ADD A,A
 JP NZ,zdpe_sc
-JP C,LB5d_84E6
-JP LB5d_88B1
+JP C,LB5d_84EC
+JP LB5d_88B4
 zdpe_sc:
 SRL A
 LD (zok),A
@@ -786,7 +786,7 @@ LD L,C
 LD A,(HL)
 JP zdpe_cs
 zdpe_df:
-OB5d_8526:
+OB5d_8529:
 LD H,HIGH(LB5_9000)
 LD A,(HL)
 CP 0x40
@@ -801,7 +801,7 @@ AND 7
 CP 4
 JP NC,zdpe_rp
 LD (znk),A
-OB5d_8540:
+OB5d_8543:
 LD H,HIGH(LB5_9000)
 LD A,(HL)
 AND 3
@@ -813,7 +813,7 @@ CALL zld
 LD H,0x0E
 LD L,C
 LD E,(HL)
-OB5d_8555:
+OB5d_8558:
 LD H,HIGH(LB5_9000)
 LD A,E
 XOR (HL)
@@ -832,7 +832,7 @@ LD D,0
 zdpe_rp:
 LD A,(23)
 LD E,A
-JP LB5d_89FF
+JP LB5d_8A02
 zdpe_in:
 INC (HL)
 LD A,(zen+2)
@@ -903,7 +903,7 @@ LD (IX-96),A
 LD H,0x0E
 LD L,C
 LD A,(HL)
-OB5d_8756:
+OB5d_8759:
 LD H,HIGH(LB5_9000)
 CP (HL)
 JR NZ,zdpst5
@@ -914,7 +914,7 @@ LD H,{_ND[0]>>8}
 LD L,C
 LD A,(HL)
 DB 0x21
-OB5d_875E:
+OB5d_8761:
 DW LB5_9240
 ADD HL,BC
 LD (HL),A
@@ -924,7 +924,7 @@ LD H,{_ND[1]>>8}
 LD L,C
 LD A,(HL)
 DB 0x21
-OB5d_8764:
+OB5d_8767:
 DW LB5_90C0
 ADD HL,BC
 LD (HL),A
@@ -934,14 +934,14 @@ LD H,{_ND[2]>>8}
 LD L,C
 LD A,(HL)
 DB 0x21
-OB5d_876A:
+OB5d_876D:
 DW LB5_9180
 ADD HL,BC
 LD (HL),A
 JR zdpst6
 zdpst5:
 LD E,C
-CALL LB5_963B
+CALL LB5_9639
 zdpst6:
 LD D,0
 LD A,IYH
@@ -955,10 +955,10 @@ LD A,IYL
 LD (HL),A
 RET
 zdpe_ne:
-CALL LB5d_88B1
+CALL LB5d_88B4
 LD A,(23)
 LD E,A
-JP LB5_963B
+JP LB5_9639
 zdpe_oe:
 LD E,C
 CALL LB5_9600
@@ -975,7 +975,7 @@ LD A,255
 LD (LB5_ABCB),A
 XOR A
 LD (LB5_ABCC),A
-CALL LB5d_8781
+CALL LB5d_8784
 LD A,(LB5_ABCB)
 LD IYL,A
 LD A,(LB5_ABCC)
@@ -990,7 +990,7 @@ OR A
 JR Z,zld_a
 LD D,A
 DB 0x21
-OB5d_8594:
+OB5d_8597:
 DW LB5_9240
 ADD HL,BC
 LD A,(HL)
@@ -998,7 +998,7 @@ LD (zeo+1),A
 DEC D
 JR Z,zld_a
 DB 0x21
-OB5d_8599:
+OB5d_859C:
 DW LB5_90C0
 ADD HL,BC
 LD A,(HL)
@@ -1006,7 +1006,7 @@ LD (zeo+2),A
 DEC D
 JR Z,zld_a
 DB 0x21
-OB5d_859E:
+OB5d_85A1:
 DW LB5_9180
 ADD HL,BC
 LD A,(HL)
@@ -1056,14 +1056,14 @@ DS 5
 zen:
 DS 5
 '''
-O('B5d',0x8501,0x8781,'; zrl via zspan\n'+_DPE)
+O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_DPE)
 
 # ---- stars: records (CPC address lo, hi, inverse mask, inverse mask of the next byte or &FF), per buffer
 _SS=0x0FD0; _SX=0xFE5; _SY=0x1100; _SN=0x1BB8; _SCOL=0x1BB9
-for _a in (0x99AE,0x99B7): refs['B5'].add(_a)
-_STAR=f'''LD A,(LB5_99AE)
+for _a in (0x99C9,0x99D2): refs['B5'].add(_a)
+_STAR=f'''LD A,(LB5_99C9)
 LD E,A
-LD HL,LB5_99B7
+LD HL,LB5_99D2
 ADD HL,DE
 LD B,(HL)
 LD (HL),0
@@ -1100,7 +1100,7 @@ DJNZ zse_l
 zse_x:
 LD D,B
 RET
-LB5_B869:
+LB5_B866:
 LD A,(10)
 LD (zsp_cl+1),A
 LD (zsw_cl+1),A
@@ -1114,7 +1114,7 @@ INC A
 LD (zsp_cb+1),A
 XOR A
 LD (zsp_k),A
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 OR A
 LD HL,zsrec0
 JR Z,zsp_0
@@ -1246,10 +1246,10 @@ zsp_n:
 CP 0
 JP C,zsp_l
 zsp_x:
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 LD E,A
 LD D,0
-LD HL,LB5_99B7
+LD HL,LB5_99D2
 ADD HL,DE
 LD A,(zsp_k)
 LD (HL),A
@@ -1460,21 +1460,21 @@ DS 192
 zsrec1:
 DS 192
 '''
-O('B5',0xB800,0xBBBE,_STAR)
+O('B5',0xB800,0xBABB,_STAR)
 
 # ---- r_dp2: one-colour disc row, X = row (returns X = RZ_Y)
 _DP2='''LD A,C
 LD (23),A
-LB5d_88B1:
+LB5d_88B4:
 DB 0x21
-OB5d_88C0:
+OB5d_88C3:
 DW 0x1435
 ADD HL,BC
 LD A,(HL)
 LD (zd_ol),A
 PUSH HL
 DB 0x21
-OB5d_88C5:
+OB5d_88C8:
 DW 0x1375
 ADD HL,BC
 LD E,(HL)
@@ -1567,13 +1567,13 @@ LD H,0x10
 LD L,C
 LD A,(zd_wm)
 LD (HL),A
-LD HL,LB5_99BB
+LD HL,LB5_99D6
 LD A,C
 CP (HL)
 JR NC,zd_c
 LD (HL),A
 zd_c:
-LD (LB5_99BC),A
+LD (LB5_99D7),A
 RET
 zd_fin:
 LD A,(23)
@@ -1713,36 +1713,36 @@ DB 0
 zd_wx:
 DB 0
 '''
-O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_DP2)
+O('B5d',0x88B2,0x8A02,'; zrl via zspan\n'+_DP2)
 
 # ---- r7_rowrep's fast row: black row bytes, Y = E; run of black through a jump into straight code
 _FROW=f'''DB 0x21
-OB5d_8D63:
+OB5d_8D58:
 DW 0x12B5
 ADD HL,DE
 LD A,(HL)
 OR A
-JP Z,LB5d_8DA8
+JP Z,LB5d_8DA4
 CP 252
-JP NC,LB5d_8DAE
+JP NC,LB5d_8DAC
 OR 3
 LD C,A
 LD H,0x1D
 LD L,E
 LD (HL),A
 DB 0x21
-OB5d_8D77:
+OB5d_8D6C:
 DW 0x11F5
 ADD HL,DE
 LD A,(HL)
 AND 0xFC
-JR Z,LB5d_8DAE
+JR Z,LB5d_8DAC
 LD (HL),255
 LD H,0x10
 LD L,E
 LD (HL),A
 DB 0x21
-OB5d_8D9E:
+OB5d_8D7C:
 DW 0x12B5
 ADD HL,DE
 LD (HL),0
@@ -1752,23 +1752,23 @@ LD E,C
 LD C,A
 CALL zspan_y
 POP DE
-LB5d_8DA8:
+LB5d_8DA4:
 INC E
 LD A,E
 LD HL,0x1E
 CP (HL)
 DB 0xDA
-OB5d_8DAB:
-DW LB5d_8D63
+OB5d_8DA7:
+DW LB5d_8D58
 RET
-LB5d_8DAE:
-CALL LB5d_8DE8
-JP LB5d_8DA8
+LB5d_8DAC:
+CALL LB5d_8E05
+JP LB5d_8DA4
 '''
-O('B5d',0x8D63,0x8DB3,'; zrl via zspan\n'+_FROW+_dum('OB5d_8D8A'))
+O('B5d',0x8D58,0x8DB0,'; zrl via zspan\n'+_FROW+_dum('OB5d_8D79'))
 
 # ---- r_pset: X = x, Y = y, keeps X, Y
-O('B5',0xAFBF,0xB000,f'''LD L,E
+O('B5',0xAFC8,0xB000,f'''LD L,E
 LD H,HIGH zrl
 LD B,(HL)
 INC H
@@ -1800,7 +1800,7 @@ LD (HL),A
 LD D,0
 LD A,C
 DB 0x21
-OB5_AFED:
+OB5_AFEE:
 DW 0x11F5
 ADD HL,DE
 CP (HL)
@@ -1808,7 +1808,7 @@ JR NC,zps_b
 LD (HL),A
 zps_b:
 DB 0x21
-OB5_AFF5:
+OB5_AFF6:
 DW 0x12B5
 ADD HL,DE
 CP (HL)
@@ -1818,8 +1818,8 @@ RET
 ''')
 
 # ---- R_SETBUF and r_dbm's patching: only the operands that still exist
-_DEAD={('B5d',a) for a in (0x8238,0x82B4,0x8317,0x8325,0x83DE,0x8360,0x837B,0x83E4,0x83B3,0x83CE,0x83EA,0x8548,0x858E,0x85A3,0x874A,0x8750,0x88D5,0x88E7)}
-_DEAD|={('B5',a) for a in (0xB813,0xB818,0xB821,0xB826,0xB83B,0xB8DA,0xB8E1,0xB8E8,0xB9E9,0xB9F4,0xB9F9,0xB9FE,0xAFF2,0xAFFA)}
+_DEAD={('B5d',a) for a in (0x824B,0x82C7,0x832A,0x8338,0x83F1,0x8373,0x838E,0x83F7,0x83C6,0x83E1,0x83FD,0x854B,0x8591,0x85A6,0x874D,0x8753,0x88D8,0x88EA)}
+_DEAD|={('B5',a) for a in (0xB813,0xB818,0xB821,0xB826,0xB83B,0xB8D7,0xB8DE,0xB8E8,0xB9DF,0xB9EA,0xB9EF,0xB9F4,0xAFF3,0xAFFB)}
 def _patch(mp,a0,a1):
     t=[];cur=None
     for it in P.items:
@@ -1827,34 +1827,34 @@ def _patch(mp,a0,a1):
         if it.op=='LDA': cur=it.val
         elif it.op=='STA':
             a=it.val-2; m='B5d' if a<0x9000 else 'B5'
-            if (m,a) in _DEAD or it.val==0x99AE: continue
+            if (m,a) in _DEAD or it.val==0x99C9: continue
             smc_targets[(m,a)]=at[m][a]
             if cur is not None:
                 t.append(f'LD HL,LB5_{cur:04X}\nADD HL,BC\nLD A,(HL)'); cur=None
             t.append(f'LD (O{m}_{a:04X}+1),A')
     return '\n'.join(t)+'\n'
-O('B5',0x9662,0x976A,'AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_patch('B5',0x966A,0x9767)+'JP LB5_97FE')
-O('B5d',0x8148,0x81BA,_patch('B5d',0x8148,0x81BA))
+O('B5',0x9660,0x9762,'AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_patch('B5',0x9668,0x975F)+'JP LB5_9813')
+O('B5d',0x815B,0x81CD,_patch('B5d',0x815B,0x81CD))
 
 # ---- row set-up: nothing uses the BBC row pointers any more; only RZ_Y
-O('B5',0x9600,0x9622,'LD A,E\nLD (23),A\nRET')
-O('B5',0xBE47,0xBE56)
+O('B5',0x9600,0x9620,'LD A,E\nLD (23),A\nRET')
+O('B5',0xBD44,0xBD53)
 # ---- r_bstore: Y = row (keeps X, Y)
-O('B5',0x963B,0x9662,f'''LD H,0x0E
+O('B5',0x9639,0x9660,f'''LD H,0x0E
 LD L,E
 LD A,(HL)
 ADD A,A
 CP 8
 JR NC,zbs_u
 LD A,(HL)
-OB5_9646:
+OB5_9644:
 LD H,HIGH(LB5_9000)
 LD (HL),A
 LD H,{_ND[0]>>8}
 LD L,E
 LD A,(HL)
 DB 0x21
-OB5_964C:
+OB5_964A:
 DW LB5_9240
 ADD HL,DE
 LD (HL),A
@@ -1862,7 +1862,7 @@ LD H,{_ND[1]>>8}
 LD L,E
 LD A,(HL)
 DB 0x21
-OB5_9652:
+OB5_9650:
 DW LB5_90C0
 ADD HL,DE
 LD (HL),A
@@ -1870,34 +1870,34 @@ LD H,{_ND[2]>>8}
 LD L,E
 LD A,(HL)
 DB 0x21
-OB5_9658:
+OB5_9656:
 DW LB5_9180
 ADD HL,DE
 LD (HL),A
 RET
 zbs_u:
-OB5_965E:
+OB5_965C:
 LD H,HIGH(LB5_9000)
 LD (HL),0x40
 RET
 ''')
 # ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0
-O('B5d',0x880C,0x8843,'LD A,(LB5_99BC)\nLD HL,LB5_99BB\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
+O('B5d',0x880F,0x8846,'LD A,(LB5_99D7)\nLD HL,LB5_99D6\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
 # ---- r_dstars (B5d:8137): r_cwb5 (B5 &B7D1) in line: R_PRWB = max(R_PRWB, R_PRCWB), the 6502 carry of its CMP
-O('B5d',0x8137,0x813A,'''LD A,(LB5_99C5)
-LD HL,LB5_99BC
+O('B5d',0x814D,0x8150,'''LD A,(LB5_99E0)
+LD HL,LB5_99D7
 CP (HL)
 CCF
 RET NC
 LD (HL),A
 RET''')
 # ---- r_disc head (B5d:8000-8070): r_wclear inlined (no far-call thunk), PRNT/PRNB kept in C/D, R_PR* tables walked with L
-for _a in (0x99AE,0x99BB,0x99BC,0x99BF,0x99C0,0x99C1,0x99C2,0x99C3,0x99C4,0x99C5): refs['B5'].add(_a)
-_wcl=OV[('B5d',0x880C)][1]
+for _a in (0x99C9,0x99BB,0x99D7,0x99DA,0x99DB,0x99DC,0x99C2,0x99C3,0x99DF,0x99C5): refs['B5'].add(_a)
+_wcl=OV[('B5d',0x880F)][1]
 assert _wcl.endswith('\nRET') and _wcl.count('\nRET C\n')==1
 _wcl=_wcl[:-4].replace('zwc_','zwd_').replace('\nRET C\n','\nJR C,zwd_x\n')
 assert 'RET' not in _wcl
-O('B5d',0x8000,0x8073,'''@J C LB5_BBBE
+O('B5d',0x8019,0x808C,'''@J C LB5_BABB
 LD HL,12
 LD A,(4403)
 CP (HL)
@@ -1919,18 +1919,18 @@ dsc_t3:
 LD D,A
 LD H,A
 LD L,C
-LD (LB5_99BF),HL
+LD (LB5_99DA),HL
 '''+_wcl+'''
 zwd_x:
 LD HL,0x00FF
-LD (LB5_99BB),HL
-LD HL,LB5_99AE
+LD (LB5_99D6),HL
+LD HL,LB5_99C9
 LD A,(HL)
 INC L
 ADD A,L
 LD L,A
 LD A,(HL)
-LD (LB5_99C3),A
+LD (LB5_99DE),A
 INC L
 INC L
 INC L
@@ -1943,7 +1943,7 @@ CP C
 JR C,dsc_t5
 LD A,C
 dsc_t5:
-LD (LB5_99C1),A
+LD (LB5_99DC),A
 INC L
 INC L
 LD A,(HL)
@@ -1959,23 +1959,23 @@ CP D
 JR NC,dsc_t7
 LD A,D
 dsc_t7:
-LD (LB5_99C2),A
+LD (LB5_99DD),A
 LD A,(HL)
-LD (LB5_99C4),A
+LD (LB5_99DF),A
 LD D,0
 ; r_crep5 (B5 &B7BF) in line: R_PRCWB = 0, r7_crep if R_PRDYZ >= R_PRDYA, X = R_PRBUF
-LD HL,LB5_99C5
+LD HL,LB5_99E0
 LD (HL),D
-LD L,LOW(LB5_99C3)
+LD L,LOW(LB5_99DE)
 CP (HL)
 JR C,dsc_c4
-@C LB5d_8C53
+@C LB5d_8C3F
 dsc_c4:
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 LD C,A
 LD B,0
-ASSERT HIGH(LB5_99C5)==HIGH(LB5_99C3)
-ASSERT HIGH(LB5_99AE)==HIGH(LB5_99AE+8)
-ASSERT LB5_99C0==LB5_99BF+1
-ASSERT LB5_99BC==LB5_99BB+1
+ASSERT HIGH(LB5_99E0)==HIGH(LB5_99DE)
+ASSERT HIGH(LB5_99C9)==HIGH(LB5_99C9+8)
+ASSERT LB5_99DB==LB5_99DA+1
+ASSERT LB5_99D7==LB5_99D6+1
 ''')

@@ -23,7 +23,7 @@ _RZS=_RZS.replace('SUB 2\nLD (rzs_j+1),A\n','LD (rzs_j+1),A\n').replace('rzs_j:\
 rzslot('rz2_ixh+1',_RZSR[0]>>8,_RZSR[1]>>8)
 _RZ2=f'''LD A,C
 LD (23),A
-LB5d_88B1:
+LB5d_88B4:
 LD A,C
 ADD A,{_RZSR[0]&255}
 LD IXL,A
@@ -123,14 +123,14 @@ AND 0xFC
 rz2_wl:
 LD B,0x10
 LD (BC),A
-LD A,(LB5_99BB)
+LD A,(LB5_99D6)
 CP C
 JR C,rz2_t
 LD A,C
-LD (LB5_99BB),A
+LD (LB5_99D6),A
 rz2_t:
 LD A,C
-LD (LB5_99BC),A
+LD (LB5_99D7),A
 PUSH HL
 PUSH DE
 LD A,D
@@ -248,17 +248,17 @@ LD L,A
 CALL rzs
 JR rz2_x
 rz2_pw:
-LD A,(LB5_99BB)
+LD A,(LB5_99D6)
 CP C
 JR C,rz2_p1
 LD A,C
-LD (LB5_99BB),A
+LD (LB5_99D6),A
 rz2_p1:
 LD A,C
-LD (LB5_99BC),A
+LD (LB5_99D7),A
 RET
 '''
-O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS+_dum('OB5d_88C0','OB5d_88C5'))
+O('B5d',0x88B2,0x8A02,'; zrl via zspan\n'+_RZ2+_RZS+_dum('OB5d_88C3','OB5d_88C8'))
 
 # ---- two-colour discs: r_dmb (the row loop), r_dq (boundaries moved), r_dpe (strips), r_dpst.
 # Edge lists (raster_strips.asm): rzO/rzN[0] = left end, [1..3] boundaries, [4] = end after the right end;
@@ -270,7 +270,7 @@ O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS+_dum('OB5d_88C0','OB5d_88C5'
 # Only native code reads or writes them (_bdx, r_bstore in 22).
 _BDX=[('LB5_9000+0x100','LB5_9000+0x400'),('LB5_9000+0x200','LB5_9000+0x500'),None]
 _NDX=_NDXT[:3]
-for _a in (0x9240,0x9540,0x90C0,0x93C0,0x9180,0x9480,0x9000,0x9300,0x99C3,0x99C4,0x99BB,0x99BC,0xAAC3,0xAAD3,0xB5BF,0x963B,0x9600,0xABC7,0xABC8,0xABCB,0xABCC): refs['B5'].add(_a)
+for _a in (0x9240,0x9540,0x90C0,0x93C0,0x9180,0x9480,0x9000,0x9300,0x99C3,0x99DF,0x99BB,0x99D7,0xAAC4,0xAAD2,0xB5C0,0x9639,0x9600,0xABC7,0xABC8,0xADB6,0xADB7): refs['B5'].add(_a)
 _rzn=[0]
 def _nm():
     _rzn[0]+=1; return f'rzx{_rzn[0]}'
@@ -290,13 +290,13 @@ def _dl(tgt,n=None):
     # dirty? (R_DIRTYL[row] <> 255) -> tgt with A = dL + 1 (B = 0)
     if n is None:
         n=_nm(); rzslot(n+'+1','0x11','0x14')
-    return f'LD B,0\n{"LD D,B\n" if tgt=="LB5_AAD3" else ""}DB 0x21\n{n}:\nDW 0x11F5\nADD HL,BC\nLD A,(HL)\nINC A\nJP NZ,{tgt}\n'
+    return f'LD B,0\n{"LD D,B\n" if tgt=="LB5_AAD2" else ""}DB 0x21\n{n}:\nDW 0x11F5\nADD HL,BC\nLD A,(HL)\nINC A\nJP NZ,{tgt}\n'
 def _ndx(i): return f'LD H,{_NDX[i]>>8}\nLD L,C\nLD A,(HL)\n'
 
 def _loop(d):
     p=f'rzm{d}'
-    sm=_dl('LB5_AAD3','OB5d_8274') if d else ''
-    gd=_dl('LB5d_82AF') if d else ''
+    sm=_dl('LB5_AAD2','OB5d_8287') if d else ''
+    gd=_dl('LB5d_82C2') if d else ''
     return f'''{p}_lp:
 LD B,0x0F
 LD A,(BC)
@@ -342,7 +342,7 @@ JR C,{p}_sm
 CALL rzq
 JP {p}_rl
 {p}_ch:
-{_dl('LB5d_82AF') if d else ''}LD B,0
+{_dl('LB5d_82C2') if d else ''}LD B,0
 CALL rzp
 {p}_rl:
 LD C,IYL
@@ -368,9 +368,9 @@ rzm_ixh:
 LD A,{_RZSR[0]>>8}
 ADC A,0
 LD IXH,A
-LD A,(LB5_99C3)
+LD A,(LB5_99DE)
 LD D,A
-LD A,(LB5_99C4)
+LD A,(LB5_99DF)
 CP D
 JR C,rzm_all
 INC A
@@ -415,7 +415,7 @@ rzm_fin:
 rzm_en:
 LD A,0
 DEC A
-LD HL,LB5_99BC
+LD HL,LB5_99D7
 CP (HL)
 JR C,rzm_f1
 LD (HL),A
@@ -423,7 +423,7 @@ rzm_f1:
 rzm_st:
 LD A,0
 LD C,A
-LD HL,LB5_99BB
+LD HL,LB5_99D6
 CP (HL)
 JR NC,rzm_f2
 LD (HL),A
@@ -431,7 +431,7 @@ rzm_f2:
 LD B,0
 LD D,B
 RET
-{_loop(0)}{_loop(1)}LB5d_82AF:
+{_loop(0)}{_loop(1)}LB5d_82C2:
 LD D,0
 LD E,C
 LD H,0x0F
@@ -440,14 +440,14 @@ LD A,(HL)
 AND (IX+0x60)
 INC A
 JR NZ,rzm_gg
-LB5d_82BA:
+LB5d_82CD:
 LD E,C
 XOR A
-LD (LB5_AAC3),A
-CALL LB5_B5BF
+LD (LB5_AAC4),A
+CALL LB5_B5C0
 JP rzm1_rl2
 rzm_gg:
-CALL LB5d_89FF
+CALL LB5d_8A02
 JP rzm1_nx
 '''
 
@@ -848,11 +848,11 @@ rzp_rq:
 LD D,0
 LD B,0
 LD E,C
-JP LB5d_89FF
+JP LB5d_8A02
 rzp_nq:
 CALL rz2
 LD E,C
-JP LB5_963B
+JP LB5_9639
 rzp_df:
 LD A,D
 CP 0x40
@@ -991,11 +991,11 @@ rzp_rp:
 LD D,0
 LD B,0
 LD E,C
-JP LB5d_89FF
+JP LB5d_8A02
 rzp_ne:
 CALL rz2
 LD E,C
-JP LB5_963B
+JP LB5_9639
 rzp_oe:
 LD D,0
 LD E,C
@@ -1013,7 +1013,7 @@ LD A,255
 LD (LB5_ABCB),A
 XOR A
 LD (LB5_ABCC),A
-CALL LB5d_8781
+CALL LB5d_8784
 LD A,(LB5_ABCB)
 LD L,A
 LD A,(LB5_ABCC)
@@ -1223,14 +1223,14 @@ DS 5
 rzN:
 DS 5
 '''
-_RZOLD=['OB5d_8240','OB5d_8248','OB5d_8250','OB5d_8285','OB5d_8291','OB5d_829D','OB5d_82A2','OB5d_830E','OB5d_8357','OB5d_83AA',
-        'OB5d_8506','OB5d_8526','OB5d_8540','OB5d_8555','OB5d_8756','OB5d_875E','OB5d_8764','OB5d_876A','OB5d_8594','OB5d_8599','OB5d_859E']
-O('B5d',0x822F,0x83FE,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
-O('B5d',0x83FE,0x84E6,'; zrl via zspan\nLB5d_8434:\nLD (22),A\nLB5d_8436:\nLD A,(22)\nJP zspan\n')
-O('B5d',0x8501,0x8781,'; zrl via zspan\n'+_RZQ+_RZP)
+_RZOLD=['OB5d_8253','OB5d_825B','OB5d_8263','OB5d_8298','OB5d_82A4','OB5d_82B0','OB5d_82B5','OB5d_8321','OB5d_836A','OB5d_83BD',
+        'OB5d_850C','OB5d_8529','OB5d_8543','OB5d_8558','OB5d_8759','OB5d_8761','OB5d_8767','OB5d_876D','OB5d_8597','OB5d_859C','OB5d_85A1']
+O('B5d',0x8242,0x83FE,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
+O('B5d',0x83FE,0x84EC,'; zrl via zspan\nLB5d_8434:\nLD (22),A\nLB5d_8436:\nLD A,(22)\nJP zspan\n')
+O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_RZQ+_RZP)
 
 # ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest
-_i0=_STAR.index('LB5_B869:'); _i1=_STAR.index('zstrow:')
+_i0=_STAR.index('LB5_B866:'); _i1=_STAR.index('zstrow:')
 _RZSP=f'''rzsp_z:
 INC C
 INC L
@@ -1240,7 +1240,7 @@ CP 0
 LD A,L
 JP C,rzsp_ld
 JP rzsp_x
-LB5_B869:
+LB5_B866:
 LD A,(10)
 LD (rzsp_cl+1),A
 LD (zsw_cl+1),A
@@ -1265,7 +1265,7 @@ LD (rzsp_cb+1),A
 LD A,({_SCOL})
 LD (rzsp_col+1),A
 LD (rzsp_ic+1),A
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 OR A
 LD HL,zsrec0
 JR Z,rzsp_0
@@ -1450,8 +1450,8 @@ JP rzsp_nx
 rzsp_x:
 CALL uzsp_k
 LD B,A
-LD HL,LB5_99B7
-LD A,(LB5_99AE)
+LD HL,LB5_99D2
+LD A,(LB5_99C9)
 LD E,A
 LD D,0
 ADD HL,DE
@@ -1530,10 +1530,10 @@ INC B
 JR rzsp_ps
 '''
 # star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 2-byte records): INC L inside a record
-O('B5',0xB800,0xBBBE,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
+O('B5',0xB800,0xBABB,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
-_OV=0xABBF
+_OV=0xABC0
 _v=lambda o: f'LB5_{_OV+o:04X}'
 for _o in range(4,40): refs['B5'].add(_OV+_o)
 refs['B5'].add(0xAACB)
@@ -1682,7 +1682,7 @@ LD ({_giL}),A
 XOR A
 LD ({_giR}),A
 rzg_id:
-LD HL,LB5_AAC3
+LD HL,LB5_AAC4
 LD E,(HL)
 LD (HL),0
 LD A,({_gsegs})
@@ -1708,14 +1708,14 @@ LD (HL),A
 rzg_s2:
 LD A,(23)
 LD E,A
-CALL LB5d_8781
+CALL LB5d_8784
 POP HL
 LD ({_gnL}),HL
 JR rzg_nd
 rzg_wh:
 LD A,(23)
 LD E,A
-CALL LB5d_8781
+CALL LB5d_8784
 JR rzg_nd
 rzg_dc0:
 LD A,({_gnR})
@@ -1836,7 +1836,7 @@ OR A
 JR Z,rzg_nb
 LD E,C
 LD D,0
-CALL LB5_963B
+CALL LB5_9639
 rzg_nb:
 LD A,({_gwmx})
 LD L,C
@@ -1847,7 +1847,7 @@ JR Z,rzg_nw
 LD A,({_gwmn})
 LD H,0x10
 LD (HL),A
-LD HL,LB5_99BB
+LD HL,LB5_99D6
 LD A,C
 CP (HL)
 JR NC,rzg_w1
@@ -1911,7 +1911,7 @@ LD A,(23)
 LD L,A
 JP rzs
 '''
-O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_RZG+_dum('OB5d_8A47','OB5d_8C0B','OB5d_8A4D','OB5d_8C10','OB5d_8A3B','OB5d_8C00','OB5d_8A41','OB5d_8C06','OB5d_8A23'))
+O('B5d',0x8A02,0x8C3C,'; zrl via zspan\n'+_RZG+_dum('OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26'))
 
 # ---- r_segw: the new span r_nL..r_nR segment by segment in r_cA/r_cB (row RZ_Y).  E = segment start,
 # D = its colour, IYH = boundary count.
@@ -1980,7 +1980,7 @@ LD A,({_gnR})
 LD E,A
 JP rzdw
 '''
-O('B5d',0x8781,0x880C,'; zrl via zspan\n'+_RZSG)
+O('B5d',0x8784,0x880F,'; zrl via zspan\n'+_RZSG)
 
 # ---- r_dla / r_dlb: one-colour disc rows C .. A-1 (r_dlb: rows may be dirty)
 def _rzl(d):
@@ -1996,10 +1996,10 @@ LD A,(HL)
 AND (IX+0x60)
 INC A
 JR NZ,{p}_gg
-CALL LB5_B5BF
+CALL LB5_B5C0
 JR {p}_rl
 {p}_gg:
-CALL LB5d_89FF
+CALL LB5d_8A02
 {p}_rl:
 LD A,(23)
 LD C,A
@@ -2056,7 +2056,7 @@ LD B,0
 CALL rz2
 JR {p}_nx
 {gd}'''
-O('B5d',0x8843,0x88AF,'; zrl via zspan\n'+_rzl(0)+'LB5d_886D:\n'+_rzl(1)+_dum('OB5d_8851','OB5d_8859','OB5d_8875','OB5d_887E','OB5d_8886','OB5d_889B'))
+O('B5d',0x8846,0x88B2,'; zrl via zspan\n'+_rzl(0)+'LB5d_8870:\n'+_rzl(1)+_dum('OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E'))
 
 # ---- R_SETBUF: 20_raster.py's operand patching, then this file's per-buffer slots
 def _rzsetbuf():
@@ -2065,8 +2065,8 @@ def _rzsetbuf():
     for n,v0,v1 in rzbuf:
         if isinstance(v0,int): assert v1-v0==3,(n,v0,v1)
     t=''.join(f'LD HL,{n}\nLD A,(HL)\nADD A,D\nLD (HL),A\n' for n,v0,v1 in rzbuf)
-    return ('AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_patch('B5',0x966A,0x9767)+
-            'LD D,3\nLD A,C\nOR A\nJR NZ,rzsb1\nLD D,0xFD\nrzsb1:\n'+t+'LD D,0\nJP LB5_97FE\n')
+    return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_patch('B5',0x9668,0x975F)+
+            'LD D,3\nLD A,C\nOR A\nJR NZ,rzsb1\nLD D,0xFD\nrzsb1:\n'+t+'LD D,0\nJP LB5_9813\n')
 
 # (keep last: every rzslot above must exist before this)
-O('B5',0x9662,0x976A,_rzsetbuf())
+O('B5',0x9660,0x9762,_rzsetbuf())

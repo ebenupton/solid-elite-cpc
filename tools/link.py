@@ -27,7 +27,10 @@ class _RTXRec(list):
         RTXSITE.append(_ovsite()[0]); list.append(s,v)
 RTX=_RTXRec()
 exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
-for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')): exec(compile(open(f_).read(),f_,'exec'))
+_skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
+for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):
+    if os.path.basename(f_) in _skip: continue      # rebase: whole files against changed upstream code, off until rewritten
+    exec(compile(open(f_).read(),f_,'exec'))
 # layout robustness testing: KZPAD="B5:B800:600,M:2644:-1" pads override (map,start) with n never-executed bytes
 for _n,_s in enumerate(filter(None,os.environ.get('KZPAD','').split(','))):
     _m,_a,_k=_s.split(':'); _a=int(_a,16); _k=int(_k)
@@ -47,7 +50,7 @@ for a,n,nm in rg:
     if a>=LOWTOP:
         mp='M'; refs[mp].add(a); refs[mp].add(a+n)
 refs["M"].add(0x2B0A)   # VSCAN+1, read by the vsync interrupt (zvscan1)
-RTREF={'LM_2B0A','LM_2287','LM_2288','LM_2289','LM_228A','LM_228B','LM_2A85'}         # data read by the runtime (any segment mapped): must be in fixed RAM
+RTREF={'LM_2B0A','LM_22B6','LM_22B7','LM_22B8','LM_22B9','LM_22BA','LM_2A7A'}         # data read by the runtime (any segment mapped): must be in fixed RAM
 RUNO={f'O{m}_{a:04X}' for m,a in RUNSLOT}
 ORDER=['M','B4','B7c','B7','B5','B5d','A','B6','HZ']
 for rnd in range(2):
@@ -202,20 +205,22 @@ for c in data:
         c.paddr=0x42*(((c.addr>>8)-0xA0)%3); c.runv=True
 def isal(c):
     if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
+    if c.mp=="B5" and 0xA0C0<=c.addr<=0xA9C0 and (c.addr&255)==0xC0 and not getattr(c,"force",False): return False   # rebase: star tables r_s0y..r_s1b, compiled users only for now
+    if (c.mp,c.addr)==("B6",0x9AE8) and not getattr(c,"force",False): return False   # FC_ face tables: compiled code only, no page arithmetic
     return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
 SEGLIM=16050
 RTEND=0x2480     # runtime + global far thunks + variables end here (asserted); fixed data above
 KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
-AREAS=[[0x8000,0xBF80,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
+AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x1E00,0x1F10,[]],[0x3E00,0x3EFE,[]]]
 exec(open(ROOT+'tools/kzpart.py').read())
 for c in data: c.users=set()
 for p in pieces:
     for l in p.lines:
         for m in LRE.findall(l):
             o=owner_of.get(m)
-            if m=='OM_3EBC' or m in RUNO: continue
+            if m=='OM_74CD' or m in RUNO: continue
             if o is None: W(f'undefined {m}'); continue
             if o.kind=='data': o.users.add(p.seg)
             elif m[0]=='O' and o.seg!=p.seg: W(f'SMC cross seg {m} written from seg {p.seg} target seg {o.seg}')
@@ -288,7 +293,7 @@ def place_top(c):
     if st+c.size<hi: free.append([st+c.size,hi,A_])
     free.sort(key=lambda x:(x[1]-x[0]))
     return True
-fixed.sort(key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) else 2,-c.size))
+fixed.sort(key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size))
 for c in fixed:
     if c.mp=='M' and c.addr==0x2C00:
         AREAS[4][2].append((0x2C00,c)); continue

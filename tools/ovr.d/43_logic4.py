@@ -4,7 +4,7 @@
 # DAMP = 0) tested once into D, then the roll and pitch (moved here from 40_logic.py). cntr leaves the carry
 # alone, and so does the inline version (BIT, INC/DEC), so the pitch's ADC #4 still takes the roll's carry.
 refs['M'].add(0x2F16)
-O('M',0x2FCE,0x3027,'''LD A,(1024)
+O('M',0x2FCF,0x3028,'''LD A,(1024)
 LD (2),A
 LD D,0
 LD A,(0x0871)
@@ -149,7 +149,7 @@ LD A,L
 INC A
 DEC A
 {('@J Z '+skip) if far else ('JR Z,'+skip)}'''
-O('M',0x3027,0x3110,f'''LD A,(LM_2F1F)
+O('M',0x3028,0x3111,f'''LD A,(LM_2F1F)
 INC A
 DEC A
 JR Z,nzbs2
@@ -192,8 +192,8 @@ DEC A
 JR Z,nzma20
 {_nzand('0x0C67','nzma20')}
 LD E,0x0C
-@C LB4_9B2C
-@C LM_2977
+@C LB4_9C43
+@C LM_296C
 LD A,0
 LD (0x0876),A
 nzma20:
@@ -212,7 +212,7 @@ DEC C
 JR Z,nzma25
 LD (0x0876),A
 LD E,0x0F
-@C LB4_8BCE
+@C LB4_8BBD
 nzma25:
 LD A,(207)
 INC A
@@ -221,8 +221,8 @@ JR Z,nzma24
 LD A,(91)
 INC A
 DEC A
-@J M LM_30C6
-@C LM_7944
+@J M LM_30C7
+@C LM_7A70
 nzma24:
 LD A,(205)
 INC A
@@ -235,7 +235,7 @@ JP M,nzma76
 LD HL,0x0C5E
 SLA (HL)
 JR Z,nzma76
-@C LM_361D
+@C LM_3647
 nzma76:
 LD A,(199)
 INC A
@@ -247,19 +247,19 @@ nzma78:
 LD A,(211)
 INC A
 DEC A
-@J Z LM_30AE
-{_nzand('0x0C62','LM_30AE',True)}
+@J Z LM_30AF
+{_nzand('0x0C62','LM_30AF',True)}
 LD A,(0x0873)
 INC A
 DEC A
-@J NZ LM_30AE
-@J  LM_3F8D
-LM_30AE:
+@J NZ LM_30AF
+@J  LM_759E
+LM_30AF:
 LD A,(202)
 INC A
 DEC A
 JR Z,nzw1
-@C LB4_A482
+@C LB4_A43B
 nzw1:
 LD A,(196)
 INC A
@@ -272,9 +272,9 @@ DEC A
 JR NZ,nzma64
 LD HL,0x0872
 DEC (HL)
-@C LB4_8B6E
+@C LB4_8B5D
 nzma64:
-LM_30C6:
+LM_30C7:
 LD A,(204)
 INC A
 DEC A
@@ -317,8 +317,8 @@ PUSH AF
 AND 0x7F
 LD (90),A
 LD (0x0875),A
-@C LM_29C7
-@C LB4_9538
+@C LM_29BC
+@C LB4_95BF
 POP HL
 LD A,H
 BIT 7,A
@@ -333,8 +333,8 @@ nzma3:''')
 # ---- Bank trampolines (tback, T_*): the BBC's STA tA / LDA tA around the ROMSEL write becomes LD L,A / LD A,L
 # (tA is dead: every user stores it first), and BIT KMODE is a plain load and BIT 7 (no zbit). tback leaves
 # N and Z from A as LDA tA does. The KMODE paths, which call tk_y / tk_line (they change A), keep A in tA.
-refs['M'].add(0x22A4); refs['M'].add(0x229C)
-O('M',0x22A5,0x22B3,'''LD L,A
+refs['M'].add(0x22D3); refs['M'].add(0x22CB)
+O('M',0x22D4,0x22E2,'''LD L,A
 LD A,6
 LD (244),A
 LD A,L
@@ -346,52 +346,52 @@ def _nztr(a,b,bank,calls):
 LD A,{bank}
 LD (244),A
 LD A,L
-'''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22A5')
-_nztr(0x22B3,0x22C6,5,['LB5_9662'])
-_nztr(0x22C6,0x22DC,5,['LB5_99C6','LB5d_8F13'])
-_nztr(0x22DC,0x22EF,5,['LB5_B800'])
-_nztr(0x22EF,0x2302,5,['LB5d_8000'])
-_nztr(0x2378,0x238B,0x85,['LA_8000'])
-_nztr(0x2411,0x2424,5,['LB5_B869'])
+'''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22D4')
+_nztr(0x22E2,0x22F5,5,['LB5_9660'])
+_nztr(0x22F5,0x230B,5,['LB5_99E1','LB5d_8F22'])
+_nztr(0x230B,0x231E,5,['LB5_B800'])
+_nztr(0x231E,0x2331,5,['LB5d_8019'])
+_nztr(0x23A7,0x23BA,0x85,['LA_81C8'])
+_nztr(0x2440,0x2453,5,['LB5_B866'])
 def _nztk(a,b,bank,tk,call):
     t_=f'nzk{a:04X}'
     O('M',a,b,f'''LD L,A
 LD A,{bank}
 LD (244),A
-LD A,(LM_229C)
+LD A,(LM_22CB)
 BIT 7,A
 LD A,L
 JR Z,{t_}
-LD (LM_22A4),A
+LD (LM_22D3),A
 @C {tk}
-LD A,(LM_22A4)
+LD A,(LM_22D3)
 {t_}:
 @C {call}
-@J  LM_22A5''')
-_nztk(0x2302,0x231D,5,'LM_2439','LB5_B0BF')
-_nztk(0x2350,0x236B,5,'LM_2439','LB5_B2BF')
+@J  LM_22D4''')
+_nztk(0x2331,0x234C,5,'LM_2468','LB5_B0C0')
+_nztk(0x237F,0x239A,5,'LM_2468','LB5_B2C0')
 
 # ---- MA8 tail (after LL9): INWK+35 -> (INF),35, then NEWB bit 7 -> KS1S, INWK+31 bit 7 clear -> MAC1.
 # IX = INF (no ADD, so the 6502 carry survives without the AF' swaps); BIT 7,(HL) for the NEWB test.
-O('M',0x3291,0x329F,'''LD IX,(56)
+O('M',0x3292,0x32A0,'''LD IX,(56)
 LD HL,191
 LD A,(HL)
 LD (IX+35),A
 INC L
 BIT 7,(HL)
-@J NZ LM_32C8
+@J NZ LM_32C9
 LD L,187
 LD A,(HL)
 INC A
 DEC A
-@J P LM_32CB''')
+@J P LM_32CC''')
 
 # ---- MA8 TYPE/FAROF test + INWK+31 -> (INF),31 + XSAV+1 -> MAL1.  Entered only from the override above
-# (JP P / LM_32A1 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX) and H = 0
+# (JP P / LM_32A2 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX) and H = 0
 # (both entries, and FAROF returns H=0).  No ADD HL,DE so the 6502 carry needs no AF' swaps.
 # FAROF (B4 &A331) in line: 224 >= INWK+1, +4 and +7, else KS1S (where nothing is live); MA27 reads the
 # 6502 carry, which FAROF's last CMP leaves set on the way there.
-O('M',0x32CB,0x32E0,'''LD L,133
+O('M',0x32CC,0x330A,'''LD L,133
 BIT 7,(HL)
 JR NZ,MA27_32D4
 LD A,224
@@ -404,7 +404,7 @@ JR C,nzfar
 LD L,163
 CP (HL)
 CCF
-@J NC LM_32C8
+@J NC LM_32C9
 MA27_32D4:
 LD E,31
 LD A,(187)
@@ -412,6 +412,6 @@ LD (IX+31),A
 LD L,125
 LD C,(HL)
 INC C
-@J LM_3112
+@J LM_3113
 nzfar:
-@J LM_32C8''')
+@J LM_32C9''')

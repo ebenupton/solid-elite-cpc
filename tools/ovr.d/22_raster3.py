@@ -1437,7 +1437,7 @@ _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD 
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
-O('B5d',0x822F,0x83FE,_tzt)
+O('B5d',0x8242,0x83FE,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
 # (B'/C'), dirty extent (D'/E'), the intact piece (H'/L') in the shadow set, the new span in D/E and in r_nL/r_nR
@@ -1580,7 +1580,7 @@ LD H,A
 LD L,C
 tzi_x:
 EXX
-LD HL,LB5_AAC3
+LD HL,LB5_AAC4
 LD A,(HL)
 LD (HL),0
 LD H,A
@@ -1609,7 +1609,7 @@ LD A,E
 LD ({_gnR}),A
 LD A,(23)
 LD E,A
-CALL LB5d_8781
+CALL LB5d_8784
 POP DE
 LD A,D
 LD ({_gnL}),A
@@ -1619,7 +1619,7 @@ JP tzdg_nd
 tzdg_wh:
 LD A,(23)
 LD E,A
-CALL LB5d_8781
+CALL LB5d_8784
 JP tzdg_nd
 tzdg_dc0:
 LD A,E
@@ -1723,7 +1723,7 @@ LD E,C
 LD D,0
 LD A,(LB5_AACB)
 OR A
-CALL NZ,LB5_963B
+CALL NZ,LB5_9639
 tzb_nb:
 LD A,({_gwmx})
 LD L,C
@@ -1734,7 +1734,7 @@ JR Z,tzb_nw
 LD A,({_gwmn})
 LD H,0x10
 LD (HL),A
-LD HL,LB5_99BB
+LD HL,LB5_99D6
 LD A,C
 CP (HL)
 JR NC,$+3
@@ -1751,22 +1751,22 @@ _i=_RZG.index('; rzbmn: black on')
 # rzbmn / rzdw move into the r_dp2 unit (21's O B5d:88AF) in place of the unused rzs_a entry, so rzdw falls into rzs (no JP rzs)
 _j=_RZG.index('LD A,(23)\nLD L,A\nJP rzs\n',_i)
 assert _RZG[_j:]=='LD A,(23)\nLD L,A\nJP rzs\n' and _RZS.count('rzs_a:\nLD D,A\nLD A,(23)\nLD L,A\nrzs:\n')==1
-O('B5d',0x88AF,0x89FF,'; zrl via zspan\n'+_RZ2+_RZS.replace('rzs_a:\nLD D,A\n',_RZG[_i:_j])+_dum('OB5d_88C0','OB5d_88C5'))
-O('B5d',0x89FF,0x8C3C,'; zrl via zspan\n'+_TZDG+_dum('OB5d_8A47','OB5d_8C0B','OB5d_8A4D','OB5d_8C10','OB5d_8A3B','OB5d_8C00','OB5d_8A41','OB5d_8C06','OB5d_8A23'))
+O('B5d',0x88B2,0x8A02,'; zrl via zspan\n'+_RZ2+_RZS.replace('rzs_a:\nLD D,A\n',_RZG[_i:_j])+_dum('OB5d_88C3','OB5d_88C8'))
+O('B5d',0x8A02,0x8C3C,'; zrl via zspan\n'+_TZDG+_dum('OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26'))
 
 # ---- r_bstore: Y = row (keeps X, Y): BDN / BDX := NDN / NDX, the relaid-out r_bdx (see 21's _BDX).  The r_dbm
-# patch still stores the BBC layout's high bytes into OB5_964C/9652/9658: dummies now.
+# patch still stores the BBC layout's high bytes into OB5_964A/9652/9658: dummies now.
 rzslot('tzbs0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
 rzslot('tzbs1+1','HIGH(LB5_9000+0x200)','HIGH(LB5_9000+0x500)')
 rzslot('tzbs2+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
-O('B5',0x963B,0x9662,"""LD H,0x0E
+O('B5',0x9639,0x9660,"""LD H,0x0E
 LD L,E
 LD A,(HL)
 ADD A,A
 CP 8
 JR NC,tzbs_u
 LD A,(HL)
-OB5_9646:
+OB5_9644:
 LD H,HIGH(LB5_9000)
 LD (HL),A
 LD H,0x18
@@ -1795,11 +1795,11 @@ SET 6,L
 LD (HL),A
 RET
 tzbs_u:
-OB5_965E:
+OB5_965C:
 LD H,HIGH(LB5_9000)
 LD (HL),0x40
 RET
-"""+_dum('OB5_964C','OB5_9652','OB5_9658'))
+"""+_dum('OB5_964A','OB5_9650','OB5_9656'))
 # ---- R_SETBUF again: drop the slots whose code was replaced above, then re-emit (keep last)
 _szdef=set()
 for (_m,_a),(_b,_t) in OV.items():
@@ -1826,7 +1826,7 @@ def _szpatch(mp,a0,a1):
             flush(); cur=it.val; pend=[]
         elif it.op=='STA':
             a=it.val-2; m='B5d' if a<0x9000 else 'B5'
-            if (m,a) in _DEAD or it.val==0x99AE: continue
+            if (m,a) in _DEAD or it.val==0x99C9: continue
             smc_targets[(m,a)]=at[m][a]
             if f'O{m}_{a:04X}' in _szdummy: continue
             pend.append(f'LD (O{m}_{a:04X}+1),A')
@@ -1840,17 +1840,17 @@ def _szsetbuf():
         g={}
         for e in rzbuf: g.setdefault(str(e[k]),[]).append(e[0])
         return ''.join(f'LD A,{v}\n'+''.join(f'LD ({n}),A\n' for n in ns) for v,ns in g.items())
-    return ('AND 1\nLD HL,LB5_99AE\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x966A,0x9767)+
-            'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'JP LB5_97FE\ntzsb1:\n'+grp(2)+'JP LB5_97FE\n')
-O('B5',0x9662,0x976A,_szsetbuf())
+    return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x9668,0x975F)+
+            'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'JP LB5_9813\ntzsb1:\n'+grp(2)+'JP LB5_9813\n')
+O('B5',0x9660,0x9762,_szsetbuf())
 # r_dbm's boundary-array operand patching: only the operands that are still real code
-O('B5d',0x8148,0x81BA,_szpatch('B5d',0x8148,0x81BA))
+O('B5d',0x815B,0x81CD,_szpatch('B5d',0x815B,0x81BA))
 # R_DISCROWS lo/hi merge + buffer reset (B5d:803B-80A1): the R_PR* block (99AF..99C4, one page) walked with L,
 # DYT/DYB/NT held in D/B instead of LD HL,nn/ADD HL,BC per access; B,D back to 0 before every exit/call
-for _a in (0x99AF,0x99B5,0x99BF,0x99C0,0x99C1,0x99C2,0x99C4): refs['B5'].add(_a)
-O('B5d',0x803B,0x80A1,'''ASSERT HIGH(LB5_99AF)==HIGH(LB5_99C4)
-ASSERT LB5_99C4-LB5_99AF==0x15
-LD HL,LB5_99AF
+for _a in (0x99CA,0x99D0,0x99DA,0x99DB,0x99DC,0x99C2,0x99DF): refs['B5'].add(_a)
+O('B5d',0x8054,0x80BA,'''ASSERT HIGH(LB5_99CA)==HIGH(LB5_99DF)
+ASSERT LB5_99DF-LB5_99CA==0x15
+LD HL,LB5_99CA
 ADD HL,BC
 LD D,(HL)
 INC L
@@ -1860,7 +1860,7 @@ CP D
 JR C,dsc5_a
 LD A,D
 dsc5_a:
-LD L,LOW(LB5_99BF)
+LD L,LOW(LB5_99DA)
 CP (HL)
 JR C,dsc5_b
 LD A,(HL)
@@ -1874,14 +1874,14 @@ LD (HL),D
 INC L
 LD (HL),B
 LD A,C
-ADD A,LOW(LB5_99B5)
+ADD A,LOW(LB5_99D0)
 LD L,A
 LD A,(HL)
 CP B
 JR NC,dsc5_c
 LD A,B
 dsc5_c:
-LD L,LOW(LB5_99C0)
+LD L,LOW(LB5_99DB)
 CP (HL)
 JR NC,dsc5_d
 LD A,(HL)
@@ -1892,7 +1892,7 @@ LD (HL),A
 LD B,0
 LD D,B
 CALL @FLB5_B7BF@
-LD HL,LB5_99AF
+LD HL,LB5_99CA
 ADD HL,BC
 LD (HL),255
 INC L
@@ -1900,15 +1900,15 @@ INC L
 LD (HL),B
 INC L
 INC L
-LD A,(LB5_99BF)
+LD A,(LB5_99DA)
 LD (HL),A
 LD D,A
 INC L
 INC L
-LD A,(LB5_99C0)
+LD A,(LB5_99DB)
 LD (HL),A
-LD A,(LB5_99C2)
-LD L,LOW(LB5_99C1)
+LD A,(LB5_99DD)
+LD L,LOW(LB5_99DC)
 CP (HL)
 JR NC,dsc5_go
 LD D,B
@@ -1925,22 +1925,22 @@ LD D,B
 ''')
 # r_dbm tail (B5d:81CF-821F): set PRBMODE/r_bon, then zero R_NDN over lo..min(nt-1,hi) and nb+1..hi
 # (or lo..hi when R_NDF=0); zr inlined twice as DJNZ fills, SMC zre slot dropped
-for _a in (0x99BD,0x99BF,0x99C0,0x99C1,0x99C2,0xAACB): refs['B5'].add(_a)
-O('B5d',0x81CF,0x821F,'''LD A,(0x17F5)
-LD HL,LB5_99BD
+for _a in (0x99D8,0x99DA,0x99DB,0x99DC,0x99C2,0xAACB): refs['B5'].add(_a)
+O('B5d',0x81E2,0x8232,'''LD A,(0x17F5)
+LD HL,LB5_99D8
 ADD HL,BC
 LD (HL),A
 LD HL,LB5_AACB
 LD (HL),1
 OR A
-LD A,(LB5_99C1)
+LD A,(LB5_99DC)
 LD C,A
 JR Z,zr81_tail
-LD A,(LB5_99BF)
+LD A,(LB5_99DA)
 OR A
 JR Z,zr81_nb
 DEC A
-LD HL,LB5_99C2
+LD HL,LB5_99DD
 CP (HL)
 JR C,zr81_a
 LD A,(HL)
@@ -1957,11 +1957,11 @@ LD (HL),A
 INC L
 DJNZ zr81_l1
 zr81_nb:
-LD A,(LB5_99C0)
+LD A,(LB5_99DB)
 INC A
 LD C,A
 zr81_tail:
-LD A,(LB5_99C2)
+LD A,(LB5_99DD)
 SUB C
 JR C,zr81_end
 INC A
@@ -1977,9 +1977,9 @@ zr81_end:
 ''')
 # disc-window fill (B5d:809F-80E2): R_NDISCL[x]=FF / R_NDISCR[x]=0 over lo..lim-1 and max(nb+1,lo)..T0-1
 # as two DJNZ passes (1135+x with INC HL, 0F00+x with INC L); local pe1/pe2 SMC slots dropped (only read here)
-O('B5d',0x809F,0x80E2,'''LD A,(32)
-LB5d_80A1:
-LD HL,LB5_99C1
+O('B5d',0x80B8,0x80FB,'''LD A,(32)
+LB5d_80BA:
+LD HL,LB5_99DC
 LD C,(HL)
 SUB C
 JR Z,pd80_b
@@ -2003,12 +2003,12 @@ LD (HL),A
 INC L
 DJNZ pd80_f1
 pd80_b:
-LD A,(LB5_99BF)
+LD A,(LB5_99DA)
 INC A
 JR Z,pd80_end
-LD A,(LB5_99C0)
+LD A,(LB5_99DB)
 INC A
-LD HL,LB5_99C1
+LD HL,LB5_99DC
 CP (HL)
 JR NC,pd80_c
 LD A,(HL)

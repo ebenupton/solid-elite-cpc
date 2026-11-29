@@ -57,7 +57,7 @@ _popc={}; _pbw={}
 # pops the static depth walk cannot pair up, though they are balanced at run time: pop -> its push. BPRNT's PLP
 # (M:3EA6) runs once, when XX17 reaches 0; the loop back through TT35 then exits at BMI rT10 before it again.
 # The pop is ignored only on paths that went through the push.
-_KZBAL={('M',0x3EA6):('M',0x3E03)}
+_KZBAL={('M',0x74B7):('M',0x7414)}
 def _pops_below(t0,drops):
     """does code from item t0 (until RTS) pop below its own level? drops: count PLA:PLA return drops too"""
     k=(t0,drops)
@@ -233,7 +233,7 @@ if os.path.exists(_cw):
         if a_ is None or b_ is None or a_==b_: continue
         _W[(a_,b_)]+=float(p_[0]); _W[(b_,a_)]+=float(p_[0])
 # the vsync interrupt calls these two back to back (link_tail zirqcall): one segment switch if together
-_a,_b=_lab2u.get('LM_2618'),_lab2u.get('LM_2A24')
+_a,_b=_lab2u.get('LM_2647'),_lab2u.get('LM_2A19')
 if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=6.4; _W[(_b,_a)]+=6.4
 # a data table of code addresses (DW of routine labels: dispatch tables) gets a global far thunk (fixed RAM, which
 # is nearly full: link.py asserts the runtime end) for every target outside the table's own segment: a small edge
@@ -257,7 +257,7 @@ _NS=len(segs)
 def _kz_fits(fx_list):
     """would these fixed data chunks fit the low-RAM areas (same placement as link.py)?"""
     fr=[[A_[0],A_[1]] for A_ in AREAS[:4]+AREAS[5:]]
-    for c in sorted(fx_list,key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) else 2,-c.size)):
+    for c in sorted(fx_list,key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)):
         if c.mp=='M' and c.addr==0x2C00: continue
         ok=False
         for f in fr:
@@ -268,7 +268,9 @@ def _kz_fits(fx_list):
                 if st>lo: fr.append([lo,st])
                 if st+c.size<hi: fr.append([st+c.size,hi])
                 fr.sort(key=lambda x:(x[1]-x[0])); ok=True; break
-        if not ok: return False
+        if not ok:
+            if os.environ.get('KZDUMP'): print('  FITFAIL',c.mp,hex(c.addr),c.size,'al' if isal(c) else '','free',sorted((hex(a),b-a) for a,b in fr))
+            return False
     return True
 def _kz_fixed():
     code=[0]*_NS

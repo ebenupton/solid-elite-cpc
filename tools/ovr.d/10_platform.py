@@ -24,7 +24,7 @@ _inv=[0xFF]*128
 for i,x in enumerate(_kt):
     if x!=0xFF and _inv[x]==0xFF: _inv[x]=i
 RTX.append('zkinv: DB '+','.join(str(x) for x in _inv))
-refs['B4'].add(0xB6A0)
+refs['B4'].add(0xBAC4)
 RTX.append(r'''
 ; read matrix line A (0-9): returns A with bits low = pressed.  Uses BC
 zkline:
@@ -272,7 +272,7 @@ zkey1:                  ; A = key down
     JR C,zkey2
     LD (HL),A
 zkey2:
-    LD HL,LB4_B6A0
+    LD HL,LB4_BAC4
     LD B,17
     LD E,0xC4
 zkey3:
@@ -443,7 +443,7 @@ zay:                    ; AY register A := C
     OUT (C),C
     RET
 ''')
-OV.pop(('B4',0xB6B1),None); OV.pop(('B4',0xB72A),None); OV.pop(('M',0x2987),None)
-O('B4',0xB6B1,0xB728,'@J  zfill')
-O('B4',0xB72A,0xB73B,'@C zdks')
-O('M',0x2987,0x299D,'@C zsn\nLD C,255\nLD A,8')
+OV.pop(('B4',0xBAD5),None); OV.pop(('B4',0xBB4E),None); OV.pop(('M',0x297C),None)
+O('B4',0xBAD5,0xBB4C,'@J  zfill')
+O('B4',0xBB4E,0xBB5F,'@C zdks')
+O('M',0x297C,0x2992,'@C zsn\nLD C,255\nLD A,8')

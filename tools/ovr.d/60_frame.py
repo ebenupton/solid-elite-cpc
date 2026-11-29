@@ -7,40 +7,41 @@
 _fz_items={(i.map,i.addr) for i in items}
 # hz: a T_ trampoline's target called straight (one far hop, not two), leaving tA (= the routine's A) and &F4
 # (= GFXBANK) as tback does; carry kept on the way in, N/Z from A on the way out (as tback's LDA)
-refs['M'].add(0x22A4)
+refs['M'].add(0x22D3)
 def _hzT(bank,target,save=True):
-    t=('LD (LM_22A4),A\n' if save else '')+f'LD A,{bank}\nLD (0xF4),A\n'+('LD A,(LM_22A4)\n' if save else '')
-    return t+f'@C {target}\nLD (LM_22A4),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22A4)\nINC A\nDEC A\n'
+    t=('LD (LM_22D3),A\n' if save else '')+f'LD A,{bank}\nLD (0xF4),A\n'+('LD A,(LM_22D3)\n' if save else '')
+    return t+f'@C {target}\nLD (LM_22D3),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22D3)\nINC A\nDEC A\n'
 # a trampoline that tests KMODE first (T_SPAN, T_MARKDIRTY): K mode goes through it, else straight
 _hzk=[0]
 def _hzTk(stub,target):
     _hzk[0]+=1; k=_hzk[0]
-    return f'''LD (LM_22A4),A
-LD A,(LM_229C)
+    return f'''LD (LM_22D3),A
+LD A,(LM_22CB)
 OR A
 JP P,hztk{k}a
-LD A,(LM_22A4)
+LD A,(LM_22D3)
 @C {stub}
 JR hztk{k}b
 hztk{k}a:
 LD A,5
 LD (0xF4),A
-LD A,(LM_22A4)
+LD A,(LM_22D3)
 @C {target}
-LD (LM_22A4),A
+LD (LM_22D3),A
 LD A,6
 LD (0xF4),A
-LD A,(LM_22A4)
+LD A,(LM_22D3)
 INC A
 DEC A
 hztk{k}b:
 '''
 def _fzO(mp,a,b,t=''):
-    assert (mp,a) in _fz_items and (mp,b) in _fz_items, ('fz override bounds',mp,hex(a),hex(b))
+    if (mp,a) in _OFF: return
+    if not ((mp,a) in _fz_items and (mp,b) in _fz_items): print('REBASE-OFF wrapper bounds',mp,hex(a),hex(b)); return
     O(mp,a,b,t)
-for _a in (0xB419,0xB519,0x80BB,0x80BD,0x80BF,0x8B60,0x8B61): refs['B6'].add(_a)
-refs['M'].add(0x2295)
-refs['B6'].add(0xB619)   # hz: the planet rows' keep flag (was gzdc_v, a code-segment byte written from other segments)
+for _a in (0xB604,0xB704,0x80BB,0x80BD,0x80BF,0x8D6A,0x8D6B): refs['B6'].add(_a)
+refs['M'].add(0x22C4)
+refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-segment byte written from other segments)
 
 # ---- f_sunrows / f_plrows / f_discspans / f_hwbuild
 # Rows R_NDT..R_NDB of a disc (centre cx16, cy16, radius r) into R_NDISCL/R.  n(k) = HW[k] (k = |row - cy|).
@@ -50,14 +51,14 @@ refs['B6'].add(0xB619)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
 _DS=f'''XOR A
-LD (LB6_B619),A
+LD (LB6_B804),A
 LD (gzdc_pl),A
 LD HL,(7647)
 LD DE,(7649)
-LD A,(LM_2295)
-LD BC,LB6_8B61
+LD A,(LM_22C4)
+LD BC,LB6_8D6B
 EXX
-LD DE,LB6_B519
+LD DE,LB6_B704
 fzds_go:
 LD (fzv_tab),DE
 EXX
@@ -70,19 +71,19 @@ CP (HL)
 JR Z,fzds_1
 LD (HL),A
 LD DE,(fzv_tab)
-CALL LB6_8B62
+CALL LB6_8D6C
 fzds_1:
 LD HL,(fzv_cy)
 LD A,(fzv_r)
 JR fzds_1b
 fz38_c:
 LD (HL),A
-LD DE,LB6_B419
-CALL LB6_8B62
+LD DE,LB6_B604
+CALL LB6_8D6C
 LD HL,(fzv_cy)
 LD A,(fzv_r)
 JR fzds_1b
-LB6_8938:
+LB6_895B:
 CALL gzdc_chk
 RET Z
 LD A,1
@@ -91,11 +92,11 @@ LD HL,(LB6_80BB)
 LD (fzv_cx),HL
 LD DE,(LB6_80BD)
 LD (fzv_cy),DE
-LD HL,LB6_B419
+LD HL,LB6_B604
 LD (fzv_tab),HL
 LD A,(LB6_80BF)
 LD (fzv_r),A
-LD HL,LB6_8B60
+LD HL,LB6_8D6A
 CP (HL)
 JR NZ,fz38_c
 LD H,D
@@ -307,7 +308,7 @@ JP gzdc_end
 ; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB and the
 ; zero page the computation leaves (fz_p, fz_q, fz_n, fz_t, fz_u)
 gzdc_chk:
-LD A,(LB6_B619)
+LD A,(LB6_B804)
 OR A
 JR Z,gzdc_m
 LD HL,LB6_80BB
@@ -382,11 +383,11 @@ OR A
 JR Z,gzdc_e9
 XOR A
 LD (gzdc_pl),A
-LD A,(LM_229C)
+LD A,(LM_22CB)
 OR A
 JP M,gzdc_e9
 LD A,1
-LD (LB6_B619),A
+LD (LB6_B804),A
 LD HL,LB6_80BB
 LD DE,gzdc_key
 LDI
@@ -1049,12 +1050,12 @@ fzv_tab:
 DW 0
 fzv_r:
 DB 0'''
-_fzO('B6',0x88F2,0x8B5A,_DS)
+_fzO('B6',0x8915,0x8D64,_DS)
 
 # f_hwbuild: A = r, DE = table: table[d] = x for d = 0..r (x walked down from r while x*x + d*d > r*r).
 # e (16-bit) in HL, 2d+1 in DE, 2x-1 in BC; shadow HL' = table pointer, D' = x, B' = r - d, C' = last step
 # (0 d, 1 x, 2 none) for the fz_t/fz_u the 6502 leaves.
-_fzO('B6',0x8B62,0x8BB7,'''PUSH DE
+_fzO('B6',0x8D6C,0x8DC1,'''PUSH DE
 LD L,A
 LD H,0
 ADD HL,HL
@@ -1138,21 +1139,21 @@ RET''')
 # ---- text overlay: f_rowptr, f_text1, f_clipx, f_text2, f_glyph (B6 &9149-&9367)
 # F_TCH (24 bytes, bit 1 / 2 per buffer: changed), F_TMR (row has characters), F_TM (24 x 32 cells).
 # The screen is written in CPC layout directly: line l of text row r, column c = &4000 + l*&800 + r*64 + 2c.
-for _a in (0x8000,0x8001,0x8018,0xB3EA,0xB6FF,0x8240,0x8242,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
-refs['M'].add(0x229C); refs['M'].add(0x2C00); refs['M'].add(0x22A4)
+for _a in (0x8000,0x8001,0x81E3,0xB5D5,0xB8EA,0x825B,0x825D,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
+refs['M'].add(0x22CB); refs['M'].add(0x2C00); refs['M'].add(0x22D3)
 def _or24(base):
     t=f'LD HL,({base})\nLD A,L\nOR H\n'
     for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
     return t
-def _scanp(k): return f'LD HL,(LB6_B3EA+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n'
-_scan2=(_scanp(11)+_scanp(10)+'ASSERT HIGH(LB6_B3EA+2)==HIGH(LB6_B3EA+19)\nLD HL,LB6_B3EA+2\nLD A,(HL)\n'
+def _scanp(k): return f'LD HL,(LB6_B5D5+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n'
+_scan2=(_scanp(11)+_scanp(10)+'ASSERT HIGH(LB6_B5D5+2)==HIGH(LB6_B5D5+19)\nLD HL,LB6_B5D5+2\nLD A,(HL)\n'
   +'INC L\nOR (HL)\n'*17+'JR NZ,fzt_sl\nfzt_s0:\n'+_scanp(0))
 _stubs=('fzt_sl:\n'+''.join(_scanp(k) for k in range(9,0,-1))+'JR fzt_s0\n'
   +''.join(f'fzt_p{k}:\nLD BC,{2*k+1}\nJP fzt_pair\n' for k in range(12)))
-_TX=_dum(lab('B6',0x927A+1),lab('B6',0x926D+1))+f'''LB6_9161:
+_TX=_dum(lab('B6',0x94BE+1),lab('B6',0x94B1+1))+f'''LB6_9368:
 LD A,(LB6_8000)
 LD C,A
-LD HL,LB6_8240
+LD HL,LB6_825B
 ADD HL,BC
 LD A,(HL)
 CP 192
@@ -1166,21 +1167,21 @@ DEC A
 CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
-LD HL,LB6_8242
+LD HL,LB6_825D
 ADD HL,BC
 LD E,(HL)
 CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
-LD HL,LB6_8240
+LD HL,LB6_825B
 ADD HL,BC
 LD (HL),255
-LD HL,LB6_8242
+LD HL,LB6_825D
 ADD HL,BC
 LD (HL),0
 fzt10:
 XOR A
-LD (LB6_8198),A
+LD (LB6_81B3),A
 INC C
 LD A,C
 LD (LB6_80F1),A
@@ -1268,7 +1269,7 @@ JP P,fzt12
 LD A,(0xDE)
 LD C,A
 LD B,0
-LD HL,LB6_B3EA
+LD HL,LB6_B5D5
 ADD HL,BC
 LD A,(HL)
 OR A
@@ -1288,7 +1289,7 @@ ADD HL,HL
 ADD HL,HL
 ADD HL,HL
 ADD HL,HL
-LD DE,LB6_B6FF
+LD DE,LB6_B8EA
 ADD HL,DE
 LD (fzv_rp),HL
 RET
@@ -1311,7 +1312,7 @@ LD HL,8
 CP (HL)
 CCF
 RET
-LB6_921D:
+LB6_9433:
 {_scan2}LD A,(LB6_80F2)
 LD HL,fzv_tany
 AND (HL)
@@ -1338,7 +1339,7 @@ LD H,A
 AND 0xE0
 LD L,A
 XOR H
-ADD A,HIGH(LB6_B6FF+1)
+ADD A,HIGH(LB6_B8EA+1)
 LD H,A
 DEC HL
 LD (fzv_rp),HL
@@ -1635,7 +1636,7 @@ RET
 ; f_glyph: A = character, E = column, (fz_i) = text row
 fzt_glyph:
 LD C,A
-LD A,(LM_229C)
+LD A,(LM_22CB)
 OR A
 JP M,fzgk_km
 ; fast path: not an edge column, all 8 lines inside R_CT..R_CB
@@ -2054,7 +2055,7 @@ RET
 ; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
 ; K mode records too: through the trampoline.
 gz_mdy:
-LD A,(LM_229C)
+LD A,(LM_22CB)
 OR A
 JP M,gz_mdk
 LD HL,(gzwc_dl+1)
@@ -2069,9 +2070,9 @@ LD A,(9)
 CP (HL)
 JR C,$+3
 LD (HL),A
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 LD C,A
-LD HL,LB5_99AF
+LD HL,LB5_99CA
 ADD HL,BC
 LD A,E
 CP (HL)
@@ -2082,13 +2083,13 @@ INC HL
 CP (HL)
 JR C,$+3
 LD (HL),A
-LD (LM_22A4),A
+LD (LM_22D3),A
 LD A,6
 LD (0xF4),A
 LD A,E
 RET
 gz_mdk:
-@C LM_2350
+@C LM_237F
 RET
 fzv_gm:
 DB 0
@@ -2099,15 +2100,15 @@ DB 0
 ; bit b: some F_TCH row has changed for buffer b (every F_TCH store sets both; f_text2 clears its buffer's)
 fzv_tany:
 DB 3'''
-_fzO('B6',0x9149,0x9367,_TX)
+_fzO('B6',0x9350,0x95AB,_TX)
 # the F_TCH stores (A = 3 at each) also set fzv_tany
-_fzO('B6',0x8144,0x8147,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
-_fzO('B6',0x8268,0x826B,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
-_fzO('B6',0x82AE,0x82B1,"LD HL,LB6_8001\nADD HL,BC\nLD (HL),A\nLD (fzv_tany),A")
-_fzO('B6',0xABC8,0xABCB,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x8144,0x8162,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x8268,0x8284,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0x82AE,0x82C8,"LD HL,LB6_8001\nADD HL,BC\nLD (HL),A\nLD (fzv_tany),A")
+_fzO('B6',0xABC8,0xADB6,"EX AF,AF'\nLD HL,LB6_8001\nADD HL,BC\nEX AF,AF'\nLD (HL),A\nLD (fzv_tany),A")
 
 # ---- F_FRAME's keep of the zero page (&06-&27, &D2-&E1) in f_zsv: LDI chains
-refs['B6'].add(0xB619)
+refs['B6'].add(0xB804)
 # kept on the Z80 stack instead (LD HL,(zp) / PUSH HL; POP HL / LD (zp),HL): F_FRAME's body between is balanced.
 # Not kept: SC/SCH &0A, P &0C and K3 &14-&1D, dead at MLOOP in the gate and the c1 session and not read on the way
 # there (checked by leaving a constant in them instead: the gate and c1 still pass).  &D2 (KY1/KY13) is dead at
@@ -2116,15 +2117,15 @@ refs['B6'].add(0xB619)
 # out of zxl's reach, and c1 failed at iteration 2691. link.py now keeps such data in fixed RAM.)
 _hzx=(0x0A,0x0C,0x14,0x16,0x18,0x1A,0x1C)
 _hzw=[a for a in list(range(6,0x28,2))+list(range(0xD2,0xE2,2)) if a not in _hzx]
-_fzO('B6',0x84A9,0x85A3,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
+_fzO('B6',0x84D1,0x85A6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
 _fzO('B6',0x8626,0x8720,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
 
 # ---- L_REC: face levels for the ship being recorded (B6 &A8AE-&AA00, with l_dot and l_r32)
 # Ls[axis] = r32(h(axis) . LLT), h = INWK high bytes / 2 (signed); each visible face: level from n . Ls.
 # Dot products by quarter squares (QSL/QSH at LM_7000/LM_7200): fzl_dot sums over (IX+1..3) against the
 # patched b, into DE.
-for _a in (0x8019,0x8032,0x803E,0x9907): refs['B6'].add(_a)
-for _a in (0x2292,0x2293,0x2296,0x7000): refs['M'].add(_a)
+for _a in (0x8019,0x8032,0x803E,0x9AE8): refs['B6'].add(_a)
+for _a in (0x22C1,0x22C2,0x22C5,0x7000): refs['M'].add(_a)
 def _term(k):
     # H alternates: p-lookups go lo page then hi page (H ends HIGH+2); m0/m1 go hi page first then lo page
     # with the borrow fixed up by JR NC/DEC D (H ends HIGH), so p1/p2 need no LD H. p0 has DE=0 (LD DE,0).
@@ -2157,12 +2158,12 @@ def _axis(ax,off):
     for i in range(3):
         t+=f'LD A,({0x9C+off+2*i})\nLD C,A\nAND 0x7F\nSRL A\nBIT 7,C\nJR Z,$+4\nNEG\nLD (fzl_h+{i+1}),A\n'
     return t+f'CALL fzl_dot\nCALL fzl_r32\nLD (fzl_ls+{ax}),A\n'
-_LREC=f'''LD A,(LM_2292)
+_LREC=f'''LD A,(LM_22C1)
 OR A
 RET Z
 PUSH BC
 PUSH DE
-{_setb('LM_2296')}LD IX,fzl_h
+{_setb('LM_22C5')}LD IX,fzl_h
 {_axis(2,10)}{_axis(1,16)}{_axis(0,22)}{_setb('fzl_ls')}LD A,(LB6_8019)
 LD C,A
 LD B,0
@@ -2174,11 +2175,11 @@ ADD HL,BC
 LD D,(HL)
 PUSH DE
 POP IY
-LD A,(LM_2293)
+LD A,(LM_22C2)
 ADD A,A
 LD L,A
 LD H,B
-LD BC,LB6_9907
+LD BC,LB6_9AE8
 ADD HL,BC
 LD A,(HL)
 INC HL
@@ -2186,7 +2187,7 @@ LD H,(HL)
 LD L,A
 PUSH HL
 POP IX
-LD A,(LM_2292)
+LD A,(LM_22C1)
 LD B,A
 fzl_f:
 LD A,(IY+0)
@@ -2276,34 +2277,34 @@ fzl_h:
 DB 0,0,0,0
 fzl_ls:
 DB 0,0,0'''
-_fzO('B6',0xA8AE,0xAA10,_LREC)
+_fzO('B6',0xAA8F,0xAC04,_LREC)
 
 # ---- f_sight2 (B6 &93D4-&947B): overwritten? (bit 7 of R_WR or this buffer's R_DIRTYR on rows 76..117),
 # else redraw: two spans (T_SPAN) and the vertical arms, pixel 0 of byte column 32, in CPC layout.
 # f_sgs (frame_cold) comes back to fsg8 (Y = pair) or fsg3.
-for _a in (0x8000,0x9378,0x80C6): refs['B6'].add(_a)
-for _a in (0x2290,0x2302): refs['M'].add(_a)
+for _a in (0x8000,0x95BC,0x80C6): refs['B6'].add(_a)
+for _a in (0x22BF,0x2331): refs['M'].add(_a)
 def _varm():
     t=''
     for y in list(range(76,86))+list(range(107,117)):
         a=0x4000+(y&7)*0x800+(y>>3)*64+32
         t+=f'LD HL,{a}\nLD A,(HL)\nAND 0x77\nOR C\nLD (HL),A\n'
     return t
-_SG=f'''LD A,(LM_2290)
+_SG=f'''LD A,(LM_22BF)
 OR A
 RET Z
 LD A,(LB6_8000)
 LD C,A
-LD HL,LB6_9378
+LD HL,LB6_95BC
 ADD HL,BC
 LD A,(HL)
 OR A
-JP Z,LB6_940E
+JP Z,LB6_9652
 LD E,96
 LD A,108
 LD C,148
-CALL LB6_93AE
-JP C,LB6_940E
+CALL LB6_95F2
+JP C,LB6_9652
 LD A,(LB6_8000)
 OR A
 LD A,0x13
@@ -2335,16 +2336,16 @@ LD A,(HL)
 INC L
 OR (HL)
 OR C
-JP M,LB6_ACA3
-LB6_9406:
+JP M,LB6_AE8E
+LB6_964A:
 DEC E
 DEC E
 JP P,fzs_2
 RET
-LB6_940E:
+LB6_9652:
 LD A,(LB6_8000)
 LD C,A
-LD HL,LB6_9378
+LD HL,LB6_95BC
 ADD HL,BC
 LD (HL),255
 LD A,(LB6_80C6)
@@ -2355,24 +2356,24 @@ LD (8),A
 LD A,117
 LD (9),A
 LD E,96
-'''+_hzTk('LM_2302','LB5_B0BF')+'''LD A,139
+'''+_hzTk('LM_2331','LB5_B0C0')+'''LD A,139
 LD (8),A
 LD A,148
 LD (9),A
 LD E,96
-'''+_hzTk('LM_2302','LB5_B0BF')+'''LD A,(LB6_80C6)
+'''+_hzTk('LM_2331','LB5_B0C0')+'''LD A,(LB6_80C6)
 AND 0x88
 LD C,A
 '''+_varm()+'''LD C,0
 LD D,C
 SCF
 RET'''
-_fzO('B6',0x93D4,0x9477,_SG)
+_fzO('B6',0x9618,0x96BB,_SG)
 
 # ---- f_col (B6 &9017-&90B5): A = ramp (bit 7: fixed colour A AND 3), X = level -> R_COLE, R_COLO, R_COL2, R_COL3
 # w = LT_P[ramp][X] + 256 LT_P[ramp][32+X]; a = lo AND 31, c = hi >> 2, b = (hi AND 3) * 8 + lo >> 5;
 # row r = ((HL_r[a] EOR HL_r[c]) AND &F0) EOR HL_r[b], HL_r = LT_HL0 + 17r.  HL = HL0+a, IY = HL0+c, IX = HL0+b.
-for _a in (0xA611,0xA61A,0xA623,0xA8A7): refs['B6'].add(_a)
+for _a in (0xA7F2,0xA7FB,0xA804,0xAA88): refs['B6'].add(_a)
 def _crow(r,dst):
     return f'LD A,(IY+{17*r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{17*r})\nLD ({dst}),A\n'+('ADD HL,BC\n' if r<3 else '')
 def _gzct():
@@ -2380,16 +2381,16 @@ def _gzct():
     m=lambda a: snapbyte('B6',a)
     out=[]
     for ramp in range(9):
-        base=m(0xA611+ramp)|m(0xA61A+ramp)<<8
+        base=m(0xA7F2+ramp)|m(0xA7FB+ramp)<<8
         for x in range(32):
             hi=m(base+32+x); lo=m(base+x)
             y1=hi>>2; x1=lo&31; y2=((hi&3)<<3)|(lo>>5)
-            out+=[m(0xA623+17*r+y2)^((m(0xA623+17*r+x1)^m(0xA623+17*r+y1))&0xF0) for r in range(4)]
+            out+=[m(0xA804+17*r+y2)^((m(0xA804+17*r+x1)^m(0xA804+17*r+y1))&0xF0) for r in range(4)]
     return '\n'.join('DB '+','.join(str(v) for v in out[i:i+16]) for i in range(0,len(out),16))
 _COL=f'''AND 3
 LD L,A
 LD H,0
-LD BC,LB6_A8A7
+LD BC,LB6_AA88
 ADD HL,BC
 LD A,(HL)
 LD (6),A
@@ -2398,9 +2399,9 @@ LD (0x0FC9),A
 LD (0x0FCA),A
 LD B,0
 RET
-LB6_9028:
+LB6_922F:
 OR A
-JP M,LB6_9017
+JP M,LB6_921E
 CP 9
 JP NC,gzcol_s
 LD H,A
@@ -2431,7 +2432,7 @@ gzct:
 gzcol_s:
 LD L,A
 LD H,0
-LD DE,LB6_A611
+LD DE,LB6_A7F2
 ADD HL,DE
 LD E,(HL)
 LD A,L
@@ -2441,15 +2442,15 @@ ADC A,H
 SUB L
 LD H,A
 LD D,(HL)
-LD (OB6_904B),DE
+LD (OB6_9252),DE
 LD HL,32
 ADD HL,DE
-LD (OB6_9042),HL
-LB6_9042:
-LD HL,(OB6_9042)
+LD (OB6_9249),HL
+LB6_9249:
+LD HL,(OB6_9249)
 ADD HL,BC
 LD D,(HL)
-LD HL,(OB6_904B)
+LD HL,(OB6_9252)
 ADD HL,BC
 LD E,(HL)
 LD A,D
@@ -2457,7 +2458,7 @@ RRCA
 RRCA
 AND 0x3F
 LD C,A
-LD IY,LB6_A623
+LD IY,LB6_A804
 ADD IY,BC
 LD A,E
 RLCA
@@ -2472,29 +2473,29 @@ ADD A,A
 ADD A,A
 OR C
 LD C,A
-LD IX,LB6_A623
+LD IX,LB6_A804
 ADD IX,BC
 LD A,E
 AND 31
 LD C,A
-LD HL,LB6_A623
+LD HL,LB6_A804
 ADD HL,BC
 LD C,17
 {_crow(0,6)}{_crow(1,7)}{_crow(2,0x0FC9)}{_crow(3,0x0FCA)}LD D,B
 RET
-OB6_9042:
+OB6_9249:
 DW 0
-OB6_904B:
+OB6_9252:
 DW 0'''
-_fzO('B6',0x9017,0x90B5,_COL)
+_fzO('B6',0x921E,0x92BC,_COL)
 
 # ---- f_ship's face loop (B6 &8E1C-&8EA5): fsh_skip, fsh_face, the vertex gather, fsh_next
 # fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
-for _a in (0x8DB8,0x8DB9): refs['B6'].add(_a)
-refs['M'].add(0x2378)
-_FSH='''JP LB6_8E27
-LB6_8E27:
-LD A,(LB6_8DB8)
+for _a in (0x8FC2,0x8FC3): refs['B6'].add(_a)
+refs['M'].add(0x23A7)
+_FSH='''JP LB6_9031
+LB6_9031:
+LD A,(LB6_8FC2)
 OR A
 JR Z,gzsh_end
 LD B,A
@@ -2516,11 +2517,11 @@ INC DE
 DJNZ gzsh_lp
 LD (0xDA),HL
 gzsh_end:
-LD A,(LB6_8DB8)
-LD (LB6_8DB9),A
+LD A,(LB6_8FC2)
+LD (LB6_8FC3),A
 LD D,0
-JP LB6_8EA5
-; colour index >= 9 (never seen in the gate): the generic LB6_9028 call
+JP LB6_90AC
+; colour index >= 9 (never seen in the gate): the generic LB6_922F call
 gzsh_cs:
 LD A,C
 AND 31
@@ -2532,7 +2533,7 @@ RRCA
 RRCA
 RRCA
 AND 15
-CALL LB6_9028
+CALL LB6_922F
 POP HL
 PUSH HL
 INC HL
@@ -2553,7 +2554,7 @@ LD (0x0FC8),A
 PUSH BC
 PUSH DE
 PUSH HL
-; LB6_9028 inlined for index v>>4 < 9: HL = gzct + (v>>4)*128 + (C&31)*4
+; LB6_922F inlined for index v>>4 < 9: HL = gzct + (v>>4)*128 + (C&31)*4
 LD A,(HL)
 CP 0x90
 JR NC,gzsh_cs
@@ -2890,11 +2891,11 @@ LD D,0
 LD A,(0xE0)
 BIT 6,A
 JR Z,gzsh_dr
-CALL LB6_9577
+CALL LB6_97B8
 JR NC,gzsh_pop
 gzsh_dr:
 XOR A
-LD (LB6_B619),A
+LD (LB6_B804),A
 LD A,(gzsh_hi)
 OR A
 JR NZ,gzsh_d16
@@ -2965,13 +2966,13 @@ INC C
 DJNZ hzsh_h1
 RET
 gzsh_d16:
-@C LA_8000
+@C LA_81C8
 gzsh_pop:
 POP HL
 POP DE
 POP BC
 JP gzsh_nx'''
-_fzO('B6',0x8E1C,0x8EA5,_FSH)
+_fzO('B6',0x9026,0x90AC,_FSH)
 
 # ==== A: R_POLY's 8-bit phase A (A:8000-810E), r_e8 (A:823D-82E7), r_pcbd's left/right choice (A:810E-813B)
 # and its clip, trim, dirty rows and K mode call (A:816B-81EF).  Phase B (20_raster) follows at A:81EF.
@@ -2981,8 +2982,8 @@ _fzO('B6',0x8E1C,0x8EA5,_FSH)
 # IYH keeps C): rows min(y1, yend) - y0 from y0 (>= ystart; else r7_e8c's set-up), x0 + ceil(k dx / dy) by the
 # 6502's DDA: steep edges (a = 0 / -1) with x in D, d in E, c in C, the error in A; the rest by gzp_sh / gzp_zl.
 # The 6502's step count guard is dead (a forward or backward walk from the top meets ymax within n - 1 steps).
-for _a in (0xAAC1,0x99AE,0x99AF,0x99B1): refs['B5'].add(_a)
-refs['M'].add(0x2566); refs['M'].add(0x229C)
+for _a in (0xAAC2,0x99C9,0x99CA,0x99CC): refs['B5'].add(_a)
+refs['M'].add(0x2595); refs['M'].add(0x22CB)
 _dv8='SLA D\nRLA\nCP C\nJR C,$+4\nSUB C\nINC D\n'*8
 def _hzedge(k):
     # k = 'A' (forward, r_ta = &1135 + y) or 'B' (backward, r_tb = &0F00 + y).  A = dy > 0, D = y0, E = cur, C = next
@@ -2990,7 +2991,7 @@ def _hzedge(k):
     else: tab='LD L,D\nLD H,0x0F\n'
     ctab='ADD A,0x35\nLD L,A\nLD H,0x11\n' if k=='A' else 'LD L,A\nLD H,0x0F\n'
     nxt='gzp_ca' if k=='A' else 'gzp_cb'
-    fin='hzp_cbs' if k=='A' else 'LA_810E'
+    fin='hzp_cbs' if k=='A' else 'LA_8439'
     return f'''LD B,A
 LD A,D
 CP IYL
@@ -3176,7 +3177,7 @@ RET Z
 CP 17
 JR C,$+4
 LD A,16
-LD (LB5_AAC1),A
+LD (LB5_AAC2),A
 LD B,A
 LD C,A
 LD HL,0x0ED0
@@ -3193,13 +3194,13 @@ INC L
 DJNZ gzp_h2
 OR A
 JR Z,gzp_8
-CALL LA_8525
+CALL LA_86B7
 OR A
 RET Z
-JP LA_810E
+JP LA_8439
 gzp_f8:
 LD A,(0x0FC8)
-LD (LB5_AAC1),A
+LD (LB5_AAC2),A
 LD C,A
 ; the scan (C = n), unrolled (entered at vertex n - 1, downwards): D = ymin, E = ymax, C = top (the last of the
 ; minima), IXL = vertices outside CL..CR (B = CL, C = CR + 1 - CL or 0)
@@ -3463,7 +3464,7 @@ SUB B
 CP C
 CALL NC,hzsc_xo
 LD C,IYL
-LD A,(LB5_AAC1)
+LD A,(LB5_AAC2)
 ADD A,0xE0
 ; entry from f_ship's face loop with the scan done there: D, E, C, IXL as above, A = &E0 + n
 gzp_f9:
@@ -3628,7 +3629,7 @@ JR C,gzp_dq7
 gzp_dv2:
 XOR A
 {_dv8}RET'''
-_fzO('A',0x8000,0x810E,_PA)
+_fzO('A',0x81C8,0x8439,_PA)
 def _tcmp(r):   # Z/C from r_ta[r] - r_tb[r], r in E
     return 'LD A,E\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nLD H,0x0F\nLD L,E\nCP (HL)\n'
 _PCB=f'''LD A,(0x0FCB)
@@ -3660,8 +3661,8 @@ LD C,2
 fzq_go:
 LD B,0
 LD D,B
-JP LA_813B'''
-_fzO('A',0x810E,0x813B,_PCB)
+JP LA_8466'''
+_fzO('A',0x8439,0x813B,_PCB)
 def _clamp(lab):
     return f'''{lab}:
 LD A,(HL)
@@ -3739,43 +3740,43 @@ LD A,L
 LD (0x0FCC),A
 INC A
 LD (0x0FCD),A
-LD A,(LB5_99AE)
+LD A,(LB5_99C9)
 LD C,A
 LD B,0
-LD HL,LB5_99AF
+LD HL,LB5_99CA
 ADD HL,BC
 LD A,(0x0FCB)
 CP (HL)
 JR NC,$+3
 LD (HL),A
-LD HL,LB5_99B1
+LD HL,LB5_99CC
 ADD HL,BC
 LD A,(0x0FCC)
 CP (HL)
 JR C,$+3
 LD (HL),A
 LD D,0
-LD A,(LM_229C)
+LD A,(LM_22CB)
 OR A
-JP P,LA_81EF
-LD A,(OA_8388)
+JP P,LA_851A
+LD A,(OA_8122)
 CALL @FLM_2566@
-JP LA_81EF'''
-_fzO('A',0x816B,0x81EF,_PCL)
+JP LA_851A'''
+_fzO('A',0x8496,0x81EF,_PCL)
 # the old r_e8 is unused now (r7_pf16 uses only r_pzl1/r_psh1 after it)
-_fzO('A',0x823D,0x82E7,'RET')
+_fzO('A',0x8301,0x82E7,'RET')
 
 # ---- f_proj's fpj0 (B6 &9651-&970A): the ship's record (F_RP, MAXSH = 12 apart) into INWK 0-8 and XX16,
 # XX4, its levels into XX2, then LL42P through T_GAME
-for _a in (0xB28E,0x8056,0x8DB7,0x8DB8): refs['B6'].add(_a)
-_FPJ='CALL LB6_971F\nLD A,(LB6_8DB7)\nLD C,A\nLD B,0\nLD HL,LB6_B28E\nADD HL,BC\nLD DE,12\n'
+for _a in (0xB479,0x8056,0x8FC1,0x8FC2): refs['B6'].add(_a)
+_FPJ='CALL LB6_995F\nLD A,(LB6_8FC1)\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\nLD DE,12\n'
 _FPJ+=''.join(f'LD A,(HL)\nLD ({0x9C+k}),A\nADD HL,DE\n' for k in range(9))
 _FPJ+=''.join(f'LD A,(HL)\nLD ({0x24+k}),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
 _FPJ+='''LD HL,LB6_8056
 ADD HL,BC
 LD A,(HL)
 LD (0x8D),A
-LD A,(LB6_8DB8)
+LD A,(LB6_8FC2)
 OR A
 JR Z,fzpj2
 LD C,A
@@ -3792,13 +3793,13 @@ LD A,LOW(@FLB4_AC61@)
 LD C,HIGH(@FLB4_AC61@)
 CALL @FLM_23DD@
 RET'''
-_fzO('B6',0x9651,0x971E,_FPJ)
+_fzO('B6',0x9892,0x995E,_FPJ)
 
 # ---- F_SHIP (B6 &82EE-&8406): record the ship: INWK 0-8, XX16/XX0 into F_RP (12 apart), the levels' list
 # pointer F_DLP, type, face count, XX4, XX2 copied to the list, then L_REC and the next list pointer
-for _a in (0x81B4,0x8019,0x8062,0x801A,0x8026,0x8032,0x803E,0x8056,0xB28E): refs['B6'].add(_a)
+for _a in (0x81CF,0x8019,0x8062,0x801A,0x8026,0x8032,0x803E,0x8056,0xB479): refs['B6'].add(_a)
 refs['HZ'].add(0xD29D)
-_FS='LD A,E\nLD (LB6_81B4),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B28E\nADD HL,BC\nLD DE,12\n'
+_FS='LD A,E\nLD (LB6_81CF),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\nLD DE,12\n'
 _FS+=''.join(f'LD A,({0x9C+k})\nLD (HL),A\nADD HL,DE\n' for k in range(9))
 _FS+=''.join(f'LD A,({0x24+k})\nLD (HL),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
 _FS+='''LD DE,(LB6_8062)
@@ -3822,11 +3823,11 @@ LD A,2
 JR NZ,fzfs_0
 LD A,33
 fzfs_0:
-LD (LM_2293),A
+LD (LM_22C2),A
 LD HL,LB6_801A
 ADD HL,BC
 LD (HL),A
-LD A,(LM_2292)
+LD A,(LM_22C1)
 LD HL,LB6_8026
 ADD HL,BC
 LD (HL),A
@@ -3834,7 +3835,7 @@ LD A,(0x8D)
 LD HL,LB6_8056
 ADD HL,BC
 LD (HL),A
-LD A,(LM_2292)
+LD A,(LM_22C1)
 OR A
 JR Z,fzfs_3
 PUSH DE
@@ -3842,16 +3843,16 @@ LD C,A
 LD HL,0x14
 LDIR
 POP DE
-LD A,(LM_2293)
+LD A,(LM_22C2)
 CP 4
 JR NZ,fzfs_3
 LD A,1
 LD (DE),A
 fzfs_3:
 PUSH DE
-CALL LB6_A8AE
+CALL LB6_AA8F
 POP HL
-LD A,(LM_2292)
+LD A,(LM_22C1)
 LD E,A
 ADD A,L
 LD L,A
@@ -3862,35 +3863,35 @@ LD (LB6_8062),HL
 LD HL,LB6_8019
 INC (HL)
 fzfs_9:
-LD A,(LB6_81B4)
+LD A,(LB6_81CF)
 LD E,A
 LD B,0
 LD D,B
 RET'''
-_fzO('B6',0x82EE,0x8406,_FS)
+_fzO('B6',0x8305,0x8406,_FS)
 
 # ---- H_CIRC (M &27C7-&27FF), only called (near) from CIRCLE (B4 &9D1D), and CIRCLE only (near) from the
 # B4 &9B82 override: both PLA:PLA drop a constant near return address (CIRCLE+3, then the return into the
 # 9B82 code), never a far frame, so each is POP HL instead of CALL zdrop.  X = K, Y = CNT value, A = STP value.
 # G_PLANET and G_PFHOOK in line (one far call each instead of two; gback's &F4 = 4 once, at the end).
-O('M',0x27C7,0x2800,'''LD A,(129)
-LD HL,LM_228F
+O('M',0x27F3,0x2800,'''LD A,(129)
+LD HL,LM_22BE
 OR (HL)
 RET NZ
 POP HL
-@C LB4_9E2C
+@C LB4_9DB3
 RET C
-LD (LM_2654),A
+LD (LM_2683),A
 LD L,A
 LD A,6
 LD (0xF4),A
 LD A,L
-@C LB6_8442
+@C LB6_8469
 LD A,7
 INC A
 DEC A
 LD (0xF4),A
-@C LB7_B484
+@C LB7_B806
 LD A,4
 LD (0xF4),A
 XOR A

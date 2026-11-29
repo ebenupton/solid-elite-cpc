@@ -2,7 +2,7 @@
 # DSEG writes the CPC screen directly (bzcpc from 50_b4.py: BBC SC/SCH + line -> CPC address); SC/SCH are set
 # in BBC layout for each dial drawn.  The DILQ/DILC caches (&8F8F, &8F9F) stay where they are.
 # The d* workspace (&0CAD-&0CC4) is not in the compared state; it is written only where read again.
-for _a in (0x8D0B,0x8D12,0x8D19,0x8F8F,0x8F9F): refs['B4'].add(_a)
+for _a in (0x8CFA,0x8D01,0x8D08,0x8F82,0x8F92): refs['B4'].add(_a)
 refs['M'].add(0x2F19)
 def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
 # DIALS: each dial's index into the DILQ/DILC caches is fixed by its position (SC), so the per-dial check of
@@ -33,10 +33,10 @@ LD A,1
 JR C,czCQl3
 LD A,E
 czCQl3:
-LD HL,LB4_8F9F+8
+LD HL,LB4_8F92+8
 CP (HL)
 JR NZ,czCQc2
-LD A,(LB4_8F8F+8)
+LD A,(LB4_8F82+8)
 CP D
 JR Z,czCQn1
 czCQc2:
@@ -71,7 +71,7 @@ JR C,czCQk6
 LD A,30
 czCQk6:
 LD D,A
-LD A,(LB4_8F8F+9)
+LD A,(LB4_8F82+9)
 CP D
 JR Z,czCQn5
 LD HL,29600
@@ -127,7 +127,7 @@ JR C,czCQk8
 LD A,30
 czCQk8:
 LD D,A
-LD A,(LB4_8F8F+10)
+LD A,(LB4_8F82+10)
 CP D
 JR Z,czCQn7
 LD HL,30112
@@ -163,10 +163,10 @@ LD A,E
 JR C,czCQl11
 LD A,0
 czCQl11:
-LD HL,LB4_8F9F+11
+LD HL,LB4_8F92+11
 CP (HL)
 JR NZ,czCQc10
-LD A,(LB4_8F8F+11)
+LD A,(LB4_8F82+11)
 CP D
 JR Z,czCQn9
 czCQc10:
@@ -194,10 +194,10 @@ LD A,E
 JR C,czCQl15
 LD A,0
 czCQl15:
-LD HL,LB4_8F9F+12
+LD HL,LB4_8F92+12
 CP (HL)
 JR NZ,czCQc14
-LD A,(LB4_8F8F+12)
+LD A,(LB4_8F82+12)
 CP D
 JR Z,czCQn13
 czCQc14:
@@ -225,10 +225,10 @@ LD A,E
 JR C,czCQl19
 LD A,0
 czCQl19:
-LD HL,LB4_8F9F+13
+LD HL,LB4_8F92+13
 CP (HL)
 JR NZ,czCQc18
-LD A,(LB4_8F8F+13)
+LD A,(LB4_8F82+13)
 CP D
 JR Z,czCQn17
 czCQc18:
@@ -256,10 +256,10 @@ LD A,E
 JR C,czCQl23
 LD A,0
 czCQl23:
-LD HL,LB4_8F9F+14
+LD HL,LB4_8F92+14
 CP (HL)
 JR NZ,czCQc22
-LD A,(LB4_8F8F+14)
+LD A,(LB4_8F82+14)
 CP D
 JR Z,czCQn21
 czCQc22:
@@ -290,10 +290,10 @@ LD A,E
 JR C,czCQl27
 LD A,0
 czCQl27:
-LD HL,LB4_8F9F+0
+LD HL,LB4_8F92+0
 CP (HL)
 JR NZ,czCQc26
-LD A,(LB4_8F8F+0)
+LD A,(LB4_8F82+0)
 CP D
 JR Z,czCQn25
 czCQc26:
@@ -324,10 +324,10 @@ LD A,E
 JR C,czCQl31
 LD A,0
 czCQl31:
-LD HL,LB4_8F9F+1
+LD HL,LB4_8F92+1
 CP (HL)
 JR NZ,czCQc30
-LD A,(LB4_8F8F+1)
+LD A,(LB4_8F82+1)
 CP D
 JR Z,czCQn29
 czCQc30:
@@ -352,10 +352,10 @@ LD A,32
 czCQk36:
 LD D,A
 LD A,2
-LD HL,LB4_8F9F+2
+LD HL,LB4_8F92+2
 CP (HL)
 JR NZ,czCQc34
-LD A,(LB4_8F8F+2)
+LD A,(LB4_8F82+2)
 CP D
 JR Z,czCQn33
 czCQc34:
@@ -389,10 +389,10 @@ LD A,1
 JR C,czCQl39
 LD A,E
 czCQl39:
-LD HL,LB4_8F9F+3
+LD HL,LB4_8F92+3
 CP (HL)
 JR NZ,czCQc38
-LD A,(LB4_8F8F+3)
+LD A,(LB4_8F82+3)
 CP D
 JR Z,czCQn37
 czCQc38:
@@ -423,10 +423,10 @@ LD A,1
 JR C,czCQl43
 LD A,E
 czCQl43:
-LD HL,LB4_8F9F+4
+LD HL,LB4_8F92+4
 CP (HL)
 JR NZ,czCQc42
-LD A,(LB4_8F8F+4)
+LD A,(LB4_8F82+4)
 CP D
 JR Z,czCQn41
 czCQc42:
@@ -453,10 +453,10 @@ LD A,32
 czCQk48:
 LD D,A
 LD A,3
-LD HL,LB4_8F9F+5
+LD HL,LB4_8F92+5
 CP (HL)
 JR NZ,czCQc46
-LD A,(LB4_8F8F+5)
+LD A,(LB4_8F82+5)
 CP D
 JR Z,czCQn45
 czCQc46:
@@ -477,7 +477,7 @@ LD BC,5
 LD D,B
 LD A,4
 CALL zacc_trb
-@J  LB4_9997
+@J  LB4_9A15
 bzqdxi:
 LD HL,(0x0A)
 LD A,H
@@ -507,7 +507,7 @@ JR NC,bzqdl2
 LD A,(0x0CBF)
 bzqdl2:
 LD B,0
-LD HL,LB4_8F9F
+LD HL,LB4_8F92
 ADD HL,BC
 CP (HL)
 JR Z,bzqdl3
@@ -518,7 +518,7 @@ LD A,8
 LD (0x0CAE),A
 JR bzqdl4
 bzqdl3:
-LD HL,LB4_8F8F
+LD HL,LB4_8F82
 ADD HL,BC
 LD A,(HL)
 CP D
@@ -548,7 +548,7 @@ RRCA
 AND 0x3F
 LD (0x0CAE),A
 bzqdl4:
-LD HL,LB4_8F8F
+LD HL,LB4_8F82
 ADD HL,BC
 LD (HL),D
 XOR A
@@ -557,7 +557,7 @@ LD A,2
 LD (0x0CB1),A
 LD A,3
 LD (0x0CB2),A
-LD HL,LB4_8F9F
+LD HL,LB4_8F92
 ADD HL,BC
 LD E,(HL)
 CALL bzqdseg
@@ -579,7 +579,7 @@ LD D,A
 ADD A,2
 LD (0x0CB0),A
 CALL bzqdxi
-LD HL,LB4_8F8F
+LD HL,LB4_8F82
 ADD HL,BC
 LD A,(HL)
 CP 0xFF
@@ -635,11 +635,11 @@ bzqdseg:
 LD A,E
 LD (0x0CBC),A
 LD D,0
-LD HL,LB4_8D0B
+LD HL,LB4_8CFA
 ADD HL,DE
 LD A,(HL)
 LD IXL,A
-LD HL,LB4_8D12
+LD HL,LB4_8D01
 ADD HL,DE
 LD A,(HL)
 LD IXH,A
@@ -647,7 +647,7 @@ LD A,(0x0CB0)
 LD B,A
 AND 3
 LD E,A
-LD HL,LB4_8D19
+LD HL,LB4_8D08
 ADD HL,DE
 LD A,(HL)
 LD IYL,A
@@ -660,7 +660,7 @@ LD A,(0x0CAF)
 LD B,A
 AND 3
 LD E,A
-LD HL,LB4_8D19
+LD HL,LB4_8D08
 ADD HL,DE
 LD A,(HL)
 CPL
@@ -795,16 +795,16 @@ LD L,A
 LD H,B
 LD B,0
 RET'''
-O('B4',0x8D1D,0x8F8F,_DIALS)
-O('B4',0x8FAF,0x9061,'RET')
+O('B4',0x8D0C,0x8F82,_DIALS)
+O('B4',0x8FA2,0x9054,'RET')
 
 # COMPAS: the compass dot is XORed away (DOT) and drawn again (SP2's JMP DOT) every frame.  The first DOT is
 # deferred: when the dot it would erase is the one cached from the last real draw and the new dot is the same,
 # both XORs cancel and only DOT's leftovers are produced (X1 Y1 COL from the triple, SC/SCH X Y AF cached).
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
-O('B4',0x9997,0x99A5,"@J  czCYcomp")
-O('B4',0x99F7,0x99FA,'''czCYcfl:
+O('B4',0x9A15,0x9A32,"@J  czCYcomp")
+O('B4',0x99F7,0x9B00,'''czCYcfl:
 LD A,0
 OR A
 JR Z,czCYd2
@@ -847,7 +847,7 @@ LD A,(czCYccc+1)
 LD (0x2F00),A
 LD B,0
 LD D,0
-@C LB4_89CB
+@C LB4_89BA
 POP AF
 LD (0x2F00),A
 POP HL
@@ -855,7 +855,7 @@ LD (0x0C82),HL
 czCYd2:
 LD B,0
 LD D,0
-@C LB4_89CB
+@C LB4_89BA
 PUSH AF
 LD A,C
 LD (czCYcvc+1),A
@@ -892,12 +892,12 @@ XOR A
 LD (czCYcfl+1),A
 LD B,A
 LD D,A
-@C LB4_89CB
+@C LB4_89BA
 czCYc2:
 LD B,0
 LD D,0
 LD A,(0x0850)
 OR A
-@J NZ LB4_99D0
-@C LB4_A3F1
-@J  LB4_99D3''')
+@J NZ LB4_9A5D
+@C LB4_A3AA
+@J  LB4_9A60''')

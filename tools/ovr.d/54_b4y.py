@@ -3,7 +3,7 @@
 # SPS1 (A3F1-A400): K3 = the planet's coordinates (K%+1,2 / 4,5 / 7,8) as magnitude and sign (SPS3 x3), fused
 # with TAS2: the magnitudes go straight into TAS2's registers (HL, BC, DE; W in IX) and its loop; only the sign
 # bytes are stored here (TAS2 stores the shifted magnitudes).  X and Y are dead (TAS2 rewrites C and E).
-O('B4',0xA3F1,0xA400,'''LD HL,(0x401)
+O('B4',0xA3AA,0xA3B9,'''LD HL,(0x401)
 LD A,H
 AND 0x80
 LD (0x16),A
@@ -35,15 +35,15 @@ JP bzta1''')
 
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,
 # carry = DVID4's.  SPS4 copies the station's coordinates to K3 and jumps to TAS2.
-refs['M'].add(0x7ECC)
-O('B4',0x99A5,0x99F7,'''ADD A,A
+refs['B4'].add(0x9407)
+O('B4',0x9A32,0x99F7,'''ADD A,A
 LD E,0
 RR E
 LD C,A
 LD A,20
 LD (121),A
 LD A,C
-@C LM_7ECC
+@C LB4_9407
 LD A,(12)
 LD C,A
 BIT 7,E
@@ -56,30 +56,30 @@ RET
 dzsp1:
 LD E,0
 RET
-LB4_99C3:
+LB4_9A50:
 LD HL,0x425
 LD DE,0x14
 LD BC,9
 LDIR
 LD C,0xFF
 LD D,B
-@J  LB4_A400
-LB4_99D0:
+@J  LB4_A3B9
+LB4_9A5D:
 LD HL,0x425
 LD DE,0x14
 LD BC,9
 LDIR
 LD C,0xFF
 LD D,B
-@C LB4_A400
-LB4_99D3:
+@C LB4_A3B9
+LB4_9A60:
 LD A,(0x4A)
-CALL LB4_99A5
+CALL LB4_9A32
 LD A,C
 ADC A,0xC3
 LD (0x0C82),A
 LD A,(0x4B)
-CALL LB4_99A5
+CALL LB4_9A32
 LD A,C
 LD (0x7C),A
 CCF
@@ -97,12 +97,12 @@ LD (0x2F00),A''')
 
 # LL9 head (A9DC-A9F7) and EE28/LL14/EE51/LL10/LL13 (AA22-AA97).  The explosion set-up between them (A9F7-AA22)
 # stays compiled.  Carry is kept where the 6502 keeps it (BIT/RES/INC/DEC only); X = C and Y = E as the 6502.
-refs['M'].add(0x3796)
-O('B4',0xA9DC,0xA9F7,'''LD A,(0x85)
+refs['M'].add(0x37C0)
+O('B4',0xAB77,0xAB92,'''LD A,(0x85)
 LD C,A
 OR A
-@J M LB4_A9D9
-LD HL,LM_3796
+@J M LB4_AB74
+LD HL,LM_37C0
 ADD HL,BC
 LD A,(HL)
 LD (0x11),A
@@ -111,26 +111,26 @@ LD (0x8D),A
 LD E,0
 LD A,(0xC0)
 OR A
-@J M LB4_AA35
+@J M LB4_ABD0
 LD A,(0xBB)
 BIT 5,A
-@J NZ LB4_AA22
+@J NZ LB4_ABBD
 BIT 7,A
-@J Z LB4_AA22
+@J Z LB4_ABBD
 LD A,0x20''')
-O('B4',0xAA22,0xAA97,'''LD A,(0xA4)
+O('B4',0xABBD,0xAC32,'''LD A,(0xA4)
 BIT 7,A
-JR Z,LB4_AA43
-LB4_AA26:
+JR Z,LB4_ABDE
+LB4_ABC1:
 LD A,(0xBB)
 BIT 5,A
-JR Z,LB4_AA35
+JR Z,LB4_ABD0
 RES 3,A
 LD (0xBB),A
 INC A
 DEC A
-@J  LB4_97C8
-LB4_AA35:
+@J  LB4_984F
+LB4_ABD0:
 LD A,(0xBB)
 BIT 3,A
 JR NZ,dzee1
@@ -141,11 +141,11 @@ RES 3,A
 LD (0xBB),A
 INC A
 DEC A
-@J  LB4_B173
+@J  LB4_B597
 dzl14:
 SCF
-JR LB4_AA26
-LB4_AA43:
+JR LB4_ABC1
+LB4_ABDE:
 LD A,(0xA3)
 CP 192
 JR NC,dzl14
@@ -193,7 +193,7 @@ SRL A
 SRL A
 SRL A
 LD (0x8D),A
-@J  LB4_AA97
+@J  LB4_AC32
 dzl13:
 LD E,13
 LD HL,(0x36)
@@ -201,17 +201,17 @@ ADD HL,DE
 LD A,(HL)
 LD HL,0xA3
 CP (HL)
-@J NC LB4_AA97
+@J NC LB4_AC32
 LD A,(0xBB)
 AND 0x20
-@J NZ LB4_AA97
-@J  LB4_A806''')
+@J NZ LB4_AC32
+@J  LB4_A7BF''')
 
 # DOT / ddot (89CB-8A96): the compass dot XORed straight into the CPC screen (bzcpc from SCAN), SC/SCH kept in
 # BBC layout as the 6502 leaves them.  ddot: A = screen row, X = C = the dt* column index; ends Y = E = the last
 # row (mod 8), ddn = 0, carry = that row's bit 0.  dot9 recomputes the carry of the 6502's CMP #214.
-refs['B4'].add(0x8ADE)
-O('B4',0x89CB,0x8A96,'''LD A,4
+refs['B4'].add(0x8ACD)
+O('B4',0x89BA,0x8A85,'''LD A,4
 CALL zacc_tsb
 LD A,(0x0C82)
 LD (0x4A),A
@@ -259,7 +259,7 @@ LD A,1
 LD (0x0CB5),A
 dzdt6:
 LD A,(0x0CB4)
-CALL LB4_8A2A
+CALL LB4_8A19
 LD A,4
 CALL zacc_trb
 LD A,9
@@ -276,7 +276,7 @@ LD A,4
 CALL zacc_trb
 LD A,9
 RET
-LB4_8A2A:
+LB4_8A19:
 LD E,A
 RRCA
 RRCA
@@ -295,7 +295,7 @@ LD A,E
 AND 7
 LD E,A
 CALL dzcpc
-LD IX,LB4_8ADE
+LD IX,LB4_8ACD
 ADD IX,BC
 LD A,(0x0CB5)
 LD D,A
@@ -377,33 +377,33 @@ LD B,0
 RET''')
 
 # cntr/cnt2/BUMP/REDU (94B5-94CC): carry kept (the 6502 code never touches it).
-O('B4',0x94B5,0x94CC,'''LD A,(0x0871)
+O('B4',0x953C,0x9553,'''LD A,(0x0871)
 INC A
 DEC A
-JR NZ,LB4_94BF
+JR NZ,LB4_9546
 LD A,(0x2F16)
 INC A
 DEC A
 RET NZ
-LB4_94BF:
+LB4_9546:
 LD A,C
 BIT 7,A
-JR Z,LB4_94C5
+JR Z,LB4_954C
 DEC C
-@J M LB4_9537
-LB4_94C5:
+@J M LB4_95BE
+LB4_954C:
 INC C
 RET
-LB4_94C8:
+LB4_954F:
 DEC C
-JR Z,LB4_94C5
-LB4_94CB:
+JR Z,LB4_954C
+LB4_9552:
 RET''')
 
 # DVIDT (A7CC-A7F3): (P+1 P) = (A P) / |Q| by 16 restoring steps (the dividend's sign bit dropped, as the 6502's
 # ASL P/ROL P+1 does); the quotient bits go in inverted (carry after CP/SUB) and are complemented at the end.
 # A = P OR T, X = 0, carry 0; Q = |Q| and T stored.
-O('B4',0xA7CC,0xA7F3,'''LD (13),A
+O('B4',0xA785,0xA7AC,'''LD (13),A
 LD HL,121
 XOR (HL)
 AND 0x80
@@ -430,7 +430,7 @@ RET''')
 
 # LL41/EE29/LL90 (AACA-AB07): XX2 all visible for an exploding ship, else XX20 and the XX18 scaling loop with
 # XX18+3/4, +0/1 and +6 in HL, DE, B (XX18+7 is not written back, as the 6502).  Carry as the 6502 leaves it.
-O('B4',0xAACA,0xAB07,'''LD A,255
+O('B4',0xAC61,0xAC9E,'''LD A,255
 LD (0x23),A
 LD E,12
 LD A,(0xBB)
@@ -453,14 +453,14 @@ LD C,B
 LD HL,0x8D
 LD (HL),B
 LD A,255
-@J  LB4_AC5E
+@J  LB4_AE93
 dzee29:
 LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 INC A
 DEC A
-@J Z LB4_AC5E
+@J Z LB4_AE93
 LD (0x8E),A
 LD E,18
 LD HL,(0x36)
@@ -470,7 +470,7 @@ LD E,0
 LD A,(0x6B)
 INC A
 DEC A
-JR Z,LB4_AB07
+JR Z,LB4_AC9E
 LD HL,(0x6A)
 LD B,L
 LD HL,(0x67)
@@ -892,21 +892,21 @@ O('B4',0x825D,0x8851,_dzt2)
 # PLANET (9B82-9BC5): the glue around PROJ, DVID3B2, WPLS2 and CIRCLE.  X and Y are not touched (as the 6502).
 # CIRCLE is called raw (not @C): H_CIRC (60_frame.py) drops this return address with POP HL, which is only right
 # for a near call, and a raw reference makes kzpart bind CIRCLE's unit to this one (same segment) whatever the layout.
-O('B4',0x9B82,0x9BC5,'''LD A,0xAF
+O('B4',0x9C99,0x9CDC,'''LD A,0xAF
 LD (0x11),A
 LD A,(0xA4)
 CP 48
-@J NC LB4_9B77
+@J NC LB4_9C8E
 LD HL,0xA3
 OR (HL)
-@J Z LB4_9B77
-@C LB4_9B3F
-@J C LB4_9B77
+@J Z LB4_9C8E
+@C LB4_9C56
+@J C LB4_9C8E
 LD A,0x60
 LD (13),A
 XOR A
 LD (12),A
-@C LB4_9418
+@C LB4_949F
 LD A,(0x57)
 OR A
 JR Z,dzpl82
@@ -915,9 +915,9 @@ LD (0x56),A
 dzpl82:
 LD A,(0x85)
 SRL A
-@J C LB4_9BF5
-@C LB4_9D97
-CALL LB4_9D1D
+@J C LB4_9CE4
+@C LB4_9D6A
+CALL LB4_9CF0
 RET C
 LD A,(0x57)
 OR A
@@ -929,14 +929,14 @@ RET''')
 # WPLS2-reset / WPLS (9DD4-9DFB): LSP=1, LSX2=&FF (flags as LDA #&FF via DEC 0); WPLS walks the sun line heap
 # LSO+191..LSO+1 with a falling pointer, unrolled by two (191 is odd: enter at the second half), carry kept
 # (INC/DEC tests), Y=E exact at every HLOIN2 call (HLOIN2 keeps Y); HL rebuilt from E after the call.
-O('B4',0x9DD4,0x9DFB,'''LD A,1
+O('B4',0x9DA7,0x9DB2,'''LD A,1
 LD (93),A
 DEC A
 DEC A
 LD (2174),A
-LB4_9DDD:
+LB4_9DB0:
 RET
-LB4_9DDE:
+LB4_9DB1:
 LD A,(212)
 INC A
 DEC A
@@ -968,14 +968,14 @@ LD HL,212
 LD (HL),E
 RET
 bwpl2ca:
-@C LM_37F8
+@C LM_3822
 EX AF,AF'
 LD HL,0x0A7E
 ADD HL,DE
 EX AF,AF'
 JR bwpl2na
 bwpl2cb:
-@C LM_37F8
+@C LM_3822
 EX AF,AF'
 LD HL,0x0A7E
 ADD HL,DE
@@ -984,20 +984,20 @@ JR bwpl2nb''')
 
 # CHKON/PL31 (9E2C-9E69, with the RTS stubs PLS3/4/5): carry set = off screen.  X = K4 - K (low) when PL31 gets
 # that far, as the 6502; Y kept.
-O('B4',0x9E2C,0x9E69,'''LD HL,(0x14)
+O('B4',0x9DB3,0x9DF0,'''LD HL,(0x14)
 LD A,(0x56)
 LD B,A
 ADD A,L
 LD A,H
 ADC A,0
-JP M,LB4_9E64
+JP M,LB4_9DEB
 LD A,L
 SUB B
 LD A,H
 SBC A,0
-JP M,LB4_9E44
-JR NZ,LB4_9E64
-LB4_9E44:
+JP M,LB4_9DCB
+JR NZ,LB4_9DEB
+LB4_9DCB:
 LD HL,(0x22)
 LD A,(0x56)
 LD B,A
@@ -1005,7 +1005,7 @@ ADD A,L
 LD (13),A
 LD A,H
 ADC A,0
-JP M,LB4_9E64
+JP M,LB4_9DEB
 LD (14),A
 LD A,L
 SUB B
@@ -1013,7 +1013,7 @@ LD C,A
 LD A,H
 SBC A,0
 JP M,dzpl44
-JR NZ,LB4_9E64
+JR NZ,LB4_9DEB
 LD A,(0x99)
 LD L,A
 LD A,C
@@ -1027,22 +1027,22 @@ SCF
 CCF
 LD B,0
 RET
-LB4_9E64:
+LB4_9DEB:
 SCF
 LD B,0
 RET
-LB4_9E66:
+LB4_9DED:
 RET
-LB4_9E67:
+LB4_9DEE:
 RET
-LB4_9E68:
+LB4_9DEF:
 RET''')
 
 # S_SUN head (B79F-B7E3: ss_rot, ss_drw, ss_near, ss_off, ss_ret) and L_SUN (BBFD-BC36: ls_rot, ls_r0, ls_r1).
 # ss_cap, ss_seed, ss_turn, ss_draw, ls_fix and ls_seed stay compiled.
-for _a in (0xBE68,0xBE69,0xBC47,0xBE62): refs['B4'].add(_a)
-refs['M'].add(0x228F)
-O('B4',0xB79F,0xB7E3,'''LD A,(0x0873)
+for _a in (0xBE4A,0xBE69,0xBC16,0xBE62): refs['B4'].add(_a)
+refs['M'].add(0x22BE)
+O('B4',0xBBC3,0xB7E3,'''LD A,(0x0873)
 OR A
 JR NZ,LB4_B7DF
 LD A,(0x0841)
@@ -1062,7 +1062,7 @@ LB4_B7BE:
 @C LB4_B90B
 LB4_B7C1:
 LD A,(0x81)
-LD HL,LM_228F
+LD HL,LM_22BE
 OR (HL)
 RET NZ
 @J  LB4_B9CD
@@ -1082,31 +1082,31 @@ LB4_B7DF:
 LD HL,0x1DE4
 LD (HL),0
 RET''')
-O('B4',0xBBFD,0xBC36,'''LD A,(0x0842)
+O('B4',0xBBC3,0xBC05,'''LD A,(0x0842)
 OR A
-@J Z LB4_BC36
+@J Z LB4_BC05
 CP 0x81
-JR NZ,LB4_BC15
-LD A,(LB4_BE68)
+JR NZ,LB4_BBE4
+LD A,(LB4_BE4A)
 BIT 6,A
-@J Z LB4_BC4D
-LD HL,LB4_BE69
+@J Z LB4_BC1C
+LD HL,LB4_BE4B
 INC (HL)
 LD A,(HL)
 AND 31
-@J Z LB4_BC4D
-LB4_BC15:
-LD A,(LB4_BE68)
+@J Z LB4_BC1C
+LB4_BBE4:
+LD A,(LB4_BE4A)
 OR A
-JP M,LB4_BC30
-LD HL,LB4_BC47
-LD DE,LB4_BE62
+JP M,LB4_BBFF
+LD HL,LB4_BC16
+LD DE,LB4_BE44
 LD BC,6
 LDIR
 LD C,0xFF
 LD D,B
 LD A,0x80
-LD (LB4_BE68),A
-LB4_BC30:
-@C LB4_BD70
-@J  LB4_BD44''')
+LD (LB4_BE4A),A
+LB4_BBFF:
+@C LB4_BD52
+@J  LB4_BD26''')

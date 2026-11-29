@@ -2,19 +2,19 @@
 # pc_off, pc_sgn inline.  Labels here are prefixed vz.  Exec'd after 30_planet.py and 31_planet2.py.
 # B7 variables outside pc_circ that are read later: the record (wr, then its PCB slot), pc_tw/pc_tu, PC_N, pc_inv;
 # the helpers (pms_core, pc_mul, pc_sq, pm_fdiv) keep their memory interfaces (pv, pm_P, zero page pm_p).
-for _k in (0xA3B1,0xA3F8,0xA4EC,0xA68B,0xA6AF,0xA743,0xA7D6): OV.pop(('B7',_k),None)
+for _k in (0xA514,0xA3F8,0xA7A4,0xA94B,0xA96F,0xAA05,0xA7D6): OV.pop(('B7',_k),None)
 _v=lambda a:f'LB7_{a:04X}'
-for _a in (0xB182,0xB188,0xB18A,0xB18C,0xB18E,0xB194,0xB196,0xB198,0xB19A,0xB19C,0xB1A2,0xB1A4,0xB1A8,0xB1A9,0xB1AA,
-           0xB1AD,0xB1B5,0xB1B7,0xB1B8,0xB1B9,0xB1BA,0xB1BB,0xB1BC,0xB1E5,0xB1E6,0xB1E7,0xB1E8,0xB1E9,0xB1EF,0xB1F1,
-           0xB1F2,0xB1F4,0xB1F5,0xB1F7,0xB1F8,0xB1FA,0xB1FB,0xB203,0xB204,0xB205,0xB207,0xB208,0xB20A,0xB20E,0xB20F,
-           0xB211,0xB212,0xB215,0xB21A,0xB21B,0xB21C,0xB21E,0xB220,0xB221,0xB223,0xB225,0xB227,0xB228,0xB229,0xB22B,
-           0xB22D,0xB22F,0xB23B): refs['B7'].add(_a)
-PV,PV_HX,PV_HY,PV_D,PV_R,PV_CN,PV_RC,PV_R2,PV_DD=(_v(a) for a in (0xB182,0xB188,0xB18A,0xB18C,0xB18E,0xB194,0xB196,0xB198,0xB19A))
-PM_SG,PM_NZ,PM_SX,PM_SY,PM_INV,PM_A32,PM_X2,PM_Y2=(_v(a) for a in (0xB19C,0xB1A2,0xB1A8,0xB1A9,0xB1AA,0xB1AD,0xB1B5,0xB1B9))
-PC_T,PC_DNZ,PC_DN,PC_TB,PC_ST,PC_A9,PC_S9,PC_NN=(_v(a) for a in (0xB1E5,0xB1E6,0xB1E7,0xB1E8,0xB1E9,0xB1EF,0xB1F2,0xB1F5))
-WR=_v(0xB1FB)
-R_K0,R_S0,R_L0,R_C0,R_F,R_M1,R_M2=(_v(0xB1FB+o) for o in (8,12,13,15,19,22,23))
-PCB_O,PCN_,PCINV,PCBX,PCR,PCV,PCC,PCNEG,PCN,PCTW,PCTU,PCB_=(_v(a) for a in (0xB215,0xB21A,0xB21B,0xB21C,0xB220,0xB221,0xB227,0xB228,0xB229,0xB22B,0xB22F,0xB23B))
+for _a in (0xB523,0xB529,0xB52B,0xB52D,0xB52F,0xB535,0xB537,0xB539,0xB53B,0xB53D,0xB543,0xB5C8,0xB549,0xB54A,0xB54B,
+           0xB1AD,0xB54E,0xB1B7,0xB1B8,0xB552,0xB1BA,0xB1BB,0xB1BC,0xB56B,0xB56C,0xB56D,0xB56E,0xB56F,0xB575,0xB1F1,
+           0xB578,0xB1F4,0xB57B,0xB1F7,0xB1F8,0xB1FA,0xB581,0xB203,0xB204,0xB205,0xB207,0xB208,0xB20A,0xB20E,0xB20F,
+           0xB211,0xB212,0xB59B,0xB5A0,0xB5A1,0xB5A2,0xB5A4,0xB5A6,0xB5A7,0xB223,0xB225,0xB5AD,0xB5AE,0xB5AF,0xB22B,
+           0xB22D,0xB5B1,0xB5BD): refs['B7'].add(_a)
+PV,PV_HX,PV_HY,PV_D,PV_R,PV_CN,PV_RC,PV_R2,PV_DD=(_v(a) for a in (0xB523,0xB529,0xB52B,0xB52D,0xB52F,0xB535,0xB537,0xB539,0xB53B))
+PM_SG,PM_NZ,PM_SX,PM_SY,PM_INV,PM_A32,PM_X2,PM_Y2=(_v(a) for a in (0xB53D,0xB543,0xB549,0xB54A,0xB54B,0xB1AD,0xB54E,0xB552))
+PC_T,PC_DNZ,PC_DN,PC_TB,PC_ST,PC_A9,PC_S9,PC_NN=(_v(a) for a in (0xB56B,0xB56C,0xB56D,0xB56E,0xB56F,0xB575,0xB578,0xB57B))
+WR=_v(0xB581)
+R_K0,R_S0,R_L0,R_C0,R_F,R_M1,R_M2=(_v(0xB581+o) for o in (8,12,13,15,19,22,23))
+PCB_O,PCN_,PCINV,PCBX,PCR,PCV,PCC,PCNEG,PCN,PCTW,PCTU,PCB_=(_v(a) for a in (0xB59B,0xB5A0,0xB5A1,0xB5A2,0xB5A6,0xB5A7,0xB5AD,0xB5AE,0xB5AF,0xB22B,0xB5B1,0xB5BD))
 O_D,O_HX,O_HY,O_R,O_T,O_V,O_CN,O_RC=10,6,8,12,14,16,18,20
 
 _t=f'''LD A,({PCN_})
@@ -49,7 +49,7 @@ _t+=f'''LD A,E
 LD ({PC_T}),A
 OR A
 RET Z
-CALL LB7_A80A
+CALL LB7_A558
 LD BC,0
 LD HL,({PCN})
 SRL H
@@ -64,7 +64,7 @@ LD A,({PCC})
 LD C,A
 LD A,({PCR})
 LD ({PV_R}),A
-CALL LB7_AC3A
+CALL LB7_AD7C
 LD ({PV_D}),HL
 LD A,H
 OR L
@@ -87,21 +87,21 @@ LD HL,({PV_D})
 LD (0x10),HL
 LD HL,({PV}+{O_HX})
 LD (0x14),HL
-CALL LB7_AAFD
+CALL LB7_A50C
 LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
 LD ({R_C0}),HL
 LD HL,({PV}+{O_HY})
 LD (0x14),HL
-CALL LB7_AAFD
+CALL LB7_A50C
 LD HL,(0x19)
 LD ({PM_Y2}+1),HL
 LD A,({PM_SY})
 LD HL,({PCBX}+2)
 CALL vzoff
 LD ({R_C0}+2),HL
-CALL LB7_ABDF
+CALL LB7_AD29
 LD HL,(0x1A)
 JR vzp5
 vzd0:
@@ -120,7 +120,7 @@ vzp5:
 LD ({PV_DD}),HL
 LD A,({PCR})
 LD C,A
-CALL LB7_AC3A
+CALL LB7_AD7C
 LD ({PV_R2}),HL
 LD DE,({PV_DD})
 OR A
@@ -129,13 +129,13 @@ LD ({PV_RC}),HL
 LD (0x10),HL
 LD HL,({PV}+{O_T})
 LD (0x14),HL
-CALL LB7_AAFD
+CALL LB7_A50C
 LD HL,(0x18)
 LD ({R_K0}),HL
 LD HL,(0x1A)
 LD ({R_K0}+2),HL
 LD (0x20),HL
-CALL LB7_AC73
+CALL LB7_ADB5
 LD C,A
 LD HL,(0x20)
 LD A,H
@@ -157,7 +157,7 @@ LD L,A
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (LB7_B1CD),A
+LD (LB7_B566),A
 SUB C
 LD E,A
 INC H
@@ -186,7 +186,7 @@ LD L,A
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (LB7_B1CD),A
+LD (LB7_B566),A
 INC H
 INC H
 LD H,(HL)
@@ -202,7 +202,7 @@ LD ({PM_Y2}),A
 LD ({PM_Y2}+3),A
 LD BC,4
 LD DE,0
-CALL LB7_A96E
+CALL LB7_AA8D
 LD HL,(0x19)
 LD A,(0x1B)
 OR A
@@ -241,7 +241,7 @@ XOR A
 LD ({PM_Y2}+2),A
 LD BC,4
 LD DE,0
-CALL LB7_A96E
+CALL LB7_AA8D
 LD HL,(0x1A)
 LD A,H
 OR L
@@ -257,10 +257,10 @@ vznm:
 LD ({PV_RC}),HL
 LD BC,{O_RC}
 LD DE,{O_V}
-CALL LB7_A7E6
+CALL LB7_AC31
 LD HL,(0x1A)
 LD (0x20),HL
-CALL LB7_AC73
+CALL LB7_ADB5
 LD C,A
 LD HL,(0x20)
 LD A,H
@@ -280,7 +280,7 @@ ADC A,A
 LD ({PC_S9}+2),A
 LD BC,{O_HY}
 LD DE,{O_R}
-CALL LB7_A7E6
+CALL LB7_AC31
 LD HL,(0x18)
 LD DE,({PV_D})
 LD A,({PC_DN})
@@ -459,7 +459,7 @@ LD A,(HL)
 vzunit_a:
 PUSH AF
 LD DE,{O_CN}
-CALL LB7_A7E6
+CALL LB7_AC31
 POP DE
 LD HL,(0x1A)
 LD A,H
@@ -496,27 +496,27 @@ LD D,A
 ADD HL,DE
 LD D,B
 RET'''
-O('B7',0xA3AA,0xA7E6,_t)
+O('B7',0xA500,0xAC31,_t)
 
 
 # ---- the planet engine's scratch (Elite's &10-&26 on the BBC) moved to pm_zsave, so PF_HOOK need not save
 # and restore zero page: every routine PF_HOOK reaches is native (pc_circ, pms_core, pc_mul/pc_sq, the maths,
 # pf_tilt), and these are all the zero page references among them
 import re as _re
-_ZS='LB7_B1CE'
+_ZS='LB7_B567'
 def _rz(t):
     t=_re.sub(r'\(0x(1[0-9A-F]|2[0-6])\)',lambda m:f'({_ZS}+{int(m[1],16)-16})',t)
     return t.replace('LD HL,0x18\n',f'LD HL,{_ZS}+8\n')
-for _k in (0xA956,0xA80A,0xA7E6,0xAC73,0xA3AA):
+for _k in (0xA956,0xA558,0xAC31,0xADB5,0xA500):
     _e,_tt=OV[('B7',_k)]; OV[('B7',_k)]=(_e,_rz(_tt))
-_e,_tt=OV[('B7',0xB484)]
-_sv='LD HL,0x10\nLD DE,LB7_B1CE\nLD BC,23\n'+'LDI\n'*23+'LD D,B'
-_rs='LD HL,LB7_B1CE\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23
+_e,_tt=OV[('B7',0xB806)]
+_sv='LD HL,0x10\nLD DE,LB7_B567\nLD BC,23\n'+'LDI\n'*23+'LD D,B'
+_rs='LD HL,LB7_B567\nLD DE,0x10\nLD BC,23\n'+'LDI\n'*23
 assert _tt.count(_sv)==1 and _tt.count(_rs)==1
-OV[('B7',0xB484)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
+OV[('B7',0xB806)]=(_e,_tt.replace(_sv,'LD B,0\nLD D,B').replace(_rs,''))
 
 # ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them
-O('B7c',0x8604,0x8631,'''LD A,B
+O('B7c',0x86EB,0x8718,'''LD A,B
 LD HL,(0x5E)
 LD DE,(0x60)
 LD BC,(0x62)
@@ -542,7 +542,7 @@ LD A,H
 INC A
 DEC A
 RET
-LB7c_860A:
+LB7c_86F1:
 LD HL,(0x5E)
 LD DE,(0x60)
 ADD HL,DE

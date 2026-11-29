@@ -250,7 +250,7 @@ LD ({rat}),A
 # the blip is near; the working copies are at &CC5-&CCC): in flight LL9 overwrites them, but in the charts and other
 # non-space views (QQ11 <> 0) nothing does and MLOOP sees them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
 # bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
-refs['B4'].add(0x8ADE); refs['B4'].add(0x821D); refs['M'].add(0x37B8)
+refs['B4'].add(0x8ACD); refs['B4'].add(0x821D); refs['M'].add(0x37E2)
 _NSCAN=True
 _SCAN='''bzscan:
 PUSH AF
@@ -261,7 +261,7 @@ LD A,(0x85)
 LD C,A
 OR A
 JP M,bzscx1
-LD HL,LM_37B8
+LD HL,LM_37E2
 ADD HL,BC
 LD A,(HL)
 LD (0x0CCC),A
@@ -366,7 +366,7 @@ LD A,E
 AND 7
 LD E,A
 CALL bzcpc
-LD IX,LB4_8ADE
+LD IX,LB4_8ACD
 ADD IX,BC
 LD D,2
 bzddl:
@@ -621,7 +621,7 @@ LD A,(0x85)
 LD C,A
 OR A
 JP M,czse0
-LD HL,LM_37B8
+LD HL,LM_37E2
 ADD HL,BC
 LD A,(HL)
 LD (0x11),A
@@ -773,7 +773,7 @@ JP czsdf
 if _NSCAN: O("B4",0x8101,0x821D,"@J  bzscan")
 _SCC,_SCJ=("CALL czscan_e","JP czscan_d") if _NSCAN else ("@C LB4_8101","@J  LB4_8101")
 
-O('B4',0xB179,0xB416,f'''LD A,(0xBB)
+O('B4',0xB59D,0xB83A,f'''LD A,(0xBB)
 AND 0xA0
 @J NZ bzMV30
 LD HL,(0x84)
@@ -784,7 +784,7 @@ JR Z,bzMV3c
 bzMV3:
 LD A,H
 OR A
-@J M LB4_B416
+@J M LB4_B83A
 LD A,(0xBC)
 OR A
 @J P bzMV30
@@ -798,17 +798,17 @@ AND 7
 @J NZ bzMV30
 bzMV26:
 SCF
-@C LM_7552
+@C LM_767E
 @J  bzMV30
 bzMV3c:
-@C LB4_A6D6
+@C LB4_A68F
 LD HL,(0x84)
 JR bzMV3
-LB4_B325:
+LB4_B749:
 @J  bzmtx1
-LB4_B30D:
+LB4_B731:
 @J  bzMV5
-LB4_B37A:
+LB4_B79E:
 @J  bzmvs4''')
 # MVEIT's body lives with the lighting code (52_b4light.py appends it there): the entry above stays a small
 # unit the partitioner may bind to TACTICS (which drops its caller's frame) without dragging the body along.
@@ -923,7 +923,7 @@ LD (158),A
 LD HL,(13)
 LD (156),HL
 LD D,0
-JP LB4_B298
+JP LB4_B6BC
 ; ALP1 = 0 (czrot0, czrot4) or BET1 = 0 (czrot2): the product is 0 and MVT6 gives the coordinate back, with
 ; the sign byte's low bits from INWK+2 as the 6502's EORs leave them; the y step (MV43/MV44, its borrow) runs.
 czrot0:
@@ -954,7 +954,7 @@ czrot4:
 LD HL,(0x9C)
 LD (13),HL
 LD D,0
-LB4_B298:
+LB4_B6BC:
 LD A,(117)
 LD D,A
 LD B,0x80
@@ -1255,7 +1255,7 @@ RET
 ''' + _SCAN
 
 # MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
-O('B4',0xB416,0xB4DD,'@J  bzmv40')
+O('B4',0xB83A,0xB901,'@J  bzmv40')
 # ---- MV40 (planet and sun move) redesigned: 24-bit x 7-bit products accumulated in DE from the symmetric
 # quarter-square table at HZ &DB00 (lo) / &DC00 (hi), H = its page throughout; m = |ALPHA| or |BETA| (<= 32) in B.
 # K (product) is K3:K2:K1 = D:E:C with its sign in IXH, K0 in IXL.  Only INWK and K2+1..3 (148-150, read back)
@@ -1563,7 +1563,7 @@ LD A,C
 LD (0x9C),A
 LD B,0
 LD D,0
-JP LB4_B298
+JP LB4_B6BC
 {_czs[_czs.rindex("JP "):].split(chr(10))[1]}
 LD A,(0x9C)
 LD C,A
@@ -1578,7 +1578,7 @@ LD IXL,A
 LD (86),A
 LD B,A
 LD D,A
-JP LB4_B298'''
+JP LB4_B6BC'''
 
 _MVBODY+=_MV40+chr(10)+_dzm24()
 
@@ -1726,7 +1726,7 @@ _MVBODY+='\n'+_czv4()
 
 # ---------------- leaf maths of the ship pipeline ----------------
 # TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
-O('B4',0xA75C,0xA7AD,'''LD E,A
+O('B4',0xA715,0xA766,'''LD E,A
 AND 0x7F
 LD HL,121
 CP (HL)
@@ -1753,7 +1753,7 @@ RET''')
 # LL5: Q = SQRT(R Q), bit-pair method on HL = (remainder : incoming bits), root in D.  Exit A = X = remainder,
 # Y = 0, T = S = 0 as the 6502.
 _sq='OR A\nSBC HL,DE\nJR NC,$+3\nADD HL,DE\nCCF\nRL D\nADD HL,HL\nADD HL,HL\n'
-O('B4',0xA828,0xA862,'''LD HL,(121)
+O('B4',0xA7E1,0xA81B,'''LD HL,(121)
 LD C,L
 LD L,H
 LD H,0
@@ -1823,7 +1823,7 @@ JR C,dzqx{s}
 INC D
 dzqx{s}:
 '''
-O('B4',0xA438,0xA482,'''LD HL,(0x4A)
+O('B4',0xA3F1,0xA43B,'''LD HL,(0x4A)
 LD A,L
 ADD A,A
 LD E,A
@@ -1888,7 +1888,7 @@ dzSQT:
 '''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
 
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
-O('B4',0xA862,0xA88C,'''LD HL,121
+O('B4',0xA81B,0xA845,'''LD HL,121
 CP (HL)
 JR NC,bzll2
 OR A
@@ -1924,7 +1924,7 @@ LD (122),A
 RET''')
 
 # LL38: (S A) = (S R) + (A Q) sign-magnitude, carry = overflow.
-O('B4',0xA88C,0xA8AC,'''LD HL,123
+O('B4',0xA845,0xA865,'''LD HL,123
 XOR (HL)
 JP M,bzl39
 LD A,(121)
@@ -2040,7 +2040,7 @@ LD ({0x50+2*_i}),A
 LD A,IXH
 LD ({0x51+2*_i}),A
 '''
-O('B4',0xA8AC,0xA92D,_t+'''LD A,IXL
+O('B4',0xA865,0xA8E6,_t+'''LD A,IXL
 LD (122),A
 LD A,IXH
 LD (123),A
@@ -2050,7 +2050,7 @@ LD A,(0x4E)
 LD (121),A
 OR A
 RET''')
-O('B4',0xA93F,0xA9D9,'RET')
+O('B4',0xA8F8,0xAB74,'RET')
 
 # ---------------- LL48..LL50: vertex loop (explosions and the gun), LL61, LL62, LL70 ----------------
 # Per vertex: visibility, LL51 rotate, add the ship position (16-bit HL), z clamp, LL57S shift in registers,
@@ -2087,7 +2087,7 @@ LD ({sgn_dst}),A
 {a}:
 LD ({dst}),HL
 '''
-O('B4',0xACA8,0xAE74,f'''; per ship (LL48 entry): the logs and sign bytes of the 9 XX16 entries are patched into czv51 (0 -> log 0, so its
+O('B4',0xAEB0,0xB298,f'''; per ship (LL48 entry): the logs and sign bytes of the 9 XX16 entries are patched into czv51 (0 -> log 0, so its
 ; products come out 0 as the 6502's BEQ makes them).
 LD H,HIGH(LB4_9200)
 LD A,(36)
@@ -2915,7 +2915,7 @@ LD (0x8A),A
 LD A,IYH
 LD (0x7F),A
 LD A,E
-@J  LB4_AE74
+@J  LB4_B298
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
 ; bzll61 = LL61: R (and U) = 256*A/Q for A >= Q, by halving A until A < Q, LL28, and doubling back.
@@ -2933,7 +2933,7 @@ CP C
 JR NC,bzl63
 LD HL,123
 LD (HL),B
-@C LB4_A862
+@C LB4_A81B
 LD HL,0x78
 bzl64:
 ADD A,A
@@ -3027,9 +3027,9 @@ LD IXH,A
 LD A,B
 {s}:
 '''
-O('B4',0xAB07,0xAC5E,f'''LD A,C
+O('B4',0xAC9E,0xAE93,f'''LD A,C
 LD (0x7F),A
-{_cp(((0x4F,0x6C),(0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A)))}@C LB4_A8AC
+{_cp(((0x4F,0x6C),(0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A)))}@C LB4_A865
 {_cp(((0x64,0x50),(0x66,0x51),(0x67,0x52),(0x69,0x53),(0x6A,0x54),(0x6C,0x55)))}LD HL,(0x36)
 PUSH HL
 LD DE,4
@@ -3311,7 +3311,7 @@ LD E,A
 LD BC,0
 LD D,B
 SCF
-JP LB4_AC5E
+JP LB4_AE93
 czfxs:
 EXX
 LD A,L
@@ -3489,10 +3489,10 @@ JP C,bzf86
 SCF''')
 
 # ---------------- PIX1 / PIXEL2 (dust): MU8K inline; H_STAR / H_STAROFF record-mode paths inline ----------------
-# pxpat writes the pxr slot (LB4_893A): RET (201) in record mode, NOP (0) outside it.  In record mode H_STAR only
+# pxpat writes the pxr slot (LB4_8929): RET (201) in record mode, NOP (0) outside it.  In record mode H_STAR only
 # stores R_SY / R_SX / R_SS (low memory), so no far call is needed; outside it the far H_STAR / H_STAROFF run.
 # (PIX1/PIXEL2: the M stardust loop owns them now; 40_logic's overrides stand)
-_PIX=('''LB4_891C:
+_PIX=('''LB4_890B:
 LD (6),A
 LD B,A
 AND 0x80
@@ -3547,14 +3547,14 @@ LD HL,0x0BDF
 ADD HL,DE
 LD (HL),A
 LD B,0
-LD A,(LB4_893A)
+LD A,(LB4_8929)
 OR A
 LD A,C
 RET NZ
 JR bzpx2
-LB4_893A:
+LB4_8929:
 DB 201
-LB4_893B:
+LB4_892A:
 bzpx2:
 LD A,(74)
 OR A
@@ -3584,7 +3584,7 @@ CPL
 ADD A,97
 bzpxs2:
 LD B,A
-LD A,(LB4_893A)
+LD A,(LB4_8929)
 OR A
 LD A,B
 LD B,0
@@ -3608,7 +3608,7 @@ LD (HL),A
 CCF
 RET
 bzpxoff:
-LD A,(LB4_893A)
+LD A,(LB4_8929)
 OR A
 @J Z LM_285F
 XOR A
@@ -3630,7 +3630,7 @@ RET
 # Numerator normalised into 64..127 (A) with P+1 in B; denominator to 8 bits; the 8 quotient bits by an
 # unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; the
 # 6502's P+1/P+2/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
-O('B4',0x9400,0x94B5,'''LB4_9418:
+O('B4',0x9487,0x953C,'''LB4_949F:
 LD E,A
 LD A,(0xA4)
 XOR E
@@ -3851,7 +3851,7 @@ RET
 
 # LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
 # LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q left as the 6502 leaves them (widget is dead); X/Y dead.
-O('B4',0xAA97,0xAACA,'''LD HL,(0xB1)
+O('B4',0xAC32,0xAC61,'''LD HL,(0xB1)
 LD (0x24),HL
 LD HL,(0xB3)
 LD (0x26),HL
@@ -4128,10 +4128,10 @@ LD DE,0x00FE''')
 
 # PROJ (9B3F-9B77) with PLS6 inline as czpls6: K3 = 128 + x/z, K4 = 96 - y/z (DVID3B2 native).  Exits as the
 # 6502's: C set with A = (K+3 & &7F) | K+2 (off) or A = 0, X = K+1 (K+1 >= 4); C clear with A = K4+1, X = K+1.
-O('B4',0x9B3F,0x9B77,'''LD HL,(0x9C)
+O('B4',0x9C56,0x9C8E,'''LD HL,(0x9C)
 LD (12),HL
 LD A,(0x9E)
-CALL LB4_9418
+CALL LB4_949F
 LD HL,(0x58)
 LD A,H
 ADD A,A
@@ -4152,7 +4152,7 @@ LD HL,(0x9F)
 LD (12),HL
 LD A,(0xA1)
 XOR 0x80
-CALL LB4_9418
+CALL LB4_949F
 LD HL,(0x58)
 LD A,H
 ADD A,A

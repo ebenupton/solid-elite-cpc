@@ -1,7 +1,7 @@
 # Native Z80 for B4: TAS2/TAL2/TA2 (normalise K3 into XX15, then falls into NORM).
 # The shift count is the leading-zero count of W = (OR of mids):(OR of los)|1; W runs in IX, the three
 # 16-bit vectors in HL, BC, DE.  All of K3 (zero page) is stored back as the 6502 leaves it.
-O('B4',0xA400,0xA438,'''LD A,(0x14)
+O('B4',0xA3B9,0xA3F1,'''LD A,(0x14)
 LD HL,0x17
 OR (HL)
 LD L,0x1A
@@ -33,7 +33,7 @@ RL B
 SLA E
 RL D
 JP bzta1
-LB4_A423:
+LB4_A3DC:
 LD A,(0x15)
 SRL A
 LD HL,0x16
@@ -81,11 +81,11 @@ O('M',0x7F4C,0x7F5F,'RET')
 
 # TT51 token scan (B4:9782-9791): HL walks the token table directly instead of being rebuilt from the
 # SMC base + Y for every byte.  The 6502 carry is parked in B bit 7 (RR B, B=0 on entry) so the scan can
-# use XOR A / CP (HL); SLA B restores it and re-zeroes B on every exit.  OB4_9782 stays the low operand
-# byte of the LD HL (OB4_9782+1 = page, patched by 9755/975C/9774).
-O('B4',0x9782,0x9792,'''RR B
+# use XOR A / CP (HL); SLA B restores it and re-zeroes B on every exit.  OB4_9809 stays the low operand
+# byte of the LD HL (OB4_9809+1 = page, patched by 9755/975C/9774).
+O('B4',0x9809,0x9819,'''RR B
 DB 0x21
-OB4_9782:
+OB4_9809:
 DW LHZ_D371
 ADD HL,DE
 XOR A
@@ -98,14 +98,14 @@ JR NZ,tt51z_lp
 DEC HL
 LD A,(HL)
 SLA B
-JR LB4_9753
+JR LB4_97DA
 tt51z_zw:
 SLA B
-JR LB4_975A
-LB4_978F:
+JR LB4_97E1
+LB4_9816:
 DEC C
-JR NZ,LB4_9782
-JR LB4_9792
+JR NZ,LB4_9809
+JR LB4_9819
 tt51z_z:
 INC HL
 INC E

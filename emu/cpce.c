@@ -306,7 +306,7 @@ static void dbg(void *ud,uint64_t pins){
     if(playmode&&pki<pkn&&(long)(ticks/4000)>=pkt[pki]){ int c=pkc[pki]; if(c>=0) cpc_key_down(&cpc,c); else cpc_key_up(&cpc,-c); pki++; }
 #ifdef AGENT
     if(amode&&!arep&&ticks>=anext){ anext+=80000;
-        memcpy(aview,cpc.ram[0],0x1F13);
+        memcpy(aview,cpc.ram[0],0x1F1E);
         for(int r=0;r<nreg;r++){ if(!strcmp(reg_name[r],"UP")) for(int i=0;i<reg_n[r];i++) aview[0x2E00+i]=zrd(reg_z[r]+i);
             if(!strcmp(reg_name[r],"NA%")) for(int i=0;i<reg_n[r];i++) aview[0x359A+i]=zrd(reg_z[r]+i); }
         aio.ram=aview; player_frame();
@@ -327,7 +327,7 @@ static void dbg(void *ud,uint64_t pins){
             uint16_t a=Z80_GET_ADDR(pins); uint8_t v=Z80_GET_DATA(pins);
             if(a>=0x4000&&a<0x8000){ int o=a-0x4000; int y=o>>11; int rr=o&0x7FF; a=0x4000+(rr>>6)*512+(rr&63)*8+y; }
             if(a==wlog) fprintf(stderr,"WL [%04x]=%02x n=%ld wn=%ld pc=%04x\n",a,v,cmpcount,(long)wrp/3,cpc.cpu.pc);
-            int ok= a>=0x4000 ? (a<0x8000 && !(a>=0x7000&&!(cpc.ga.ram_config&2))) : a<0x1F13;
+            int ok= a>=0x4000 ? (a<0x8000 && !(a>=0x7000&&!(cpc.ga.ram_config&2))) : a<0x1F1E;
             if(ok&&!((a>=0x100&&a<0x400)||(a>=0xd00&&a<0xe00)||(a>=0xc2&&a<=0xd4)||a==0xfc)){
                 size_t q=wrp; int found=0;
                 for(int w=0;w<64&&q+3<=wrn;w++,q+=3){ if((wrc[q]|wrc[q+1]<<8)==a&&wrc[q+2]==v){found=1;break;} }
@@ -356,7 +356,7 @@ static void dbg(void *ud,uint64_t pins){
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F13||(pc>=0x2C00&&pc<0xC000)||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000)||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
@@ -429,7 +429,7 @@ int main(int argc,char**argv){
     /* images */
     memset(cpc.ram,0,sizeof cpc.ram);
     snprintf(p,sizeof p,"%sinit.main",REF); uint8_t*mn=slurp(p,&n);
-    memcpy(cpc.ram[0],mn,0x1F13);
+    memcpy(cpc.ram[0],mn,0x1F1E);
     memcpy(cpc.ram[1],mn+0x4000,0x4000);
     snprintf(p,sizeof p,"%sinit.shadow",REF); uint8_t*sh=slurp(p,&n);
     memcpy(cpc.ram[3],sh+0x1000,0x4000);
@@ -493,7 +493,7 @@ int main(int argc,char**argv){
     if(getenv("AGENT")){ amode=1; maxit=atoi(getenv("AGENT")); char q[700]; const char*D=getenv("AOUT");
         snprintf(q,sizeof q,"%s/events.txt",D); aev=fopen(q,"w"); snprintf(q,sizeof q,"%s/snaps.bin",D); asn=fopen(q,"wb"); snprintf(q,sizeof q,"%s/screens.txt",D); asc=fopen(q,"w");
         setenv("FORCE_SOLID","1",1);
-        cq_reset(); memset(&aio,0,sizeof aio); memcpy(aview,cpc.ram[0],0x1F13); aio.ram=aview; aio.hold=a_hold; aio.tap=a_tap; aio.analogue=a_an; aio.log=a_log; aio.note=a_note; aio.machine=3;
+        cq_reset(); memset(&aio,0,sizeof aio); memcpy(aview,cpc.ram[0],0x1F1E); aio.ram=aview; aio.hold=a_hold; aio.tap=a_tap; aio.analogue=a_an; aio.log=a_log; aio.note=a_note; aio.machine=3;
         if(getenv("REPLAY")){ arep=fopen(getenv("REPLAY"),"r"); if(!arep){ fprintf(stderr,"no %s\n",getenv("REPLAY")); exit(1); } }
         else player_init(&aio);
         evf=0; snf=0; scf=0;

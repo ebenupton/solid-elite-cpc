@@ -352,10 +352,10 @@ zslot: DB 0
 znam: DS 16
 zbuf: DS 512
 ''')
-refs['M'].add(0x2299)
+refs['M'].add(0x22C8)
 # DOSCLI: copy the command somewhere every segment can see, then the native handler
-O('B7c',0x9791,0x97E5,'''LD A,0x80
-LD (LM_2299),A
+O('B7c',0x98E7,0x993B,'''LD A,0x80
+LD (LM_22C8),A
 LD H,E
 LD L,C
 LD DE,zcmd
@@ -370,4 +370,4 @@ JR NZ,zdc1
 LD BC,0
 LD DE,0
 RET''')
-O('B7c',0x97E5,0x983F,'RET')    # DOSNMI, nothing to restore
+O('B7c',0x993B,0x9995,'RET')    # DOSNMI, nothing to restore

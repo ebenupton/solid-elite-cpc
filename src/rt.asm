@@ -122,7 +122,7 @@ zirq5:
     OUT (C),C
     DEC B
     OUT (C),C
-    LD BC,0xBD0A
+    LD BC,0xBC07
     OUT (C),C
     POP BC
     POP AF
@@ -146,34 +146,34 @@ zirqv1:
     LD (0x5C),A
 ; H_VSYNC (M:2618: the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0) done here with A and C only,
 ; the same logic as the 40_logic.py override: no segment switch, no register saves
-    LD A,(LM_2289)
+    LD A,(LM_22B8)
     OR A
     JR NZ,kzhvf
 kzhv3:
-    LD (LM_228B),A
+    LD (LM_22BA),A
 kzhv0:
-    LD A,(LM_2287)
+    LD A,(LM_22B6)
     OR A
     JP M,kzhv1
     LD A,1
-    LD (LM_2288),A
+    LD (LM_22B7),A
     LD A,(zaccv)
     OR 1
     JR kzhv9
 kzhvf:
-    LD A,(LM_228B)
+    LD A,(LM_22BA)
     OR A
     LD A,0
     JR NZ,kzhv3
-    LD A,(LM_228A)
-    LD (LM_2288),A
+    LD A,(LM_22B9)
+    LD (LM_22B7),A
     XOR A
-    LD (LM_2289),A
+    LD (LM_22B8),A
     DEC A
-    LD (LM_228B),A
+    LD (LM_22BA),A
     JR kzhv0
 kzhv1:
-    LD A,(LM_2288)
+    LD A,(LM_22B7)
     AND 1
     LD C,A
     LD A,(zaccv)
@@ -182,12 +182,12 @@ kzhv1:
 kzhv9:
     LD (zaccv),A
 ; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
-    LD A,(LM_2A85)
+    LD A,(LM_2A7A)
     LD C,A
-    LD A,(LM_2A85+1)
+    LD A,(LM_2A7A+1)
     OR C
     LD C,A
-    LD A,(LM_2A85+2)
+    LD A,(LM_2A7A+2)
     OR C
     JR NZ,kzso
     POP BC
@@ -224,7 +224,7 @@ zvid1:
     LD BC,0xBC00
     LD C,E
     OUT (C),C
-    LD BC,0xBD00
+    LD BC,0xBBFD
     LD A,(HL)
     OUT (C),A
     INC HL

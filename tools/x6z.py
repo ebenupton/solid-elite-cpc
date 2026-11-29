@@ -5,7 +5,7 @@ import re,sys,collections,json,os
 from model import *
 FA,FX,FY,FC,FZ,FN,FV=1,2,4,8,16,32,64
 ALLF=63
-LOWTOP=0x1F13
+LOWTOP=0x1F1E
 SNAPDIR=SHARED+'ref/gate/'
 class Ctx: pass
 P=load()
@@ -87,7 +87,7 @@ def lab(mp,a,it=None):
     if t is not None and t.kind=='I': return f'L{mp}_{a:04X}'
     refs[mp].add(a)
     return f'L{mp}_{a:04X}'
-MAPRANGES={'M':[(0x1F13,0x3FFF),(0x7000,0x7FFF)],'HZ':[(0xC000,0xDFFF)],'B4':[(0x8000,0xBFFF)],'B7c':[(0x8000,0xA3A8)],'B7':[(0xA3A9,0xBFFF)],
+MAPRANGES={'M':[(0x1F1E,0x3FFF),(0x7000,0x7FFF)],'HZ':[(0xC000,0xDFFF)],'B4':[(0x8000,0xBFFF)],'B7c':[(0x8000,0xA4FE)],'B7':[(0xA4FF,0xBFFF)],
  'B5':[(0x9000,0xBFFF)],'B5d':[(0x8000,0x8FFF)],'A':[(0x8000,0x8FFF)],'B6':[(0x8000,0xBFFF)]}
 BT={}
 def load_bt():
@@ -111,7 +111,7 @@ def bank_owner(rs,v):
         if rs&0x80: return 'A'
         return {4:'B4',5:'B5d',6:'B6',7:'B7c'}.get(b)
     if 0x9000<=v<0xC000:
-        if b==7: return 'B7c' if v<0xA3A9 else 'B7'
+        if b==7: return 'B7c' if v<0xA4FF else 'B7'
         return {4:'B4',5:'B5',6:'B6'}.get(b)
     return None
 MULTI=collections.Counter()
@@ -777,13 +777,13 @@ joinset=set()
 NOTAIL=set()
 BRT={it.tgt for it in items if it.kind=='I' and it.tgt is not None}
 DROP1=set();DROP2=set()
-BRSLOT={('B5d',0x8DAB)}
-OPVAR={('M',0x3EBC)}
+BRSLOT={('B5d',0x8DA7)}
+OPVAR={('M',0x74CD)}
 RUNSLOT={('B5',0x9796),('B5d',0x8DA1),('B5d',0x8E4D),('A',0x83D3),('A',0x8440)}
 SKIPIT=set()
 NOREL={'r_run0'}
 # opcode slots: address -> (kind)
-JSLOT={('M',0x283B),('M',0x285F),('B6',0x8A2B),('B6',0x8A42)}
+JSLOT={('M',0x283B),('M',0x285F),('B6',0x8AF1),('B6',0x8B08)}
 IMMFIX={}   # (map,addr) -> z80 value
 def imfix(mp,a,v): IMMFIX[(mp,a)]=v
 for a,v in ((0x2FAA,0x00),(0x2FB3,0xC9)): imfix('M',a,v)            # pxr: NOP / RET
@@ -879,7 +879,7 @@ def emit_gap(g,mp,a,b):
         run.append(snapbyte(mp,x))
         if len(run)>=32: fl()
     fl()
-PTRDATA={('B4',0xA3D0):'LHZ_C143'}
+PTRDATA={('B4',0xA37D):'LHZ_C143'}
 def split_args(t):
     out=[];d=0;c=''
     for ch in t:
@@ -935,4 +935,4 @@ def emit_data(g,mp,it):
     for x in range(len(b)):
         if it.addr+x in refs[mp] and x>0: g.lab(f'L{mp}_{it.addr+x:04X}')
         g.E(f'DB {b[x]}')
-    if (mp,it.addr)==('B4',0xA8F3): g.E('DB 0xA5,0x79')   # ll51yt's last read runs into the next instruction
+    if (mp,it.addr)==('B4',0xA8AC): g.E('DB 0xA5,0x79')   # ll51yt's last read runs into the next instruction
