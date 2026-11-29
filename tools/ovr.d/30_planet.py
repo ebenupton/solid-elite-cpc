@@ -257,7 +257,49 @@ LD (HL),A
 {ex()}
 {zpn('_'+s,ex(),ex('NC'))}'''
 _ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
-_ROWS=f'''LD A,({_PC_N})
+_ROWS=f'''LD A,(LB7_B1CE+20)
+zcv:
+CP 0
+JR NZ,zcmiss
+LD A,(0x84)
+INC A
+zcm:
+CP 0
+JR NZ,zcmiss
+LD HL,(0x1133)
+zck1:
+LD DE,0
+OR A
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(0x0A)
+zck2:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(0x0C)
+zck3:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD A,(0x84)
+LD (zcm+1),A
+XOR A
+LD D,A
+LD B,A
+RET
+zcmiss:
+LD A,(LB7_B1CE+20)
+LD (zcv+1),A
+LD A,(0x84)
+LD (zcm+1),A
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD HL,(0x0A)
+LD (zck2+1),HL
+LD HL,(0x0C)
+LD (zck3+1),HL
+LD A,({_PC_N})
 LD (zrn),A
 LD HL,{_PCB}
 LD (zrp),HL
