@@ -81,7 +81,7 @@ text overlay was redrawn a frame late: screen difference at 4480); fpl1's GSUNON
 Also disabled inside a kept override: PC_ROWS's 'records unchanged' cache (30_planet, JR zcmiss).
 
 ### Open problems / next steps (speed: 105.9k -> 60.3k target)
-- PC_ROWS cache: re-key it on the records themselves (PC_N, pc_inv, the PCB slots) plus the disc rows kept
+- PC_ROWS cache (master 47e5a87: native PF_HOOK bumped a records version at pm_zsave+20; PF_HOOK is compiled now, so nothing bumps it): re-key it on the records themselves (PC_N, pc_inv, the PCB slots) plus the disc rows kept
   flag (LB6_B804) and the window: the old key (pm_zsave byte, MCNT) is invalid with records every frame.
   Measured: cache off cost about +80k NOPs/iter at the time (166k vs 86k), so this is the first item.
 - Native maths (30_planet AA87-ADB5) disagree with the compiled pc_circ: record K0's top byte off by one at
