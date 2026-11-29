@@ -11,7 +11,17 @@ def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
 _DIALS='''LD A,4
 CALL zacc_tsb
 LD C,0x3F
-CALL bzqpzw
+LD A,(0x84)
+AND 8
+LD HL,LM_2F19
+AND (HL)
+LD A,4
+JR Z,czqe0
+LD A,5
+czqe0:
+LD E,A
+LD (czqe2+1),A
+LD (czqe3+1),A
 LD A,(117)
 CP 33
 JR C,czCQk4
@@ -125,7 +135,8 @@ LD (0x0A),HL
 LD A,D
 CALL bzqdil2
 czCQn7:
-CALL bzqpzw
+czqe2:
+LD E,0
 LD A,(0xD7)
 SRL A
 CP 32
@@ -362,7 +373,8 @@ CALL bzqdil
 POP DE
 czCQn33:
 LD C,0x3F
-CALL bzqpzw
+czqe3:
+LD E,0
 LD A,(2164)
 SRL A
 SRL A
@@ -466,17 +478,6 @@ LD D,B
 LD A,4
 CALL zacc_trb
 @J  LB4_9997
-bzqpzw:
-LD A,(0x84)
-AND 8
-LD HL,LM_2F19
-AND (HL)
-LD E,4
-LD A,3
-RET Z
-LD E,5
-LD A,0x0C
-RET
 bzqdxi:
 LD HL,(0x0A)
 LD A,H
