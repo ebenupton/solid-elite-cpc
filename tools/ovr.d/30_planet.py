@@ -841,8 +841,7 @@ JR NC,zxn3
 LD C,A
 zxn3:
 INC L
-LD A,D
-LD (zfd),A
+LD B,D
 LD A,(zbu)
 LD D,A
 LD A,(HL)
@@ -887,6 +886,7 @@ ADD A,E
 LD C,A
 LD A,L
 SUB E
+LD E,B
 LD B,A
 LD A,D
 zolu:
@@ -917,7 +917,7 @@ zxiu:
 LD A,0x18
 LD (zkU),A
 zxe:
-LD A,(zfd)
+LD A,E
 zold:
 CP 0x40
 JR Z,zk_ent
@@ -998,7 +998,6 @@ JP NZ,zk_top
 LD A,D
 LD (zs_s+1),A
 LD A,(zke)
-LD (zK),A
 JP zseg+3
 zkcT:
 JP zkc
