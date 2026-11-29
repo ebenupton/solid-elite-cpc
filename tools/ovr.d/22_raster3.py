@@ -93,6 +93,15 @@ LD H,(HL)
 LD L,A
 LD (szw_b+1),HL
 '''
+# row C's screen base into HL only (for szwx, which takes HL = the strip's first byte)
+_SZBASEX=_SZBASE.replace('LD (szw_b+1),HL\n','')
+# ---- szwx: szw as a row's last strip, entered with HL = the screen byte of C (base OR C>>2), C..E, colour D;
+# leaves to the next row (C = row from IXL) instead of returning.
+_SZWX_EXIT='LD A,IXL\nSUB 0xD4\nLD C,A\nINC IX\nJP szm_lp\n'
+_szwx_i=_SZW.index('szw:\n'); _szwx_j=_SZW.index('LD A,C\nOR 3\nSUB E\n')
+_szwx_k=_SZW.index('szw_r:\n')
+_SZWX=(_SZW[:_szwx_i]+'szw:\n'+_SZW[_szwx_j:_szwx_k]).replace('szw','szwx').replace('RET\n',_SZWX_EXIT)+'szwx_r:\nCALL szw_r\n'+_SZWX_EXIT
+assert _SZWX.count(_SZWX_EXIT)==3
 # A = the one-colour row C's colour (NDN bit 7: colour B; row parity: even / odd).  Clobbers B.
 _szcn=[0]
 def _szcol():
@@ -732,17 +741,15 @@ ADD A,LOW(szcae)
 LD L,A
 LD H,HIGH(szcae)
 LD B,(HL)
-{_SZBASE}LD A,D
+{_SZBASEX}LD A,D
 RRCA
 RRCA
 AND 63
 LD C,D
 LD D,B
-CALL szw_b+3
-LD A,IXL
-SUB 0xD5
-LD C,A
-JP szm_nx
+OR L
+LD L,A
+JP szwx
 tz1s_l:
 LD A,(IX-0x60)
 INC A
@@ -771,17 +778,15 @@ ADD A,LOW(szcae)
 LD L,A
 LD H,HIGH(szcae)
 LD B,(HL)
-{_SZBASE}LD A,D
+{_SZBASEX}LD A,D
 RRCA
 RRCA
 AND 63
 LD C,D
 LD D,B
-CALL szw_b+3
-LD A,IXL
-SUB 0xD5
-LD C,A
-JP szm_nx
+OR L
+LD L,A
+JP szwx
 tz_b2:
 LD A,D
 CP 4
@@ -1105,7 +1110,7 @@ LD D,A
 AND 0xFC
 LD B,0x10
 LD (BC),A
-{_SZBASE}LD B,0x0E
+{_SZBASEX}LD B,0x0E
 LD A,(BC)
 RLA
 JR C,tzr_cb
@@ -1116,12 +1121,13 @@ LD A,(15)
 tzr_cx:
 LD C,D
 LD D,A
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
+LD A,C
+RRCA
+RRCA
+AND 63
+OR L
+LD L,A
+JP szwx
 tzr_cb:
 BIT 0,C
 LD A,(0x17F6)
@@ -1140,15 +1146,15 @@ AND 0xFC
 LD B,0x10
 LD (BC),A
 LD E,H
-{_SZBASE}LD C,D
+{_SZBASEX}LD C,D
 LD D,0
-CALL szw
-tz_rw:
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
+LD A,C
+RRCA
+RRCA
+AND 63
+OR L
+LD L,A
+JP szwx
 tz_d1:
 JP sz1_d
 tz_d2:
@@ -1311,13 +1317,15 @@ LD A,D
 AND 0xFC
 LD B,0x10
 LD (BC),A
-{_SZBASE}{_szcol()}LD C,D
+{_SZBASEX}{_szcol()}LD C,D
 LD D,A
-CALL szw
-LD A,IXL
-SUB 0xD5
-LD C,A
-JP szm_nx
+LD A,C
+RRCA
+RRCA
+AND 63
+OR L
+LD L,A
+JP szwx
 tzl_b:
 LD A,D
 DEC A
@@ -1330,13 +1338,15 @@ LD D,A
 AND 0xFC
 LD B,0x10
 LD (BC),A
-{_SZBASE}LD C,D
+{_SZBASEX}LD C,D
 LD D,0
-CALL szw
-LD A,IXL
-SUB 0xD5
-LD C,A
-JP szm_nx
+LD A,C
+RRCA
+RRCA
+AND 63
+OR L
+LD L,A
+JP szwx
 """
 # tzl's hot head moved into sz1_c (tzl's only entry, JP tzl): no JP tzl, and its exits to sz1_d become JRs
 _tzh_old='''tz_d2:
@@ -1425,7 +1435,7 @@ assert 'szcao+1' in _SZMT
 _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
-_tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_dum(*_RZOLD))
+_tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
 O('B5d',0x822F,0x83FE,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
