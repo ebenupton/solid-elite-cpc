@@ -26,3 +26,32 @@ addresses (30_planet LD HL,0x9579 = opcode bytes LD A,C / SUB L: reverted).
   through r_xw &8000 to the caller's loop): native frow 8D58-8DB0 (loops on C=E), row1 native as zrow1 (8DE5-8EC2),
   k_rows native (8EC6-8EF7), r_xwr -> RET, r_xwd/r_spl/r_fgl (8000-8019) -> zbadcall stub, r7_rowrep's r_xw stores
   dropped (ovr.py 8D3B-8D51).
+
+## Since the link (session 2)
+- rt.asm: rebase_text had rewritten two CRTC I/O constants (LD BC,0xBD0A / 0xBD00) as addresses: restored.
+- x6z: pxpat IMMFIX addresses remapped (2FAB/2FB4/2FB0/2FB9); RUNSLOT emptied (old JSR-into-run sites gone);
+  JSLOT += stle (M:3BCB), stlm (M:3BEE) (STARS1 copies hstp's opcode into them); FOR variables (n, x..) in EQUB
+  expressions are not labels (a B7 label 'n' made the QS tables symbolic).
+- ovr.py: stl_pat native (writes the three multiply templates' operands, a flag instead of the BRA opcode patch),
+  MLSA/MLS2A/MLSB heads test the flag; STARS1's patch of stlk's BNE (DELTA = 255 only) dropped.
+- Stardust (STL1, MLUQ, mlbz.., stld..) compiled: the STLZT divide cache is live state; upstream code exact.
+- link.py: &1E00 area removed (STLZT); M:7000 (QSL/QSH) forced to an even page; data whose address is stored
+  to a SCRZP pointer kept in fixed RAM (as kzpart already decided; link.py did not); ZXL check skips table
+  lookups (LD H,HIGH t / LD L,r / LD A,(HL)); ZXLOK=1 lets a link with ZXL warnings through (debug only).
+- MVEIT native: planet half steps (b4c11a0): planets call the compiled MVS5 (native MVS5 off); MV40 native: K2's
+  low byte no longer carries in (c1751b9).  H_MVS4 gone.  DVID4 moved to B4 (native kept).  H_CIRC range to
+  282A (it fell into the compiled tail and ran PF_HOOK twice); H_CIRC no longer clears FLAG.
+- LL9: native LL48 kept; LL42P and LL48G do the old transpose (upstream no longer transposes XX16); LL42M dead.
+- Compass (SPS2..SP2 9A32-9A84, cpdot native 9A84-9AF9), F_FRAME zero page save/restore 84D1-85C6 / 8649-873E
+  (upstream no longer keeps &D4), F_SHIP 8305-842D + docking star suppression (38d6769), F_PLANET 8469-84A2.
+- Frame text steps (_TX, B6:9350) compiled (69bea80 rows f_tlo..f_thi); gz_mdy moved into the sights override.
+- r_pset/r_psetm/r_pdr (B5:AFC0-B000) native with the RZ_T6 mask entry (f9ca9f0).
+- B7c Ghy: BEQ into LDA #&60's operand (RTS) -> RET Z.
+- Planet: pc_circ compiled (native records' K0 differed); the native maths (30, AA87-ADB5) disagree with the
+  compiled pc_circ too: compiled (open problem: find the difference; big speed item).  pm_isqrt compiled (leaves
+  &23-&26 as upstream; F_FRAME's save makes them live).  PMQH's table pages in &1D/&1F translated to the BBC's
+  &70/&72 after the circles (pfh3).  PC_ROWS native kept, but its 'records unchanged' cache (keyed on the old
+  pm_zsave byte and MCNT) is disabled: records change every frame now (speed item: key it on the records).
+- Debug tools (scratchpad): align2.py (stream diff of CPC labels vs BBC trace), cnt.py, lastwrite.py,
+  firstread.py; cpce MEMDUMP=iter SCRDIR=prefix dumps all CPC RAM at an iteration; reftrace.mjs with
+  DUMPIT=n DUMPSTOP=n OUT=scratch dumps the BBC's memory at iteration n.

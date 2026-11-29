@@ -2956,6 +2956,8 @@ LD (0x8A),A
 LD A,IYH
 LD (0x7F),A
 LD A,E
+PUSH DE
+{_XX16T}POP DE
 @J  LB4_B298
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').

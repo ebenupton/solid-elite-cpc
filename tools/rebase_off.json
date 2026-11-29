@@ -48,5 +48,10 @@
 "B7",
 43655,
 "30_planet maths (pm_fdiv..pm_mul8, pc_mul, pc_sq): disagree with the compiled pc_circ (circle records differ at iter 61): compiled; to be found"
+],
+[
+"B7",
+44469,
+"31_planet2 pm_isqrt: upstream leaves pmi_n/pmi_c in zero page &23-&26 (live through F_FRAME save): compiled"
 ]
 ]
