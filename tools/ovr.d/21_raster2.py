@@ -1314,48 +1314,12 @@ LD H,{_LM}
 LD L,E
 LD A,(HL)
 INC H
-DEC D
-JR Z,rzsp_1
+BIT 0,D
+JR NZ,rzsp_t13
 INC L
 AND (HL)
-JP Z,rzsp_split
-DEC D
+JR Z,rzsp_s2
 LD D,A
-JR Z,rzsp_2
-LD A,B
-rzsp_c3:
-CP 0
-JR NC,rzsp_sl
-; 3-row case, first row: inline copy of the one-row paint (rzsp_col = the patched colour, read by rzsp_split)
-LD L,B
-LD H,HIGH zrl
-LD A,E
-RRCA
-RRCA
-AND 63
-OR (HL)
-INC H
-LD H,(HL)
-LD L,A
-LD A,(HL)
-OR A
-JR NZ,rzsp_3n
-rzsp_col:
-LD A,0
-AND D
-LD (HL),A
-LD A,L
-EXX
-LD (HL),A
-INC L
-EXX
-LD A,H
-EXX
-LD (HL),A
-INC HL
-EXX
-rzsp_3n:
-INC B
 rzsp_2:
 ; inline copy of rzsp_pr (falls into rzsp_nx)
 LD L,B
@@ -1397,10 +1361,56 @@ rzsp_n:
 CP 0
 JP C,rzsp_l
 JR rzsp_x
+rzsp_s2:
+LD D,0
+JP rzsp_ps
 rzsp_1:
 AND (HL)
 LD D,A
-JR rzsp_2
+JP rzsp_2
+; types 1 and 3 (A = the left mask of x, H = the right masks' page, L = x, D = type)
+rzsp_t13:
+DEC D
+JR Z,rzsp_1
+INC L
+AND (HL)
+JP Z,rzsp_split
+LD D,A
+LD A,B
+rzsp_c3:
+CP 0
+JP NC,rzsp_sl
+; 3-row case, first row: inline copy of the one-row paint (rzsp_col = the patched colour, read by rzsp_split)
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+JR NZ,rzsp_3n
+rzsp_col:
+LD A,0
+AND D
+LD (HL),A
+LD A,L
+EXX
+LD (HL),A
+INC L
+EXX
+LD A,H
+EXX
+LD (HL),A
+INC HL
+EXX
+rzsp_3n:
+INC B
+JP rzsp_2
 rzsp_sl:
 PUSH BC
 CALL uzsp_k
@@ -1461,10 +1471,8 @@ RRCA
 AND 127
 RET
 ; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
-; its byte is wholly black (r_strow's split case).  D = size - 1.
+; its byte is wholly black (r_strow's split case).  rzsp_split: type 3 (2 rows); rzsp_s2: type 2.
 rzsp_split:
-DEC D
-JR Z,rzsp_ps
 LD A,B
 LD HL,rzsp_c3+1
 CP (HL)
