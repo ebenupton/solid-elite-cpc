@@ -2061,6 +2061,7 @@ O('B7',0xA6AF,0xA71B,_pfx(_t+'LD D,0'))
 for _a in (0xB190,0xB191,0xB192,0xB193,0xB19C,0xB19E,0xB1A0,0xB1A2,0xB1A4,0xB1A8,0xB1A9,0xB1AA,0xB1AB,0xB1AD,0xB1AF,0xB1B1,0xB1B3,0xB1C1,0xB1C3): refs['B7'].add(_a)
 def _stp(a): return f"LD HL,(0x18)\nLD ({_h(a)}),HL\nLD HL,(0x1A)\nLD ({_h(a+2)}),HL\n"
 O('B7',0xA7D6,0xA7E6)
+refs['B7'].add(0xB1FF); refs['B7'].add(0xB201)
 O('B7',0xA80A,0xA956,_pfx(f"""LD A,({_h(0xB19C)})
 LD E,A
 LD A,({_h(0xB19E)})
@@ -2162,7 +2163,7 @@ LD DE,(0x1A)
 SBC HL,DE
 LD (0x1A),HL
 zc3:
-{_stp(0xB1AD)}LD DE,16
+{_stp(0xB1FB)}LD DE,16
 LD C,4
 CALL LB7_A96E
 LD HL,(0x18)
@@ -2175,22 +2176,22 @@ CALL LB7_AAFD
 LD HL,(0x18)
 LD DE,({_h(0xB190)})
 ADD HL,DE
-LD ({_h(0xB1B1)}),HL
+LD ({_h(0xB1FF)}),HL
 LD HL,(0x1A)
 LD DE,0
 ADC HL,DE
-LD ({_h(0xB1B3)}),HL
+LD ({_h(0xB201)}),HL
 LD HL,({_h(0xB1AB)})
 LD (0x10),HL
 LD HL,({_h(0xB190)})
 LD (0x14),HL
 CALL LB7_AAFD
-LD HL,({_h(0xB1B1)})
+LD HL,({_h(0xB1FF)})
 LD DE,(0x1A)
 ADD HL,DE
-LD ({_h(0xB1B1)}),HL
+LD ({_h(0xB1FF)}),HL
 RET NC
-LD HL,({_h(0xB1B3)})
+LD HL,({_h(0xB201)})
 INC HL
-LD ({_h(0xB1B3)}),HL
+LD ({_h(0xB201)}),HL
 RET"""))

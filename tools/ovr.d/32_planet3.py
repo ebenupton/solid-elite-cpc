@@ -50,10 +50,8 @@ LD ({PC_T}),A
 OR A
 RET Z
 CALL LB7_A80A
-LD HL,{PM_A32}
-LD DE,{WR}
-LD BC,8
-'''+'LDI\n'*8+f'''LD HL,({PCN})
+LD BC,0
+LD HL,({PCN})
 SRL H
 RR L
 LD ({PV_CN}),HL
