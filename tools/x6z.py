@@ -779,15 +779,15 @@ BRT={it.tgt for it in items if it.kind=='I' and it.tgt is not None}
 DROP1=set();DROP2=set()
 BRSLOT={('B5d',0x8DA7)}
 OPVAR={('M',0x74CD)}
-RUNSLOT={('B5',0x9796),('B5d',0x8DA1),('B5d',0x8E4D),('A',0x83D3),('A',0x8440)}
+RUNSLOT=set()   # (rebase: the old JSR-into-run sites are gone upstream; every run user is native)
 SKIPIT=set()
 NOREL={'r_run0'}
 # opcode slots: address -> (kind)
 JSLOT={('M',0x283B),('M',0x285F),('B6',0x8AF1),('B6',0x8B08)}
 IMMFIX={}   # (map,addr) -> z80 value
 def imfix(mp,a,v): IMMFIX[(mp,a)]=v
-for a,v in ((0x2FAA,0x00),(0x2FB3,0xC9)): imfix('M',a,v)            # pxr: NOP / RET
-for a,v in ((0x2FAF,0xC3),(0x2FB8,0x21)): imfix('M',a,v)            # hstp,hsop: JP / LD HL,nn
+for a,v in ((0x2FAB,0x00),(0x2FB4,0xC9)): imfix('M',a,v)            # pxr: NOP / RET
+for a,v in ((0x2FB0,0xC3),(0x2FB9,0x21)): imfix('M',a,v)            # hstp,hsop: JP / LD HL,nn
 for a,v in ((0x8AB5,0x0D),(0x8AF9,0x0E),(0x89E5,0xC3),(0x8A06,0x21),(0x8A11,0x0C),(0x8A1C,0x0D),(0x8A7E,0x0C),(0x8AC0,0x0C),(0x8AE7,0x0C),(0x8B08,0x0D),(0x8B0D,0x2E),(0x8B15,0xC9)): imfix('B6',a,v)
 OPFIX={('B7c',0x8032):'zswap',('B7c',0x8049):'zswap',('B7c',0x804E):'zswap'}
 class Chunk:

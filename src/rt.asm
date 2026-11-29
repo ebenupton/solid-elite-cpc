@@ -122,7 +122,7 @@ zirq5:
     OUT (C),C
     DEC B
     OUT (C),C
-    LD BC,0xBC07
+    LD BC,0xBD0A
     OUT (C),C
     POP BC
     POP AF
@@ -224,7 +224,7 @@ zvid1:
     LD BC,0xBC00
     LD C,E
     OUT (C),C
-    LD BC,0xBBFD
+    LD BC,0xBD00
     LD A,(HL)
     OUT (C),A
     INC HL
@@ -273,7 +273,7 @@ zirqrs:
     OUT (C),C
     LD BC,0xBD18
     OUT (C),C
-    LD BC,0xBC07
+    LD BC,0xBD0A
     OUT (C),C
     LD BC,0xBD22
     OUT (C),C
