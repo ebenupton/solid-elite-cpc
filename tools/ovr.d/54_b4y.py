@@ -890,6 +890,8 @@ O('B4',0x823F,0x8255,_dzt)
 O('B4',0x825D,0x8851,_dzt2)
 
 # PLANET (9B82-9BC5): the glue around PROJ, DVID3B2, WPLS2 and CIRCLE.  X and Y are not touched (as the 6502).
+# CIRCLE is called raw (not @C): H_CIRC (60_frame.py) drops this return address with POP HL, which is only right
+# for a near call, and a raw reference makes kzpart bind CIRCLE's unit to this one (same segment) whatever the layout.
 O('B4',0x9B82,0x9BC5,'''LD A,0xAF
 LD (0x11),A
 LD A,(0xA4)
@@ -915,7 +917,7 @@ LD A,(0x85)
 SRL A
 @J C LB4_9BF5
 @C LB4_9D97
-@C LB4_9D1D
+CALL LB4_9D1D
 RET C
 LD A,(0x57)
 OR A
