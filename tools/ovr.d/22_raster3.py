@@ -522,6 +522,7 @@ szgO:
 DS 4
 szgN:
 DS 8
+ALIGN 4
 szcae:
 DB 0,0
 szcao:

@@ -94,6 +94,7 @@ def lsize(l):
     l=l.strip()
     if l.startswith('@J'): return 3
     if l.startswith('@C'): return 3
+    if l.startswith('ALIGN ') and int(l.split()[1].split(',')[0],0)<=16: return int(l.split()[1].split(',')[0],0)-1
     if l.startswith('DS '): return 255
     if not l or l.endswith(':') or ' EQU ' in l or l.startswith(';'): return 0
     if l.startswith('DB '): return l.count(',')+1
