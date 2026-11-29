@@ -23,6 +23,8 @@ qzc2{n}:
 O('B7',0xB484,0xB61B,f'''PUSH AF
 PUSH BC
 PUSH DE
+LD HL,LB7_B1CE+20
+INC (HL)
 XOR A
 LD ({_q(0xB21A)}),A
 LD A,(0x85)
@@ -139,6 +141,17 @@ LD ({_q(0xB792)}),HL
 OR A
 SBC HL,DE
 LD ({_q(0xB798)}),HL
+LD A,H
+OR L
+JR NZ,qzv1
+LD BC,({_q(0xB796)})
+LD A,B
+OR C
+JR NZ,qzv1
+LD A,(LB7_B1CE+20)
+DEC A
+LD (LB7_B1CE+20),A
+qzv1:
 LD A,({_q(0xB794)})
 OR A
 JR Z,qzo3

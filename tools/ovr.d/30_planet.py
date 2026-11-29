@@ -257,7 +257,49 @@ LD (HL),A
 {ex()}
 {zpn('_'+s,ex(),ex('NC'))}'''
 _ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
-_ROWS=f'''LD A,({_PC_N})
+_ROWS=f'''LD A,(LB7_B1CE+20)
+zcv:
+CP 0
+JR NZ,zcmiss
+LD A,(0x84)
+INC A
+zcm:
+CP 0
+JR NZ,zcmiss
+LD HL,(0x1133)
+zck1:
+LD DE,0
+OR A
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(0x0A)
+zck2:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(0x0C)
+zck3:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD A,(0x84)
+LD (zcm+1),A
+XOR A
+LD D,A
+LD B,A
+RET
+zcmiss:
+LD A,(LB7_B1CE+20)
+LD (zcv+1),A
+LD A,(0x84)
+LD (zcm+1),A
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD HL,(0x0A)
+LD (zck2+1),HL
+LD HL,(0x0C)
+LD (zck3+1),HL
+LD A,({_PC_N})
 LD (zrn),A
 LD HL,{_PCB}
 LD (zrp),HL
@@ -629,6 +671,7 @@ ADD HL,HL
 LD (z2C0+1),HL
 LD A,(IX+12)
 LD (zs_s+1),A
+LD D,A
 OR A
 JR NZ,zr3
 LD A,zkb-zkbj-2
@@ -722,10 +765,23 @@ LD A,0xC3
 LD HL,zkCg
 JR zr8
 zr7:
+LD (zfp+1),A
+LD HL,0x2B23
+CP 0xD2
+JR Z,zr7a
+LD HL,0x232B
+zr7a:
+LD A,L
+LD (zkCo1),A
+LD A,H
+LD (zkCo2),A
 LD HL,zkCe
+LD (zfq+1),HL
+JR zr9
 zr8:
 LD (zfp+1),A
 LD (zfq+1),HL
+zr9:
 LD HL,(zal+1)
 LD A,L
 OR A
@@ -827,8 +883,7 @@ JR NC,zxn3
 LD C,A
 zxn3:
 INC L
-LD A,D
-LD (zfd),A
+LD B,D
 LD A,(zbu)
 LD D,A
 LD A,(HL)
@@ -873,6 +928,7 @@ ADD A,E
 LD C,A
 LD A,L
 SUB E
+LD E,B
 LD B,A
 LD A,D
 zolu:
@@ -903,7 +959,7 @@ zxiu:
 LD A,0x18
 LD (zkU),A
 zxe:
-LD A,(zfd)
+LD A,E
 zold:
 CP 0x40
 JR Z,zk_ent
@@ -925,9 +981,9 @@ LD (zkDr+1),HL
 LD A,0x3E
 LD (zkD),A
 zk_ent:
-zk_top:
 zs_s:
 LD D,0
+zk_top:
 zkD:
 JR zkU
 zChi:
@@ -960,30 +1016,30 @@ EX AF,AF'
 zkX:
 EXX
 zkC:
+LD A,D
 zal:
 LD DE,0
 ADD IY,DE
+LD D,A
 zCj:
 JP zkCg
-zkCg:
+zkCid:
 LD HL,(zChi+1)
-zah:
-LD DE,0
-ADC HL,DE
+zkCo1:
+INC HL
 LD (zChi+1),HL
-EX DE,HL
-z2C0:
-LD HL,0
-OR A
-SBC HL,DE
+LD HL,(zcu+1)
+zkCo2:
+DEC HL
 LD (zcu+1),HL
 zkCe:
 INC C
 DEC B
 DEC IXH
 JP NZ,zk_top
+LD A,D
+LD (zs_s+1),A
 LD A,(zke)
-LD (zK),A
 JP zseg+3
 zkcT:
 JP zkc
@@ -1031,27 +1087,26 @@ JP zk_dl
 zkb1:
 LD A,B
 EXX
+LD E,D
 zkb2:
 DEC D
-JR Z,zkb4
+JR Z,zkb4r
 ADD A,D
 JR NC,zkb2
-LD E,A
-LD A,D
-LD (zs_s+1),A
-LD A,E
 EXX
 LD B,A
 JP zk_dl
+zkb4r:
+LD D,E
 zkb4:
 LD A,0xFF
 LD (zE3+1),A
 EXX
 zslow:
-LD A,(zs_s+1)
-OR A
-JR Z,zsl1
 EXX
+LD A,D
+OR A
+JR Z,zsl2
 CALL zdrop
 JR C,zsl2
 EXX
@@ -1071,6 +1126,7 @@ LD (zkret+1),HL
 POP HL
 JP zkX
 zkF:
+PUSH AF
 LD HL,(zChi+1)
 LD DE,(zah+1)
 ADC HL,DE
@@ -1087,8 +1143,11 @@ LD (zCj),A
 zfq:
 LD HL,0
 LD (zCj+1),HL
+POP AF
+LD D,A
 JP zkCe
 zkCB:
+PUSH AF
 LD HL,(zchw)
 LD DE,(zah+1)
 ADC HL,DE
@@ -1105,11 +1164,11 @@ JR Z,zkCB1
 INC HL
 zkCB1:
 LD (zChi+1),HL
+POP AF
+LD D,A
 JP zkCe
 zchw:
 DW 0
-zsl1:
-EXX
 zsl2:
 LD A,0x80
 LD (zpast),A
@@ -1155,7 +1214,22 @@ SUB E
 LD (zke),A
 LD A,1
 LD IXH,A
+LD D,0
 JP zkC
+zkCg:
+LD HL,(zChi+1)
+zah:
+LD DE,0
+ADC HL,DE
+LD (zChi+1),HL
+EX DE,HL
+z2C0:
+LD HL,0
+OR A
+SBC HL,DE
+LD (zcu+1),HL
+LD D,A
+JP zkCe
 zdrop:
 EXX
 LD A,B
@@ -1163,8 +1237,7 @@ EXX
 LD L,A
 LD A,(zE3+1)
 LD H,A
-LD A,(zs_s+1)
-LD E,A
+LD E,D
 LD D,0
 zd1:
 DEC E
@@ -1197,43 +1270,6 @@ zd2z:
 LD A,zkb0-zkbj-2
 LD (zkbj+1),A
 JR zd2
-zlim:
-LD A,(0x1134)
-INC A
-LD HL,zpast
-BIT 7,(HL)
-JR Z,zl1
-LD HL,zhi
-CP (HL)
-JR C,zl1
-LD A,(HL)
-zl1:
-CALL zkd
-LD HL,tk+2
-CP (HL)
-JR NC,zl2
-LD A,(HL)
-zl2:
-INC L
-LD (HL),A
-LD A,(0x1133)
-LD HL,zpast
-BIT 7,(HL)
-JR Z,zl3
-LD HL,zlo
-CP (HL)
-JR NC,zl3
-LD A,(HL)
-zl3:
-CALL zku
-LD HL,tk+6
-CP (HL)
-JR NC,zl4
-LD A,(HL)
-zl4:
-INC L
-LD (HL),A
-RET
 zkd:
 zkdj:
 JR zkdg
@@ -1279,7 +1315,8 @@ CPL
 RET
 {_ROWCODE}
 zrp:
-DW 0'''
+DW 0
+ASSERT zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
@@ -1332,10 +1369,6 @@ zfnz:
 LD A,255
 LD C,A
 RET
-zfz0:
-JP zf_0
-zfzs:
-JP zf_s
 zfbig:
 LD A,E
 LD B,(HL)
@@ -1592,33 +1625,6 @@ RET M
 INC C
 ADD HL,HL
 ADC A,A
-RET
-zq:
-LD L,A
-SUB C
-JR NC,zq1
-NEG
-zq1:
-LD E,A
-LD A,L
-ADD A,C
-LD L,A
-LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
-LD H,A
-EX DE,HL
-LD A,(DE)
-SUB (HL)
-LD B,A
-INC D
-INC D
-INC H
-INC H
-LD A,(DE)
-SBC A,(HL)
-LD H,A
-LD L,B
 RET
 LB7_AAFD:
 LD A,(0x14)
@@ -2105,6 +2111,7 @@ O('B7',0xA6AF,0xA71B,_pfx(_t+'LD D,0'))
 for _a in (0xB190,0xB191,0xB192,0xB193,0xB19C,0xB19E,0xB1A0,0xB1A2,0xB1A4,0xB1A8,0xB1A9,0xB1AA,0xB1AB,0xB1AD,0xB1AF,0xB1B1,0xB1B3,0xB1C1,0xB1C3): refs['B7'].add(_a)
 def _stp(a): return f"LD HL,(0x18)\nLD ({_h(a)}),HL\nLD HL,(0x1A)\nLD ({_h(a+2)}),HL\n"
 O('B7',0xA7D6,0xA7E6)
+refs['B7'].add(0xB1FF); refs['B7'].add(0xB201)
 O('B7',0xA80A,0xA956,_pfx(f"""LD A,({_h(0xB19C)})
 LD E,A
 LD A,({_h(0xB19E)})
@@ -2206,7 +2213,7 @@ LD DE,(0x1A)
 SBC HL,DE
 LD (0x1A),HL
 zc3:
-{_stp(0xB1AD)}LD DE,16
+{_stp(0xB1FB)}LD DE,16
 LD C,4
 CALL LB7_A96E
 LD HL,(0x18)
@@ -2219,22 +2226,22 @@ CALL LB7_AAFD
 LD HL,(0x18)
 LD DE,({_h(0xB190)})
 ADD HL,DE
-LD ({_h(0xB1B1)}),HL
+LD ({_h(0xB1FF)}),HL
 LD HL,(0x1A)
 LD DE,0
 ADC HL,DE
-LD ({_h(0xB1B3)}),HL
+LD ({_h(0xB201)}),HL
 LD HL,({_h(0xB1AB)})
 LD (0x10),HL
 LD HL,({_h(0xB190)})
 LD (0x14),HL
 CALL LB7_AAFD
-LD HL,({_h(0xB1B1)})
+LD HL,({_h(0xB1FF)})
 LD DE,(0x1A)
 ADD HL,DE
-LD ({_h(0xB1B1)}),HL
+LD ({_h(0xB1FF)}),HL
 RET NC
-LD HL,({_h(0xB1B3)})
+LD HL,({_h(0xB201)})
 INC HL
-LD ({_h(0xB1B3)}),HL
+LD ({_h(0xB201)}),HL
 RET"""))
