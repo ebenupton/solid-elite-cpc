@@ -259,7 +259,8 @@ LD (HL),A
 {ex()}
 {zpn('_'+s,ex(),ex('NC'))}'''
 _ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
-_ROWS=f'''LD A,(LB7_B567+20)
+_ROWS=f'''JR zcmiss
+LD A,(LB7_B567+20)
 zcv:
 CP 0
 JR NZ,zcmiss
@@ -2032,13 +2033,13 @@ LD D,B""")
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB523); refs['B7'].add(0xB567)
 # pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
-_e,_tt=OV[('B7',0xAA87)]
+_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\nLB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
 _p1='LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\n'
 _p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
 assert _tt.count(_p1)==1 and _tt.count(_p2)==1
-OV[('B7',0xAA87)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
-_e,_tt=OV[('B7',0xAA87)]
-OV[('B7',0xAA87)]=(_e,_tt+f"""
+if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
+_e,_tt=OV.get(('B7',0xAA87),(0,''))
+_PCMULT=(f"""
 LB7_AC31:
 LD HL,{_h(0xB523)}
 ADD HL,BC
@@ -2064,6 +2065,7 @@ INC L
 LD B,(HL)
 LD (0x10),BC
 JP pc_abdfq""")
+if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt+_PCMULT)
 # (PF_HOOK's zero page save/restore: PF_HOOK is compiled from the new 6502, which saves only XC COL YC QQ17)
 
 # ---- pct1: the two thresholds

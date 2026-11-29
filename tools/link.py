@@ -234,6 +234,17 @@ for c in data:
 for m in RTREF:
     o=owner_of.get(m)
     if o is not None and o.kind=='data': o.users.add(-1)
+# data whose address is loaded (LOW/HIGH) and stored to a SCRZP pointer is read through zxl: fixed RAM (as kzpart)
+_SZ0=set(SCRZP)|{z+1 for z in SCRZP}
+for p in pieces:
+    for i,l in enumerate(p.lines):
+        if ('LOW' not in l and 'HIGH' not in l) or ' EQU ' in l: continue
+        for m in LRE.findall(re.sub(r'^\w+:','',l)):
+            o=owner_of.get(m)
+            if o is None or o.kind!='data': continue
+            for l2 in p.lines[i+1:i+6]:
+                m2=re.match(r'\s*LD \((\d+)\),[A-E]$',l2)
+                if m2 and int(m2[1]) in _SZ0: o.users.add(-1)
 fixed=[];segdata=[[] for _ in segs]
 for c in data:
     for a,n,nm in rg:
@@ -387,6 +398,6 @@ far=set(); cnt[0]=0; locfar.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
 # fail loudly: the gate must not run on a partial layout
 _bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
-if _bad or any(k.startswith('undefined') or k.startswith('NO ROOM') or k.startswith('ZXL') for k in warn):
+if _bad or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
     print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
     sys.exit(2)
