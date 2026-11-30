@@ -1825,6 +1825,65 @@ def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
 def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 
 _tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szm1t:\n'+''.join('DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16))+'\n' for k in range(4) for r in range(16))
+# ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
+# read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
+# row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
+_SZKM=f'''LD A,(BC)
+CPL
+AND (HL)
+LD (HL),A
+'''
+_SZK=f'''szk_1:
+ADD A,HIGH(szm1t)
+LD B,A
+{_SZKM}RET
+szk:
+LD B,HIGH(szqx)
+LD A,(BC)
+LD HL,(szw_b+1)
+OR L
+LD L,A
+LD A,C
+OR 3
+SUB E
+JR NC,szk_1
+szk_m:
+CP 0xFC
+JR C,szk_r
+LD B,{_LM}
+{_SZKM}INC L
+LD B,{_RM}
+LD C,E
+{_SZKM}RET
+szk_r:
+RRCA
+AND 0x7E
+LD (szk_j+1),A
+LD B,{_LM}
+{_SZKM}INC L
+XOR A
+szk_j:
+JR $
+'''+'LD (HL),A\nINC L\n'*63+f'''szk_l:
+LD B,{_RM}
+LD C,E
+{_SZKM}RET
+'''
+_szk_i=_SZK.index('szk:\n'); _szk_j=_SZK.index('LD A,C\nOR 3\nSUB E\n'); _szk_k=_SZK.index('szk_r:\n')
+_SZKX=(_SZK[:_szk_i]+'szk:\n'+_SZK[_szk_j:_szk_k]).replace('szk','szkx').replace('RET\n',_SZWX_EXIT)+'szkx_r:\nCALL szk_r\n'+_SZWX_EXIT
+assert _SZKX.count(_SZWX_EXIT)==3
+# black sites: LD D,0 then a strip -> szk (D is not needed after any of them: audited; tzl's second black strip,
+# tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays
+_n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==14,_n
+_tzt=_tzt.replace('LD D,0\nCALL szw\n','CALL szk\n')
+assert _tzt.count('LD D,0\nJP szw\n')==1; _tzt=_tzt.replace('LD D,0\nJP szw\n','JP szk\n')
+assert _tzt.count('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n')==1
+_tzt=_tzt.replace('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n','tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szk\n')
+_a='LD C,D\nLD D,0\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n'
+assert _tzt.count(_a)==2,_tzt.count(_a)
+_tzt=_tzt.replace(_a,'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n')
+_i=_tzt.index('DS (-$)&255,0\nszqx:')
+_tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
