@@ -2015,11 +2015,14 @@ ADD HL,BC
 LD A,(HL)
 OR A
 JP Z,LB6_9652
-LD E,96
-LD A,108
-LD C,148
-CALL LB6_95F2
+; row SGY (96) from x SGX-SGOUT to SGX+SGOUT (f_wcov's test, inline; its fz_t/fz_u are dead too)
+LD A,(0x1D00+96)
+CP 108
+JR C,fzsg_h0
+LD A,(0x1000+96)
+CP 149
 JP C,LB6_9652
+fzsg_h0:
 ; rows SGY-SGOUT..SGY+SGOUT (76..116): one covers x = SGX (f_wcov with A = X = SGX: R_WR >= &80 and R_WL <= &80,
 ; or this buffer's R_DIRTYR >= &80 and R_DIRTYL <= &80) -> redraw (fsg3).  The 6502's pair walk and f_sgs reach
 ; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.
@@ -2106,6 +2109,13 @@ fzsg_r1:
 LD A,(LB6_8000)
 OR A
 JP NZ,fzsg_b1
+LD A,(4885)
+CP 108
+JR C,fzsx_h0
+LD A,(4693)
+CP 149
+JP C,LB6_9652
+fzsx_h0:
 LD HL,(4865)
 LD A,L
 OR H
@@ -2184,6 +2194,13 @@ CP 0x81
 JP C,LB6_9652
 JP fzsg_end
 fzsg_b1:
+LD A,(5653)
+CP 108
+JR C,fzsy_h0
+LD A,(5461)
+CP 149
+JP C,LB6_9652
+fzsy_h0:
 LD HL,(5633)
 LD A,L
 OR H
