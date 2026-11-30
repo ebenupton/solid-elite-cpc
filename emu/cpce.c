@@ -86,10 +86,11 @@ static void a_note(void*c,const char*s){ if(aev) fprintf(aev,"# %s\n",s); }
    kzirqc restores the boot frame), so this workaround is off by default: DISCFIX=1 turns it on */
 /* REPLAY=events.txt (with AGENT=iters AOUT=dir): no player; the keys, DKS5 answers and joystick values recorded by an agent
    session are fed back at the same reads, so a session replays deterministically on another build (tools/replay.sh) */
+static void shot(const char *path);
 static bool stopped; static int iter; static FILE *arep=0; static char arl[1024];
 static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]=='#') continue; if(arl[0]==t) return arl+1;
         fprintf(stderr,"REPLAY: event mismatch: want %c got %s",t,arl); stopped=true; return 0; }
-    fprintf(stderr,"REPLAY: events ended\n"); stopped=true; return 0; }
+    fprintf(stderr,"REPLAY: events ended\n"); if(getenv("SHOTEND")) shot(getenv("SHOTEND")); stopped=true; return 0; }
 /* The player's options, as cplayer/run_sim.c reads them (README "Running it headless"), for session variety:
    CURIOUS=1, FAIR=1 (FAIRHANDS=1), NOMISSION=1, NOPOD=1, NAME=cmdr (what it saves as), LOAD=cmdr (loaded from the data
    disc when first docked), SAVE=0, JOYSTICK=0 (keys only), SHOW=0, CP=name=v,... (fight parameters), SHOPORDER=n,...,
@@ -175,7 +176,7 @@ static void a_monkey(void){
             int it=1+mrand()%14, v=mrand()%4; k=0x73; m_tap(k,60);          /* f3 */
             if(it>=10) m_tap(dg[1],8);
             m_tap(dg[it%10],8); m_tap(0x49,40);                             /* the number, RETURN */
-            if(it==4||it==5||it==12||it==13) m_tap(dg[v],40);               /* a laser: which view */
+            if(it==5||it==6||it==13||it==14) m_tap(dg[v],40);               /* a laser (typed n is item n-1: pulse 5, beam 6, military 13, mining 14): which view; a missed one leaves qv waiting for good */
             m_tap(0x49,30);                                                 /* RETURN: out (or a key after a message) */
             m_tap(0x76,8);
             if(aev) fprintf(aev,"# {\"monkey\": \"equip%d.%d\", \"view\": %d, \"docked\": %d}\n",it,v,q11,q12);
