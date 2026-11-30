@@ -75,25 +75,21 @@ kzirqm:
     POP BC
     JR zirqx
 ; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
+; (zirq1 and zirq5 use BC only, and nothing that changes flags: the whole vector word is written, its high byte
+; being this page's, asserted)
 zirq1:
-    PUSH AF
-    LD A,LOW kz2n2
-    LD (zirqj),A
     PUSH BC
+    LD BC,kz2n2
+    LD (zirqj),BC
     LD BC,0xBC04
     OUT (C),C
-    INC B
-    LD A,0x17
-    OUT (C),A
-    DEC B
-    INC C
-    INC C
+    LD BC,0xBD17
     OUT (C),C
-    INC B
-    INC A
-    OUT (C),A
-    DEC B
-    INC C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD18
+    OUT (C),C
+    LD BC,0xBC07
     OUT (C),C
     LD BC,0xBDFF
     OUT (C),C
@@ -102,30 +98,27 @@ zirq1:
     LD BC,0xBD33
     OUT (C),C
     POP BC
-    POP AF
     EI
     RET
+ ASSERT HIGH(zirq1)==HIGH(kzirqc) && HIGH(zirq5)==HIGH(kzirqc) && HIGH(kz2n2)==HIGH(kzirqc)
 ; in the dashboard section: its limits
 zirq5:
-    PUSH AF
-    LD A,LOW kzirqc
-    LD (zirqj),A
     PUSH BC
+    LD BC,kzirqc
+    LD (zirqj),BC
     LD BC,0xBC04
     OUT (C),C
     LD BC,0xBD0E
     OUT (C),C
     LD BC,0xBC06
     OUT (C),C
-    INC B
-    INC C
+    LD BC,0xBD07
     OUT (C),C
-    DEC B
+    LD BC,0xBC07
     OUT (C),C
     LD BC,0xBD0A
     OUT (C),C
     POP BC
-    POP AF
     EI
     RET
 zirqv:
@@ -306,10 +299,9 @@ zacc_nc:
 kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in between maps (zsid)|(zxs),
     XOR (HL)            ; the new X early, which the OUT below repeats
     LD (HL),A
-    LD L,A
-;@ZPATCH (link_tail.py: the SMC config bytes of the hot zfN<k>/zret<k> thunks, from L = the new zxs)
-    LD A,(zsid)
-    OR L
+;@ZPATCH (link_tail.py: removed; the zfN<k>/zret<k> thunks need no patching, one copy per screen bank)
+    LD HL,zsid
+    OR (HL)
     EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
     LD B,0x7F
     OUT (C),A
@@ -408,36 +400,29 @@ zdrop:
     POP HL
     EX (SP),HL          ; the return address takes the dropped slot; HL = the dropped address
     LD A,H
-    AND 0xFD
-    CP HIGH(zfar_ret & 0xFDFF)
-    JR Z,kz2dx          ; page of zfar_ret or of the zret<k> thunks: maybe a far frame, the slow path
+    AND 0xC7
+    CP 0x47
+    JR Z,kz2dz          ; a screen row-31 page (zret<k>, zc<s>_<k>: link_tail.py): a local-thunk far frame
+    LD A,H
+    CP HIGH zfar_ret
+    JR Z,kz2dx          ; zfar_ret's page: maybe a global far frame, the slow path
     EX AF,AF'
     RET
-    ASSERT HIGH(zret0 & 0xFDFF)==HIGH(zfar_ret & 0xFDFF)
+kz2dz:                  ; keep the thunk's return, drop the caller's return address under it instead
+    EX (SP),HL
+    LD (zdr_ret+1),HL   ; SMC: the operand of the JP at zdr_ret
+    POP HL
+    INC SP
+    INC SP
+    PUSH HL
+    JR zdrop1
 kz2dx:
     EX (SP),HL          ; undo: as the old code had it (return address in zdr_ret, HL = dropped)
     LD (zdr_ret+1),HL   ; SMC: the operand of the JP at zdr_ret
     POP HL
-    LD A,H
-    CP HIGH zfar_ret
-    JR NZ,kz2dq
     LD A,L
     CP LOW zfar_ret
-    JR Z,kz2do
-kz2dr:                  ; a local-thunk far frame: just the return into zret<k>
-    LD A,H
-kz2dq:                  ; from zdrop with A = H already
-    CP HIGH zret0
     JR NZ,zdrop1
-    LD A,L
-    SUB LOW zret0
-    CP zretn*zrets
-    JR NC,zdrop1
-    INC SP
-    INC SP              ; the caller's return address goes
-    PUSH HL
-    JR zdrop1
-kz2do:
     POP HL              ; saved seg word
     INC SP
     INC SP              ; the caller's return address goes

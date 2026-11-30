@@ -780,11 +780,21 @@ def branch(g,i,it):
         g.o.append(f'O{it.map}_{it.addr:04X} EQU $+1'); g.E(f'JP {c},{L}'); return
     g.o.append(f'@J {c} {L}')
 HWLOG=collections.Counter()
+_JT=[]
+def _jtgts():
+    # items reached other than by falling through from the item before
+    if not _JT: _JT.append({y for x,ys in succ.items() for y in ys if y!=x+1})
+    return _JT[0]
 def hw(g,i,it):
     v=it.val;op=it.op
     if v==0xFE30: return
     if v==0xFE34:
-        if op=='TSB': g.E('CALL zacc_tsb')
+        # LDA #m : TSB/TRB &FE34 with no other way in: CALL zacc_set<m>/zacc_clr<m>, which link.py makes per segment
+        # (constant config byte, A and F kept): 16 NOPs less on an X flip
+        xm=op in('TSB','TRB') and i>0 and items[i-1].kind=='I' and items[i-1].op=='LDA' and items[i-1].mode=='imm' \
+            and i not in _jtgts()
+        if xm: g.E(f"CALL zacc_{'set' if op=='TSB' else 'clr'}{items[i-1].val}")
+        elif op=='TSB': g.E('CALL zacc_tsb')
         elif op=='TRB': g.E('CALL zacc_trb')
         elif op=='STA': g.E('CALL zacc_sta')
         elif op=='LDA': g.E('LD A,(zaccv)'); nztest(g,i)

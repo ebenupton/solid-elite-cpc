@@ -61,3 +61,18 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
   such data must sit in fixed low RAM, never in a paged segment. link.py fails with "ZXL ..." if it finds a segment-data
   address stored as data or stored to a SCRZP pointer; cpce prints ZXLHI (a gate failure) when zxl gets a &C000+ pointer.
 - Compare is against the listing's exact semantics; a mismatch is a bug in your code until proven otherwise.
+
+## Platform notes (grind5)
+- Low RAM: the runtime (rt.asm + thunks + variables) starts at &1F1E and may grow up to RTLIM, the lowest fixed data
+  in the area above it (fixed data fills [RTMIN=&2480,&2C00] top-down); link.log prints "runtime end .. limit ..".
+  The zxl scratch page (KZSCR) is &BF00.
+- Screen row 31 (offset &7C0-&7FF of the 2K blocks 0-6 at &4000, i.e. zrl/zrh y 248-255) holds code: zret<k>, zfN<k>
+  and the zd<s>_<t>/zc<s>_<k> far-call thunks, one copy per screen bank (constant config bytes, no patching on X
+  flips). Never draw there: cpce stops with ROW31WRITE.
+- Far calls: @C/@J to a hot target become CALL/JP zd<s>_<t> (direct) or LD HL,t : CALL/JP zc<s>_<k> (pair); the
+  rest go through G<s>_<t>. HL is clobbered (as before); A, F, BC, DE kept; BC' and AF' as before.
+- ACCCON: CALL zacc_set<m> / zacc_clr<m> (m = the TSB/TRB mask, e.g. 4) from any segment's code (hand-written too)
+  needs no A and keeps A, F and C'; link.py makes a per-segment variant. x6z emits it for LDA #m : TSB/TRB &FE34.
+- Stack tricks: SPOK.append((label, length)) in an override lets SP sit in [label, label+length] while interrupts
+  are disabled (cpce WILD check). Hand-written return drops (POP HL for PLA:PLA) need their caller in the same
+  segment: add the pair to kzpart.py's _KZBINDL.
