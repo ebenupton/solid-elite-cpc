@@ -330,10 +330,10 @@ LD HL,(LB6_80BD)
 LD (zck5+1),HL
 LD A,(LB6_80BF)
 LD (zck6+1),A
+LD A,LOW({_PCB})
+LD (zrpi+2),A
 LD A,({_PC_N})
 LD (zrn),A
-LD HL,{_PCB}
-LD (zrp),HL
 LD B,A
 LD HL,zlt
 OR A
@@ -556,17 +556,29 @@ LD A,C
 zim2:
 JP zrqa
 zrfs:
+LD E,L
+LD D,H
+INC HL
+INC HL
+LD (zkuy+1),HL
+XOR A
+SUB E
+LD L,A
+SBC A,A
+SUB D
+LD H,A
+LD (zkdy+1),HL
 LD A,zkdg-zkdj-2
 LD H,zkug-zkuj-2
 JP zrf1
 zrec1:
 DEC A
 LD (zrn),A
-LD IX,(zrp)
-LD HL,(zrp)
-LD DE,24
-ADD HL,DE
-LD (zrp),HL
+zrpi:
+LD IX,{_PCB}
+LD A,(zrpi+2)
+ADD A,24
+LD (zrpi+2),A
 LD A,(IX+20)
 LD L,(IX+21)
 CP L
@@ -581,24 +593,13 @@ LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
 LD (zyc),HL
-LD E,L
-LD D,H
-INC HL
-INC HL
-LD (zkuy+1),HL
-XOR A
-SUB E
-LD L,A
-SBC A,A
-SUB D
-LD H,A
-LD (zkdy+1),HL
-LD A,D
+LD A,H
 OR A
 JR NZ,zrfs
-LD A,E
+LD A,L
 CP 254
 JR NC,zrfs
+LD E,A
 LD (zkdj+3),A
 INC A
 LD L,A
@@ -1840,9 +1841,7 @@ LD A,(0x0B)
 CP C
 RET
 {_ROWCODE}
-zrp:
-DW 0
-ASSERT zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
+ASSERT HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
