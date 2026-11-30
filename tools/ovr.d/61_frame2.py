@@ -586,3 +586,18 @@ OR A
 JP P,gzkc9
 @C LM_2569
 gzkc9:''')
+
+# ---- Grind6: f_ships, f_dots and f_lasers called only when they have something to draw (F_NSHIP, F_NDOT, GLASV
+# not 0).  Skipped, they would leave fz_i (&DE) = 0 and X = 0 (f_ships, f_dots) and A = 0, Z (f_lasers): fz_i is
+# set again by f_dots / f_text2 before it is read (f_flt and the K mode T_KCOMMIT between do not read it, nor X),
+# and F_FRAME's restore rewrites &DE; OR A leaves A = 0, Z for the skipped f_lasers.
+refs['B6'].add(0x8019); refs['B6'].add(0x8095); refs['M'].add(0x22C0)
+_gzO('B6',0x861B,0x861E,'''LD A,(LB6_8019)
+OR A
+CALL NZ,LB6_8F21''')
+_gzO('B6',0x8621,0x8627,'''LD A,(LB6_8095)
+OR A
+CALL NZ,LB6_92C2
+LD A,(LM_22C0)
+OR A
+CALL NZ,LB6_931F''')

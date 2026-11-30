@@ -1696,6 +1696,7 @@ ADD A,A
 ADD A,0x40
 ADD A,H
 LD H,A
+LD B,HIGH(fzgt_l)
 fzgj:
 JR gzgu
 fzgl:
@@ -1704,28 +1705,20 @@ INC E
 OR A
 JR Z,fzgl3
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 fzgl_lm:
 AND 0xFF
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 fzgl_rm:
 AND 0xFF
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 fzgl3:
 LD A,H
 ADD A,8
@@ -1742,24 +1735,16 @@ INC E
 OR A
 JR Z,fzgm3
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 fzgm3:
 LD A,H
 ADD A,8
@@ -1771,29 +1756,22 @@ LD D,B
 RET
 ; Grind4: the usual 8 lines unrolled
 gzgu_8:
+LD B,HIGH(fzgt_l)
 LD A,(DE)
 INC E
 OR A
 JR Z,gzg8_0
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_0:
 LD A,H
 ADD A,8
@@ -1803,24 +1781,16 @@ INC E
 OR A
 JR Z,gzg8_1
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_1:
 LD A,H
 ADD A,8
@@ -1830,24 +1800,16 @@ INC E
 OR A
 JR Z,gzg8_2
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_2:
 LD A,H
 ADD A,8
@@ -1857,24 +1819,16 @@ INC E
 OR A
 JR Z,gzg8_3
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_3:
 LD A,H
 ADD A,8
@@ -1884,24 +1838,16 @@ INC E
 OR A
 JR Z,gzg8_4
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_4:
 LD A,H
 ADD A,8
@@ -1911,24 +1857,16 @@ INC E
 OR A
 JR Z,gzg8_5
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_5:
 LD A,H
 ADD A,8
@@ -1938,24 +1876,16 @@ INC E
 OR A
 JR Z,gzg8_6
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_6:
 LD A,H
 ADD A,8
@@ -1965,24 +1895,16 @@ INC E
 OR A
 JR Z,gzg8_7
 LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
+LD A,(BC)
 OR (HL)
 LD (HL),A
 INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
+INC B
+LD A,(BC)
 OR (HL)
 LD (HL),A
 DEC L
+DEC B
 gzg8_7:
 LD B,0
 LD D,B
@@ -1996,6 +1918,27 @@ DB 0
 ; (two spare bytes: without them this build's segment partition fails NO ROOM)
 fzv_pad:
 DS 2
+; Grind6: font byte -> the left / right screen byte of a glyph line (each nibble's pixels doubled), page aligned
+ALIGN 256,0
+fzgt_l:
+DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+DB 34,34,34,34,34,34,34,34,34,34,34,34,34,34,34,34,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51
+DB 68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,85,85,85,85,85,85,85,85,85,85,85,85,85,85,85,85
+DB 102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,119,119,119,119,119,119,119,119,119,119,119,119,119,119,119,119
+DB 136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,153,153,153,153,153,153,153,153,153,153,153,153,153,153,153,153
+DB 170,170,170,170,170,170,170,170,170,170,170,170,170,170,170,170,187,187,187,187,187,187,187,187,187,187,187,187,187,187,187,187
+DB 204,204,204,204,204,204,204,204,204,204,204,204,204,204,204,204,221,221,221,221,221,221,221,221,221,221,221,221,221,221,221,221
+DB 238,238,238,238,238,238,238,238,238,238,238,238,238,238,238,238,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255
+fzgt_r:
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+ ASSERT LOW(fzgt_l)==0 && fzgt_r==fzgt_l+256
 '''
 _fzO('B6',0x9350,0x95AB,_TX)
 
@@ -2178,6 +2121,9 @@ _fzO('B6',0xAA8F,0xAC04,_LREC)
 # f_sgs (frame_cold) comes back to fsg8 (Y = pair) or fsg3.
 for _a in (0x8000,0x95BC,0x80C6): refs['B6'].add(_a)
 for _a in (0x22BF,0x2331): refs['M'].add(_a)
+for _a in (0x99CA,0x99CC,0x99D6,0x99D7): refs['B5'].add(_a)
+refs['B6'].add(0xB601)
+SPOK.append((7500,40))   # f_sight2 POP-reads R_WR rows 76..115
 def _varm():
     t=''
     for y in list(range(76,86))+list(range(107,117)):
@@ -2186,14 +2132,31 @@ def _varm():
     return t
 _SG=f'''LD A,(LM_22BF)
 OR A
-RET Z
+JP Z,fzsg_off
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_95BC
 ADD HL,BC
 LD A,(HL)
 OR A
-JP Z,LB6_9652
+JP Z,fzsg_new
+; fzsg_dc[b]: F_DCOL[b] when a whole scan of rows 76..116 last found no dirty extent reaching x = 128, else &FF.
+; f_discdirty (the only writer of dirty extents outside R_PRDYT..R_PRDYB: it folds the old disc spans into every
+; row, and runs only when F_DCOL[b] changes) may have left stale ones: a change since then voids it.  Frames of b
+; without this check (no sights, sights not drawn in b) void it too.
+LD HL,LB6_B601
+ADD HL,BC
+LD A,(HL)
+LD HL,fzsg_dc
+ADD HL,BC
+CP (HL)
+JR Z,$+4
+LD (HL),0xFF
+; Grind6: R_WR rows outside the blocks (R_PRWT AND &F8) .. (R_PRWB OR 7) are 0 (r_wclear's invariant): R_PRWB < 72
+; (none: R_PRWB = 0 too) -> no block of rows 76..116 inside, no R_WR test at all (R_PRWT >= 120 is too rare to test)
+LD A,(LB5_99D7)
+CP 72
+JP C,fzsg_r1
 ; row SGY (96) from x SGX-SGOUT to SGX+SGOUT (f_wcov's test, inline; its fz_t/fz_u are dead too)
 LD A,(0x1D00+96)
 CP 108
@@ -2202,82 +2165,88 @@ LD A,(0x1000+96)
 CP 149
 JP C,LB6_9652
 fzsg_h0:
+; Grind6: rows 76..115 of R_WR POP-read (interrupts off, SP in R_WR; fzsg_wh uses no stack)
+DI
+LD (fzsg_sp),SP
+LD SP,7500
 ; rows SGY-SGOUT..SGY+SGOUT (76..116): one covers x = SGX (f_wcov with A = X = SGX: R_WR >= &80 and R_WL <= &80,
 ; or this buffer's R_DIRTYR >= &80 and R_DIRTYL <= &80) -> redraw (fsg3).  The 6502's pair walk and f_sgs reach
 ; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.
 ; Grind4: rows 76..115 read two at a time (LD HL,(nn)), eight rows ORed per test; a group with a bit 7 is looked
 ; at row by row (fzsg_wh/fzsg_dh, back through IY).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
 ASSERT LOW(0x12B5+116)<0x40 && HIGH(0x12B5+76)==HIGH(0x12B5+116) && HIGH(0x15B5+76)==HIGH(0x15B5+116)
-LD HL,(7500)
+POP HL
 LD A,L
 OR H
-LD HL,(7502)
+POP HL
 OR L
 OR H
-LD HL,(7504)
+POP HL
 OR L
 OR H
-LD HL,(7506)
+POP HL
 OR L
 OR H
 JP M,fzsw0
 fzswr0:
-LD HL,(7508)
+POP HL
 LD A,L
 OR H
-LD HL,(7510)
+POP HL
 OR L
 OR H
-LD HL,(7512)
+POP HL
 OR L
 OR H
-LD HL,(7514)
+POP HL
 OR L
 OR H
 JP M,fzsw1
 fzswr1:
-LD HL,(7516)
+POP HL
 LD A,L
 OR H
-LD HL,(7518)
+POP HL
 OR L
 OR H
-LD HL,(7520)
+POP HL
 OR L
 OR H
-LD HL,(7522)
+POP HL
 OR L
 OR H
 JP M,fzsw2
 fzswr2:
-LD HL,(7524)
+POP HL
 LD A,L
 OR H
-LD HL,(7526)
+POP HL
 OR L
 OR H
-LD HL,(7528)
+POP HL
 OR L
 OR H
-LD HL,(7530)
+POP HL
 OR L
 OR H
 JP M,fzsw3
 fzswr3:
-LD HL,(7532)
+POP HL
 LD A,L
 OR H
-LD HL,(7534)
+POP HL
 OR L
 OR H
-LD HL,(7536)
+POP HL
 OR L
 OR H
-LD HL,(7538)
+POP HL
 OR L
 OR H
 JP M,fzsw4
 fzswr4:
+LD SP,(fzsg_sp)
+EI
 LD A,(0x1D00+116)
 ADD A,A
 JR NC,fzsg_r1
@@ -2285,7 +2254,30 @@ LD A,(0x1000+116)
 CP 0x81
 JP C,LB6_9652
 fzsg_r1:
+; Grind6: this buffer's dirty extents are empty outside R_PRDYT..R_PRDYB (R_DISCROWS empties the rows it takes
+; and starts the range afresh; every later mark widens it) but for f_discdirty's stale ones (fzsg_dc above):
+; none of rows 76..116 inside -> no R_DIRTYR test
 LD A,(LB6_8000)
+LD C,A
+LD HL,fzsg_dc
+ADD HL,BC
+LD A,(HL)
+INC A
+JR Z,fzsg_ds
+LD HL,LB5_99CC
+ADD HL,BC
+LD A,(HL)
+CP 76
+JP C,fzsg_end
+DEC HL
+DEC HL
+CP (HL)
+JP C,fzsg_end
+LD A,(HL)
+CP 117
+JP NC,fzsg_end
+fzsg_ds:
+LD A,C
 OR A
 JP NZ,fzsg_b1
 LD A,(4885)
@@ -2367,11 +2359,11 @@ JP M,fzsx4
 fzsxr4:
 LD A,(0x12B5+116)
 ADD A,A
-JP NC,fzsg_end
+JP NC,fzsg_rec
 LD A,(0x12B5+116-0xC0)
 CP 0x81
 JP C,LB6_9652
-JP fzsg_end
+JP fzsg_rec
 fzsg_b1:
 LD A,(5653)
 CP 108
@@ -2452,14 +2444,43 @@ JP M,fzsy4
 fzsyr4:
 LD A,(0x15B5+116)
 ADD A,A
-JR NC,fzsg_end
+JR NC,fzsg_rec
 LD A,(0x15B5+116-0xC0)
 CP 0x81
 JP C,LB6_9652
+; the whole scan found nothing reaching x = 128: no stale extent does either (same value when it was not needed)
+fzsg_rec:
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_B601
+ADD HL,BC
+LD A,(HL)
+LD HL,fzsg_dc
+ADD HL,BC
+LD (HL),A
 fzsg_end:
 LD D,0
 XOR A
 RET
+fzsg_off:
+DEC A
+LD (fzsg_dc),A
+LD (fzsg_dc+1),A
+INC A
+RET
+fzsg_new:
+LD HL,fzsg_dc
+ADD HL,BC
+LD (HL),0xFF
+JP LB6_9652
+fzsg_dc:
+DB 0xFF,0xFF
+fzsg_sp:
+DW 0
+fzsg_wrd:
+LD SP,(fzsg_sp)
+EI
+JP LB6_9652
 fzsw0:
 LD HL,7500
 LD IY,fzswr0
@@ -2568,56 +2589,56 @@ LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb0
 fzsg_wc1:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb1
 fzsg_wc2:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb2
 fzsg_wc3:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb3
 fzsg_wc4:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb4
 fzsg_wc5:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb5
 fzsg_wc6:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb6
 fzsg_wc7:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb7
 fzsg_dh:
 LD C,8
