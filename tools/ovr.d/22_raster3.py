@@ -1789,6 +1789,10 @@ _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD 
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
+# x>>2 through a table (szqx, page-aligned in this block: same segment as its users) where B is free:
+# LD B,HIGH(szqx) / LD A,(BC) (4) for LD A,C / RRCA / RRCA / AND 63 (5).  (DS (-$)&255: link.py sizes a DS as 255)
+assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==5,_tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
