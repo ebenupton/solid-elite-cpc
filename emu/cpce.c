@@ -85,6 +85,37 @@ static bool stopped; static int iter; static FILE *arep=0; static char arl[1024]
 static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]=='#') continue; if(arl[0]==t) return arl+1;
         fprintf(stderr,"REPLAY: event mismatch: want %c got %s",t,arl); stopped=true; return 0; }
     fprintf(stderr,"REPLAY: events ended\n"); stopped=true; return 0; }
+/* The player's options, as cplayer/run_sim.c reads them (README "Running it headless"), for session variety:
+   CURIOUS=1, FAIR=1 (FAIRHANDS=1), NOMISSION=1, NOPOD=1, NAME=cmdr (what it saves as), LOAD=cmdr (loaded from the data
+   disc when first docked), SAVE=0, JOYSTICK=0 (keys only), SHOW=0, CP=name=v,... (fight parameters), SHOPORDER=n,...,
+   and the curious steering numbers (curious_env). Harness knobs: SKEW=n (the player starts n frames late: other
+   random numbers, another career), AJIT=seed (each player frame 20 ms +-10%, pseudo-random: other key timings).
+   Whatever the player does, the BBC replays exactly what the game read (events.txt) */
+extern int g_curious, g_fair, g_no_missions, g_no_pod, g_save, g_joystick, g_show, g_shop_order[]; extern char g_name[8], g_load_name[8];
+extern void curious_env(void); extern int combat_set_param(const char *name, double v);
+static uint32_t ajit=0; static long askew=0;
+static void a_env(void){
+    const char *e;
+    if((e=getenv("CURIOUS"))) g_curious=atoi(e);
+    if((e=getenv("FAIR"))&&atoi(e)) g_fair=3;
+    if((e=getenv("FAIRHANDS"))&&atoi(e)) g_fair|=24;
+    if((e=getenv("NOMISSION"))) g_no_missions=atoi(e);
+    if((e=getenv("NOPOD"))) g_no_pod=atoi(e);
+    if((e=getenv("SAVE"))) g_save=atoi(e);
+    if((e=getenv("JOYSTICK"))) g_joystick=atoi(e);
+    if((e=getenv("SHOW"))) g_show=atoi(e);
+    if((e=getenv("NAME"))) snprintf(g_name,8,"%s",e);
+    if((e=getenv("LOAD"))) strncpy(g_load_name,e,7);
+    curious_env();
+    if((e=getenv("SHOPORDER"))){ int order[16],n=0,used[16]={0};
+        for(const char*q=e;*q&&n<10;){ order[n]=atoi(q); if(order[n]>=0&&order[n]<10) used[order[n]]=1; n++; while(*q&&*q!=',') q++; if(*q) q++; }
+        for(int i=0;i<10;i++) if(!used[i]) order[n++]=i;
+        for(int i=0;i<10;i++) g_shop_order[i]=order[i]; }
+    if((e=getenv("CP"))){ char *cp=strdup(e),*tok,*sv; for(tok=strtok_r(cp,",",&sv);tok;tok=strtok_r(NULL,",",&sv)){ char*eq=strchr(tok,'='); if(!eq) continue; *eq=0; if(!combat_set_param(tok,atof(eq+1))) fprintf(stderr,"CP: unknown %s\n",tok); } }
+    if((e=getenv("SKEW"))) askew=atol(e);
+    if((e=getenv("AJIT"))) ajit=(uint32_t)atol(e)*2654435761u|1;
+    fprintf(stderr,"agent: curious %d fair %d nomission %d nopod %d save %d joystick %d name %s load %s skew %ld ajit %u\n",g_curious,g_fair,g_no_missions,g_no_pod,g_save,g_joystick,g_name,g_load_name,askew,ajit);
+}
 static uint16_t A_ZMOTOFF, A_ZIRQJ, A_KZIRQC, A_GSTASH; static int discfix=0; static long ndisc=0;
 static void crtc_w(int r,int v){ uint64_t p=MC6845_CS; MC6845_SET_DATA(p,r); mc6845_iorq(&cpc.crtc,p); p=MC6845_CS|MC6845_RS; MC6845_SET_DATA(p,v); mc6845_iorq(&cpc.crtc,p); }
 #endif
@@ -312,6 +343,7 @@ static void dbg(void *ud,uint64_t pins){
     if(playmode&&pki<pkn&&(long)(ticks/4000)>=pkt[pki]){ int c=pkc[pki]; if(c>=0) cpc_key_down(&cpc,c); else cpc_key_up(&cpc,-c); pki++; }
 #ifdef AGENT
     if(amode&&!arep&&ticks>=anext){ anext+=80000;
+        if(ajit){ ajit^=ajit<<13; ajit^=ajit>>17; ajit^=ajit<<5; anext+=(int)(ajit%16001)-8000; }
         memcpy(aview,cpc.ram[0],0x1F1E);
         for(int r=0;r<nreg;r++){ if(!strcmp(reg_name[r],"UP")) for(int i=0;i<reg_n[r];i++) aview[0x2E00+i]=zrd(reg_z[r]+i);
             if(!strcmp(reg_name[r],"NA%")) for(int i=0;i<reg_n[r];i++) aview[0x359A+i]=zrd(reg_z[r]+i); }
@@ -510,7 +542,7 @@ int main(int argc,char**argv){
         setenv("FORCE_SOLID","1",1);
         cq_reset(); memset(&aio,0,sizeof aio); memcpy(aview,cpc.ram[0],0x1F1E); aio.ram=aview; aio.hold=a_hold; aio.tap=a_tap; aio.analogue=a_an; aio.log=a_log; aio.note=a_note; aio.machine=3;
         if(getenv("REPLAY")){ arep=fopen(getenv("REPLAY"),"r"); if(!arep){ fprintf(stderr,"no %s\n",getenv("REPLAY")); exit(1); } }
-        else player_init(&aio);
+        else { a_env(); player_init(&aio); anext=(uint64_t)askew*80000; }
         evf=0; snf=0; scf=0;
         A_GSTASH=A_GSTASH_H; if(!A_GSTASH) fprintf(stderr,"(no GSTASH in hooks.txt: buffer 0 always compared)\n"); if(getenv("AGATE")) agate=atoi(getenv("AGATE"));
         A_ZMOTOFF=symval(OUT,"zmotoff"); A_ZIRQJ=symval(OUT,"zirqj"); A_KZIRQC=symval(OUT,"kzirqc");
@@ -531,6 +563,7 @@ int main(int argc,char**argv){
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
     if(profc){FILE*f=fopen(getenv("PROFCNT"),"wb"); fwrite(profc,4,8*65536,f); fclose(f);}
+    if(getenv("DISCOUT")&&cpc.fdd.data_size){ FILE*f=fopen(getenv("DISCOUT"),"wb"); if(f){ fwrite(cpc.fdd.data,1,cpc.fdd.data_size,f); fclose(f);} }   /* the data disc as the run left it (saves) */
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}
     fprintf(stderr,"crtc r4=%d r6=%d r7=%d r12=%02x row=%d\n",cpc.crtc.reg[4],cpc.crtc.reg[6],cpc.crtc.reg[7],cpc.crtc.reg[12],cpc.crtc.r_ctr);
     fprintf(stderr,"end: iter %d tt100 %d emulated %.2fs pc=%04x cfg=%02x sp=%04x\n",iter,tt100,ticks/4e6,cpc.cpu.pc,cpc.ga.ram_config,cpc.cpu.sp);

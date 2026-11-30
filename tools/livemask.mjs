@@ -70,11 +70,24 @@ const res = await runElite({
     disc: MODE === "session" ? sessionDisc(D, CAND_DISC) : CAND_DISC, syms: sy, pilot, iters: RUN, maxSecs: 100000, seedBoot, patch,
     onInit: (cpu) => {
         cpuRef = cpu;
+        // getzp (cold pass) swaps zero page &90-&EF with a stash in shadow RAM around each disc command, and swaps it
+        // back after: its reads and writes are copies, not uses, and between the two swaps zero page holds the
+        // stash (the MOS's and DFS's), not the game's bytes. So from the first swap's entry to the second's RTS,
+        // accesses to &90-&EF are not the game's: they are ignored (a pending byte is decided by the next access
+        // after the swap back; were the swaps ever unpaired, the bytes stay pending, i.e. live: safe)
+        let gzRts = -1, gzIn = false, gzN = 0;
+        if (sy.getzp_C !== undefined) for (let a = sy.getzp_C; a < sy.getzp_C + 48; a++) if (physRead(cpu, 7, a) === 0x60) { gzRts = a; break; }
+        if (gzRts >= 0) cpu.debugInstruction.add(pc => {
+            if ((cpu.romsel & 15) !== 7) return false;
+            if (pc === sy.getzp_C) { gzIn = true; gzN++; }
+            else if (pc === gzRts && gzIn) gzIn = false;
+            return false; });
+        const gz = ph => (gzIn || (gzN & 1)) && ph >= 0x90 && ph < 0xf0;
         cpu.debugRead.add((addr, v, off) => {
             // readmem passes (addr, value, memLook offset); readmemZpStack passes (addr, 0, value): pages 0-1 are never
             // remapped, so their physical address is addr
             const ph = addr < 0x200 ? addr : addr + off;
-            if (ph < 0 || ph >= 0x10000) return false;
+            if (ph < 0 || ph >= 0x10000 || gz(ph)) return false;
             const o = idx[ph];
             if (o >= 0 && pend[o] >= 0) { nreads++; resolve(o, false); }
             return false;
@@ -83,7 +96,7 @@ const res = await runElite({
             let ph;
             if (addr < 0x200) ph = addr;
             else { const st = cpu.memStatOffset + (addr >>> 8); if (cpu.memStat[st] !== 1) return false; ph = cpu.memLook[st] + addr; }
-            if (ph < 0 || ph >= 0x10000) return false;
+            if (ph < 0 || ph >= 0x10000 || gz(ph)) return false;
             const o = idx[ph];
             if (o >= 0 && pend[o] >= 0) { nwrites++; resolve(o, true); }
             return false;

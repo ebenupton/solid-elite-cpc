@@ -28,9 +28,10 @@ zdos:
     LD (HL),0
     CALL zwr
     JP zdend
-zsave:
+zsave:                  ; (zfind's slot is in C as well as A: keep it for zsave2, as zload)
     LD A,H
     OR L
+    LD A,C
     JR NZ,zsave2
     ; a free entry
     LD HL,zbuf
@@ -69,9 +70,10 @@ zsave4:
     LDIR
     CALL zwr
     JP zdend
-zload:
+zload:                  ; (the slot from C: A = H OR L made every load read slot &E2 OR &7C)
     LD A,H
     OR L
+    LD A,C
     JP Z,zdnf
     LD (zslot),A
     CALL zslotts
