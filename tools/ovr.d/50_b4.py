@@ -2101,7 +2101,10 @@ O('B4',0xA8F8,0xA992,'RET')
 # LL51's (transposed) matrix and patches its own logs: LL42P's and LL48G's LL42M call become the old transpose
 # (XX16 2-3 <-> 6-7, 4-5 <-> 12-13, 10-11 <-> 14-15), and LL42M is dead
 _XX16T="LD HL,(38)\nLD DE,(42)\nLD (38),DE\nLD (42),HL\nLD HL,(40)\nLD DE,(48)\nLD (40),DE\nLD (48),HL\nLD HL,(46)\nLD DE,(50)\nLD (46),DE\nLD (50),HL\nLD D,0\n"
-O('B4',0xA992,0xA99A,_XX16T+'JP LB4_AEB0')
+# LL48G (H_LL42's gun vertex, F_GUN's Y = its offset in the vertex data): _XX16T loads DE, so Y (E) is kept in IXL
+# across it (it was lost: the loop then looked at another vertex, and a ship firing at us drew no beam unless E
+# came out of the transpose as the gun's offset by chance)
+O('B4',0xA992,0xA99A,'LD IXL,E\n'+_XX16T+'LD E,IXL\nJP LB4_AEB0')
 O('B4',0xA99A,0xAA61,'RET')
 O('B4',0xAE96,0xAE99,_XX16T)
 

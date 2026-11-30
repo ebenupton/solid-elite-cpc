@@ -5,11 +5,11 @@
 // (&C000-&DFFF, ACCCON bit 3)); 1 = an instruction started there (tools/coverage.py maps it to the listing).
 // The data disc: DIR/bbcdisc.ssd if there is one (a session that starts from a saved commander), else the game disc.
 import { createHash } from "crypto";
-import { writeFileSync, openSync, writeSync, closeSync } from "fs";
+import { writeFileSync, openSync, writeSync, closeSync, unlinkSync } from "fs";
 import { sessionFeeder, sessionDisc, refSeed } from "./bbcsess.mjs";
 const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
-const { runElite, loadSyms, physRead, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
+const { runElite, loadSyms, physRead, mapAt, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const D = process.argv[2], ITERS = +process.argv[3];
 const sy = loadSyms(CAND_SYMS), rsy = loadSyms(REF_SYMS);
@@ -19,12 +19,28 @@ const sy = loadSyms(CAND_SYMS), rsy = loadSyms(REF_SYMS);
 sy.MT26_C = sy.MT26 = -1;
 const seedBoot = await refSeed(runElite, REF_DISC, rsy, makePilot, patchCommander);
 const F = sessionFeeder(D, physRead, sy);
+// (unlinked first: tools/replay.sh's output directories hold symlinks to the session's own)
+for (const f of ["bbc.snaps", "bbc.screens"]) try { unlinkSync(`${D}/${f}`); } catch (e) { }
 const sn = openSync(`${D}/bbc.snaps`, "w"), hs = openSync(`${D}/bbc.screens`, "w");
 const PCT = process.env.PCTRACE; const cov = PCT ? new Uint8Array(18 * 65536) : null;
-let cpuRef = null;
+let cpuRef = null, curIter = 0;
 const res = await runElite({
     disc: sessionDisc(D, CAND_DISC), syms: sy, pilot: F.pilot, iters: ITERS, maxSecs: 100000, seedBoot,
     onInit: (cpu) => { cpuRef = cpu; F.install(cpu);
+        // PCPEEK=map:addr[,map:addr] (map m, A or a bank) with PCPEEKIT=first iteration and PCPEEKMEM=addr:len,...: a line
+        // per visit (registers and those bytes, as the CPU sees them), as cpca's PCDUMP/PCDMEM
+        if (process.env.PCPEEK) {
+            const at = process.env.PCPEEK.split(",").map(q => { const [mp, a] = q.split(":"); return [mp, parseInt(a, 16)]; });
+            const from = +(process.env.PCPEEKIT || 0), mem = (process.env.PCPEEKMEM || "").split(",").filter(Boolean);
+            cpu.debugInstruction.add(pc => {
+                if (curIter < from) return false;
+                for (const [mp, a] of at) if (pc === a && (mp === "m" || mapAt(cpu.romsel, pc) === (mp === "A" ? "A" : +mp))) {
+                    let o = `PP it=${curIter} ${mp}:${a.toString(16)} a${cpu.a.toString(16)} x${cpu.x.toString(16)} y${cpu.y.toString(16)} c${cpu.p.c ? 1 : 0}`;
+                    for (const q of mem) { const [ad, ln] = q.split(":"); o += ` [${ad}]`; for (let k = 0; k < +(ln || 1); k++) o += " " + cpu.readmem(parseInt(ad, 16) + k).toString(16).padStart(2, "0"); }
+                    console.log(o);
+                }
+                return false; });
+        }
         if (cov) cpu.debugInstruction.add(pc => {
             let m = 0;
             if (pc >= 0x8000 && pc < 0xc000) m = (pc < 0x9000 && cpu.romsel & 0x80) ? 16 : (cpu.romsel & 15);
@@ -32,6 +48,7 @@ const res = await runElite({
             cov[m * 65536 + pc] = 1; return false; });
     },
     onIter: (i, s, r) => {
+        curIter = i + 1;
         F.next("M");
         const b = r.snaps[r.snaps.length - 1]; writeSync(sn, b); r.snaps.length = 0;
         const m = cpuRef.ramRomOs;
@@ -39,6 +56,12 @@ const res = await runElite({
         const h0 = m[sy.GSTASH] & 0x80 ? "stashed" : createHash("sha1").update(m.subarray(0x4000, 0x7000)).digest("hex").slice(0, 16);
         const h1 = createHash("sha1").update(m.subarray(0xc000, 0xfe00)).digest("hex").slice(0, 16);
         writeSync(hs, `${i} ${h0} ${h1}\n`);
+        if (process.env.PEEK) for (const q of process.env.PEEK.split(",")) {   // PEEK=iter:map:addr:len,... (map m, A, or a bank)
+            const [it, mp, ad, ln] = q.split(":");
+            if (+it !== i) continue;
+            const b = []; for (let k = 0; k < +ln; k++) b.push(physRead(cpuRef, mp === "m" || mp === "A" ? mp : +mp, parseInt(ad, 16) + k).toString(16).padStart(2, "0"));
+            console.log("PEEK", i, mp, ad, b.join(" "));
+        }
         if (process.env.ADUMP && i === +process.env.ADUMP)     // both buffers, as cpca's ADUMP
             writeFileSync(`${D}/bbc.buf.${i}`, Buffer.concat([m.subarray(0x4000, 0x7000), m.subarray(0xc000, 0xfe00)]));
     },

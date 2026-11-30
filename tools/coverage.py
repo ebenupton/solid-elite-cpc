@@ -24,13 +24,15 @@ import sys, os, re, json, hashlib, collections, struct, time
 ROOT = os.environ.get('ELITE_ROOT') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..')) + '/'
 SHARED = os.environ.get('ELITE_SHARED', '/Users/ebenupton/elite_cpc_up/')
 COV = ROOT + 'build/regress/cov/'
+ZROOT = os.environ.get('Z80ROOT') or ROOT     # the build the CPC profiles belong to (tools/regress.sh: a frozen copy)
+if not ZROOT.endswith('/'): ZROOT += '/'
 NCPC = 8 * 65536
 NBBC = 18 * 65536
 BBCMAP = {'M': 0, 'WS': 0, 'B4': 4, 'B7c': 7, 'B7': 7, 'B5d': 5, 'B5': 5, 'A': 16, 'B6': 6, 'HZ': 17}
 
 
 def build_id():
-    return hashlib.sha1(open(ROOT + 'build/out/elite.sym', 'rb').read()).hexdigest()[:12]
+    return hashlib.sha1(open(ZROOT + 'build/out/elite.sym', 'rb').read()).hexdigest()[:12]
 
 
 def rd(path, n):
@@ -132,7 +134,7 @@ def z80():
         return _z
     sys.path.insert(0, ROOT + 'tools/z80flow')
     import model as zm
-    P = zm.load(ROOT, quiet=True)
+    P = zm.load(ZROOT, quiet=True)
     out = []
     for i in P.order:
         sp = i.space

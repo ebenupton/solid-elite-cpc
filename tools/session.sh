@@ -10,7 +10,7 @@
 #   4. livemask.mjs session: the BBC replay's liveness masks (live.dead)
 #   5. cmpagent.py with LIVE: state and both framebuffers
 # Writes DIR/result: "PASS|FAIL <iters> <first divergence or reason>"; logs in DIR. ELITE_ROOT picks the tree (needs
-# emu/cpca: emu/buildagent.sh).
+# emu/cpca: emu/buildagent.sh). CPCA=binary and CPCAOUT=build/out directory run another (tools/regress.sh: frozen).
 D=$1; I=$2; shift 2
 R=${ELITE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)/}
 case $R in */) ;; *) R=$R/;; esac
@@ -37,7 +37,7 @@ else
 fi
 # 2. the CPC with the agent
 ( cd "${R}emu" && ELITE_ROOT=$R AGENT=$I AOUT=$D ALOG=0 MAXS=${MAXS:-200000} DISK=$D/disc.dsk DISCOUT=$D/discout.dsk \
-    PROFCNT=$D/cpc.prof ${CPCA:-./cpca} > "$D/agent.log" 2>&1 )
+    PROFCNT=$D/cpc.prof ${CPCA:-./cpca} $CPCAOUT > "$D/agent.log" 2>&1 )
 t1=$(date +%s)
 IT=$(grep -c '^M ' "$D/events.txt")
 bad=$(grep -E "^(WILD|NOPS|ROW31WRITE|CODEWRITE|ZXLHI|STOP)" "$D/agent.log" | head -1)
@@ -51,7 +51,7 @@ grep -q "^replayed $IT bad events 0 " "$D/bbc.log" || fail "BBC replay: $(grep -
 ( cd "$R" && node tools/livemask.mjs session "$D" "$D/live.dead" > "$D/live.log" 2>&1 )
 t3=$(date +%s)
 grep -q "LIVEMASK OK" "$D/live.log" || fail "livemask: $(tail -2 "$D/live.log" | tr '\n' ' ')" $IT
-LIVE=$D/live.dead python3 "${R}tools/cmpagent.py" "$D" > "$D/cmp.txt" 2>&1
+LIVE=$D/live.dead TAILSKIP=${TAILSKIP:-300} python3 "${R}tools/cmpagent.py" "$D" > "$D/cmp.txt" 2>&1
 t4=$(date +%s)
 echo "times cpc $((t1-t0)) bbc $((t2-t1)) live $((t3-t2)) cmp $((t4-t3))" > "$D/times"
 if grep -q "^IDENTICAL" "$D/cmp.txt"; then echo "PASS $IT -" > "$D/result"

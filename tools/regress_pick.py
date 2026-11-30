@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""regress_pick.py: the next session's configuration for tools/regress.sh, chosen to raise coverage.
+
+Prints one line: ITERS VAR=value ...  (the arguments of tools/session.sh after DIR).
+
+Candidates are (features it aims at, configuration). Each is scored by the uncovered BBC 6502 instructions of the
+features it aims at (build/regress/coverage.json, tools/coverage.py), divided by 1 + the times it has run
+(build/regress/log.tsv), and by 4 more if its last run added nothing; the pick is random, weighted by score.
+Every pick also gets a player mode (Optimal, Curious, Fair), a SKEW (another career from the same start) and, half
+the time, AJIT (other key timings). Careers continue: a CAREER candidate loads the commander the latest passing
+session of that career saved (CMDRFROM), so long careers reach the later game a session at a time.
+"""
+import os, sys, json, random, csv, time
+ROOT = os.environ.get('ELITE_ROOT') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..')) + '/'
+RG = ROOT + 'build/regress/'
+rnd = random.Random(int(time.time() * 1000) ^ os.getpid())
+
+M = 'missions (Constrictor, Thargoid plans)'
+CANDS = [
+    # (name, features, config)
+    ('jameson', ['market: buy, sell, inventory', 'hyperspace and launch', 'charts', 'docking and the docking computer'], ''),
+    ('rich', ['energy bomb', 'ECM', 'missiles', 'galactic hyperdrive', 'escape pod', 'docking and the docking computer'], 'CMDR=rich'),
+    ('equipped', ['energy bomb', 'ECM', 'missiles', 'escape pod', 'equipment screen'], 'CMDR=equipped'),
+    ('constrictor', [M], 'CMDR=constrictor'),
+    ('m1run', [M, 'ship tactics'], 'CMDR=m1run'),
+    ('m1debrief', [M], 'CMDR=m1debrief'),
+    ('thargoid', [M, 'witchspace (mis-jump)'], 'CMDR=thargoid'),
+    ('brief3', [M], 'CMDR=brief3'),
+    ('m2debrief', [M], 'CMDR=m2debrief'),
+    ('fugitive', ['ship tactics', 'status screen'], 'CMDR=fugitive'),
+    ('offender', ['ship tactics', 'status screen'], 'CMDR=offender'),
+    ('deadly', ['ship tactics', 'witchspace (mis-jump)', 'galactic hyperdrive'], 'CMDR=deadly'),
+    ('poor', ['market: buy, sell, inventory', 'the sun and fuel scooping'], 'CMDR=poor'),
+    ('scoop', ['the sun and fuel scooping'], 'CMDR=scoop'),
+    ('cargo', ['market: buy, sell, inventory'], 'CMDR=cargo'),
+    ('nopod', ['death and the title', 'escape pod'], 'CMDR=rich NOPOD=1 SAVE=0'),
+    ('keys', ['keyboard and joystick', 'views (front, rear, left, right)'], 'JOYSTICK=0'),
+    ('disc', ['disc menu: save, load, catalogue, delete'], 'CMDR=equipped'),
+] + [(f'gal{g}', ['planets', 'data on system, descriptions', 'charts', 'galactic hyperdrive'], f'CMDR=gal{g}') for g in range(1, 8)]
+CAREERS = ['optimal', 'curious', 'fair']
+MODES = {'optimal': '', 'curious': 'CURIOUS=1', 'fair': 'FAIR=1'}
+
+
+def load_log():
+    rows = []
+    try:
+        for r in csv.reader(open(RG + 'log.tsv'), delimiter='\t'):
+            if r and r[0] != 'time':
+                rows.append(r)
+    except OSError:
+        pass
+    return rows
+
+
+def main():
+    try:
+        J = json.load(open(RG + 'coverage.json'))
+        feat = {f: max(0, v[1] - v[0]) for f, v in J['features'].items()}
+    except (OSError, ValueError, KeyError):
+        feat = {}
+    rows = load_log()
+    # log columns: time session cand mode config iters result gain_cpc gain_bbc divergence wall
+    runs, lastgain = {}, {}
+    for r in rows:
+        if len(r) < 9:
+            continue
+        runs[r[2]] = runs.get(r[2], 0) + 1
+        try:
+            lastgain[r[2]] = int(r[7] or 0) + int(r[8] or 0)
+        except ValueError:
+            pass
+    sc = []
+    for name, fs, cfg in CANDS:
+        s = sum(feat.get(f, 200) for f in fs) + 50
+        s /= 1 + runs.get(name, 0)
+        if lastgain.get(name, 1) == 0:
+            s /= 4
+        sc.append((s, name, cfg))
+    # careers: continue the latest passing session of each that saved a commander
+    for c in CAREERS:
+        last = None
+        try:
+            last = open(RG + f'career.{c}').read().strip()
+        except OSError:
+            pass
+        if last and os.path.exists(last + '/discout.dsk'):
+            s = (sum(feat.values()) / max(1, len(feat))) * 1.5 + 100
+            sc.append((s / (1 + 0.05 * runs.get('career-' + c, 0)), 'career-' + c, f'CMDRFROM={last} CAREER={c}'))
+        else:
+            sc.append((300, 'career-' + c, f'CAREER={c}'))
+    tot = sum(s for s, _, _ in sc)
+    x = rnd.random() * tot
+    for s, name, cfg in sc:
+        x -= s
+        if x <= 0:
+            break
+    if name.startswith('career-'):
+        mode = name[7:]
+        iters = rnd.choice([16000, 20000, 24000])
+    else:
+        mode = rnd.choice(['optimal', 'optimal', 'curious', 'fair'])
+        iters = rnd.choice([8000, 12000, 16000])
+    parts = [str(iters), f'CAND={name}', f'MODE={mode}'] + cfg.split() + MODES[mode].split()
+    parts.append(f'SKEW={rnd.randrange(0, 4000)}')
+    if rnd.random() < 0.5:
+        parts.append(f'AJIT={rnd.randrange(1, 1 << 30)}')
+    print(' '.join(p for p in parts if p))
+
+
+if __name__ == '__main__':
+    main()
