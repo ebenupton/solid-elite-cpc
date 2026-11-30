@@ -1930,28 +1930,39 @@ for _o,_r,_c in ((_bx+'LD A,D\nRRCA\nRRCA\nAND 63\nLD C,D\nLD D,B\nOR L\nLD L,A\
                  (_bx+'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n',_ny+'LD B,(HL)\n'+_nz+'JP szkx\n',2)):
     _n=_tzt.count(_o); assert _n==_c,(_n,_o); _tzt=_tzt.replace(_o,_r)
 assert 'tzr_cx' not in _tzt
-def _szqab(t,c):
-    p=f'szq{c}c'; q=f'szq{c}cB'
-    i=t.index(f'\n{p}_go:\n')+1; j=t.index(f'\nszq{c+1}c:\n',i)+1
+def _szqab(t,c,sp=True):
+    p=f'szq{c}{"c" if sp else "s"}'; q=p+'B'
+    if c<3: i=t.index(f'\n{p}_go:\n')+1; j=t.index(f'\nszq{c+1}c:\n',i)+1
+    else: i=t.index(f'\n{p}_go:\n' if sp else f'\n{p}:\n')+1; j=t.index('\nszq3s:\n' if sp else '\nszo3:\n',i)+1
     A=t[i:j]
     B=_re.sub(rf'\b{p}_',q+'_',A)
-    B=B[B.index(f'{q}_n0:\n'):]
-    _mn='CP H\nJR NC,$+3\nLD H,A\n'
+    j0=0 if sp else 1
+    B=B[B.index(f'{q}_n{j0}:\n'):]
+    if c<3:
+        _mn='CP H\nJR NC,$+3\nLD H,A\n'; _ma='LD H,A\n'; _w=''
+    else:
+        _mn='LD HL,szwl3\nCP (HL)\nJR NC,$+3\nLD (HL),A\n'; _ma='LD (szwl3),A\n'; _w='LD A,(szwl3)\nLD H,A\n'
     assert A.count(_mn)>=2*c
-    A=A.replace(_mn,'LD H,A\n'); B=B.replace(_mn,'')
-    _end='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
-    assert A.count(_end)==2 and B.count(_end)==2
-    B=B.replace(_end,'LD A,L\nJP szq_wr\n')
-    A=A.replace('LD (IX-0x60),L\n'+_end,'LD (IX-0x60),L\nLD A,L\nJP szq_wr\n')
+    A=A.replace(_mn,_ma); B=B.replace(_mn,'')
+    _end=_w+'LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
+    ne=2 if sp else 1
+    assert A.count(_end)==ne and B.count(_end)==ne,(A.count(_end),B.count(_end))
+    B=B.replace(_end,_w+'LD A,L\nJP szq_wr\n')
+    if sp: A=A.replace('LD (IX-0x60),L\n'+_end,'LD (IX-0x60),L\n'+_w+'LD A,L\nJP szq_wr\n')
     assert A.count(_end)==1; A=A.replace(_end,'JP szq_x\n')
     n=0
     for w in ('szw','szk'):
         for k in range(c+2):
             for o,r in ((f'CALL {w}\nEXX\nJR {p}_n{k}\n',f'CALL {w}\nEXX\nJP {q}_n{k}\n'),(f'CALL {w}\nEXX\n{p}_n{k}:\n',f'CALL {w}\nEXX\nJP {q}_n{k}\n{p}_n{k}:\n')):
                 n+=A.count(o); A=A.replace(o,r)
-    assert n==A.count('CALL sz')-1,(n,A.count('CALL sz'))
+    assert n==A.count('CALL sz')-(1 if sp else 0),(n,A.count('CALL sz'))
     return t[:i]+A+B+t[j:]
 _tzt=_szqab(_szqab(_tzt,1),2)
+# (Grind5) szq3c / szq3s likewise (WL in szwl3: A stores it at the first strip, B never compares; the heads' szwl3 = 255
+# is dead now: szg3 still sets it before JP szq3c_go, harmlessly)
+_tzt=_szqab(_szqab(_tzt,3),3,False)
+_a='INC A\nLD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n'
+assert _tzt.count(_a)==2,_tzt.count(_a); _tzt=_tzt.replace(_a,'INC A\nEXX\nLD H,A\nLD L,0\n')
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
