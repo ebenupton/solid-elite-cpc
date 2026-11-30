@@ -995,16 +995,14 @@ JR Z,zxsu
 LD HL,zrow_l_u
 zxsu:
 LD (zkUr+1),HL
-LD A,0x3E
-LD (zkU),A
 JR zxe
 zxid:
-LD A,0x18
-LD (zkD),A
+LD HL,zkU
+LD (zkDr+1),HL
 JR zk_ent
 zxiu:
-LD A,0x18
-LD (zkU),A
+LD HL,zkE
+LD (zkUr+1),HL
 zxe:
 LD A,E
 zold:
@@ -1025,20 +1023,15 @@ JR Z,zxsd
 LD HL,zrow_l_d
 zxsd:
 LD (zkDr+1),HL
-LD A,0x3E
-LD (zkD),A
 zk_ent:
 zs_s:
 LD D,0
 zk_top:
-zkD:
-JR zkU
 zChi:
 LD HL,0
 zkDr:
 JP zrow_b_d
 zkU:
-JR zkE
 zcu:
 LD HL,0
 zkUr:
