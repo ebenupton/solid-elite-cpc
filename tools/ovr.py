@@ -35,50 +35,10 @@ JP P,zfnb0
 LD HL,LB5d_8DB0
 zfnb0:
 LD (OB5d_8DA7),HL''')
-# stl_pat (upstream 1d4fe0c, d1049b4): A AND 31 -> the multiplier of template X (0 MLSA, &7A MLS2A, &E8 MLSB),
-# unless unchanged; a zero multiplier turns the template's first instruction into BRA mlsk (an opcode patch, which
-# x6z cannot compile): here a flag that the template's native head (below) tests.  Exit: A = Y, N/Z from it, C = 0.
-def _o(mp,a): return lab(mp,a+1)
+# stl_pat: called only by STARS1, whose native loop (40_logic) patches its own multipliers
 refs['M'].add(0x7000)
-_STLT=[(0x3A43,0x3A7C),(0x3ABD,0x3AF6),(0x3B2B,0x3B9A)]
-def _pat(b,k):
-    o1,o2,o3,o4,o5=(_o('M',b+d) for d in (7,0xB,0xE,0x13,0x16))
-    return f"""zstp{k}:
-LD A,({o1})
-CP L
-JR NZ,zstp{k}a
-SCF
-RET
-zstp{k}a:
-LD A,L
-LD ({o1}),A
-LD ({o2}),A
-LD ({o4}),A
-NEG
-LD ({o3}),A
-LD ({o5}),A
-LD A,L
-CP 1
-LD A,HIGH(LM_7000)-1
-ADC A,0
-LD ({lab('M',b+0xE+2)}),A
-ADC A,2
-LD ({lab('M',b+0x16+2)}),A
-LD A,L
-OR A
-LD A,0
-JR NZ,$+3
-INC A
-LD (zstlf{k}),A
-LD A,E
-OR A
-RET
-zstlf{k}:
-DB 0
-"""
-O('M',0x38F0,0x392C,"AND 31\nLD L,A\nLD A,C\nCP 0x7A\nJR Z,zstp1\nJR NC,zstp2\n"+''.join(_pat(b,k) for k,(b,_) in enumerate(_STLT)))
-for _k,(_b,_sk) in enumerate(_STLT):
-    O('M',_b,_b+2,f"LD HL,zstlf{_k}\nBIT 0,(HL)\nJP NZ,LM_{_sk:04X}\nLD (0x7C),A")
+O('M',0x38F0,0x392C)
+def _o(mp,a): return lab(mp,a+1)
 # pcr11: the two rows of ADC # operands
 _t=""
 for i,(k,a) in enumerate(zip([0xB3A4,0xB3AB,0xAFB0,0xB3B9],[0xB363,0xB36A,0xB371,0xB378])):

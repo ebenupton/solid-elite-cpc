@@ -535,8 +535,12 @@ for _i in range(256):
     _hz[0xDE00-0xC000+_i]=0xFF if _m>=120 else 0 if _m>=96 else ((0x60-_i)&255 if _i<128 else _m+0x60+(1 if _m==0 else 0))
 snap['hazel']=bytes(_hz)
 for _a in (0xDB00,0xDC00,0xDD00,0xDE00): refs['HZ'].add(_a)
-_TL='HIGH(LHZ_DB00)'
-_XS='HIGH(LHZ_DD00)'
+# the stardust's own copies (after mzqc, page aligned): the HAZEL tables are shared with B4 code (50_b4 _TLB),
+# which would make them fixed data
+_TL='HIGH mzTL'
+_XS='HIGH mzXS'
+def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for i in range(0,len(b),32))
+_mzdat='mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])+'mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDF00-0xC000])
 assert _qs4(192)<0x10000
 def _mac(t):
     # DE += A*B (A = m 0..127, B = k 0..63) from the symmetric table. Clobbers A C H L.
@@ -1138,20 +1142,15 @@ RET
 lz_fb:
 EXX
 LD (122),DE
+LD (62),DE
 EXX
 CALL lz_qq
-LD A,(122)
-LD (62),A
-XOR A
-LD (12),A
 LD A,IXL
 SUB 0xA0
 LD E,A
 LD D,0
 LD B,D
-LD A,(66)
-XOR 128
-JP LM_39F4
+JP LM_3B69
 lz_dvs:
 LD A,C
 LD (121),A
@@ -1305,6 +1304,33 @@ lz_kcto:
 JP lz_kc
 mzthr:
 DB {','.join(map(str,_thr))}
+lz_clr:
+LD HL,mzqc
+LD B,32
+LD C,0
+lz_qcl:
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+LD (HL),C
+INC L
+DJNZ lz_qcl
+LD HL,mz_za
+LD (HL),C
+RET
+mz_za:
+DB 0
 lz_vd:
 PUSH BC
 LD A,IXL
@@ -1329,39 +1355,20 @@ mzdc:
 DS 256,0
 ALIGN 256,0
 mzqc:
-DS 256,0'''
+DS 256,0
+'''+_mzdat
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
 _z8=_rare[_rare.index('lz_o8t:'):_rare.index('mzthr:')]
 _z8=_z8.replace('lz_o8t:','lz_z8:\nLD A,D').replace('lz_ksto','lz_kstz').replace('lz_yro','lz_yrz').replace('lz_kcto','lz_kctz')
-O('M',0x392C,0x39F4,f'''LM_393D:
+O('M',0x392C,0x3B69,f'''LM_393D:
 CALL LM_2FA4
 LD A,(117)
 mzl_d:
 CP 0xFF
 JR Z,lz_z2
 LD (mzl_d+1),A
-LD HL,mzqc
-LD B,32
-LD C,0
-lz_qcl:
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-DJNZ lz_qcl
+CALL lz_clr
 LD HL,mzdc
 LD DE,4
 LD B,64
@@ -1372,6 +1379,7 @@ DJNZ lz_dcl
 LD C,A
 INC A
 LD (lz_dl+1),A
+LD (lz_tw+1),A
 LD A,C
 OR A
 JR Z,lz_z0
@@ -1382,13 +1390,22 @@ LD (lz_lh+1),A
 LD H,HIGH(LB4_9200)
 LD A,(HL)
 LD (lz_ll+1),A
-LD HL,0x269B
+LD HL,0x266F
 JR lz_z1
 lz_z0:
 LD HL,0x18+256*((lz_r0-lz_lg-2)&255)
 lz_z1:
 LD (lz_lg),HL
 lz_z2:
+LD A,(mz_za)
+OR A
+JR Z,lz_z3
+LD L,A
+LD H,0x1E
+LD A,(lz_tw+1)
+CP (HL)
+CALL NZ,lz_clr
+lz_z3:
 LD HL,(118)
 LD A,L
 CPL
@@ -1513,7 +1530,7 @@ mzs_c1:
 LD (mzl_c+1),A
 LD A,mzs_g2-mzl_g-2
 LD (mzl_g+1),A
-LD HL,0x7C05
+LD HL,0x7AD9
 LD (lz_c1),HL
 LD A,(66)
 XOR 128
@@ -1579,6 +1596,13 @@ OR 2
 LD L,C
 LD H,HIGH mzqc
 LD (HL),A
+LD H,0x1E
+lz_tw:
+LD (HL),0
+LD B,A
+LD A,L
+LD (mz_za),A
+LD A,B
 RRA
 LD B,A
 JP lz_q2
@@ -1597,6 +1621,9 @@ LD (lz_c1),HL
 LD (lz_c1+2),A
 XOR A
 LD (mzl_g+1),A
+LD A,(LM_283B)
+LD (LM_3BCB),A
+LD (LM_3BEE),A
 LM_39AF:
 LD IX,0x0BA0
 ADD IX,DE
@@ -1606,14 +1633,6 @@ LD A,(IX+42)
 LD (75),A
 LD A,(IX+84)
 LD (130),A
-LD C,A
-LD A,(117)
-OR A
-JR Z,lz_body
-CP C
-JR NC,lz_body
-LD A,(lz_lh+1)
-LD (151),A
 {_body}
 {_exit}
 {_rare}
@@ -1878,8 +1897,8 @@ JP M,lzvpl
 lzvpl:
 {_mvsbody(True)}''')
 
-O('M',0x3B8B,0x3C3B)
-O('M',0x3A62,0x3A7A,'LM_3A99:')
+O('M',0x3B8B,0x3BBC)            # mlbz mlbr mlbk stlb: reached only from the native STL1
+O('M',0x3C5B,0x3C6D)            # mlqr: likewise (to its last JMP: the key buffer that follows is no item)
 
 # ---- Stardust tail after PIX1. KILL1 goes straight to DORND, which reads carry, so each exit hands it
 # the 6502 value: set after the two BCS, clear after the BCC. X is dead at STC1 and KILL1.
