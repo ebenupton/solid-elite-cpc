@@ -329,7 +329,7 @@ def _kz_legalise(perbyte=False):
 _kz_u0=list(_useg)
 print('kzpart: start seg code',_kz_state()[0]); print('kzpart: legalise moves',_kz_legalise(),'seg code',_kz_state()[0])
 _code,_priv,_fx0=_kz_state()
-_FXCAP=int(os.environ.get('KZFIX','21800'))
+_FXCAP=int(os.environ.get('KZFIX','21800'))+sum(c.size for c in data if c.mp=='RT')   # (the runtime's own variables, zcmd, are fixed data outside the cap)
 print('kzpart: units',len(_units),'cut before %.1f'%_kz_cut(),'fixed data',_fx0)
 KZLAM=float(os.environ.get('KZLAM','0.1'))   # calls/iter that one byte of fixed data over the cap is worth
 def _kz_pen(fx): return KZLAM*max(0,fx-_FXCAP)
