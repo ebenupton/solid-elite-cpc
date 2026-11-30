@@ -60,3 +60,8 @@ Open (recorded, not fixed):
   the BBC respawns particles 3 and 12 (KILL1, 6 more DORNDs from &3C3B), the port does not (particle 3's z_hi becomes &94), so
   RAND and the stardust diverge. Lead: the port's lz_vd path (DELTA >= z_hi) and what it leaves for the z subtraction (the 6502's
   SBC DELT4 uses the carry from the division path) and for the KILL1 tests.
+- Laser sights after a view change: regression session s00006 (sessions/regress/s00006, kept whole; CMDR=brief3 MONKEY=435474034:5:
+  military front laser, rear beam bought), iteration 228, the first front-view frame after the rear view (f1 ... f0): buffer 0
+  differs in the sights' box only (y 71-136, columns 24-39, 162 bytes), state identical throughout (screen differs at 972 of
+  12000 iterations, each such view return). Also on the build before the f_enter fix, so not caused by it. Lead: the sights'
+  per-buffer state across direct mode (f_sight1/f_sight2, GSIGHT, F_DIRECT/f_enter: 61_frame2.py's f_sight1 override).
