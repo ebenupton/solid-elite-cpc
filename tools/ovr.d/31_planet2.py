@@ -41,10 +41,6 @@ CP 6
 JP C,qzh9
 LD ({_q(0xB5A6)}),A
 LD ({_q(0xBB02)}),A
-LD HL,(0x10)
-LD ({_q(0xB567)}),HL
-LD HL,(0x12)
-LD ({_q(0xB567)}+2),HL
 LD HL,(0x14)
 LD ({_q(0xB5A2)}),HL
 LD HL,(0x22)
@@ -52,7 +48,11 @@ LD ({_q(0xB5A4)}),HL
 XOR A
 LD ({_q(0xB5A1)}),A
 CALL qzhold
-JR C,qzh3h
+JP C,qzh3k
+LD HL,(0x10)
+LD ({_q(0xB567)}),HL
+LD HL,(0x12)
+LD ({_q(0xB567)}+2),HL
 LD A,(LM_22C9)
 OR A
 JR NZ,qzh2
@@ -93,7 +93,6 @@ LD HL,({_q(0xB5A2)})
 LD ({_q(0xBB08)}),HL
 LD HL,({_q(0xB5A4)})
 LD ({_q(0xBB0A)}),HL
-qzh3h:
 LD A,({_q(0xB5A0)})
 LD HL,{_q(0xB5A1)}
 OR (HL)
@@ -106,6 +105,17 @@ LD (0x10),HL
 LD HL,({_q(0xB567)}+2)
 LD (0x12),HL
 qzh9:
+POP DE
+POP BC
+POP AF
+RET
+qzh3k:
+LD A,({_q(0xB5A0)})
+LD HL,{_q(0xB5A1)}
+OR (HL)
+JR Z,qzh9
+LD HL,LM_22C9
+SET 7,(HL)
 POP DE
 POP BC
 POP AF
