@@ -30,11 +30,6 @@
 "54_b4y S_SUN head (gfx-ssun gone upstream) and L_SUN (sun parking: SUNPF/SST test): compiled"
 ],
 [
-"B6",
-37712,
-"60_frame _TX text steps (f_rowptr..f_glyph): upstream 69bea80 rows f_tlo..f_thi, f_tany: compiled"
-],
-[
 "M",
 15918,
 "40_logic MVS5 (mvs5x..mvs5sm): planet half steps (BIT TYPE) upstream: compiled"
