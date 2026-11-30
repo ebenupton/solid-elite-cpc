@@ -4,134 +4,134 @@
 # DAMP = 0) tested once into D, then the roll and pitch (moved here from 40_logic.py). cntr leaves the carry
 # alone, and so does the inline version (BIT, INC/DEC), so the pitch's ADC #4 still takes the roll's carry.
 refs['M'].add(0x2F16)
+# Rewritten (grind5): the carry is dead until the roll's LSR, so the cntr condition uses OR A; JSTX is centred
+# twice in one step on d = JSTX - 128 (|d| <= 2 -> 0, else d -/+ 2), JSTY once; d and e = JSTY' - 128 are the 6502's
+# Y values (X EOR &80). ALP2/ALP2+1 and BET2/BET2+1 as one 16-bit store per sign; the pitch's ADC #4 takes the
+# roll's carry (LD, CPL, BIT, SET keep it). Exit as the 6502: X = JSTY, Y = e, carry from the last CMP/LSR.
 O('M',0x2FCF,0x3028,'''LD A,(1024)
 LD (2),A
-LD D,0
+LD HL,193
 LD A,(0x0871)
-INC A
-DEC A
-JR NZ,nzc0
+OR A
+JR NZ,nzh_on
 LD A,(LM_2F16)
-INC A
-DEC A
-JR NZ,nzc1
-nzc0:
-INC D
-nzc1:
-LD A,(193)
+OR A
+JR Z,nzh_on
+LD A,(HL)
+XOR 128
+LD D,A
+INC L
+LD A,(HL)
 LD C,A
-INC D
-DEC D
-JR Z,nzc2
-BIT 7,C
-JR NZ,nzca
-INC C
-JR nzcb
-nzca:
-DEC C
-BIT 7,C
-JR NZ,nzcb
-INC C
-nzcb:
-BIT 7,C
-JR NZ,nzcc
-INC C
-JR nzc2
-nzcc:
-DEC C
-BIT 7,C
-JR NZ,nzc2
-INC C
-nzc2:
-LD A,C
-LD (193),A
 XOR 128
 LD E,A
-AND 128
-LD (72),A
+JR nzh_r
+nzh_on:
+LD A,(HL)
+SUB 128
+JR Z,nzh_x
+JP M,nzh_xn
+SUB 2
+JR NC,nzh_x
+XOR A
+JR nzh_x
+nzh_xn:
+ADD A,2
+JP M,nzh_x
+XOR A
+nzh_x:
+LD D,A
 XOR 128
-LD (73),A
-LD A,E
+LD (HL),A
+INC L
+LD A,(HL)
+SUB 128
+JR Z,nzh_y
+JP M,nzh_yn
+DEC A
+JR nzh_y
+nzh_yn:
+INC A
+nzh_y:
+LD E,A
+XOR 128
+LD (HL),A
+LD C,A
+nzh_r:
+LD A,D
 OR A
-JP P,zmp1
+JP M,nzh_rn
+LD HL,0x8000
+LD (72),HL
+SRL A
+SRL A
+CP 8
+JR NC,nzh_r1
+SRL A
+JR nzh_r2
+nzh_r1:
+SCF
+nzh_r2:
+LD (71),A
+LD (134),A
+JP nzh_p
+nzh_rn:
+LD HL,0x0080
+LD (72),HL
 NEG
 SRL A
 SRL A
 CP 8
-JR NC,zmp2
+JR NC,nzh_r3
 SRL A
-JR zmp3
-zmp2:
+JR nzh_r4
+nzh_r3:
 SCF
-zmp3:
+nzh_r4:
 LD (71),A
 SET 7,A
 LD (134),A
-JR zmp9
-zmp1:
-SRL A
-SRL A
-CP 8
-JR NC,zmp4
-SRL A
-JR zmp5
-zmp4:
-SCF
-zmp5:
-LD (71),A
-LD (134),A
-zmp9:
-LD A,(194)
-LD C,A
-INC D
-DEC D
-JR Z,nzc3
-BIT 7,C
-JR NZ,nzce
-INC C
-JR nzc3
-nzce:
-DEC C
-BIT 7,C
-JR NZ,nzc3
-INC C
-nzc3:
+nzh_p:
 LD D,0
-SBC A,A
-LD L,A
-LD A,C
-LD (194),A
-XOR 128
-LD E,A
-AND 128
-LD (116),A
-XOR 128
-LD (115),A
-LD A,L
-RLA
 LD A,E
 BIT 7,E
-JR Z,zmq1
+JR Z,nzh_pp
 CPL
-zmq1:
 ADC A,4
 SRL A
 SRL A
 SRL A
 SRL A
 CP 3
-JR NC,zmq2
+JR NC,nzh_p1
 SRL A
-JR zmq3
-zmq2:
+JR nzh_p2
+nzh_p1:
 SCF
-zmq3:
+nzh_p2:
 LD (67),A
-BIT 7,E
-JR NZ,zmq4
+LD (66),A
+LD HL,0x8000
+LD (115),HL
+JP LM_3028
+nzh_pp:
+ADC A,4
+SRL A
+SRL A
+SRL A
+SRL A
+CP 3
+JR NC,nzh_p3
+SRL A
+JR nzh_p4
+nzh_p3:
+SCF
+nzh_p4:
+LD (67),A
 SET 7,A
-zmq4:
-LD (66),A''')
+LD (66),A
+LD HL,0x0080
+LD (115),HL''')
 # ---- M% after the roll/pitch: the speed and flight keys, DELT4, the laser (M:3027 to MA3). One unit, so no
 # far jump at noescp. The 6502 carry is kept in the Z80 carry throughout (the callees may read it): zero tests
 # are INC/DEC, CMP results get a CCF, AND with memory runs only when the key byte is non-zero and keeps the
@@ -395,6 +395,8 @@ _nztk(0x237F,0x239A,5,'LM_2468','LB5_B2C0')
 
 # ---- MA8 tail (after LL9): INWK+35 -> (INF),35, then NEWB bit 7 -> KS1S, INWK+31 bit 7 clear -> MAC1.
 # IX = INF (no ADD, so the 6502 carry survives without the AF' swaps); BIT 7,(HL) for the NEWB test.
+# INWK+31 bit 7 clear (always but for the kill bookkeeping at M:32A0): MAC1 + MA27 follow in line (a copy of the
+# M:32CC override below, which stays for M:32A2's entry), A = INWK+31 kept for MA27 on the TYPE < 0 path.
 O('M',0x3292,0x32A0,'''LD IX,(56)
 LD HL,191
 LD A,(HL)
@@ -404,9 +406,36 @@ BIT 7,(HL)
 @J NZ LM_32C9
 LD L,187
 LD A,(HL)
-INC A
-DEC A
-@J P LM_32CC''')
+BIT 7,A
+JR NZ,nz15r
+LD L,133
+BIT 7,(HL)
+JR NZ,nz15t
+LD A,224
+LD L,157
+CP (HL)
+JR C,nz15f
+LD L,160
+CP (HL)
+JR C,nz15f
+LD L,163
+CP (HL)
+CCF
+@J NC LM_32C9
+LD A,(187)
+nz15t:
+LD (IX+31),A
+LD E,31
+LD L,125
+INC (HL)
+LD C,(HL)
+EX AF,AF'
+LD A,C
+@J zm1_c
+nz15f:
+@J LM_32C9
+nz15r:
+@J LM_32A0''')
 
 # ---- MA8 TYPE/FAROF test + INWK+31 -> (INF),31 + XSAV+1 -> MAL1.  Entered only from the override above
 # (JP P / LM_32A2 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX) and H = 0
@@ -437,3 +466,10 @@ INC C
 @J LM_3113
 nzfar:
 @J LM_32C9''')
+
+# ---- MA26's JSR HITCH: HITCH starts CLC : LDA INWK+8 : BNE HI1 (RTS), so z_sign <> 0 (nearly every object) is
+# tested here: A = INWK+8, carry clear (OR A), straight to MA8's LL9 as the BCC would.
+O('M',0x3226,0x3229,'''LD A,(164)
+OR A
+@J NZ LM_328F
+@C LM_7A09''')
