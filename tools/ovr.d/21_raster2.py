@@ -1442,12 +1442,12 @@ stq_pl:
 LD A,{_NU}
 stq_m2:
 LD E,(HL)
-INC HL
+INC HL ; (Grind5 disc) kept 16-bit: the tables and the patched operands may cross a page (the INC L pass skips these)
 LD D,(HL)
-INC HL
+INC HL ;
 EX DE,HL
 LD (HL),C
-INC HL
+INC HL ;
 LD (HL),B
 EX DE,HL
 DEC A
