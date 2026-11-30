@@ -337,12 +337,23 @@ def far_loc(t,src):
     locfar[src].add(t); return f'G{src}_{t}'
 cnt=[0]
 curl=[None]
+# the labels an SMC store can target: L/O labels, and (for LD (label...),A) any override label: a store to a code
+# label in another segment must go through zfw, else it writes whatever segment is paged in at that address
+_SMCST=re.compile(r'\s*LD \(([A-Za-z_]\w*)(?:[+-][^)]*)?\),A$')
+def _smclabs(l):
+    m=_SMCST.match(l)
+    return LRE.findall(l)+([m[1]] if m and not LRE.match(m[1]) else [])
+_SMC16=re.compile(r'\s*LD \(([A-Za-z_]\w*)(?:[+-][^)]*)?\),(HL|DE|BC|SP|IX|IY)$')
 def conv(lines,src):
     out=[]; curl[0]=None
     skip=[False]
     for li,l in enumerate(lines):
         if skip[0]: skip[0]=False; continue
         if l.endswith(':') and l[0]=='L': curl[0]=l[:-1]
+        _m16=_SMC16.match(l)
+        if _m16 and src is not None and src>=-1:
+            _o=owner_of.get(_m16[1])
+            if _o is not None and _o.kind=='code' and _o.seg is not None and _o.seg!=src: W(f'SMC16 cross seg {_m16[1]} written from seg {src} target seg {_o.seg}'); SMC16BAD.append(l.strip())
         if l.startswith('@J'):
             p=l.split()
             t=p[-1]; cond=p[1] if len(p)==3 else None
@@ -359,8 +370,8 @@ def conv(lines,src):
                 else: out+=[f'  CALL {f}','  RET']
         elif l.startswith('@C'):
             t=l.split()[1]; out.append(f'  CALL {far_loc(t,src)}')
-        elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in LRE.findall(l)):
-            m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
+        elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in _smclabs(l)):
+            m_=[m for m in _smclabs(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
                 if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']
@@ -394,13 +405,15 @@ def conv(lines,src):
     return out
 
 PREV={}
+SMC16BAD=[]
 exec(open(ROOT+'tools/link_tail.py').read())
 print('pass1 ok')
 PREV=dict(sym)
-far=set(); cnt[0]=0; locfar.clear(); ZWP.clear()
+far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
 # fail loudly: the gate must not run on a partial layout
 _bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
-if _bad or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
+if SMC16BAD: print('SMC16 cross-segment 16-bit code stores (no zfw for them):',SMC16BAD[:5])
+if _bad or SMC16BAD or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
     print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
     sys.exit(2)

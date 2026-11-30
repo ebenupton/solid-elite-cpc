@@ -395,10 +395,6 @@ JP C,szm_nx
 {_ndx(2)}{_bdx(2,'CP (HL)')}JP Z,szm_nx
 szm_chb:
 LD B,0
-LD A,D
-CP 4
-JP C,szq1s
-JP Z,szq2s
 JP szq3s
 szm_spc:
 LD A,D
@@ -483,7 +479,8 @@ LD (szc0),HL
     if c==3: t+='LD A,(szwl3)\nLD H,A\n'
     t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
     return t
-_SZQ=_szq(1,True)+_szq(1,False)+_szq(2,True)+_szq(2,False)+_szq(3,True)+_szq(3,False)+"""szo3:
+# (szq1s / szq2s: dead, tz1s / tz2s took their rows; szm_chb is reached with count 3 only)
+_SZQ=_szq(1,True)+_szq(2,True)+_szq(3,True)+_szq(3,False)+"""szo3:
 DB 0
 szwl3:
 DB 0
@@ -538,7 +535,7 @@ DB 0
 _SZG=f'''szg:
 LD A,D
 CP 0x40
-JR Z,szg_rz
+JP Z,szr
 LD A,(IX+0x60)
 INC A
 JP Z,tzoe
@@ -550,12 +547,12 @@ JR Z,szg_rz
 LD A,E
 AND 7
 CP 3
-JR NC,szg_rz
+JP NC,szg_n3
 LD L,A
 LD A,D
 AND 3
 CP 3
-JR NC,szg_rz
+JP NC,szg_o3
 LD H,A
 LD A,D
 XOR E
@@ -588,7 +585,7 @@ JR C,szg_v
 LD A,L
 CP 2
 JR C,szg_v
-JP szg_rz
+JP szg3
 szg_oz:
 LD A,(IX-0x60)
 INC A
@@ -986,11 +983,357 @@ _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 # szq colour cache: szw keeps D, so D (szw set) = szc0 from the set-up / szg on lets the szc0 strips that can come
 # before any other colour (j=0's right-hand strip, j=1's left-hand strip) skip the reload; j=0's colour-0 strip
 # restores it.  (D is dead at szq_x: szm_nx's paths write it before reading, or RET to szm_go where it is dead.)
-assert _SZQ.count('LD (szc0),HL\n')==6 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
+assert _SZQ.count('LD (szc0),HL\n')==4 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
 _SZQ=_SZQ.replace('LD (szc0),HL\n','LD (szc0),HL\nLD D,L\n')
 _SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n')
+# szg3: szg's rows whose edge lists, made alike, have three boundaries (a count of 3, or a virtual boundary making
+# 3): the lists built for szq3c's chain (N0..N4 in B'..H', old boundaries IYH / IYL / szo3, WL in szwl3, WR in L')
+# instead of rzp's general path.  n = 4, or a virtual boundary making 4: rzp (rs_ov: a repaint).
+_SZG+=f'''szg_n3:
+JP NZ,szr
+LD A,D
+XOR E
+RLA
+JR NC,szg3
+LD A,D
+AND 3
+CP 3
+JP NC,szr
+JR szg3
+szg_o3:
+szg3:
+LD L,C
+{_bdn()}LD (HL),E
+LD A,C
+LD (szqrow+1),A
+LD H,HIGH zrl
+LD A,(HL)
+INC H
+LD H,(HL)
+LD L,A
+LD (szw_b+1),HL
+LD A,(IX-0x60)
+INC A
+LD IYH,A
+LD IYL,A
+LD (szo3),A
+LD A,D
+AND 3
+JR Z,szg3_o9
+{_bdx(0,'LD A,(HL)')}LD IYH,A
+LD A,D
+AND 3
+CP 2
+JR C,szg3_o9
+{_bdx(1,'LD A,(HL)')}LD IYL,A
+LD A,D
+AND 3
+CP 3
+JR C,szg3_o9
+{_bdx(2,'LD A,(HL)')}LD (szo3),A
+szg3_o9:
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+INC A
+EXX
+LD C,A
+LD D,A
+LD E,A
+LD H,A
+EXX
+LD B,0x0F
+LD A,(BC)
+EXX
+LD B,A
+EXX
+LD A,E
+AND 7
+JR Z,szg3_n9
+{_ndx(0)}{_bdx(0,'LD (HL),A')}EXX
+LD C,A
+EXX
+LD A,E
+AND 7
+CP 2
+JR C,szg3_n9
+{_ndx(1)}{_bdx(1,'LD (HL),A')}EXX
+LD D,A
+EXX
+LD A,E
+AND 7
+CP 3
+JR C,szg3_n9
+{_ndx(2)}{_bdx(2,'LD (HL),A')}EXX
+LD E,A
+EXX
+szg3_n9:
+LD A,D
+XOR E
+RLA
+JR NC,szg3_cs
+LD A,E
+AND 7
+LD L,A
+LD A,D
+AND 3
+CP L
+JR C,szg3_vo
+EXX
+LD E,D
+LD D,C
+LD C,B
+EXX
+LD A,D
+JR szg3_cc
+szg3_vo:
+LD A,IYL
+LD (szo3),A
+LD A,IYH
+LD IYL,A
+LD A,(IX+0x60)
+LD IYH,A
+szg3_cs:
+LD A,E
+szg3_cc:
+RLA
+BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD (szc0),HL
+LD D,L
+LD A,255
+LD (szwl3),A
+EXX
+LD L,0
+JP szq3c_go
+'''
+# szr: szg's rows that rzp would hand to r_drg (old count unknown = 4 boundaries last time, or 4 new, or a virtual
+# boundary making 4), the row clean (szm's loop): r_drg's repaint for a clean row with boundaries, natively -- the
+# new span (clamped to CL..CR) segment by segment (r_segw), the old span less the new black (r_bmn), WL..WR = the
+# union of the strips, sl/sr = the clamped span, r_bstore.  A new span empty (or empty after the clamp): rzp.
+_SZG+=f'''szr:
+LD A,E
+LD (szr_nd),A
+LD B,0x0F
+LD A,(BC)
+CP 0xFF
+JP Z,szg_rz
+LD D,A
+LD A,(10)
+CP D
+JR C,$+3
+LD D,A
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD E,(HL)
+LD A,(11)
+CP E
+JR NC,$+3
+LD E,A
+LD A,E
+CP D
+JP C,szg_rz
+LD L,(IX+0x60)
+LD H,(IX-0x60)
+LD (IX+0x60),D
+LD (IX-0x60),E
+LD A,L
+LD (szr_ol),A
+LD A,H
+LD (szr_or),A
+LD A,D
+LD (szr_nl),A
+LD (szr_s),A
+LD A,E
+LD (szr_nr),A
+LD A,H
+CP L
+JR C,szr_w1
+LD A,D
+CP L
+JR C,$+3
+LD A,L
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,E
+CP H
+JR NC,$+3
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+JR szr_w9
+szr_w1:
+LD A,D
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,E
+OR 3
+LD B,0x1D
+LD (BC),A
+szr_w9:
+{_SZBASE}BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+LD (szr_c),HL
+LD H,0x18
+LD L,C
+LD A,(HL)
+LD (szr_b),A
+INC H
+LD A,(HL)
+LD (szr_b+1),A
+INC H
+LD A,(HL)
+LD (szr_b+2),A
+LD B,0
+LD HL,0x1AC0
+ADD HL,BC
+LD A,(HL)
+LD (szr_b+3),A
+LD A,(szr_nd)
+RLCA
+AND 1
+LD IYH,A
+LD A,(szr_nd)
+AND 7
+LD IYL,A
+LD HL,szr_b
+szr_lp:
+LD A,IYL
+OR A
+JR Z,szr_last
+DEC IYL
+LD B,(HL)
+INC HL
+LD A,(szr_nl)
+CP B
+JR NC,szr_fl
+LD A,(szr_nr)
+CP B
+JR C,szr_last
+LD A,(szr_s)
+CP B
+JR Z,szr_fl
+PUSH HL
+LD C,A
+LD A,B
+LD (szr_s),A
+DEC A
+LD E,A
+CALL szr_col
+CALL szw
+POP HL
+szr_fl:
+LD A,IYH
+XOR 1
+LD IYH,A
+JR szr_lp
+szr_col:
+LD A,IYH
+OR A
+LD A,(szr_c)
+JR Z,$+5
+LD A,(szr_c+1)
+LD D,A
+RET
+szr_last:
+LD A,(szr_s)
+LD C,A
+LD A,(szr_nr)
+LD E,A
+CALL szr_col
+CALL szw
+LD A,(szr_ol)
+LD C,A
+LD A,(szr_or)
+LD E,A
+CP C
+JR C,szr_bx
+LD A,(szr_nr)
+CP C
+JR C,szr_bw
+LD A,E
+LD HL,szr_nl
+CP (HL)
+JR C,szr_bw
+LD A,C
+CP (HL)
+JR NC,szr_b2
+LD A,(HL)
+DEC A
+PUSH DE
+LD E,A
+LD D,0
+CALL szw
+POP DE
+szr_b2:
+LD A,(szr_nr)
+CP E
+JR NC,szr_bx
+INC A
+LD C,A
+LD D,0
+CALL szw
+JR szr_bx
+szr_bw:
+LD D,0
+CALL szw
+szr_bx:
+LD A,IXL
+SUB 0xD5
+LD C,A
+LD L,C
+LD A,(szr_nd)
+ADD A,A
+CP 8
+{_bdn()}JR C,szr_s3
+LD (HL),0x40
+JR szr_x
+szr_s3:
+LD A,(szr_nd)
+LD (HL),A
+LD A,(szr_b)
+{_bdx(0,'LD (HL),A')}LD A,(szr_b+1)
+{_bdx(1,'LD (HL),A')}LD A,(szr_b+2)
+{_bdx(2,'LD (HL),A')}szr_x:
+LD A,IXL
+SUB 0xD4
+LD C,A
+INC IX
+JP szm_lp
+szr_nd:
+DB 0
+szr_nl:
+DB 0
+szr_nr:
+DB 0
+szr_ol:
+DB 0
+szr_or:
+DB 0
+szr_s:
+DB 0
+szr_c:
+DB 0,0
+szr_b:
+DB 0,0,0,0
+'''
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
-_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==6
+_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==4
 _SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3
 # szq2c j=2: old<new (C) is the common case; test C first and move the w2/f2/k2 chunk out of line (after w3's JP szq_x)
 _q2h='szq2c_n1:\nLD A,IYL\nCP D\nJR Z,szq2c_n2\nJR NC,szq2c_l2\n'
