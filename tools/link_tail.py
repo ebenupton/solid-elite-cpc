@@ -1,5 +1,6 @@
 OUT=ROOT+'build/out/'
 segbits=lambda k:0xC0|(k<<3)
+assert len(segs)<=8, 'more than 8 code segments: segbits(8) wraps onto segment 0'
 os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
 body=[]

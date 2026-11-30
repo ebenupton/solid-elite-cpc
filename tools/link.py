@@ -166,6 +166,14 @@ for grp in GROUPS:
         for p in split(c):
             if fill[-1]+p.size>CAP: segs.append([]);fill.append(0)
             segs[-1].append(p);fill[-1]+=p.size;p.seg=len(segs)-1;pieces.append(p)
+# at most 8 segments (segbits: k<<3 in the gate array's bank bits; a 9th wraps onto segment 0's RAM): this greedy
+# start is only kzpart's seed, so fold the smallest seed segments together until 8 remain
+NSEGMAX=8
+while len(segs)>NSEGMAX:
+    _o=sorted(range(len(segs)),key=lambda k:fill[k]); _a,_b=sorted(_o[:2])
+    segs[_a]+=segs[_b]; fill[_a]+=fill[_b]; del segs[_b]; del fill[_b]
+    for _k,_s in enumerate(segs):
+        for p in _s: p.seg=_k
 # platform code (keyboard, sound, disc...): one piece per RTX block, each first in the emptiest segment (kzpart
 # then places it by its call edges)
 def _rtxsize(l):
