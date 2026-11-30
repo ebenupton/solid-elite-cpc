@@ -259,8 +259,7 @@ LD (HL),A
 {ex()}
 {zpn('_'+s,ex(),ex('NC'))}'''
 _ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
-_ROWS=f'''JR zcmiss
-LD A,(LB7_B567+20)
+_ROWS=f'''LD A,(zcver)
 zcv:
 CP 0
 JR NZ,zcmiss
@@ -285,14 +284,30 @@ zck3:
 LD DE,0
 SBC HL,DE
 JR NZ,zcmiss
+LD HL,(LB6_80BB)
+zck4:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(LB6_80BD)
+zck5:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD A,(LB6_80BF)
+zck6:
+CP 0
+JR NZ,zcmiss
 LD A,(0x84)
 LD (zcm+1),A
 XOR A
 LD D,A
 LD B,A
 RET
+zcver:
+DB 0
 zcmiss:
-LD A,(LB7_B567+20)
+LD A,(zcver)
 LD (zcv+1),A
 LD A,(0x84)
 LD (zcm+1),A
@@ -302,6 +317,12 @@ LD HL,(0x0A)
 LD (zck2+1),HL
 LD HL,(0x0C)
 LD (zck3+1),HL
+LD HL,(LB6_80BB)
+LD (zck4+1),HL
+LD HL,(LB6_80BD)
+LD (zck5+1),HL
+LD A,(LB6_80BF)
+LD (zck6+1),A
 LD A,({_PC_N})
 LD (zrn),A
 LD HL,{_PCB}
