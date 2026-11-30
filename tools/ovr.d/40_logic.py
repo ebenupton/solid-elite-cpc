@@ -1627,6 +1627,8 @@ lz_r0:
 XOR A
 JR lz_r
 mzs_g1:
+XOR A
+LD (0x1100),A
 LD A,(116)
 LD (lz_s3+1),A
 LD HL,0xC3+((lz_fb&255)<<8)
@@ -1912,6 +1914,20 @@ lzvpl:
 {_mvsbody(True)}''')
 
 O('M',0x3B8B,0x3BBC)            # mlbz mlbr mlbk stlb: reached only from the native STL1
+# ---- STARS (the view dispatch): as compiled (X = VIEW-1 for STARS2, carry kept), and the side views clear R_STARPLOT's
+# no-clip flag at &1100 (see the stardust notes): their records are not the native loop's.
+O('M',0x38DE,0x38F0,'''LD A,250
+LD (17),A
+LD A,(2167)
+LD C,A
+INC A
+DEC A
+JP Z,LM_393D
+LD A,0
+LD (0x1100),A
+DEC C
+@J NZ LM_7BAB
+@J LM_3C80''')
 O('M',0x3C5B,0x3C6D)            # mlqr: likewise (to its last JMP: the key buffer that follows is no item)
 
 # ---- Stardust tail after PIX1. KILL1 goes straight to DORND, which reads carry, so each exit hands it
