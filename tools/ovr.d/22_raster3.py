@@ -714,15 +714,12 @@ LD (BC),A
 tz1s_a:
 LD B,0x0E
 LD A,(BC)
-RLA
-LD A,C
-RLA
-AND 3
-ASSERT HIGH(szcae)==HIGH(szcae+3)
-ADD A,LOW(szcae)
-LD L,A
-LD H,HIGH(szcae)
-LD B,(HL)
+RLCA
+AND 1
+ADD A,HIGH(szcol)
+LD B,A
+LD A,(BC)
+LD B,A
 {_SZBASEX}LD A,D
 RRCA
 RRCA
@@ -751,15 +748,13 @@ LD (BC),A
 tz1s_b:
 LD B,0x0E
 LD A,(BC)
-RLA
-CCF
-LD A,C
-RLA
-AND 3
-ADD A,LOW(szcae)
-LD L,A
-LD H,HIGH(szcae)
-LD B,(HL)
+RLCA
+AND 1
+XOR 1
+ADD A,HIGH(szcol)
+LD B,A
+LD A,(BC)
+LD B,A
 {_SZBASEX}LD A,D
 RRCA
 RRCA
@@ -1623,12 +1618,16 @@ LD A,L
 AND 0xFC
 LD B,0x10
 LD (BC),A
-LD A,H
-INC A
-LD IYH,A
 LD A,L
 LD IYL,A
-{_SZBASE}{_szcol()}LD C,IYH
+LD B,HIGH zrl
+LD A,(BC)
+LD (szw_b+1),A
+INC B
+LD A,(BC)
+LD (szw_b+2),A
+{_szcol()}LD C,H
+INC C
 LD IYH,D
 LD D,A
 CALL szw
@@ -1797,7 +1796,7 @@ _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\n
 assert 'sz_cl2+1' in _SZMT and 'sz_cr+1' in _SZMT
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD HL,(14)\nLD DE,(szck0)\nOR A\nSBC HL,DE\nJR NZ,szcol_go\nLD HL,(0x17F6)\nLD DE,(szck1)\nSBC HL,DE\nszcol_go:\nCALL NZ,szcol_rb\nLD A,(11)\nLD (rz2_cr+1),A\n',1)
 assert 'szcol_rb' in _SZMT
-_SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
+_SZMT=_SZMT.replace('LD (sz_cl2+1),A\n','LD (sz_cl2+1),A\nLD (tzl_cl+1),A\n',1).replace('LD (sz_cr+1),A\n','LD (sz_cr+1),A\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\n',1)
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
