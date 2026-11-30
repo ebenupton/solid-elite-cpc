@@ -101,14 +101,11 @@ def _rowside(s,R,X):
     def zpn(n,E,ENC): return _zpn(n,E,ENC)
     def body(lab):
         # x in E (0..255): left of the span's left end flips, right of its right end is dropped, else inserted
-        return f'''LD A,{R}
-ADD A,0x35
-LD L,A
-LD H,0x11
+        return f'''LD L,{R}
+LD H,HIGH({_NDR})
 LD A,(HL)
 CP E
 LD H,0x0F
-LD L,{R}
 LD A,(HL)
 JR C,zrlx_{s}
 CP E
@@ -140,10 +137,7 @@ LD L,{R}
 LD A,(HL)
 CP E
 JR NC,zrb_f1_{s}
-LD A,{R}
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD H,HIGH({_NDR})
 LD A,E
 ADD A,D
 ADD A,D
@@ -151,7 +145,6 @@ DEC A
 CP (HL)
 JR NC,zrb_r2_{s}
 LD H,0x0E
-LD L,{R}
 LD A,(HL)
 ADD A,A
 JR NZ,zrb_g_{s}
@@ -1665,14 +1658,11 @@ CP 4
 JP NC,zqab
 LD IXH,A
 LD D,L
-LD A,E
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,E
+LD H,HIGH({_NDR})
 LD A,(HL)
 LD IXL,A
 LD H,0x0F
-LD L,E
 LD A,(HL)
 LD IYH,A
 LD L,D
@@ -1755,14 +1745,11 @@ CP 4
 JP NC,zqab
 LD IXH,A
 LD D,L
-LD A,E
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,E
+LD H,HIGH({_NDR})
 LD A,(HL)
 LD IXL,A
 LD H,0x0F
-LD L,E
 LD A,(HL)
 LD IYH,A
 LD L,D

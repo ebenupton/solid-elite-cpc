@@ -3,6 +3,12 @@
 # R_NDX0..3 moved from &18B8.. (BBC) to page-aligned &1800, &1900, &1A00 (and &1AC0) in the free r_nfree + NDX area:
 # only native code (raster, planet) reads or writes them.
 _NDXT=[0x1800,0x1900,0x1A00,0x1AC0]
+# (Grind6 rows) R_NDISCR moved from &1135 (BBC; R_PTA, the polygon's edge table A, stays there) to a page-aligned
+# table in bank 7's free space (B7 &BF00, a 256-byte gap chunk the link puts in fixed RAM, page-aligned): every
+# disc reader/writer indexes it with L = row (native code; the compiled readers in B5 through OPFIX)
+refs['B7'].add(0xBF00)
+_NDR='LB7_BF00'      # (spelt out in 22_raster3's fill and 61_frame2's f_disc2, plain strings)
+for _a in (0xAAD3,0xBB37,0xBB59,0xBB74,0xBB97,0xBB9F,0xBBA4,0xBC0A): OPFIX[('B5',_a)]=_NDR
 def _A(n,mp):
     return [a for m,a,_ in P.labels[n] if m==mp][0]
 for _a in (0x9E00,0x9F00): refs['B5'].add(_a)
@@ -428,8 +434,8 @@ LD L,C
 LD A,(HL)
 CP (IX+96)
 JR NZ,zdm_ch
-LD HL,0x1135
-ADD HL,BC
+LD H,HIGH({_NDR})
+LD L,C
 LD A,(HL)
 CP (IX-96)
 JR NZ,zdm_ch
@@ -904,8 +910,8 @@ LD H,0x0F
 LD L,C
 LD A,(HL)
 LD (IX+96),A
-LD HL,0x1135
-ADD HL,BC
+LD H,HIGH({_NDR})
+LD L,C
 LD A,(HL)
 LD (IX-96),A
 LD H,0x0E
@@ -975,8 +981,8 @@ LD H,0x0F
 LD L,E
 LD A,(HL)
 LD (LB5_ABC8),A
-LD HL,0x1135
-ADD HL,DE
+LD H,HIGH({_NDR})
+LD L,E
 LD A,(HL)
 LD (LB5_ABC9),A
 LD A,255
@@ -1049,8 +1055,8 @@ LD A,(HL)
 LD (zen+3),A
 zld_b:
 LD D,0
-LD HL,0x1135
-ADD HL,BC
+LD H,HIGH({_NDR})
+LD L,C
 LD A,(HL)
 INC A
 LD (zen+4),A
@@ -1498,8 +1504,8 @@ JR NC,zd_a
 LD A,(HL)
 zd_a:
 LD D,A
-LD HL,0x1135
-ADD HL,BC
+LD H,HIGH({_NDR})
+LD L,C
 LD A,(HL)
 LD HL,11
 CP (HL)

@@ -52,10 +52,8 @@ CP D
 JR C,rz2_a
 LD D,A
 rz2_a:
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 rz2_cr:
 LD A,0
 CP (HL)
@@ -302,10 +300,8 @@ LD B,0x0F
 LD A,(BC)
 CP (IX+0x60)
 JR NZ,{p}_ch
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 CP (IX-0x60)
 JR NZ,{p}_ch
@@ -827,10 +823,8 @@ ADD HL,DE
 LD A,(IX-0x60)
 INC A
 LD (HL),A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 INC A
 LD HL,rzN+1
@@ -960,10 +954,8 @@ LD C,A
 LD B,0x0F
 LD A,(BC)
 LD (IX+0x60),A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 LD (IX-0x60),A
 LD B,0x0E
@@ -1005,8 +997,8 @@ LD H,0x0F
 LD L,E
 LD A,(HL)
 LD (LB5_ABC8),A
-LD HL,0x1135
-ADD HL,DE
+LD H,HIGH({_NDR})
+LD L,E
 LD A,(HL)
 LD (LB5_ABC9),A
 LD A,255
@@ -1035,10 +1027,8 @@ JP Z,rzpst
 rzld:
 LD A,(IX+0x60)
 LD (rzO),A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 INC A
 LD (rzN+4),A
@@ -1066,10 +1056,8 @@ LD HL,{_NDX[0]}
 ADD HL,BC
 LD E,(HL)
 {_bdx(0,'LD D,(HL)')}LD (HL),E
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 INC A
 LD L,A
@@ -1897,10 +1885,8 @@ LD A,D
 rzg_n1:
 LD ({_gnL}),A
 LD D,A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(11)
 CP (HL)
 JR C,rzg_n2
@@ -2317,10 +2303,8 @@ LD IXH,A
 LD A,(BC)
 CP (IX+0x60)
 JR NZ,{p}_ch
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 CP (IX-0x60)
 JR NZ,{p}_ch
