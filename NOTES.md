@@ -119,6 +119,28 @@ Port bug found (s00030, gal2 optimal, CMDR=gal2 with the monkey: SCREEN differs 
   The session is now identical to the BBC for all 8000 iterations (state and both framebuffers, remade mask). Gate 60259
   POISON=0, live+POISON pass.
 - tools/sessat.sh used a blank data disc; it now uses the session's own (disc.dsk), as replay.sh does (CMDR sessions).
+Port bug found (s00036, gal5 fair, CMDR=gal5 SKEW=317 MONKEY=48576911:5, 16000 it; build dc850a9ee7fd): the BBC replay printed
+EVENT MISMATCH want K got M at event 61014 (iter 6526) and spun at 100% CPU for 47 minutes (harness bug, below). At 6526 the BBC
+died (KTRACE: a second RDKEY from TL1, the title loop) where the CPC flew on. The first difference was much earlier: state at
+iter 3051 (RAND and the stardust SX..SZL, remade mask), then buffer 0 from 3134 (stardust dots after the next launch).
+- 3051 is a death with '?' (KY1, K &68) held. DEATH zeroes DELTA and calls M% (H_MFRAME) in its loop; M%'s speed-down
+  (DEC DELTA : BNE : INC DELTA) wraps 0 to 255, then 254... (the BBC does it too: DELT4 &3FC0). With DELTA = 255 STARS1's
+  tag DELTA+1 is 0 and stlk becomes BRA: every star goes through stlx, where DELTA >= z always takes stl_dvs (DVID4).
+  The native front stardust (40_logic lz_qm, a mzqc miss) tested z < DELTA+1 with lz_dl = DELTA+1, which wrapped to 0:
+  never true, so it took the log path. Star 11 came out with |x| >= 120 and was killed (an extra KILL1: three DORNDs),
+  so RAND was off from then on. Found by RWATCH on RAND (BBC) against WLOG (cpca): the extra respawn at the native lz_k
+  (PCDUMP lz_k, PCDCFG=01), then PCPEEK at STL1 (39AF) against PCDUMP at lz_body for the star's SX..SZL and DELT4.
+  Fix: lz_dl holds DELTA (LD A,DELTA : CP L : JP NC,lz_dvs, the 6502's CMP Q : BCS); lz_lg's patch reads z from C
+  (LD L,C: 0x2669). Same bytes, same NOPs: kzpart's layout is unchanged (60259). Gate 60259 POISON=0, live+POISON pass.
+  The old session's CPC replay on the fixed build is identical to its BBC replay through 6526 (where the BBC died
+  on inputs the buggy CPC had chosen).
+- Harness: bbcsess.mjs throws EventMismatch on any event mismatch (kind, DKS5 key, joystick channel; LENIENT=1 for the
+  old print-and-go-on), so a key wait the events can no longer feed does not spin to maxSecs. replay_bbc.mjs catches it
+  and ends with "replayed N bad events 1 first bad E ... err EVENT MISMATCH want K got M ... at event E (iter I)",
+  exit status 1; session.sh writes "FAIL <iters> BBC replay: EVENT MISMATCH ..." (the mismatch line) to result,
+  which regress.sh logs as the first divergence. livemask.mjs catches it too, writes the masks up to there and says
+  LIVEMASK FAIL (for debugging a failed replay: cmpagent with the partial mask). replay_bbc KTRACE=iter: a line per RDKEY
+  (caller as runElite names it: DOKEY, TL1...), the BBC side of cpca's KCALLER.
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
   sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
