@@ -1583,7 +1583,6 @@ LD B,0x10
 LD (BC),A
 LD A,L
 LD IYL,A
-LD IYH,D
 LD B,HIGH zrl
 LD A,(BC)
 LD (szw_b+1),A
@@ -1596,24 +1595,24 @@ LD C,A
 LD E,H
 LD D,0
 CALL szw
-LD A,IYH
+LD A,D
 CP IYL
 JR NC,tzb_lb2
 LD A,IXL
 SUB 0xD5
-LD C,A
-LD B,0x0E
-LD A,(BC)
+LD L,A
+LD H,0x0E
+LD A,(HL)
 RLA
-LD A,C
+LD A,L
 RLA
 AND 3
 ADD A,LOW(szcae)
-LD C,A
-LD B,HIGH(szcae)
-LD A,(BC)
+LD L,A
+LD H,HIGH(szcae)
+LD A,(HL)
+LD C,D
 LD D,A
-LD C,IYH
 LD A,IYL
 DEC A
 LD E,A
@@ -1873,7 +1872,8 @@ _szk_i=_SZK.index('szk:\n'); _szk_j=_SZK.index('LD A,C\nOR 3\nSUB E\n'); _szk_k=
 _SZKX=(_SZK[:_szk_i]+'szk:\n'+_SZK[_szk_j:_szk_k]).replace('szk','szkx').replace('RET\n',_SZWX_EXIT)+'szkx_r:\nCALL szk_r\n'+_SZWX_EXIT
 assert _SZKX.count(_SZWX_EXIT)==3
 # black sites: LD D,0 then a strip -> szk (D is not needed after any of them: audited; tzl's second black strip,
-# tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays
+# tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays.
+# tzl's right-end strip (nr+1 .. or, black) keeps D = nl through szk: the left end's test reads D, not IYH
 _n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==14,_n
 _tzt=_tzt.replace('LD D,0\nCALL szw\n','CALL szk\n')
 assert _tzt.count('LD D,0\nJP szw\n')==1; _tzt=_tzt.replace('LD D,0\nJP szw\n','JP szk\n')
@@ -1882,6 +1882,9 @@ _tzt=_tzt.replace('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n','tzb_lb2:\nDEC
 _a='LD C,D\nLD D,0\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n'
 assert _tzt.count(_a)==2,_tzt.count(_a)
 _tzt=_tzt.replace(_a,'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n')
+# szq's j = 0 black strip: D = szc0 at every szq*_go entry (the heads and szg set D = L), and szk keeps D: no reload
+assert _tzt.count('CALL szk\nLD A,(szc0)\nLD D,A\n')==3
+_tzt=_tzt.replace('CALL szk\nLD A,(szc0)\nLD D,A\n','CALL szk\n')
 _i=_tzt.index('DS (-$)&255,0\nszqx:')
 _tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
 O('B5d',0x8242,0x8411,_tzt)
