@@ -39,3 +39,18 @@ POP DE
 POP BC
 POP AF
 RET''')
+# F_FRAME (B6 &85C6-&85E4): f_enter2 unless GMODE bit 7, f_bufpatch, the clip window as two words, A = F_BACK
+refs['B6'].add(0xACF0); refs['B6'].add(0x8837); refs['M'].add(0x22B6)
+O('B6',0x85C6,0x85E4,'''LD A,(LM_22B6)
+OR A
+JP M,hzff5
+XOR A
+CALL LB6_ACF0
+hzff5:
+CALL LB6_8837
+LD HL,0xFD02
+LD (0x0A),HL
+LD HL,0xBF01
+LD (0x0C),HL
+LD A,(LB6_8000)
+''')

@@ -382,18 +382,16 @@ OR A
 JP M,gzdc_e9
 LD A,1
 LD (LB6_B804),A
-LD HL,LB6_80BB
-LD DE,gzdc_key
-LDI
-LDI
-LDI
-LDI
-LDI
-LD HL,0x0A
-LDI
-LDI
-LDI
-LDI
+LD HL,(LB6_80BB)
+LD (gzdc_key),HL
+LD HL,(LB6_80BD)
+LD (gzdc_key+2),HL
+LD A,(LB6_80BF)
+LD (gzdc_key+4),A
+LD HL,(0x0A)
+LD (gzdc_key+5),HL
+LD HL,(0x0C)
+LD (gzdc_key+7),HL
 LD HL,(0x1133)
 LD (gzdc_o),HL
 gzdc_e9:
@@ -566,12 +564,18 @@ JP 0
 fzk_sym:
 JP 0
 fzt_dir:
+LD HL,fzv_tdir
+CP (HL)
+RET Z
+LD (HL),A
 LD (fzgt_d1),A
 LD (fzft_d1),A
 SUB 0x20
 LD (fzgt_d2),A
 LD (fzft_d2),A
 RET
+fzv_tdir:
+DB 0
 ; ---- fast loops (no clipping): R = cx + n, L = (2cx + 1) + NOT R
 fzfs:
 EXX
@@ -1583,6 +1587,7 @@ LD B,0
 LD D,B
 RET
 fzt_padc:
+NOP
 NOP
 NOP
 NOP
@@ -2821,8 +2826,18 @@ RET
 OB6_9249:
 DW 0
 OB6_9252:
-DW 0'''
+DW 0
+; f_hback's (the hangar's) table pointers, set here: no store into this segment from another one
+gzcol_hp:
+LD HL,LB6_BC1F
+LD (OB6_9252),HL
+LD HL,LB6_BC21
+LD (OB6_9249),HL
+LD A,HIGH(LB6_BC21)
+RET'''
 _fzO('B6',0x921E,0x92BC,_COL)
+refs['B6'].add(0xBC1F); refs['B6'].add(0xBC21)
+_fzO('B6',0xB3E4,0xB3F8,'@C gzcol_hp\n')
 
 # ---- f_ship's face loop (B6 &8E1C-&8EA5): fsh_skip, fsh_face, the vertex gather, fsh_next
 # fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
@@ -4252,16 +4267,9 @@ RET NZ
 POP HL
 @C LB4_9DB3
 RET C
-LD (LM_2683),A
-LD L,A
-LD A,6
-LD (0xF4),A
-LD A,L
+; Grind4: gA and the intermediate &F4 values are dead (gA is written before it is read; &F4 is read only by
+; G_CHAR/G_DELCHAR/G_CLRTEXT/TTX66M, never inside F_PLANET or PF_HOOK); PF_HOOK keeps A and F itself
 @C LB6_8469
-LD A,7
-INC A
-DEC A
-LD (0xF4),A
 @C LB7_B806
 LD A,4
 LD (0xF4),A
