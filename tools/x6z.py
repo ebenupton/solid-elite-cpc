@@ -369,6 +369,7 @@ def stack_audit():
             for y in succ[x]: work.append((y,nd))
 # ---------- code generation
 OV={}          # (map,addr) -> (endaddr, text)
+BITN=set()     # (map,addr) of BIT abs/zp items whose Z and V the overrides declare dead (x6z then tests N only, no zbit)
 ACCINL=set()   # (map,addr) of LDA #m : TSB/TRB &FE34 TSB/TRB items to compile in line (link.py @ACC), hot sites only
 HWOPS=[]
 def is_hw(v): return v is not None and 0xFC00<=v<0xFF00
@@ -673,6 +674,7 @@ def gen(g,i,it):
             else: g.E('LD L,A'); opmark(g,it); g.E(f'AND {imm_expr(it)}','LD A,L')
             return
         want=lo&(FZ|FN|FV)
+        if (it.map,it.addr) in BITN: want&=FN     # an override asserts: only N is read after this BIT
         if want==0: return
         if want==FN and m in('abs','zp') and not (is_hw(it.val)):
             hl_addr(g,it,False); g.E('LD L,(HL)','INC L','DEC L')

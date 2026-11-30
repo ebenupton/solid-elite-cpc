@@ -457,3 +457,7 @@ O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\n
 # Grind6 calls: the hottest compiled LDA #4 : TSB/TRB &FE34 sites in line (x6z ACCINL -> link.py @ACC): the frame's
 # back-buffer select (B6 860C) and the text plotter's (M 2B26/2BE3)
 ACCINL.update({('B6',0x860C),('M',0x2B26),('M',0x2BE3)})
+# Grind6 calls: BIT sites read only for N (BPL/BMI; the Z and V they leave are overwritten before any read on every
+# path): TT100's BIT QQ12 (B4 A220; then CMPs, the view keys, LABEL_3's key tests), the text routine's BIT DTW4
+# (M 74F0; BMI, else JMP CHPR, which never reads V or Z first; the BMI path tests DTW4 again), BL's BIT FLAG (M 384E)
+BITN.update({('B4',0xA220),('M',0x74F0),('M',0x384E)})
