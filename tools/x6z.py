@@ -505,10 +505,13 @@ def hl_addr0(g,it,guard):
         if not e.isdigit(): ALIGNCHK.add(e)
     elif m in('absx','zpx','absy','zpy'):
         r='BC' if m.endswith('x') else 'DE'
+        k=(m,e)
+        if g.ind==k and (it.map,it.addr) not in smc_targets: return    # same base and index as just before (LDA t,X : ADC : STA t,X)
         if guard: g.E("EX AF,AF'")
         opmark(g,it); g.E(f'LD HL,{e}',f'ADD HL,{r}')
         if m in('zpx','zpy'): g.E('LD H,0')
         if guard: g.E("EX AF,AF'")
+        if (it.map,it.addr) not in smc_targets: g.ind=k
     elif m in('indy','ind'):
         # the same pointer (and Y) as the instruction before, HL untouched since (EOR (SC),Y : STA (SC),Y): reuse HL
         k=(m,e)
