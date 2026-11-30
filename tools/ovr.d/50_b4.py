@@ -95,11 +95,11 @@ EXX
 _cv5n=[0]
 def _cv5l(t):
     _cv5n[0]+=1; return f'czCV{t}{_cv5n[0]}'
-def _cv5sr(hi,lo):   # (hi lo) raw -= |hi| >> 1 (never borrows through the sign)
+def _cv5sr(hi,lo,pl=False):   # (hi lo) raw -= |hi| >> 1 (planet: >> 3) (never borrows through the sign)
     q=_cv5l('r')
+    sh='AND 0x78\nRRCA\nRRCA\nRRCA' if pl else 'AND 0x7E\nRRCA'
     return f"""LD A,{hi}
-AND 0x7E
-RRCA
+{sh}
 CPL
 SCF
 ADC A,{lo}
@@ -108,7 +108,22 @@ JR C,{q}
 DEC {hi}
 {q}:
 """
-def _cv5sh4(hi,lo):   # HL = |hi lo| >> 4
+def _cv5sh4(hi,lo,pl=False):   # HL = |hi lo| >> 4 (planet: >> 5)
+    if pl: return f"""LD A,{lo}
+XOR {hi}
+AND 0xE0
+XOR {hi}
+RLCA
+RLCA
+RLCA
+LD L,A
+LD A,{hi}
+RLCA
+RLCA
+RLCA
+AND 3
+LD H,A
+"""
     return f"""LD A,{lo}
 XOR {hi}
 AND 0xF0
@@ -162,7 +177,7 @@ OR H
 {z}:
 LD H,A
 """
-def _cv5(x,y,last):
+def _cv5(x,y,last,pl=False):
     # MVS5 inline: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512) - x/16 (M's ADD rules, a tie takes
     # the term's sign).  t = (x ^ y ^ RAT2) & &80 = 0: x' is a same-sign add, y' a magnitude subtract; t = &80
     # the reverse.  RAT2 in IXH, a = |x|>>4 in IY.  Only the group's last call, and only for QQ11 <> 0, leaves P/T1/K as the 6502 does.
@@ -183,21 +198,21 @@ LD (6),A
     rsb='LD (0x7A),BC\n' if last else ''
     return f"""{q}LD DE,({x})
 LD BC,({y})
-{_cv5sh4('D','E')}LD IYH,A
+{_cv5sh4('D','E',pl)}LD IYH,A
 LD A,L
 LD IYL,A
-{lt}{_cv5sh4('B','C')}LD A,IXH
+{lt}{_cv5sh4('B','C',pl)}LD A,IXH
 XOR D
 XOR B
 JP M,{t1}
-{_cv5sr('D','E')}ADD HL,DE
+{_cv5sr('D','E',pl)}ADD HL,DE
 JR NC,{e}a
 SET 7,H
 {e}a:
 LD ({x}),HL
 {k}LD H,B
 LD L,C
-{_cv5sr('H','L')}{rsh}LD E,IYL
+{_cv5sr('H','L',pl)}{rsh}LD E,IYL
 LD D,IYH
 {_cv5sub('B')}LD ({y}),HL
 JP {e}
@@ -206,8 +221,8 @@ EX DE,HL
 LD A,H
 AND 0x80
 EX AF,AF'
-{_cv5sr('H','L')}{_cv5sub('AF')}LD ({x}),HL
-{k}{_cv5sr('B','C')}{rsb}LD A,IYL
+{_cv5sr('H','L',pl)}{_cv5sub('AF')}LD ({x}),HL
+{k}{_cv5sr('B','C',pl)}{rsb}LD A,IYL
 LD L,A
 LD A,IYH
 LD H,A
@@ -218,7 +233,31 @@ SET 7,H
 LD ({y}),HL
 {e}:
 """
-def _mvs5(rat,pairs):
+def _mvs5(rat,pairs,pl=False):
+    # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11; the leftovers
+    # are always made (one planet an iteration: smaller code)
+    if pl:
+        t=f"""LD A,({rat})
+ADD A,A
+JR NZ,bzNZp{rat}
+RRA
+LD (146),A
+JP {{done}}
+bzNZp{rat}:
+RRA
+LD L,A
+AND 0x80
+LD (146),A
+LD IXH,A
+XOR L
+CP 0x7F
+LD A,L
+SBC A,0
+LD ({rat}),A
+"""
+        for x,y in pairs[:-1]: t+=_cv5(0x9C+x,0x9C+y,False,True)
+        x,y=pairs[-1]
+        return t+_cv5(0x9C+x,0x9C+y,True,True)+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
 JR NZ,bzNZ{rat}
@@ -971,55 +1010,12 @@ SCF
 RET
 bzMV45b:
 CALL czv4
-; (b4c11a0/deb6a50) a planet's half steps are in MVS5 itself, every iteration: the compiled MVS5 for planets
+; (b4c11a0/deb6a50) a planet's half steps are in MVS5 itself, every iteration: inline with the planet shifts
 LD A,(133)
 OR A
 JP P,bzhsp9
-LD A,(0xBA)
-AND 0x80
-LD (0x92),A
-LD A,(0xBA)
-AND 0x7F
-JR Z,bzpl8
-CP 0x7F
-JR NC,$+3
-DEC A
-LD HL,0x92
-OR (HL)
-LD (0xBA),A
-LD C,15
-LD E,9
-CALL LM_3E62
-LD C,17
-LD E,11
-CALL LM_3E62
-LD C,19
-LD E,13
-CALL LM_3E62
-bzpl8:
-LD A,(0xB9)
-AND 0x80
-LD (0x92),A
-LD A,(0xB9)
-AND 0x7F
-JR Z,bzpl5
-CP 0x7F
-JR NC,$+3
-DEC A
-LD HL,0x92
-OR (HL)
-LD (0xB9),A
-LD C,15
-LD E,21
-CALL LM_3E62
-LD C,17
-LD E,23
-CALL LM_3E62
-LD C,19
-LD E,25
-CALL LM_3E62
-bzpl5:
-JP bzMV5
+{_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
+{_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
 bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13))).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:

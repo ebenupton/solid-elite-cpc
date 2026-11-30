@@ -35,16 +35,39 @@ JP bzta1''')
 
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,
 # carry = DVID4's.  SPS4 copies the station's coordinates to K3 and jumps to TAS2.
-refs['B4'].add(0x9407)
+# DVID4 (Q = 20) by a table made here from the 6502's code and log tables: dzs2t[|A| & 127] = P; the carry is always 0 for Q = 20 (asserted); R is dead.
+def _dzb4(a):
+    it=cover['B4'][a]; return it.bytes[a-it.addr]
+def _dzdv4(a,q=20):
+    p=0; c=0
+    if a>=q:
+        c=a>>7; p=(a<<1)&255; a=(c)&255; c=0
+        for k in range(8):
+            c=1 if a>=q else 0
+            if c: a-=q
+            nc=p>>7; p=((p<<1)|c)&255; c=nc
+            if k<7: nc=a>>7; a=((a<<1)|c)&255; c=nc
+    else: c=0
+    if a==0: return p,c
+    lg=lambda x:_dzb4(0x9100+x); ll=lambda x:_dzb4(0x9200+x)
+    c=1 if ll(a)>=ll(q) else 0
+    r=lg(a)-lg(q)-(1-c)
+    c=1 if r>=0 else 0
+    return p,c
+assert all(_dzdv4(2*i)[1]==0 for i in range(128))
+_dzs2t='dzs2t:\n'+''.join('DB '+','.join(str(_dzdv4(2*i)[0]) for i in range(j,j+16))+'\n' for j in range(0,128,16))
 O('B4',0x9A32,0x9A84,'''ADD A,A
 LD E,0
 RR E
+RRCA
+LD HL,dzs2t
 LD C,A
+ADD HL,BC
 LD A,20
 LD (121),A
-LD A,C
-@C LB4_9407
-LD A,(12)
+LD A,(HL)
+OR A
+LD (12),A
 LD C,A
 BIT 7,E
 JR Z,dzsp1
@@ -64,7 +87,7 @@ LDIR
 LD C,0xFF
 LD D,B
 @J  LB4_A3B9
-LB4_9A5D:
+'''+_dzs2t+'''LB4_9A5D:
 LD HL,0x425
 LD DE,0x14
 LD BC,9
@@ -1038,55 +1061,20 @@ RET
 LB4_9DEF:
 RET''')
 
-# S_SUN head (B79F-B7E3: ss_rot, ss_drw, ss_near, ss_off, ss_ret) and L_SUN (BBFD-BC36: ls_rot, ls_r0, ls_r1).
-# ss_cap, ss_seed, ss_turn, ss_draw, ls_fix and ls_seed stay compiled.
-for _a in (0xBE4A,0xBE69,0xBC16,0xBE62): refs['B4'].add(_a)
-refs['M'].add(0x22BE)
-O('B4',0xBBC3,0xB7E3,'''LD A,(0x0873)
-OR A
-JR NZ,LB4_B7DF
-LD A,(0x0841)
-OR A
-JP P,LB4_B7DF
-LD A,(0x0842)
-CP 0x81
-JR Z,LB4_B7CB
-CP 2
-RET NZ
-LD A,(0x1DE4)
-OR A
-JP M,LB4_B7BE
-@C LB4_B879
-JR LB4_B7C1
-LB4_B7BE:
-@C LB4_B90B
-LB4_B7C1:
-LD A,(0x81)
-LD HL,LM_22BE
-OR (HL)
-RET NZ
-@J  LB4_B9CD
-LB4_B7CB:
-LD A,(0x402)
-LD HL,0x405
-OR (HL)
-LD L,0x08
-OR (HL)
-AND 0x7E
-JR NZ,LB4_B7DF
-LD A,(0x84)
-AND 0x1E
-@J Z LB4_B7E3
-RET
-LB4_B7DF:
-LD HL,0x1DE4
-LD (HL),0
-RET''')
+# L_SUN (BBC3-BC05: ls_sun, ls_rot, ls_r0, ls_r1) with upstream's sun parking (SST with SUNPF bit 7 set takes the
+# sun branch).  ls_fix and ls_seed stay compiled.  Then the native lv_rot / lv_ll (52_b4light).
+for _a in (0xBE4A,0xBE4B,0xBC16,0xBE44): refs['B4'].add(_a)
 O('B4',0xBBC3,0xBC05,'''LD A,(0x0842)
 OR A
 @J Z LB4_BC05
 CP 0x81
+JR Z,LB4_BBD5
+CP 2
 JR NZ,LB4_BBE4
+LD A,(0x0CF4)
+OR A
+JP P,LB4_BBE4
+LB4_BBD5:
 LD A,(LB4_BE4A)
 BIT 6,A
 @J Z LB4_BC1C
