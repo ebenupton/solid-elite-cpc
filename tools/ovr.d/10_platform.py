@@ -468,3 +468,58 @@ O('B4',0x9D6A,0x9D6D,'''LD A,(0x81)
 LD HL,LM_22BE
 OR (HL)
 @J Z LB4_9DA7''')
+# Grind6 calls: r7_pf16's x scan (A 86B7-86F5, the 16-bit polygon path's trivial reject) native: n = min(R_PN,16)
+# (R_POLY returns first when R_PN = 0, its only caller), RZ_T0 = OR of each vertex's code (1 left of R_CL, 3 inside
+# R_CL..R_CR, 2 right), r7_n stored; X ends &FF; Y kept.  H = &0E, L = R_PXH+X (X < 16, so R_PXL+X = L with bit 4
+# clear); B = R_CL, D = R_CR, E = the codes (DE saved).  T0 = 3 goes on in the compiled y scan (LA_86F5).
+O('A',0x86B7,0x86F5,'''LD A,(0x0FC8)
+CP 17
+JR C,cpf_n
+LD A,16
+cpf_n:
+LD (LA_8575),A
+PUSH DE
+ADD A,0xCF
+LD L,A
+LD H,0x0E
+LD A,(0x0A)
+LD B,A
+LD A,(0x0B)
+LD D,A
+LD E,0
+cpf_x:
+LD A,(HL)
+OR A
+JP M,cpf_lt
+JR NZ,cpf_gt
+RES 4,L
+LD A,(HL)
+SET 4,L
+CP B
+JR C,cpf_lt
+CP D
+JR Z,cpf_in
+JR C,cpf_in
+cpf_gt:
+SET 1,E
+JR cpf_nx
+cpf_in:
+SET 0,E
+SET 1,E
+JR cpf_nx
+cpf_lt:
+SET 0,E
+cpf_nx:
+DEC L
+BIT 4,L
+JR NZ,cpf_x
+LD C,0xFF
+LD A,E
+LD (0x20),A
+POP DE
+LD B,0
+CP 3
+JR Z,cpf_ok
+LD A,0
+RET
+cpf_ok:''')

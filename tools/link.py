@@ -526,9 +526,13 @@ def conv(lines,src):
 #   target's segment, CALLs it, maps s back and returns (32 NOPs for a call: 11 less than CALL G<s>_<t>);
 #  pair zc<s>_<k> for the remaining busy (caller segment, target segment) pairs: LD HL,t : CALL/JP zc<s>_<k>
 #   (maps k, CALL zjphl, maps s back: 36 NOPs)
+# Grind6: the weights come from tools/farw.txt when it exists (a fresh tools/zfar.py profile of the current code, no
+# max-merge: callw.txt keeps stale edges, which steer the partition well enough but took thunk slots for calls that no
+# longer exist), else from callw.txt
 _zcw=collections.Counter(); _zdw=collections.Counter()
-if os.path.exists(ROOT+'tools/callw.txt'):
-    for _ln in open(ROOT+'tools/callw.txt'):
+_ZWF=ROOT+('tools/farw.txt' if os.path.exists(ROOT+'tools/farw.txt') else 'tools/callw.txt')
+if os.path.exists(_ZWF):
+    for _ln in open(_ZWF):
         _p=_ln.split()
         if len(_p)!=3: continue
         _oa=owner_of.get(_p[1]); _ob=owner_of.get(_p[2])
@@ -536,7 +540,7 @@ if os.path.exists(ROOT+'tools/callw.txt'):
         if _oa.seg is not None and _ob.seg is not None and _oa.seg!=_ob.seg:
             _zdw[(_oa.seg,_p[2])]+=float(_p[0])
 ZTN=int(os.environ.get('ZTN','15'))     # thunks that fit the holes (3 to a hole, blocks 2-6)
-ZDMIN=float(os.environ.get('ZDMIN','0.7'))
+ZDMIN=float(os.environ.get('ZDMIN','0.15' if _ZWF.endswith('farw.txt') else '0.7'))
 ZDP={}; ZCP={}
 for (s_,t_),w_ in _zdw.most_common():
     if w_>=ZDMIN and len(ZDP)<ZTN: ZDP[(s_,t_)]=f'zd{s_}_{t_}'
