@@ -76,3 +76,26 @@ Port bugs found by sessions and fixed (gate 60290 POISON=0, live+POISON pass, ea
   LMDBG=offset prints how one byte's snapshots resolve. s00017 (and its screen difference at 7920, gone on this branch)
   is identical with a remade mask.
 Open: none known (gate 60259 POISON=0, live+POISON pass).
+
+Coverage candidates (branch of 30 November, evening). Existing candidates had saturated (the failed sessions' traces added 24
+BBC instructions between them), so new behaviours reach the gaps. Harness only; the BBC replays what the game read, as ever.
+- emu/agent.patch: the harness's own changes to the player (elite-agent/cplayer stays untouched; buildagent.sh patches a copy;
+  regress.sh's frozen-harness hash includes the patch). SUNVIEW=1: after each arrival fly round the planet to its far side from
+  the sun (beside it, then behind it, a varying distance off the sun's line) and look back at a point between the two for SVLOOK
+  (45) s: both discs on screen. DOCKCOMP=1: with the station in reach dock by the docking computer (C), hands off; keyboard only
+  (JOYSTICK=0): DOKEY's DK15 lets the stick overwrite the computer's pitch and roll.
+- cpca monkey: MDISC=1 (disc menu: 5 N, i.e. YESNO; 3 and 4 with no such drive; 1 ZZ 0: File not found, NEWBRK), MEQUIP=1
+  (Equip Ship: any item, any laser view; already fitted, refunds), MKEYS=1 (in a pause Q S and the volume keys; docked, the
+  charts with SHIFT-cursor, TT17's speedup). The docked scripts fire on Status whenever nothing is queued, three times a docking, and
+  park the player meanwhile (its frames stop; the key queue counts its own, aqf): the player never left Status quiet for the
+  2 s the old docked monkey waited for, so no docked monkey tap had ever run. Fixed too: while a monkey tap is next the player's
+  held keys are let go (RDKEY sees only the highest key down: a pause during a fight, A+SPACE held, never saw DELETE and hung).
+- cmdr.py: TRIBBLE field, trumbles preset (the Master never sells Trumbles, but a save can hold them).
+- regress_pick.py: sunview, discmenu, dockcomp, equip, trumbles (the monkey always on for MDISC/MEQUIP/MKEYS).
+Measured over the driver's unions at s00027 (all PASS, identical to the BBC):
+COVRESULTS
+Not coverable this way: FILLKL and fkdet (the keyboard hardware scan: sessions feed keys at the RDKEY/DKS5 hooks), DK15's
+joystick fire button (a VIA read), the loader and one-off init; the Bitstik toggle (B in a pause flips it on every pass the key
+is down: not repeatable). Catalogue and delete with a real drive would differ by design: the BBC's *CAT lists the game disc's
+DFS catalogue, the port's zcat lists its commander directory (11_disc.py); delete shows the catalogue first. Left alone.
+Likely unreachable on Solid (hooked to the renderer): LASLI2's direct lines, WPLS2, CIRCLE, ARCTAN (PLS4), HLOIN.

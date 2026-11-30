@@ -136,7 +136,9 @@ static void a_env(void){
    side or rear view and back (f1-f3 ... f0), ECM, missile target/unarm, the docking computer (C), the in-system
    jump (J), the energy bomb (TAB), a pause and unpause (COPY ... DELETE), the galactic hyperdrive (CTRL-H: CTRL
    reads as down at DKS5 while the monkey's H is down), and very rarely the escape pod (ESCAPE).
-   Noted in events.txt ("monkey"). The BBC replays what the game read, as always */
+   Noted in events.txt ("monkey"). The BBC replays what the game read, as always.
+   MDISC=1, MEQUIP=1, MKEYS=1 (with MONKEY): docked scripts (the disc menu's other paths; Equip Ship; the screens with
+   SHIFT-cursor) that park the player while they run (below); MKEYS also adds Q S and the volume keys inside the pause */
 static uint32_t mrand(void){ amonkey^=amonkey<<13; amonkey^=amonkey>>17; amonkey^=amonkey<<5; return amonkey; }
 static void m_tap(uint8_t k,int up){ cq_monkey=1; cq_push(aqf,1,&k,1,3,up); cq_monkey=0; }
 static void m_tap2(uint8_t k,uint8_t k2,int up){ uint8_t c[2]={k,k2}; cq_monkey=1; cq_push(aqf,1,c,2,3,up); cq_monkey=0; }
@@ -145,13 +147,13 @@ static void a_monkey(void){
     if(!amonkey) return;
     if(cqh!=cqt||cth!=ctt){ idle=0; return; }
     idle++;
-    /* (MDISC, MEQUIP: their scripts twice a docking, on Status with nothing queued, whatever the permille: the player never
+    /* (MDISC, MEQUIP: their scripts three times a docking, on Status with nothing queued, whatever the permille: the player never
        leaves Status alone for the 2 s the other docked taps wait for. The player is parked (no frames) until they're done,
        so none of its waits runs out; they end on Status, where it was) */
     static int dsess=0;
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
     if(!q12) dsess=0;
-    int dfire=q12&&q11==8&&(amdisc||amequip||amkeys)&&dsess<2&&idle>=2;
+    int dfire=q12&&q11==8&&(amdisc||amequip||amkeys)&&dsess<3&&idle>=2;
     if(!dfire&&(int)(mrand()%1000)>=amonkp) return;
     if(q12){
         if(dfire){ dsess++; idle=0; aparked=1; }
