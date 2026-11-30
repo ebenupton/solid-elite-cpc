@@ -525,6 +525,9 @@ LD D,A'''
 # the carry is live (hframe and TT100 keep it into DORND when MCNT wraps): PIXEL2's for star 1, C = |Y1| >= 96
 # OR ZZ >= 80 (Y1 = SY+1, ZZ = SZ+1; YY+1, the killed star's, is dead). With GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star
 # leaves to the compiled PIX1 / kill / PIXEL2 path at &39F4, which loops to LM_39AF.
+# Table pages carried between stars: at lz_st2 the main H is HIGH mzqc (= HIGH mzTL - 1: the X MAC's INC H) and
+# H' is HIGH mzTL + 1 (the Y MAC's DEC H): mz4's products leave it there, mz4z / mz_a0 step it from the Y MAC's
+# HIGH mzTL, lz_vz (no Y MAC) sets HIGH mzTL, the loop entries set it.
 # R_SY+0 (&1100: star 0 does not exist, so no producer or reader uses it) is a CPC-private flag for R_STARPLOT
 # (21_raster2): set (NOSTM) by the native loop's entry: every R_SY is in 1..191 and every R_SX in 2..252, except
 # a respawned star's whose x byte is outside 2..252: that star's R_SS is &83 (type 2 + &81, R_STARPLOT's "clip me";
@@ -686,7 +689,7 @@ INC H
 LD A,D
 ADC A,(HL)
 LD D,A'''
-def _rot(t,src,s,done):
+def _rot(t,src,s,done,zh=''):
     # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
     # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
     # dispatch on the term's sign (S after CP src: m-src = 0 or 0x80) then D's sign; A = m = |src| on entry
@@ -702,7 +705,7 @@ JR NZ,{t}m
 {_accs(t+'p',False)}
 JP {done}
 {t}z:
-LD A,D
+{zh}LD A,D
 CP 0x80
 JP NZ,{done}
 LD A,E
@@ -774,7 +777,7 @@ AND 127
 LD C,A
 ADD A,B
 LD L,A
-LD H,{_TL}
+DEC H
 LD A,(IX+63)
 ADD A,(HL)
 LD E,A
@@ -823,7 +826,7 @@ lz_st4:
 LD A,D
 EXX
 LD C,A
-{_rot('mz4','C','mz_s1','mz4d')}
+{_rot('mz4','C','mz_s1','mz4d','INC H'+chr(10))}
 mz4d:
 LD A,D
 EXX
@@ -979,6 +982,7 @@ RET'''
 _rare=f'''mz_a0:
 LD A,D
 EXX
+INC H
 LD C,A
 LD A,D
 ADD A,A
@@ -1228,6 +1232,7 @@ ADD HL,DE
 EX DE,HL
 EXX
 POP DE
+LD H,{_TL}
 EXX
 JP lz_st4
 lz_o8b:
@@ -1584,6 +1589,9 @@ LD IX,0x0BA0
 ADD IX,DE
 LD IY,0x0FD0
 ADD IY,DE
+EXX
+LD H,{_TL}+1
+EXX
 JP lz_body
 lz_qm:
 LD C,L
@@ -1644,6 +1652,9 @@ LD A,(LM_283B)
 LD (LM_3BCB),A
 LD (LM_3BEE),A
 LM_39AF:
+EXX
+LD H,{_TL}+1
+EXX
 LD IX,0x0BA0
 ADD IX,DE
 LD A,(IX+0)
