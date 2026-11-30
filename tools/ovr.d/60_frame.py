@@ -2,7 +2,7 @@
 # B6 lives in one segment: plain JP/CALL inside B6 only.
 #
 # Zero page used by the frame layer (FZ = &D2..&E1): fz_p &D2, fz_q &D4, fz_n &DF, fz_t &E0, fz_u &E1.
-# Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR &1135, R_NDT &1133, R_NDB &1134.
+# Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR _NDR (page, 20_raster.py; the BBC's &1135 is R_PTA only), R_NDT &1133, R_NDB &1134.
 
 _fz_items={(i.map,i.addr) for i in items}
 # hz: a T_ trampoline's target called straight (one far hop, not two), leaving tA (= the routine's A) and &F4
@@ -48,7 +48,7 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # Rows cy-k and cy+k share n, so k runs once for both (the symmetric loop) and then once more for the rows
 # on one side only (the tail loop).  The 6502's "slow" path (the disc crosses the window's side) reduces to
 # thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
-# Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
+# Main set in the symmetric loop: DE = &HW[k], H = HIGH(R_NDISCR) (Grind6: page-aligned), B = cy-k, C = cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
 # (Grind6 rows) fzfast / fzslow publish RWS_FAST (&18FF, 22_raster3.py): 1 = the rows are inside CL..CR
 _DS=f'''XOR A
@@ -352,10 +352,8 @@ LD A,(0x1134)
 SUB C
 INC A
 LD E,A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 fzsla1:
 LD (HL),0
 LD A,255
@@ -407,14 +405,9 @@ fzr2:
 INC A
 PUSH DE
 EX DE,HL
-LD H,0x11
-LD L,A
-LD A,B
-ADD A,0x35
-LD C,A
-LD A,L
+LD H,HIGH({_NDR})
+LD C,B
 LD L,B
-LD B,C
 EXX
 LD H,0x0F
 LD D,A
@@ -495,9 +488,8 @@ CALL fzt_dir
 LD A,C
 fzt_go:
 LD C,A
-ADD A,0x35
 LD L,A
-LD H,0x11
+LD H,HIGH({_NDR})
 LD B,0x0F
 fzk_tail:
 JP 0
@@ -655,7 +647,7 @@ LD (gzs_cl3+1),A
 LD (gzt_cl2+1),A
 LD (gzt_cl3+1),A
 RET
-; gzs loops: main set DE = &HW[k], HL = &1100+&35+cy-k, BC = &1100+&35+cy+k (H = B = &11);
+; gzs loops: main set DE = &HW[k], HL = R_NDISCR+cy-k, BC = R_NDISCR+cy+k (H = B = its page);
 ; shadow HL = &0F00+cy-k, DE = &0F00+cy+k, B = count, C = CL in gzs_b2.  D' restored from L' on return.
 gzs_go:
 LD L,D

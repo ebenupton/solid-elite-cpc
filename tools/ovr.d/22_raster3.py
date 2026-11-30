@@ -116,7 +116,6 @@ LD A,(BC)
 
 # ---- the loop over rows without a dirty extent: C = row, B = 0, IX = R_DISCR(buf) + &60 + row.
 rzslot('szx1+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
-rzslot('szsl+1',_RZSL[0],_RZSL[1])
 _SZM=f'''szm_go:
 LD A,(szm_e+1)
 LD (szm_e2+1),A
@@ -153,26 +152,19 @@ JP NZ,szm_ch
 ADD A,A
 JP NZ,szm_nz
 INC B
-LD A,C
-ADD A,0x35
-LD L,A
-szsl:
-LD H,{_RZSL[0]}
+LD H,HIGH({_NDR})
+LD E,(HL)
 LD A,(BC)
 LD D,A
-CP (HL)
+CP (IX+0x60)
 JR NZ,sz1_c
-LD H,0x11
 LD A,(IX-0x60)
-CP (HL)
+CP E
 JR Z,szm_nx
-LD E,(HL)
 LD H,A
 JP tzr
 sz1_c:
-LD B,(HL)
-LD H,0x11
-LD E,(HL)
+LD B,(IX+0x60)
 JP tzl
 sz1_d:
 LD A,D
@@ -368,10 +360,7 @@ INC B
 LD A,(BC)
 CP (IX+0x60)
 JR NZ,szm_spc
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD H,HIGH({_NDR})
 LD A,(HL)
 CP (IX-0x60)
 JR NZ,szm_spc
@@ -441,12 +430,12 @@ LD (szc0),HL
             b=_bdx(j-1,f'LD {T},(HL)')
             assert b.count('\nLD L,C\n')==1
             t+=f'LD A,{N[j]}\n'+b.replace('\nLD L,C\n','\n')+f'LD (HL),A\nLD {OI[j-1]},{T}\n'
-        t+=f'LD A,L\nADD A,0x35\nLD L,A\nLD H,0x11\nLD {T},(HL)\nINC {T}\nLD HL,0xFF00\n'
+        t+=f'LD H,HIGH({_NDR})\nLD {T},(HL)\nINC {T}\nLD HL,0xFF00\n'
     else:
         t+=('INC B\nLD A,(BC)\nLD B,0\n' if span else 'LD A,(IX+0x60)\n')+'EXX\nLD B,A\nEXX\n'
         for j in range(1,c+1):
             t+=(_ndx(j-1) if j==1 else _ndx(j-1).replace('\nLD L,C\n','\n',1))+f'EXX\nLD {N[j]},A\nEXX\n'+_bdx(j-1,'LD E,(HL)').replace('\nLD L,C\nLD E,(HL)\n','\nLD E,(HL)\n')+'LD (HL),A\n'+(f'LD {OI[j-1]},E\n' if j<3 else 'LD A,E\nLD (szo3),A\n')
-        t+=('LD A,C\nADD A,0x35\nLD L,A\nLD H,0x11\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
+        t+=(f'LD L,C\nLD H,HIGH({_NDR})\nLD A,(HL)\nINC A\n' if span else 'LD A,(IX-0x60)\nINC A\n')
         t+=(f'EXX\nLD {N[c+1]},A\nLD HL,0xFF00\n' if c<3 else 'LD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n')
     if span: t+=f'{p}_go:\n'
     for j in (range(0,c+2) if span else range(1,c+1)):
@@ -601,10 +590,8 @@ INC A
 szg_oyl:
 LD IYL,A
 szg_o9:
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 INC A
 EXX
@@ -1048,10 +1035,8 @@ CP 3
 JR C,szg3_o9
 {_bdx(2,'LD A,(HL)')}LD (szo3),A
 szg3_o9:
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 INC A
 EXX
@@ -1147,10 +1132,8 @@ LD A,(10)
 CP D
 JR C,$+3
 LD D,A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD E,(HL)
 LD A,(11)
 CP E
@@ -1392,10 +1375,8 @@ LD L,C
 LD A,(BC)
 LD (IX+0x60),A
 LD D,A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(HL)
 LD (IX-0x60),A
 LD E,A
@@ -1718,12 +1699,12 @@ LD A,H
 CP L
 JP C,sz1_d
 '''
-assert _TZ1.count(_tzh_old)==1 and _SZM.count('LD E,(HL)\nJP tzl\nsz1_d:\n')==1
+assert _TZ1.count(_tzh_old)==1 and _SZM.count('LD B,(IX+0x60)\nJP tzl\nsz1_d:\n')==1
 _TZ1=_TZ1.replace(_tzh_old,'tzl:\n')
 # (Grind4) no 'old empty' test (or < ol) before tzl: an empty old span (ol = 255, or = 0) fails tzl's disjoint tests
 # (or < nl, nr < ol) unless nl = 0 and nr = 255, where tzl's two strips write exactly sz1_on's span and WL/WR.
 # The three bytes it took are NOPs after the JP (szcae's alignment).
-_SZM=_SZM.replace('LD E,(HL)\nJP tzl\nsz1_d:\n','''LD E,(HL)
+_SZM=_SZM.replace('LD B,(IX+0x60)\nJP tzl\nsz1_d:\n','''LD B,(IX+0x60)
 tzl_cl:
 CP 0
 JR C,sz1_d
@@ -1782,13 +1763,11 @@ _SZM=_szt
 # points szm_lp's JR NZ,sz1_c at sz1_cf (sz1_c without them) and its JP tzr at tzrf (after tzr's test), and
 # makes sz1_d's first two bytes (LD A,D : CP) a JR over its clamps to sz1_f (LD A,D : CP put back otherwise).
 RWS_FAST=0x18FF     # fixed RAM (free low RAM after R_NDX0): 1 = the disc rows are inside CL..CR (60_frame fzfast)
-assert _SZM.count('CP (HL)\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
-_SZM=_SZM.replace('CP (HL)\nJR NZ,sz1_c\n','CP (HL)\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
+assert _SZM.count('CP (IX+0x60)\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
+_SZM=_SZM.replace('CP (IX+0x60)\nJR NZ,sz1_c\n','CP (IX+0x60)\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
 _SZM=_SZM.replace('JP tzl_1\nsz1_dt:\n','''JP tzl_1
 sz1_cf:
-LD B,(HL)
-LD H,0x11
-LD E,(HL)
+LD B,(IX+0x60)
 LD H,(IX-0x60)
 LD A,E
 CP H
@@ -2078,10 +2057,8 @@ LD A,(HL)
 CP D
 JR C,$+3
 LD D,A
-LD A,C
-ADD A,0x35
-LD L,A
-LD H,0x11
+LD L,C
+LD H,HIGH({_NDR})
 LD A,(11)
 CP (HL)
 JR C,$+3
@@ -2599,7 +2576,7 @@ DJNZ zr81_l2
 zr81_end:
 ''')
 # disc-window fill (B5d:809F-80E2): R_NDISCL[x]=FF / R_NDISCR[x]=0 over lo..lim-1 and max(nb+1,lo)..T0-1
-# as two DJNZ passes (1135+x with INC HL, 0F00+x with INC L); local pe1/pe2 SMC slots dropped (only read here)
+# as two DJNZ passes (R_NDISCR+x with INC HL, 0F00+x with INC L); local pe1/pe2 SMC slots dropped (only read here)
 O('B5d',0x80B8,0x80FB,'''LD A,(32)
 LB5d_80BA:
 LD HL,LB5_99DC
@@ -2607,8 +2584,8 @@ LD C,(HL)
 SUB C
 JR Z,pd80_b
 JR C,pd80_b
-LD HL,0x1135
-ADD HL,BC
+LD H,HIGH(LB7_BF00)
+LD L,C
 LD B,A
 LD D,A
 XOR A
@@ -2642,8 +2619,8 @@ CP (HL)
 JR NC,pd80_end
 LD A,(HL)
 SUB C
-LD HL,0x1135
-ADD HL,BC
+LD H,HIGH(LB7_BF00)
+LD L,C
 LD B,A
 LD D,A
 XOR A
