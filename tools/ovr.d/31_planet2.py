@@ -63,18 +63,6 @@ JR qzh3
 qzh2:
 CALL LB7_B9B1
 qzh3:
-LD HL,0x1D
-LD A,(HL)
-CP HIGH(LM_7000)
-JR NZ,qzq1
-LD (HL),0x70
-qzq1:
-LD L,0x1F
-LD A,(HL)
-CP HIGH(LM_7000)+2
-JR NZ,qzq2
-LD (HL),0x72
-qzq2:
 LD A,0x80
 LD ({_q(0xBB03)}),A
 LD A,({_q(0xBB02)})
@@ -185,6 +173,9 @@ POP BC
 LD DE,18
 LD HL,{_q(0xB5BD)}+15
 EXX
+LD A,B
+DEC A
+CALL Z,qzlast
 qzo2:
 EXX
 LD A,(HL)
@@ -241,7 +232,20 @@ EXX
 LD (HL),A
 ADD HL,DE
 EXX
-DJNZ qzo2
+DEC B
+JR Z,qzo3
+LD A,B
+DEC A
+CALL Z,qzlast
+JR qzo2
+qzlast:
+LD A,(vzlast)
+OR A
+RET Z
+EXX
+LD HL,LB7_B581+15
+EXX
+RET
 qzo3:
 LD A,({_q(0xBB0C)})
 LD ({_q(0xB5A0)}),A
@@ -296,6 +300,30 @@ qzd5:''')
 # ---- pf_tilt and pft_add: pcv from INWK vectors (registers: IXL f, IXH x, IYH y, IYL k2; r in DE)
 for _a in (0xB5A7,0xB5A8,0xB5A9,0xB5AA,0xB5AB,0xB5AC,0xB5AF,0xB5B0,0xBA9A): refs['B7'].add(_a)
 def _tilt():
+    # pf_tilt also does pc_circ's pcl1 (pf_tilt always runs just before pc_circ, and only pc_circ reads pcv): for each
+    # component its magnitude m (pcv's), pm_sg = sign if m else 0, pm_nz = &80 if m else 0, pv = m >> 2; pc_t = the OR
+    # of the pv words (A' meanwhile: the caller's AF' is kept); qzvtt = pm_tt as pcl1 leaves it (pc_circ stores it)
+    outl=[]
+    def tail(i,u,acc):
+        t=f"""LD A,H
+OR L
+JP Z,qzN{u}
+LD A,C
+LD (LB7_B53D+{i}),A
+"""+(f"LD A,0x80\nLD (LB7_B543+{i}),A\n" if i!=4 else "LD A,H\nLD (0x21),A\n")+"""SRL H
+RR L
+SRL H
+RR L
+"""+("LD A,L\nLD (0x20),A\n" if i==4 else "")+f"""LD (LB7_B523+{i}),HL
+"""+("LD A,H\nOR L\nOR E\nLD E,A\n" if acc=='E' else "EX AF,AF'\nOR H\nOR L\nEX AF,AF'\n")+f"""qzE{u}:
+"""
+        outl.append(f"""qzN{u}:
+XOR A
+LD (LB7_B53D+{i}),A
+"""+(f"LD (LB7_B543+{i}),A\n" if i!=4 else "LD (0x20),HL\nLD (0x21),A\n")+f"""LD (LB7_B523+{i}),HL
+JP qzE{u}
+""")
+        return t
     t=f'''LD IXL,A
 LD IXH,C
 LD IYH,E
@@ -340,15 +368,13 @@ LD B,A
 AND 0x7F
 SRL A
 RR C
-LD L,A
+LD L,C
+LD H,A
 LD A,B
 AND 0x80
-OR L
-LD ({_q(0xB5A7+i+1)}),A
-LD A,C
-LD ({_q(0xB5A7+i)}),A
-'''
-    t+='LD B,0\nLD D,B\nRET\nqzt2:\n'
+LD C,A
+'''+tail(i,f'{i}','E')
+    t+="LD A,E\nLD "+f"({_q(0xB56B)})"+",A\nLD B,0\nLD D,B\nRET\nqzt2:\nEX AF,AF'\nPUSH AF\nXOR A\nEX AF,AF'\n"
     for i in (4,2,0):
         t+=f'''LD A,IXH
 ADD A,{0x9C+i}
@@ -407,6 +433,7 @@ EX DE,HL
 OR A
 SBC HL,DE
 qzy{i}:
+LD C,0
 LD A,H
 OR A
 JP P,qzz{i}
@@ -415,12 +442,11 @@ SUB L
 LD L,A
 SBC A,A
 SUB H
-OR 0x80
 LD H,A
+LD C,0x80
 qzz{i}:
-LD ({_q(0xB5A7+i)}),HL
-'''
-    t+='LD B,0\nLD D,B\nRET'
+'''+tail(i,f'{i}t','A')
+    t+="EX AF,AF'\nLD "+f"({_q(0xB56B)})"+",A\nPOP AF\nEX AF,AF'\nLD B,0\nLD D,B\nRET\n"+''.join(outl)
     return t
 O('B7',0xBA01,0xBA9A,_tilt())
 O('B7',0xBAA6,0xBB02)      # pft_add (in line in pf_tilt)

@@ -341,6 +341,14 @@ JR Z,zt9
 LD IX,{_PCB}
 LD DE,24
 zt1:
+DEC B
+JR NZ,zt1b
+LD A,(vzlast)
+OR A
+JR Z,zt1b
+LD IX,LB7_B581
+zt1b:
+INC B
 BIT 0,(IX+22)
 JR Z,zt2
 LD A,(IX+20)
@@ -574,11 +582,18 @@ JP zrf1
 zrec1:
 DEC A
 LD (zrn),A
+JR NZ,zrpi
+LD A,(vzlast)
+OR A
+JR Z,zrpi
+LD IX,LB7_B581
+JR zrpj
 zrpi:
 LD IX,{_PCB}
 LD A,(zrpi+2)
 ADD A,24
 LD (zrpi+2),A
+zrpj:
 LD A,(IX+20)
 LD L,(IX+21)
 CP L
@@ -1890,11 +1905,9 @@ def _divsteps():
     return '\n'.join(t)
 _MATH=f'''CALL LB7_AA8D
 zfclamp:
-LD HL,(0x1A)
-LD A,H
-OR L
+LD A,D
+OR E
 JR NZ,zfnz
-LD HL,(0x18)
 LD A,L
 LD C,H
 RET
@@ -1991,10 +2004,7 @@ ADD HL,HL
 ADC A,A
 ADD HL,HL
 ADC A,A
-LD (0x18),HL
-LD L,A
-LD H,B
-LD (0x1A),HL
+LD E,A
 LD D,B
 RET
 zfhi:
@@ -2041,32 +2051,24 @@ JR NZ,zf_s0
 LD A,H
 OR D
 JR NZ,zf_s0
-LD A,L
-LD (0x1B),A
-LD D,A
-LD HL,0
-LD (0x18),HL
-LD A,H
-LD (0x1A),A
-LD D,H
+LD D,L
+LD E,A
+LD H,A
+LD L,A
 RET
 zfb2:
 LD A,D
 OR A
 JR NZ,zf_s0
-LD (0x1A),HL
+LD D,H
+LD E,L
 LD H,A
 LD L,A
-LD (0x18),HL
 RET
 zfb1:
-LD A,L
-LD (0x19),HL
-LD A,D
-LD (0x1B),A
-XOR A
-LD (0x18),A
-LD D,A
+LD E,H
+LD H,L
+LD L,0
 RET
 zfr:
 NEG
@@ -2084,26 +2086,22 @@ RR L
 DEC A
 JR NZ,zfr1
 zfr2:
-LD (0x18),HL
-LD HL,0
-LD (0x1A),HL
+LD D,B
+LD E,B
 RET
 zf_0:
-LD D,0
-LD B,D
+LD B,0
 zf_00:
 LD HL,0
-LD (0x18),HL
-LD (0x1A),HL
+LD D,H
+LD E,H
 RET
 zf_s:
-LD D,0
-LD B,D
+LD B,0
 zf_s0:
-LD D,0
 LD HL,0xFFFF
-LD (0x18),HL
-LD (0x1A),HL
+LD D,H
+LD E,L
 RET
 zf16s:
 CALL zfdivs
@@ -2264,7 +2262,6 @@ LB7_AC45:
 LD A,IYL
 LD C,A
 LD A,IXL
-pc_aafdq:
 LD B,A
 SUB C
 JR NC,zqp1
@@ -2289,55 +2286,15 @@ LD A,(DE)
 SBC A,(HL)
 LD H,A
 LD L,B
-LD (0x18),HL
 LD A,IYH
 OR A
 JR NZ,zqm1
 LD A,IXH
 OR A
-JR NZ,zqm0
-LD H,A
-LD L,A
-LD (0x1A),HL
-LD B,A
+JR NZ,zqmx
 LD D,A
-RET
-zqm0:
-LD B,A
-SUB C
-JR NC,zqp2
-NEG
-zqp2:
 LD E,A
-LD A,B
-ADD A,C
-LD L,A
-LD C,H
-LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
-LD H,A
-LD A,(HL)
-EX DE,HL
-SUB (HL)
 LD B,A
-INC H
-INC H
-INC D
-INC D
-LD A,(DE)
-SBC A,(HL)
-LD L,A
-LD A,C
-ADD A,B
-LD (0x19),A
-JR NC,zqc0
-INC L
-zqc0:
-LD H,0
-LD (0x1A),HL
-LD B,H
-LD D,H
 RET
 zqm1:
 LD C,A
@@ -2345,22 +2302,22 @@ LD A,IXH
 OR A
 JR NZ,zqm2
 LD A,IXL
+zqmx:
+PUSH HL
 LD B,A
 SUB C
 JR NC,zqp3
 NEG
 zqp3:
-LD E,A
+LD L,A
 LD A,B
 ADD A,C
-LD L,A
-LD C,H
+LD E,A
 LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
+ADC A,0
+LD D,A
+LD A,(DE)
 SUB (HL)
 LD B,A
 INC H
@@ -2369,19 +2326,19 @@ INC D
 INC D
 LD A,(DE)
 SBC A,(HL)
-LD L,A
-LD A,C
+LD E,A
+POP HL
+LD A,H
 ADD A,B
-LD (0x19),A
-JR NC,zqc1
-INC L
-zqc1:
-LD H,0
-LD (0x1A),HL
-LD B,H
-LD D,H
+LD H,A
+LD A,E
+ADC A,0
+LD E,A
+LD D,0
+LD B,D
 RET
 zqm2:
+PUSH HL
 LD B,A
 SUB C
 JR NC,zqp4
@@ -2397,14 +2354,14 @@ ADC A,0
 LD D,A
 LD A,(DE)
 SUB (HL)
-LD (0x1A),A
+LD (pzv_zs),A
 INC H
 INC H
 INC D
 INC D
 LD A,(DE)
 SBC A,(HL)
-LD (0x1B),A
+LD (pzv_zs+1),A
 LD A,IXL
 LD E,A
 SUB C
@@ -2464,14 +2421,19 @@ ADC A,D
 LD D,A
 LD A,L
 ADC A,0
-LD HL,(0x19)
-ADD HL,DE
-LD (0x19),HL
-LD HL,0x1B
-ADC A,(HL)
-LD (HL),A
+LD HL,(pzv_zs)
+LD C,D
+LD B,A
+ADD HL,BC
+LD A,E
+EX DE,HL
+POP HL
+ADD A,H
+LD H,A
+JR NC,zqd
+INC DE
+zqd:
 LD B,0
-LD D,B
 RET
 LB7_AD29:
 ASSERT (HIGH(LM_7000)&1)==0
@@ -2544,7 +2506,6 @@ ADC A,0
 LD D,A
 LD A,(DE)
 SUB (HL)
-LD (LB7_B566),A
 LD B,A
 INC D
 INC D
@@ -2786,78 +2747,140 @@ LD ({_h(0xB552)}),HL
 LD ({_h(0xB554)}),DE
 LD BC,({_h(0xB54E)})
 ADD HL,BC
-LD ({_h(0xB562)}),HL
-LD HL,({_h(0xB550)})
-ADC HL,DE
-LD ({_h(0xB564)}),HL
-LD BC,({_h(0xB523)}+4)
-CALL pc_abdfq
-LD ({_h(0xB556)}),HL
-LD ({_h(0xB558)}),DE
-LD BC,({_h(0xB54E)})
-ADD HL,BC
-LD ({_h(0xB55E)}),HL
-LD HL,({_h(0xB550)})
-ADC HL,DE
-LD ({_h(0xB560)}),HL
-LD IX,({_h(0xB523)})
-LD IY,({_h(0xB523)}+2)
-CALL LB7_AC45
-{_stp(0xB55A)}LD DE,16
-LD C,8
-CALL pz_zf16s
-LD ({_h(0xB531)}),A
-LD A,C
-LD ({_h(0xB532)}),A
-LD DE,20
-LD C,0
-CALL pz_fdiv16
+EX DE,HL
+LD BC,({_h(0xB550)})
+ADC HL,BC
+LD A,H
+OR A
+JR NZ,zcb1
+LD C,L
+EX DE,HL
+LD DE,({_h(0xB54E)})
+LD A,({_h(0xB550)})
+LD B,A
+CALL pz_zfa
+JR zcd1
+zcb1:
+LD C,H
+LD H,L
+LD L,D
+LD DE,({_h(0xB54E)}+1)
+LD A,({_h(0xB550)}+1)
+LD B,A
+CALL pz_zfa
+zcd1:
+CALL pz_zfclamp
 LD ({_h(0xB533)}),A
 LD A,C
 LD ({_h(0xB534)}),A
+LD BC,({_h(0xB523)}+4)
+CALL pc_abdfq
+LD A,E
+LD IXL,A
+LD A,D
+LD IXH,A
+PUSH HL
+LD BC,({_h(0xB54E)})
+ADD HL,BC
+EX DE,HL
+LD BC,({_h(0xB550)})
+ADC HL,BC
+LD ({_h(0xB560)}),HL
+LD A,H
+OR A
+JR NZ,zcb2
+LD C,L
+EX DE,HL
+POP DE
+LD A,IXL
+LD B,A
+CALL pz_zfas
+JR zcd2
+zcb2:
+LD ({_h(0xB55E)}),DE
+LD C,H
+LD H,L
+LD L,D
+POP DE
+LD E,D
+LD A,IXL
+LD D,A
+LD A,IXH
+LD B,A
+CALL pz_zfas
+zcd2:
+CALL pz_zfclamp
+LD ({_h(0xB531)}),A
+LD A,C
+LD ({_h(0xB532)}),A
+LD IX,({_h(0xB523)})
+LD IY,({_h(0xB523)}+2)
+CALL LB7_AC45
+LD A,({_h(0xB54E)}+19)
+OR A
+JR NZ,zcr1
+OR D
+JR NZ,zcr2
+LD A,E
+zcr0:
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+CALL pz_zfuu
+JR zcr3
+zcr1:
+LD A,D
+LD L,H
+LD H,E
+JR zcr0
+zcr2:
+LD ({_h(0xB55A)}),HL
+LD ({_h(0xB55C)}),DE
 LD C,12
 CALL pz_zfdivr
-LD A,(0x1B)
+zcr3:
+LD A,D
 OR A
 JR Z,zc2
 LD HL,0xFFFF
-LD (0x18),HL
-LD H,0
-LD (0x1A),HL
+LD DE,0x00FF
 zc2:
+LD A,({_h(0xB54A)})
+LD C,A
 LD A,({_h(0xB549)})
-LD HL,{_h(0xB54A)}
-XOR (HL)
+XOR C
 JP M,zc3
-LD HL,0
-LD DE,(0x18)
-OR A
-SBC HL,DE
-LD (0x18),HL
-LD HL,0
-LD DE,(0x1A)
-SBC HL,DE
-LD (0x1A),HL
+XOR A
+SUB L
+LD L,A
+LD A,0
+SBC A,H
+LD H,A
+LD A,0
+SBC A,E
+LD E,A
+LD A,0
+SBC A,D
+LD D,A
 zc3:
-{_stp(0xB581)}LD C,4
+LD ({_h(0xB581)}),HL
+LD ({_h(0xB581)}+2),DE
+LD C,4
 CALL pz_zfdivr
-LD HL,(0x18)
 LD ({_h(0xB54C)}),HL
-LD IX,(0x1A)
+PUSH DE
+POP IX
 LD IY,({_h(0xB531)})
 CALL LB7_AC45
-LD HL,(0x18)
-LD DE,({_h(0xB531)})
-ADD HL,DE
+LD BC,({_h(0xB531)})
+ADD HL,BC
 LD ({_h(0xB585)}),HL
-LD HL,(0x1A)
-LD DE,0
-ADC HL,DE
+EX DE,HL
+LD BC,0
+ADC HL,BC
 LD ({_h(0xB587)}),HL
 LD IX,({_h(0xB54C)})
 CALL LB7_AC45
 LD HL,({_h(0xB585)})
-LD DE,(0x1A)
 ADD HL,DE
 LD ({_h(0xB585)}),HL
 RET NC

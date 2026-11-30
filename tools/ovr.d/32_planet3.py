@@ -25,45 +25,21 @@ LD HL,0x1D
 LD (HL),0x70
 LD L,0x1F
 LD (HL),0x72
-LD E,0
 '''
-for _i in range(3):      # pcl1: magnitudes >> 2, signs, non-zero flags
-    _t+=f"""LD HL,({PCV}+{2*_i})
-LD A,H
-LD C,A
-AND 0x7F
-LD H,A
-OR L
-JR Z,vzhl{_i}
-LD A,0x80
-vzhl{_i}:
-LD ({PM_NZ}+{2*_i}),A
-AND C
-LD ({PM_SG}+{2*_i}),A
-{'LD A,H' if _i==2 else ''}
-{'LD (0x21),A' if _i==2 else ''}
-SRL H
-RR L
-SRL H
-RR L
-{'LD A,L' if _i==2 else ''}
-{'LD (0x20),A' if _i==2 else ''}
-LD ({PV}+{2*_i}),HL
-LD A,H
-OR L
-OR E
-LD E,A
-"""
-_t+=f'''LD A,E
-LD ({PC_T}),A
+# (pcl1, the magnitudes >> 2, signs and non-zero flags, and pm_tt, is done by pf_tilt: 31_planet2.py; PC_N < 3 here
+# always, as PF_HOOK makes at most three records)
+_t+=f'''LD A,({PC_T})
 OR A
 RET Z
+LD A,(vzlast)
+OR A
+CALL NZ,vzflush
 CALL pz_pmscore
-LD BC,0
 LD HL,({PCN})
 SRL H
 RR L
-LD ({PV_CN}),HL
+PUSH HL
+POP IY
 LD A,({PCC})
 LD C,A
 LD A,({PCR})
@@ -131,14 +107,12 @@ LD ({PV_R2}),HL
 LD DE,({PV_DD})
 OR A
 SBC HL,DE
-LD ({PV_RC}),HL
 PUSH HL
 POP IX
 LD IY,({PV}+{O_T})
 CALL LB7_AC45
-LD HL,(0x18)
 LD ({R_K0}),HL
-LD HL,(0x1A)
+EX DE,HL
 LD ({R_K0}+2),HL
 LD (0x20),HL
 CALL LB7_ADB5
@@ -163,7 +137,6 @@ LD L,A
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (LB7_B566),A
 SUB C
 LD E,A
 INC H
@@ -192,7 +165,6 @@ LD L,A
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (LB7_B566),A
 INC H
 INC H
 LD H,(HL)
@@ -207,10 +179,11 @@ LD A,({PM_Y2}+1)
 LD D,A
 LD E,0
 CALL pz_zfas
-LD HL,(0x19)
-LD A,(0x1B)
+LD A,D
 OR A
-LD A,(0x18)
+LD A,L
+LD L,H
+LD H,E
 JR Z,vzn1
 LD HL,0xFFFF
 LD A,L
@@ -219,55 +192,53 @@ ADD A,A
 ADC HL,HL
 LD A,0
 ADC A,A
-LD ({PC_A9}+2),A
-LD ({PC_A9}),HL
+LD E,A
+LD A,({PM_SY})
+LD C,A
 LD A,({PC_DN})
-LD HL,{PM_SY}
-XOR (HL)
-JP P,vzn2
-LD HL,({PC_A9})
+XOR C
+JP P,vzn4
 XOR A
 SUB L
 LD L,A
 LD A,0
 SBC A,H
 LD H,A
-LD ({PC_A9}),HL
-LD A,({PC_A9}+2)
-LD E,A
 LD A,0
 SBC A,E
+LD E,A
+vzn4:
+LD A,E
 LD ({PC_A9}+2),A
+LD ({PC_A9}),HL
 vzn2:
 LD HL,({PV_DD})
 XOR A
 LD DE,(pzv_vs)
 LD BC,(pzv_vs+2)
 CALL pz_zfuu
-LD HL,(0x1A)
-LD A,H
-OR L
+LD A,D
+OR E
 JR NZ,vzn3
+EX DE,HL
 LD HL,({PV_R2})
-LD DE,(0x18)
-OR A
 SBC HL,DE
 JR NC,vznm
 vzn3:
 LD HL,0
 vznm:
-LD ({PV_RC}),HL
-LD IX,({PV}+{O_RC})
+PUSH HL
+POP IX
 LD IY,({PV}+{O_V})
 CALL LB7_AC45
-LD HL,(0x1A)
-LD (0x20),HL
+PUSH HL
+LD (0x20),DE
 CALL LB7_ADB5
 LD C,A
 LD HL,(0x20)
 LD A,H
 OR L
-LD HL,(0x18)
+POP HL
 OR H
 OR L
 ADD A,0xFF
@@ -293,10 +264,6 @@ JP P,vzm1
 OR A
 SBC HL,DE
 JR NC,vzmQ
-XOR A
-LD ({PC_TB}),A
-INC A
-LD ({PC_T}),A
 LD A,3
 LD ({R_F}),A
 LD ({PC_ST}),A
@@ -315,8 +282,6 @@ OR A
 SBC HL,DE
 JR C,vzmQ
 XOR A
-LD ({PC_TB}),A
-LD ({PC_T}),A
 LD ({R_F}),A
 LD ({PC_ST}),A
 LD A,({PC_DNZ})
@@ -329,16 +294,12 @@ ADD A,2
 LD ({R_M1}),A
 JR vzm9
 vzmQ:
-LD A,1
-LD ({PC_TB}),A
 LD A,({PM_SY})
 ADD A,A
 SBC A,A
 AND 3
 LD ({R_F}),A
 LD ({PC_ST}),A
-AND 1
-LD ({PC_T}),A
 vzm7:
 LD A,({PM_SX})
 LD HL,{PM_SY}
@@ -354,34 +315,25 @@ LD HL,({PC_A9})
 LD DE,({PC_S9})
 OR A
 SBC HL,DE
-LD ({PC_NN}),HL
+LD A,({PC_S9}+2)
+LD B,A
 LD A,({PC_A9}+2)
+SBC A,B
 LD C,A
-LD HL,{PC_S9}+2
-SBC A,(HL)
-LD ({PC_NN}+2),A
-LD HL,({PC_A9})
-ADD HL,DE
-LD ({PC_NN}+3),HL
-LD A,C
-LD HL,{PC_S9}+2
-ADC A,(HL)
-LD ({PC_NN}+5),A
 '''
-for _i in range(2):      # pct1: the two thresholds
-    _m,_n=f'{R_M1}+{_i}',f'{PC_NN}+{3*_i}'
-    _t+=(f"LD A,({PC_ST})\n" if _i==0 else "LD A,C\n")+f"""LD HL,{_m}
-XOR (HL)
-LD C,A
-AND (HL)
+# pct1: nn (HL low 16 bits, C its byte 2; nn = a9 - s9, then a9 + s9) -> T = ((nn + 0x1FF + c) >> 8) >> 1 + pcby,
+# clamped to 0..192 (c: the limbs of M1/M2 toggled by the state, which IXL carries from one to the next)
+for _i in range(2):
+    _t+=f"LD A,({R_M1}+{_i})\nLD B,A\n"+(f"LD A,({PC_ST})\n" if _i==0 else "LD A,IXL\n")+f"""XOR B
+LD IXL,A
+AND B
 ADD A,0xFF
-LD HL,({_n})
 LD A,L
 ADC A,0xFF
 LD A,H
 ADC A,1
 LD L,A
-LD A,({_n}+2)
+LD A,C
 ADC A,0
 LD H,A
 SRA H
@@ -404,7 +356,17 @@ XOR A
 vztc2{_i}:
 LD ({_v(0xB595)}+{_i}),A
 """
-_t+=f'''LD A,C
+    if _i==0: _t+=f"""LD HL,({PC_A9})
+LD DE,({PC_S9})
+ADD HL,DE
+LD A,({PC_S9}+2)
+LD B,A
+LD A,({PC_A9}+2)
+ADC A,B
+LD C,A
+"""
+_t+=f'''LD A,IXL
+LD B,0
 LD ({PC_ST}),A
 LD A,({R_F})
 LD C,A
@@ -433,17 +395,10 @@ vzy2:
 LD HL,{PCN_}
 LD A,(HL)
 INC (HL)
-LD C,A
-LD HL,{PCB_O}
-ADD HL,BC
-LD E,(HL)
-LD D,B
-LD HL,{PCB_}
-ADD HL,DE
-EX DE,HL
-LD HL,{WR}
-LD BC,28
-'''+'LDI\n'*24+f'''ASSERT HIGH({PCTU})==HIGH({PCTU}+11)
+LD HL,vzlast
+LD (HL),H
+ASSERT HIGH({PCTU})==HIGH({PCTU}+11)
+LD BC,4
 ADD A,A
 ADD A,A
 ADD A,LOW({PCTU})
@@ -456,18 +411,35 @@ LDI
 LDI
 LD D,B
 RET
+vzflush:
+XOR A
+LD (vzlast),A
+LD A,({PCN_})
+DEC A
+RET M
+LD C,A
+LD B,0
+LD HL,{PCB_O}
+ADD HL,BC
+LD E,(HL)
+LD D,B
+LD HL,{PCB_}
+ADD HL,DE
+EX DE,HL
+LD HL,{WR}
+'''+'LDI\n'*24+f'''RET
+vzlast:
+DB 0
 vzunit:
 PUSH AF
-LD IY,({PV_CN})
 CALL LB7_AC45
-POP DE
-LD HL,(0x1A)
-LD A,H
+POP HL
+LD A,D
 OR A
 JR NZ,vzu8
-OR L
+OR E
 RET NZ
-LD A,D
+LD A,H
 RLCA
 AND 1
 RET
