@@ -1732,9 +1732,10 @@ ADD HL,HL
 ADC A,A
 RET
 LB7_AC45:
-LD A,(0x14)
+LD A,IYL
 LD C,A
-LD A,(0x10)
+LD A,IXL
+pc_aafdq:
 LD B,A
 SUB C
 JR NC,zqp1
@@ -1760,10 +1761,10 @@ SBC A,(HL)
 LD H,A
 LD L,B
 LD (0x18),HL
-LD A,(0x15)
+LD A,IYH
 OR A
 JR NZ,zqm1
-LD A,(0x11)
+LD A,IXH
 OR A
 JR NZ,zqm0
 LD H,A
@@ -1811,10 +1812,10 @@ LD D,H
 RET
 zqm1:
 LD C,A
-LD A,(0x11)
+LD A,IXH
 OR A
 JR NZ,zqm2
-LD A,(0x10)
+LD A,IXL
 LD B,A
 SUB C
 JR NC,zqp3
@@ -1875,7 +1876,7 @@ INC D
 LD A,(DE)
 SBC A,(HL)
 LD (0x1B),A
-LD A,(0x10)
+LD A,IXL
 LD E,A
 SUB C
 JR NC,zqp5
@@ -1900,7 +1901,7 @@ LD A,(DE)
 SBC A,(HL)
 LD D,A
 LD E,C
-LD A,(0x14)
+LD A,IYL
 LD C,A
 SUB B
 JR NC,zqp6
@@ -2135,11 +2136,10 @@ LD D,B""")
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB523); refs['B7'].add(0xB567)
 # pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
-_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\nLB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
-_p1='LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\n'
+_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
 _p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
-assert _tt.count(_p1)==1 and _tt.count(_p2)==1
-if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
+assert _tt.count(_p2)==1
+if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p2,_p2+'pc_abdfq:\n'))
 _e,_tt=OV.get(('B7',0xAA87),(0,''))
 _PCMULT=(f"""
 LB7_AC31:
@@ -2281,13 +2281,9 @@ LD ({_h(0xB558)}),HL
 ADC HL,BC
 LD ({_h(0xB560)}),HL
 EXX
-LD HL,({_h(0xB523)})
-LD (0x10),HL
-LD A,L
-LD HL,({_h(0xB523)}+2)
-LD (0x14),HL
-LD C,L
-CALL pc_aafdq
+LD IX,({_h(0xB523)})
+LD IY,({_h(0xB523)}+2)
+CALL LB7_AC45
 {_stp(0xB55A)}LD DE,16
 LD C,8
 CALL pz_zf16s
@@ -2328,10 +2324,8 @@ zc3:
 CALL pz_zfdivr
 LD HL,(0x18)
 LD ({_h(0xB54C)}),HL
-LD HL,(0x1A)
-LD (0x10),HL
-LD HL,({_h(0xB531)})
-LD (0x14),HL
+LD IX,(0x1A)
+LD IY,({_h(0xB531)})
 CALL LB7_AC45
 LD HL,(0x18)
 LD DE,({_h(0xB531)})
@@ -2341,10 +2335,7 @@ LD HL,(0x1A)
 LD DE,0
 ADC HL,DE
 LD ({_h(0xB587)}),HL
-LD HL,({_h(0xB54C)})
-LD (0x10),HL
-LD HL,({_h(0xB531)})
-LD (0x14),HL
+LD IX,({_h(0xB54C)})
 CALL LB7_AC45
 LD HL,({_h(0xB585)})
 LD DE,(0x1A)

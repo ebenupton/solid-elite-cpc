@@ -87,11 +87,11 @@ XOR (HL)
 AND 0x80
 LD ({PC_DN}),A
 LD A,({PM_NZ})
-LD HL,({PV})
+LD IX,({PV})
 CALL vzunit
 LD ({PV_HX}),A
 LD A,({PM_NZ}+2)
-LD HL,({PV}+2)
+LD IX,({PV}+2)
 CALL vzunit
 LD ({PV_HY}),A
 LD IX,({PV_D})
@@ -136,9 +136,9 @@ LD DE,({PV_DD})
 OR A
 SBC HL,DE
 LD ({PV_RC}),HL
-LD (0x10),HL
-LD HL,({PV}+{O_T})
-LD (0x14),HL
+PUSH HL
+POP IX
+LD IY,({PV}+{O_T})
 CALL LB7_AC45
 LD HL,(0x18)
 LD ({R_K0}),HL
@@ -261,13 +261,9 @@ vzn3:
 LD HL,0
 vznm:
 LD ({PV_RC}),HL
-LD HL,({PV}+{O_RC})
-LD (0x10),HL
-LD A,L
-LD HL,({PV}+{O_V})
-LD (0x14),HL
-LD C,L
-CALL pc_aafdq
+LD IX,({PV}+{O_RC})
+LD IY,({PV}+{O_V})
+CALL LB7_AC45
 LD HL,(0x1A)
 LD (0x20),HL
 CALL LB7_ADB5
@@ -466,12 +462,8 @@ LD D,B
 RET
 vzunit:
 PUSH AF
-LD (0x10),HL
-LD A,L
-LD HL,({PV_CN})
-LD (0x14),HL
-LD C,L
-CALL pc_aafdq
+LD IY,({PV_CN})
+CALL LB7_AC45
 POP DE
 LD HL,(0x1A)
 LD A,H
