@@ -11,46 +11,99 @@ refs['M'].add(0x35F6)
 _LDI37='LDI\n'*37
 # The destination is INF for every slot: MALC set it to UNIV(X) (= K% + malct(X) for slots 0-5) and nothing
 # between changes it (MAL3s, the 6502's own path for the other slots, stores through it too).
+# Planet and sun (TYPE < 0, INWK+31 AND &A0 = 0: MVEIT never clears those bits, so the test can wait for MALW):
+# between MALC and MALW only MVEIT runs (MAL2e's BOMB test skips them); it goes MV40 / MV45 and writes INWK+0..8,
+# TIDY's +9..26 (when MCNT EOR XSAV AND 15 = 0), and for the planet (TYPE bit 0 clear) MVS4/MVS5's +9..26, the
+# counters +29/+30 and +31 (SCAN returns at once for TYPE < 0). Only those bytes are copied back: the others
+# still equal the slot's.  The sun (TYPE bit 0 set, MV45 returns) without TIDY: +0..8 only.
+_LDI=lambda n:'LDI\n'*n
 O('M',0x345B,0x3523,f'''EX AF,AF'
 LD DE,(56)
+LD HL,133
+BIT 7,(HL)
+JR NZ,zmw_neg
+zmw_full:
 LD HL,156
-{_LDI37}LD A,(125)
+{_LDI37}zmw_done:
+LD A,(125)
 LD C,A
 LD B,0
 LD DE,255
 EX AF,AF'
-JP LM_316D''')
-# Slots 0-5: INF = UNIV(X) = K% + 37 * X, the same address as the copy's source, so it is not looked up.
-O('M',0x3523,0x35F6,f'''EX AF,AF'
+JP LM_316D
+zmw_neg:
+LD A,(187)
+AND 0xA0
+JR NZ,zmw_full
+BIT 0,(HL)
+JR Z,zmw_pl
+LD A,(132)
+LD L,125
+XOR (HL)
+AND 15
+JR Z,zmw_pl
+LD L,156
+{_LDI(9)}JP zmw_done
+zmw_pl:
+LD L,156
+{_LDI(27)}INC DE
+INC DE
+LD L,185
+{_LDI(3)}JP zmw_done''')
+# ---- MAL1 + MALC as one unit: XSAV = X, TYPE = FRIN(X) (empty -> SUNSC with the entry carry, which reaches
+# DORND), INF = UNIV(X) (= K% + malct(X) for slots 0-5, the UNIV table for the rest), INWK = (INF) by LDI. The
+# 6502 leaves carry clear after MALC (TXA : ASL A) and MVEIT's planet/sun path does not read it; the ships go
+# through MAL2e's ASL A. Exits as MALC: X kept, Y = &FF (or 2*TYPE at MAL2e's XX0 lookup, which sets it).
+# TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the LDIs (none of them writes S) to the JP M.
+O('M',0x3113,0x3122,f'''EX AF,AF'
+LD A,C
+LD (125),A
+ADD A,0x41
+LD L,A
+LD H,8
+LD A,(HL)
+OR A
+JR Z,zm1_sun
+LD (133),A
 LD HL,LM_35F6
 ADD HL,BC
 LD A,(HL)
-OR A
-JP M,zmalc1
+RLCA
+JR C,zm1_far
+RRCA
 LD L,A
 LD H,4
+zm1_inf:
 LD (56),HL
-zmalc2:
 LD DE,156
 LD A,C
 {_LDI37}LD C,A
 LD B,0
-LD DE,255
-EX AF,AF'
-JP M,LM_315D
+JP M,zm1_neg
+LD A,(133)
+LD D,B
 JP LM_3130
-zmalc1:
+zm1_neg:
+LD DE,255
+JP LM_315D
+zm1_sun:
+EX AF,AF'
+@J LM_32E1
+zm1_far:
 LD A,C
 ADD A,A
 LD E,A
+LD D,0
 LD HL,LM_3808
 ADD HL,DE
 LD A,(HL)
 INC HL
 LD H,(HL)
 LD L,A
-LD (56),HL
-JP zmalc2''')
+LD A,(133)
+OR A
+JP zm1_inf''')
+O('M',0x3523,0x35F6,'RET')        # MALC: in line in MAL1 above (its only caller)
 
 # ---- MAL1g/MAL2: INWK = (INF) 37 bytes (slots 6+ and the parked sun's extra pass) as one LDIR. Exit as the
 # 6502 loop: Y = &FF, X kept, carry kept (F rides in AF'); A is reloaded at MAL2e.
