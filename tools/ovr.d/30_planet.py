@@ -2264,7 +2264,6 @@ LB7_AC45:
 LD A,IYL
 LD C,A
 LD A,IXL
-pc_aafdq:
 LD B,A
 SUB C
 JR NC,zqp1
@@ -2289,55 +2288,15 @@ LD A,(DE)
 SBC A,(HL)
 LD H,A
 LD L,B
-LD (0x18),HL
 LD A,IYH
 OR A
 JR NZ,zqm1
 LD A,IXH
 OR A
-JR NZ,zqm0
-LD H,A
-LD L,A
-LD (0x1A),HL
-LD B,A
+JR NZ,zqmx
 LD D,A
-RET
-zqm0:
-LD B,A
-SUB C
-JR NC,zqp2
-NEG
-zqp2:
 LD E,A
-LD A,B
-ADD A,C
-LD L,A
-LD C,H
-LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
-LD H,A
-LD A,(HL)
-EX DE,HL
-SUB (HL)
 LD B,A
-INC H
-INC H
-INC D
-INC D
-LD A,(DE)
-SBC A,(HL)
-LD L,A
-LD A,C
-ADD A,B
-LD (0x19),A
-JR NC,zqc0
-INC L
-zqc0:
-LD H,0
-LD (0x1A),HL
-LD B,H
-LD D,H
 RET
 zqm1:
 LD C,A
@@ -2345,22 +2304,22 @@ LD A,IXH
 OR A
 JR NZ,zqm2
 LD A,IXL
+zqmx:
+PUSH HL
 LD B,A
 SUB C
 JR NC,zqp3
 NEG
 zqp3:
-LD E,A
+LD L,A
 LD A,B
 ADD A,C
-LD L,A
-LD C,H
+LD E,A
 LD A,HIGH(LM_7000)
-LD D,A
-ADC A,0
 LD H,A
-LD A,(HL)
-EX DE,HL
+ADC A,0
+LD D,A
+LD A,(DE)
 SUB (HL)
 LD B,A
 INC H
@@ -2369,19 +2328,19 @@ INC D
 INC D
 LD A,(DE)
 SBC A,(HL)
-LD L,A
-LD A,C
+LD E,A
+POP HL
+LD A,H
 ADD A,B
-LD (0x19),A
-JR NC,zqc1
-INC L
-zqc1:
-LD H,0
-LD (0x1A),HL
-LD B,H
-LD D,H
+LD H,A
+LD A,E
+ADC A,0
+LD E,A
+LD D,0
+LD B,D
 RET
 zqm2:
+PUSH HL
 LD B,A
 SUB C
 JR NC,zqp4
@@ -2397,14 +2356,14 @@ ADC A,0
 LD D,A
 LD A,(DE)
 SUB (HL)
-LD (0x1A),A
+LD (pzv_zs),A
 INC H
 INC H
 INC D
 INC D
 LD A,(DE)
 SBC A,(HL)
-LD (0x1B),A
+LD (pzv_zs+1),A
 LD A,IXL
 LD E,A
 SUB C
@@ -2464,14 +2423,19 @@ ADC A,D
 LD D,A
 LD A,L
 ADC A,0
-LD HL,(0x19)
-ADD HL,DE
-LD (0x19),HL
-LD HL,0x1B
-ADC A,(HL)
-LD (HL),A
+LD HL,(pzv_zs)
+LD C,D
+LD B,A
+ADD HL,BC
+LD A,E
+EX DE,HL
+POP HL
+ADD A,H
+LD H,A
+JR NC,zqd
+INC DE
+zqd:
 LD B,0
-LD D,B
 RET
 LB7_AD29:
 ASSERT (HIGH(LM_7000)&1)==0
@@ -2803,7 +2767,9 @@ LD ({_h(0xB560)}),HL
 LD IX,({_h(0xB523)})
 LD IY,({_h(0xB523)}+2)
 CALL LB7_AC45
-{_stp(0xB55A)}LD DE,16
+LD ({_h(0xB55A)}),HL
+LD ({_h(0xB55C)}),DE
+LD DE,16
 LD C,8
 CALL pz_zf16s
 LD ({_h(0xB531)}),A
@@ -2846,18 +2812,16 @@ LD ({_h(0xB54C)}),HL
 LD IX,(0x1A)
 LD IY,({_h(0xB531)})
 CALL LB7_AC45
-LD HL,(0x18)
-LD DE,({_h(0xB531)})
-ADD HL,DE
+LD BC,({_h(0xB531)})
+ADD HL,BC
 LD ({_h(0xB585)}),HL
-LD HL,(0x1A)
-LD DE,0
-ADC HL,DE
+EX DE,HL
+LD BC,0
+ADC HL,BC
 LD ({_h(0xB587)}),HL
 LD IX,({_h(0xB54C)})
 CALL LB7_AC45
 LD HL,({_h(0xB585)})
-LD DE,(0x1A)
 ADD HL,DE
 LD ({_h(0xB585)}),HL
 RET NC
