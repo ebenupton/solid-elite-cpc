@@ -166,7 +166,7 @@ static void a_monkey(void){
                 {0x11,0x24,0x62,0x34},                                      /* 3, drive 7 (none), a key, 6: out */
                 {0x12,0x26,0x34},                                           /* 4, drive 9 (none), 6 */
                 {0x30,0x61,0x61,0x49,0x27,0x62,0x34}};                     /* 1 ZZ RETURN 0: File not found, a key, 6 */
-            int j=mrand()%4; k=0x47; m_tap(k,40);                           /* @ */
+            int j=mrand()%4; if(amdisc>1) j=(amdisc-2)&3; k=0x47; m_tap(k,40);   /* @ (MDISC=2-5: always script 0-3) */
             for(int i=0;i<8&&ds[j][i];i++) m_tap(ds[j][i],i==0?16:20);
             m_tap(0x76,8);
             if(aev) fprintf(aev,"# {\"monkey\": \"disc%d\", \"view\": %d, \"docked\": %d}\n",j,q11,q12);
