@@ -129,7 +129,7 @@ zpbc{k}:
 LD D,0
 LD A,IYH
 LD L,A
-CALL rzs
+CALL zpb_s
 zpbs{k}:
 INC IX
 INC IYH
@@ -178,6 +178,14 @@ DEC A
 JP Z,zpb2
 JP zpb3''')
 refs['B5'].add(0x99C9)
+# phase B's own copy of the span core (21's rzs, which is the disc window's): a CALL rzs bound the whole ANDY
+# window code (about 3.3K) into the disc unit (kzpart: one segment); with its own copy it is a unit of its own
+_ZPBS=_SPAN.replace('LD B,0\nLD D,B\nRET','RET')
+_ZPBS=_ZPBS[_ZPBS.index('zspan_1:'):]
+_ZPBS=_ZPBS.replace('zspan:\nLD D,A\nLD A,(23)\nLD L,A\n','')
+for _a,_b in (('zspan_1','zpb_s1'),('zspan_y','zpb_s'),('zspan_j','zpb_sj')): _ZPBS=_ZPBS.replace(_a,_b)
+assert _ZPBS.count('SUB 2\nLD (zpb_sj+1),A\n')==1 and _ZPBS.count('zpb_sj:\nJR $\n')==1 and 'zspan' not in _ZPBS
+_ZPBS=_ZPBS.replace('SUB 2\nLD (zpb_sj+1),A\n','LD (zpb_sj+1),A\n').replace('zpb_sj:\nJR $\n','zpb_sj:\nJR $\nDW 0\n')
 O('A',0x8000,0x81C8,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
 LD B,0
 LD D,0
@@ -186,7 +194,7 @@ OA_8122:
 DW 0
 OA_8125:
 DW 0
-''')
+'''+_ZPBS)
 
 # ---- lines
 O('A',_A('rl_lpat','A'),_A('rl_line','A'),'LD A,C\nLD (LB5_B0E1),A\nRET')
@@ -1751,7 +1759,8 @@ PUSH DE
 LD L,E
 LD E,C
 LD C,A
-CALL zspan_y
+CALL rzs
+LD B,0
 POP DE
 LB5d_8DA4:
 LD C,E
@@ -1864,7 +1873,7 @@ PUSH DE
 LD L,E
 LD E,B
 LD D,0
-CALL zspan_y
+CALL rzs
 POP DE
 zr1_x:
 POP BC

@@ -1241,7 +1241,13 @@ LB5d_8491:
 LD (22),A
 LB5d_8493:
 LD A,(22)
-JP zspan
+LD D,A
+LD A,(23)
+LD L,A
+CALL rzs
+LD B,0
+LD D,B
+RET
 ''')
 O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_RZQ+_RZP)
 

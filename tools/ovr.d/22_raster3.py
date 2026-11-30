@@ -7,14 +7,12 @@ import re as _re
 # ---- szw: pixels C..E (C <= E) of the current row in colour D.  Row base: szw_b (LD HL operand, set per row).
 # Clobbers A, B, C, E, H, L; keeps D, IX, IY and the shadow set.
 _SZW_RUN='LD (HL),D\nINC L\n'*63
+# szw_1: one byte; A = (C OR 3) - E = 3 - (E AND 3): the mask (pixels C AND 3 .. E AND 3) from page A of szm1t
+# (szm1t + k: entry x = r_lm[x] AND r_rm[3-k]), one lookup instead of r_lm's and r_rm's
 _SZW=f'''szw_1:
-LD B,{_LM}
+ADD A,HIGH(szm1t)
+LD B,A
 LD A,(BC)
-LD C,E
-INC B
-LD E,A
-LD A,(BC)
-AND E
 LD E,A
 LD A,D
 XOR (HL)
@@ -180,6 +178,7 @@ LD E,(HL)
 LD H,A
 JP tzr
 sz1_c:
+LD B,(HL)
 LD H,0x11
 LD E,(HL)
 JP tzl
@@ -1680,7 +1679,7 @@ LD C,A
 INC IX
 JP szm_lp
 tzl_1:
-LD L,(IX+0x60)
+LD L,B
 CP D
 JP C,sz1_d
 LD A,E
@@ -1769,7 +1768,7 @@ tzl_cr:
 LD A,0
 CP E
 JR C,sz1_d
-LD L,(IX+0x60)
+LD L,B
 LD A,E
 CP D
 JR C,sz1_d
@@ -1822,7 +1821,69 @@ _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2',
 # x>>2 through a table (szqx, page-aligned in this block: same segment as its users) where B is free:
 # LD B,HIGH(szqx) / LD A,(BC) (4) for LD A,C / RRCA / RRCA / AND 63 (5).  (DS (-$)&255: link.py sizes a DS as 255)
 assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==5,_tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))
+def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
+def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
+
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szm1t:\n'+''.join('DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16))+'\n' for k in range(4) for r in range(16))
+# ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
+# read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
+# row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
+_SZKM=f'''LD A,(BC)
+CPL
+AND (HL)
+LD (HL),A
+'''
+_SZK=f'''szk_1:
+ADD A,HIGH(szm1t)
+LD B,A
+{_SZKM}RET
+szk:
+LD B,HIGH(szqx)
+LD A,(BC)
+LD HL,(szw_b+1)
+OR L
+LD L,A
+LD A,C
+OR 3
+SUB E
+JR NC,szk_1
+szk_m:
+CP 0xFC
+JR C,szk_r
+LD B,{_LM}
+{_SZKM}INC L
+LD B,{_RM}
+LD C,E
+{_SZKM}RET
+szk_r:
+RRCA
+AND 0x7E
+LD (szk_j+1),A
+LD B,{_LM}
+{_SZKM}INC L
+XOR A
+szk_j:
+JR $
+'''+'LD (HL),A\nINC L\n'*63+f'''szk_l:
+LD B,{_RM}
+LD C,E
+{_SZKM}RET
+'''
+_szk_i=_SZK.index('szk:\n'); _szk_j=_SZK.index('LD A,C\nOR 3\nSUB E\n'); _szk_k=_SZK.index('szk_r:\n')
+_SZKX=(_SZK[:_szk_i]+'szk:\n'+_SZK[_szk_j:_szk_k]).replace('szk','szkx').replace('RET\n',_SZWX_EXIT)+'szkx_r:\nCALL szk_r\n'+_SZWX_EXIT
+assert _SZKX.count(_SZWX_EXIT)==3
+# black sites: LD D,0 then a strip -> szk (D is not needed after any of them: audited; tzl's second black strip,
+# tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays
+_n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==14,_n
+_tzt=_tzt.replace('LD D,0\nCALL szw\n','CALL szk\n')
+assert _tzt.count('LD D,0\nJP szw\n')==1; _tzt=_tzt.replace('LD D,0\nJP szw\n','JP szk\n')
+assert _tzt.count('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n')==1
+_tzt=_tzt.replace('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n','tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szk\n')
+_a='LD C,D\nLD D,0\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n'
+assert _tzt.count(_a)==2,_tzt.count(_a)
+_tzt=_tzt.replace(_a,'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n')
+_i=_tzt.index('DS (-$)&255,0\nszqx:')
+_tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
@@ -2264,10 +2325,11 @@ def _szsetbuf():
         for e in rzbuf: g.setdefault(str(e[k]),[]).append(e[0])
         return ''.join(f'LD A,{v}\n'+''.join(f'LD ({n}),A\n' for n in ns) for v,ns in g.items())
     return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x9668,0x975F,_szd2no)+
-            'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'JP LB5_9813\ntzsb1:\n'+grp(2)+'JP LB5_9813\n')
+            'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'LD A,5\nLD (0xF4),A\nRET\ntzsb1:\n'+grp(2)+'LD A,5\nLD (0xF4),A\nRET\n')
 # R_DISC2's own operands (B5:BABB-BD40: r_s2l/r_s2r and the layer's r_sl/r_sr) are patched by R_DISC2 itself when
 # the buffer differs from the one they were last patched for (szd2_b), not by R_SETBUF: R_DISC2 is rare, and from
-# R_SETBUF's segment every one of those stores was a cross-segment zfw call.
+# R_SETBUF's segment every one of those stores was a cross-segment zfw call.  The stores go through HL (LD HL,slot
+# is a reference, which kzpart binds: R_DISC2's head and its patched code share a segment, no code-store thunk).
 _szd2no=lambda m,a: not (m=='B5' and (0xBABB<=a<0xBD40 or a in (0xAFEE,0xAFF6,0xB2C2,0xB2C7,0xB2CC,0xB2D1,0xB5C5,0xB5CD,0xB5D7,0xB5DC)))
 _szd2=lambda m,a: m=='B5' and 0xBABB<=a<0xBD40
 O('B5',0xBABB,0xBABE,'''LD A,(LB5_99C9)
@@ -2276,7 +2338,7 @@ CP (HL)
 JP Z,szd2_ok
 LD (HL),A
 LD C,A
-'''+_szpatch('B5',0x9668,0x975F,_szd2)+'''szd2_ok:
+'''+_re.sub(r'LD \((OB5_[0-9A-F]{4}\+1)\),A',r'LD HL,\1\nLD (HL),A',_szpatch('B5',0x9668,0x975F,_szd2))+'''szd2_ok:
 LD A,(LB5_99C9)
 LD C,A
 JP LB5_BABE
