@@ -507,16 +507,18 @@ LD (zkdj+1),A
 LD A,H
 LD (zkuj+1),A
 LD A,(IX+22)
-LD (zm1),A
+LD (zxm0+1),A
+LD (zxm4+1),A
 LD L,A
 LD A,(IX+23)
-LD (zm2),A
+LD (zxm1+1),A
+LD (zxm5+1),A
 XOR L
 LD L,A
 LD A,(IX+19)
-LD (zbd),A
+LD (zbdv+1),A
 XOR L
-LD (zbu),A
+LD (zbuv+1),A
 LD A,(IX+20)
 CALL zkd
 LD (tk),A
@@ -607,7 +609,8 @@ LD A,L
 LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
-LD (zyc),HL
+LD A,L
+LD (zyv+1),A
 LD A,H
 OR A
 JR NZ,zrfs
@@ -624,16 +627,18 @@ XOR A
 LD (zkdj+1),A
 LD (zkuj+1),A
 LD A,(IX+22)
-LD (zm1),A
+LD (zxm0+1),A
+LD (zxm4+1),A
 LD H,A
 LD A,(IX+23)
-LD (zm2),A
+LD (zxm1+1),A
+LD (zxm5+1),A
 XOR H
 LD H,A
 LD A,(IX+19)
-LD (zbd),A
+LD (zbdv+1),A
 XOR H
-LD (zbu),A
+LD (zbuv+1),A
 LD A,(IX+20)
 SUB E
 JR NC,zrq1
@@ -802,32 +807,19 @@ LD HL,(zah+1)
 LD A,H
 AND L
 INC A
-LD A,0xDA
-JR Z,zr7
+LD A,0xD2
+LD DE,zkCvd
+JR Z,zr8
 LD A,H
 OR L
-LD A,0xD2
-JR Z,zr7
+LD A,0xDA
+LD DE,zkCvi
+JR Z,zr8
 LD A,0xC3
-LD HL,zkCg
-JR zr8
-zr7:
-LD (zfp+1),A
-LD HL,0x2B23
-CP 0xD2
-JR Z,zr7a
-LD HL,0x232B
-zr7a:
-LD A,L
-LD (zkCo1),A
-LD A,H
-LD (zkCo2),A
-LD HL,zkCe
-LD (zfq+1),HL
-JR zr9
+LD DE,zkCg
 zr8:
 LD (zfp+1),A
-LD (zfq+1),HL
+LD (zfq+1),DE
 zr9:
 LD HL,(zal+1)
 LD A,L
@@ -858,24 +850,26 @@ CP (HL)
 JP NC,zrec
 zg1:
 INC E
-LD L,zbd
-LD D,(HL)
+zbdv:
+LD D,0
 LD L,tk
 LD A,(HL)
 LD C,A
 CP E
 JR NC,zxn0
 LD C,255
-LD A,(zm1)
-XOR D
+LD A,D
+zxm0:
+XOR 0
 LD D,A
 zxn0:
 INC L
 LD A,(HL)
 CP E
 JR NC,zxc1
-LD A,(zm2)
-XOR D
+LD A,D
+zxm1:
+XOR 0
 LD D,A
 JR zxn1
 zxc2:
@@ -931,21 +925,23 @@ LD C,A
 zxn3:
 INC L
 LD B,D
-LD A,(zbu)
-LD D,A
+zbuv:
+LD D,0
 LD A,(HL)
 CP E
 JR NC,zxc4
-LD A,(zm1)
-XOR D
+LD A,D
+zxm4:
+XOR 0
 LD D,A
 zxn4:
 INC L
 LD A,(HL)
 CP E
 JR NC,zxc5
-LD A,(zm2)
-XOR D
+LD A,D
+zxm5:
+XOR 0
 LD D,A
 zxn5:
 INC L
@@ -966,10 +962,11 @@ LD C,A
 zxn7:
 DEC E
 LD A,C
-LD (zke),A
+LD (zkev+1),A
 SUB E
 LD IXH,A
-LD A,(zyc)
+zyv:
+LD A,0
 LD L,A
 ADD A,E
 LD C,A
@@ -995,16 +992,14 @@ JR Z,zxsu
 LD HL,zrow_l_u
 zxsu:
 LD (zkUr+1),HL
-LD A,0x3E
-LD (zkU),A
 JR zxe
 zxid:
-LD A,0x18
-LD (zkD),A
+LD HL,zkU
+LD (zkDr+1),HL
 JR zk_ent
 zxiu:
-LD A,0x18
-LD (zkU),A
+LD HL,zkE
+LD (zkUr+1),HL
 zxe:
 LD A,E
 zold:
@@ -1025,20 +1020,15 @@ JR Z,zxsd
 LD HL,zrow_l_d
 zxsd:
 LD (zkDr+1),HL
-LD A,0x3E
-LD (zkD),A
 zk_ent:
 zs_s:
 LD D,0
 zk_top:
-zkD:
-JR zkU
 zChi:
 LD HL,0
 zkDr:
 JP zrow_b_d
 zkU:
-JR zkE
 zcu:
 LD HL,0
 zkUr:
@@ -1070,15 +1060,6 @@ ADD IY,DE
 LD D,A
 zCj:
 JP zkCg
-zkCid:
-LD HL,(zChi+1)
-zkCo1:
-INC HL
-LD (zChi+1),HL
-LD HL,(zcu+1)
-zkCo2:
-DEC HL
-LD (zcu+1),HL
 zkCe:
 INC C
 DEC B
@@ -1086,7 +1067,8 @@ DEC IXH
 JP NZ,zk_top
 LD A,D
 LD (zs_s+1),A
-LD A,(zke)
+zkev:
+LD A,0
 JP zseg+3
 zkcT:
 JP zkc
@@ -1256,9 +1238,9 @@ LD (tk+7),A
 LD A,IXH
 DEC A
 LD E,A
-LD A,(zke)
+LD A,(zkev+1)
 SUB E
-LD (zke),A
+LD (zkev+1),A
 LD A,1
 LD IXH,A
 LD D,0
@@ -1277,6 +1259,41 @@ SBC HL,DE
 LD (zcu+1),HL
 LD D,A
 JP zkCe
+; |a| < 1: the centres step by one pixel (zfp/zfq: JP C,zkCvi for a >= 0, JP NC,zkCvd for a < 0)
+zkCvi:
+LD HL,zChi+1
+INC (HL)
+JR Z,zkCvic
+zkCvir:
+LD L,LOW(zcu+1)
+LD A,(HL)
+DEC (HL)
+OR A
+JP NZ,zkCe
+INC L
+DEC (HL)
+JP zkCe
+zkCvic:
+INC L
+INC (HL)
+JR zkCvir
+zkCvd:
+LD HL,zChi+1
+LD A,(HL)
+DEC (HL)
+OR A
+JR Z,zkCvdc
+zkCvdr:
+LD L,LOW(zcu+1)
+INC (HL)
+JP NZ,zkCe
+INC L
+INC (HL)
+JP zkCe
+zkCvdc:
+INC L
+DEC (HL)
+JR zkCvdr
 zdrop:
 EXX
 LD A,B
@@ -1448,52 +1465,57 @@ LD A,B
 OR A
 JP M,ztup
 LD A,(0x1133)
-DEC A
-LD (ztde+1),A
+LD H,A
 LD A,(0x1134)
 LD E,A
 SUB B
 LD L,A
+LD A,E
+SUB H
+INC A
+LD B,A
 ztd1:
 LD H,0x0E
 LD D,H
 LD A,(HL)
 LD (DE),A
 AND 0x7F
-JR Z,ztnd
-LD B,A
-LD H,0x18
-LD D,H
-LD A,(HL)
-ADD A,C
-LD (DE),A
-DJNZ ztbd
-ztnd:
+JR NZ,ztdb
+ztdn:
 DEC E
 DEC L
-LD A,E
-ztde:
-CP 0
-JR NZ,ztd1
+DJNZ ztd1
 XOR A
 LD D,A
-LD B,A
 RET
-ztbd:
+ztdb:
+LD H,0x18
+LD D,H
+EX AF,AF'
+LD A,(HL)
+ADD A,C
+LD (DE),A
+EX AF,AF'
+DEC A
+JR Z,ztdn
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnd
+EX AF,AF'
+DEC A
+JR Z,ztdn
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnd
+EX AF,AF'
+DEC A
+JR Z,ztdn
 PUSH HL
 PUSH DE
 LD A,L
@@ -1513,56 +1535,60 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-LD B,0
-JR ztnd
+JR ztdn
 ztup:
 LD A,(0x1134)
-INC A
-LD (ztue+1),A
+LD H,A
 LD A,(0x1133)
 LD E,A
 SUB B
 LD L,A
+LD A,H
+SUB E
+INC A
+LD B,A
 ztu1:
 LD H,0x0E
 LD D,H
 LD A,(HL)
 LD (DE),A
 AND 0x7F
-JR Z,ztnu
-LD B,A
-LD H,0x18
-LD D,H
-LD A,(HL)
-ADD A,C
-LD (DE),A
-DJNZ ztbu
-ztnu:
+JR NZ,ztub
+ztun:
 INC E
 INC L
-LD A,E
-ztue:
-CP 0
-JR NZ,ztu1
+DJNZ ztu1
 XOR A
 LD D,A
-LD B,A
 RET
-ztbu:
+ztub:
+LD H,0x18
+LD D,H
+EX AF,AF'
+LD A,(HL)
+ADD A,C
+LD (DE),A
+EX AF,AF'
+DEC A
+JR Z,ztun
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnu
+EX AF,AF'
+DEC A
+JR Z,ztun
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnu
+EX AF,AF'
+DEC A
+JR Z,ztun
 PUSH HL
 PUSH DE
 LD A,L
@@ -1582,8 +1608,7 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-LD B,0
-JR ztnu
+JR ztun
 ztslow:
 LD A,D
 OR E
@@ -1621,12 +1646,15 @@ LD A,B
 OR A
 JP M,zqup
 LD A,(0x1133)
-DEC A
-LD (zqde+1),A
+LD H,A
 LD A,(0x1134)
 LD E,A
 SUB B
 LD L,A
+LD A,E
+SUB H
+INC A
+LD B,A
 zqd1:
 LD H,0x0E
 LD D,H
@@ -1636,7 +1664,7 @@ JR Z,zqcpd
 CP 4
 JP NC,zqab
 LD IXH,A
-LD B,L
+LD D,L
 LD A,E
 ADD A,0x35
 LD L,A
@@ -1647,12 +1675,11 @@ LD H,0x0F
 LD L,E
 LD A,(HL)
 LD IYH,A
-LD L,B
+LD L,D
 LD H,0x0E
 LD A,(HL)
 AND 0x80
 LD IYL,A
-LD B,0
 LD H,0x18
 LD D,H
 zqfd:
@@ -1687,13 +1714,12 @@ JR NC,zqdnd
 zqkkd:
 LD (DE),A
 INC D
-INC B
+INC IYL
 INC H
 DEC IXH
 JR NZ,zqkd
 zqdnd:
 LD A,IYL
-OR B
 LD H,0x0E
 LD D,H
 LD (DE),A
@@ -1704,22 +1730,21 @@ LD (DE),A
 zqnxd:
 DEC E
 DEC L
-LD A,E
-zqde:
-CP 0
-JP NZ,zqd1
+DJNZ zqd1
 XOR A
 LD D,A
-LD B,A
 RET
 zqup:
 LD A,(0x1134)
-INC A
-LD (zque+1),A
+LD H,A
 LD A,(0x1133)
 LD E,A
 SUB B
 LD L,A
+LD A,H
+SUB E
+INC A
+LD B,A
 zqu1:
 LD H,0x0E
 LD D,H
@@ -1729,7 +1754,7 @@ JR Z,zqcpu
 CP 4
 JP NC,zqab
 LD IXH,A
-LD B,L
+LD D,L
 LD A,E
 ADD A,0x35
 LD L,A
@@ -1740,12 +1765,11 @@ LD H,0x0F
 LD L,E
 LD A,(HL)
 LD IYH,A
-LD L,B
+LD L,D
 LD H,0x0E
 LD A,(HL)
 AND 0x80
 LD IYL,A
-LD B,0
 LD H,0x18
 LD D,H
 zqfu:
@@ -1780,13 +1804,12 @@ JR NC,zqdnu
 zqkku:
 LD (DE),A
 INC D
-INC B
+INC IYL
 INC H
 DEC IXH
 JR NZ,zqku
 zqdnu:
 LD A,IYL
-OR B
 LD H,0x0E
 LD D,H
 LD (DE),A
@@ -1797,13 +1820,9 @@ LD (DE),A
 zqnxu:
 INC E
 INC L
-LD A,E
-zque:
-CP 0
-JP NZ,zqu1
+DJNZ zqu1
 XOR A
 LD D,A
-LD B,A
 RET
 zqab:
 JP zcmiss
@@ -1863,7 +1882,7 @@ LD A,(0x0B)
 CP C
 RET
 {_ROWCODE}
-ASSERT HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
+ASSERT HIGH(zChi+1)==HIGH(zcu+2) && HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
