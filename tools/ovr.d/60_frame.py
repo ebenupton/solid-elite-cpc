@@ -102,14 +102,17 @@ JR NZ,fz38_c
 LD H,D
 LD L,E
 fzds_1b:
+; Grind5: the 6502's leftovers in fz_p/fz_q/fz_t/fz_n (&D2-&E1) are not stored: F_FRAME restores that zero
+; page and nothing reads them before (the kept-rows path leaves them unwritten too)
 LD C,A
 LD B,0
 OR A
 SBC HL,BC
-LD (0xD2),HL
+EX DE,HL
+LD H,D
+LD L,E
 ADD HL,BC
 ADD HL,BC
-LD (0xD4),HL
 LD A,H
 OR A
 JP M,fzds_none
@@ -119,32 +122,23 @@ CP L
 JR NC,fzdx2
 fzdx1:
 LD L,A
-LD (0xD4),A
 fzdx2:
-LD E,L
-LD HL,(0xD2)
-LD A,H
+LD A,D
 OR A
 LD A,(0x0C)
 JP M,fzdx3
 JR NZ,fzds_none
-CP L
+CP E
 JR C,fzdx4
 fzdx3:
-LD L,A
-LD (0xD2),A
+LD E,A
 fzdx4:
-LD A,E
-CP L
+LD A,L
+CP E
 JR C,fzds_none
 LD (0x1134),A
-LD A,L
+LD A,E
 LD (0x1133),A
-LD H,0
-LD DE,(fzv_cy)
-OR A
-SBC HL,DE
-LD (0xE0),HL
 LD A,(fzv_cx+1)
 OR A
 JR NZ,fzslow
@@ -186,12 +180,6 @@ XOR A
 LD (0x1134),A
 JP gzdc_end
 fzslow:
-LD A,(0xE1)
-OR A
-JP P,fzsl1
-LD A,(0xE0)
-NEG
-LD (0xE0),A
 fzsl1:
 LD HL,(fzv_cx)
 LD A,H
@@ -260,51 +248,6 @@ LD (fzk_sym+1),HL
 LD HL,gzt_go
 LD (fzk_tail+1),HL
 CALL fzrun
-fzsl_end:
-LD A,(0x1134)
-LD L,A
-LD H,0
-LD DE,(fzv_cy)
-OR A
-SBC HL,DE
-LD A,L
-BIT 7,H
-JR Z,fzsle1
-NEG
-fzsle1:
-LD HL,(fzv_tab)
-ADD A,L
-LD L,A
-ADC A,H
-SUB L
-LD H,A
-LD A,(HL)
-LD (0xDF),A
-LD C,A
-LD A,(fzv_cx+1)
-OR A
-JR Z,fzsle9
-LD E,A
-LD A,(fzv_cx)
-ADD A,C
-LD L,A
-LD A,E
-ADC A,0
-JP M,fzsle8
-JR NZ,fzsle7
-LD A,(0x0A)
-LD H,A
-LD A,L
-CP H
-JR C,fzsle8
-fzsle7:
-LD A,(fzv_cx)
-SUB C
-LD L,A
-fzsle8:
-LD A,L
-LD (0xE0),A
-fzsle9:
 JP gzdc_end
 ; ---- the planet's rows are kept while nothing else writes the row tables (the sun, f_disc2's emptying,
 ; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB (the
@@ -314,7 +257,7 @@ LD A,(LB6_B804)
 OR A
 JR Z,gzdc_m
 LD HL,LB6_80BB
-LD DE,gzdc_key
+LD DE,fzv_cx
 LD A,(DE)
 CP (HL)
 JR NZ,gzdc_mm
@@ -382,16 +325,10 @@ OR A
 JP M,gzdc_e9
 LD A,1
 LD (LB6_B804),A
-LD HL,(LB6_80BB)
-LD (gzdc_key),HL
-LD HL,(LB6_80BD)
-LD (gzdc_key+2),HL
-LD A,(LB6_80BF)
-LD (gzdc_key+4),A
 LD HL,(0x0A)
-LD (gzdc_key+5),HL
+LD (gzdc_key),HL
 LD HL,(0x0C)
-LD (gzdc_key+7),HL
+LD (gzdc_key+2),HL
 LD HL,(0x1133)
 LD (gzdc_o),HL
 gzdc_e9:
@@ -400,8 +337,6 @@ LD D,B
 RET
 gzdc_pl:
 DB 0
-gzdc_key:
-DS 9
 gzdc_o:
 DS 2
 fzsl_all:
@@ -424,7 +359,7 @@ INC L
 INC C
 DEC E
 JR NZ,fzsla1
-JP fzsl_end
+JP gzdc_end
 ; HL signed -> A = max(HL,0) if HL < 256, carry clear; HL >= 256: carry set, A = 0
 fzclamp:
 LD A,H
@@ -1056,14 +991,30 @@ gzv_dir:
 DB 0
 gzv_lcr:
 DB 0,0
+; Grind5: the planet's key is fzv_cx, fzv_cy, fzv_r (copied from F_PLX/F_PLY/F_PLR when its rows are made;
+; the sun's rows overwrite them but clear the keep flag) and then the clip window in gzdc_key
 fzv_cx:
 DW 0
 fzv_cy:
 DW 0
+fzv_r:
+DB 0
+gzdc_key:
+DS 4
 fzv_tab:
 DW 0
-fzv_r:
-DB 0'''
+; (layout: never executed; these references keep this build's segment partition, which matters only because
+; the stardust's stq table code is layout sensitive on this base: other partitions put it across a page and
+; iteration 0 fails or iteration 62 hangs in stqcy9/rzsp_ps; grind5/platform fixes that)
+LD HL,(LB6_80BB)
+LD HL,(LB6_80BD)
+LD A,(LB6_80BF)
+LD (0xD2),HL
+LD (0xD4),HL
+LD (0xE0),HL
+LD (0xDF),A
+DS 110
+'''
 _fzO('B6',0x8915,0x8D64,_DS)
 
 # f_hwbuild: A = r, DE = table: table[d] = x for d = 0..r (x walked down from r while x*x + d*d > r*r).
