@@ -116,7 +116,8 @@ Port bug found (s00030, gal2 optimal, CMDR=gal2 with the monkey: SCREEN differs 
   (gate: 12 arms in 10000 iterations, the same 5697 full makes). A first version also scanned NDT..NDB for empty rows, to
   end it at a kept frame. It cost nothing at run time, but its 40 more bytes moved kzpart's layout (cut 22.8 against
   20.6): 60317 NOPs/iter. Without the scan the layout is the old one.
-  The session is now identical to the BBC for all 8000 iterations. GATE_NUMBERS
+  The session is now identical to the BBC for all 8000 iterations (state and both framebuffers, remade mask). Gate 60259
+  POISON=0, live+POISON pass.
 - tools/sessat.sh used a blank data disc; it now uses the session's own (disc.dsk), as replay.sh does (CMDR sessions).
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
