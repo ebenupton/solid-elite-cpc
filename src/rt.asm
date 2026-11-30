@@ -75,25 +75,21 @@ kzirqm:
     POP BC
     JR zirqx
 ; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
+; (zirq1 and zirq5 use BC only, and nothing that changes flags: the whole vector word is written, its high byte
+; being this page's, asserted)
 zirq1:
-    PUSH AF
-    LD A,LOW kz2n2
-    LD (zirqj),A
     PUSH BC
+    LD BC,kz2n2
+    LD (zirqj),BC
     LD BC,0xBC04
     OUT (C),C
-    INC B
-    LD A,0x17
-    OUT (C),A
-    DEC B
-    INC C
-    INC C
+    LD BC,0xBD17
     OUT (C),C
-    INC B
-    INC A
-    OUT (C),A
-    DEC B
-    INC C
+    LD BC,0xBC06
+    OUT (C),C
+    LD BC,0xBD18
+    OUT (C),C
+    LD BC,0xBC07
     OUT (C),C
     LD BC,0xBDFF
     OUT (C),C
@@ -102,30 +98,27 @@ zirq1:
     LD BC,0xBD33
     OUT (C),C
     POP BC
-    POP AF
     EI
     RET
+ ASSERT HIGH(zirq1)==HIGH(kzirqc) && HIGH(zirq5)==HIGH(kzirqc) && HIGH(kz2n2)==HIGH(kzirqc)
 ; in the dashboard section: its limits
 zirq5:
-    PUSH AF
-    LD A,LOW kzirqc
-    LD (zirqj),A
     PUSH BC
+    LD BC,kzirqc
+    LD (zirqj),BC
     LD BC,0xBC04
     OUT (C),C
     LD BC,0xBD0E
     OUT (C),C
     LD BC,0xBC06
     OUT (C),C
-    INC B
-    INC C
+    LD BC,0xBD07
     OUT (C),C
-    DEC B
+    LD BC,0xBC07
     OUT (C),C
     LD BC,0xBD0A
     OUT (C),C
     POP BC
-    POP AF
     EI
     RET
 zirqv:
