@@ -1959,30 +1959,30 @@ _fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)
 for _a in (0x8019,0x8032,0x803E,0x9AE8): refs['B6'].add(_a)
 for _a in (0x22C1,0x22C2,0x22C5,0x7000): refs['M'].add(_a)
 def _term(k):
-    # H alternates: p-lookups go lo page then hi page (H ends HIGH+2); m0/m1 go hi page first then lo page
-    # with the borrow fixed up by JR NC/DEC D (H ends HIGH), so p1/p2 need no LD H. p0 has DE=0 (LD DE,0).
-    hp='LD H,HIGH(LM_7000)\n' if k==0 else ''
+    # Grind6: signed quarter squares fzl_sql/fzl_sqh (adjacent pages, index = the 8-bit a+b or a-b as the old
+    # JP P / NEG made it: |signed| with &80 -> 128): no abs, one INC H / DEC H.  p-lookups lo page then hi page
+    # (H ends HIGH+1); m-lookups hi page first (parked in C, the a copy being dead), then lo with the borrow
+    # (SBC A,C); H ends HIGH for every k.  p0 has DE = its own lookup.
+    hp='LD H,HIGH(fzl_sql)\n' if k==0 else ''
     if k==0:
-        pa='LD E,(HL)\nINC H\nINC H\nLD D,(HL)\n'
+        pa='LD E,(HL)\nINC H\nLD D,(HL)\n'
     else:
-        pa='LD A,E\nADD A,(HL)\nLD E,A\nINC H\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\n'
-    # m: H = HIGH+2 on entry (after pa); park the hi byte in C (the a copy is dead by now), then lo with
-    # borrow into hi via SBC A,C. H ends HIGH for every k, so the next pa needs no LD H.
-    ma='LD C,(HL)\nDEC H\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nLD A,D\nSBC A,C\nLD D,A\n'
+        pa='LD A,E\nADD A,(HL)\nLD E,A\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\n'
+    ma='LD C,(HL)\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nLD A,D\nSBC A,C\nLD D,A\n'
     return f'''LD A,(IX+{k+1})
 LD C,A
 fzl_p{k}:
 ADD A,0
-JP P,$+5
-NEG
 LD L,A
 {hp}{pa}LD A,C
 fzl_m{k}:
 SUB 0
-JP P,$+5
-NEG
 LD L,A
 {ma}'''
+_qs=[snapbyte('M',0x7000+n)+256*snapbyte('M',0x7200+n) for n in range(129)]
+assert all(_qs[n]==n*n//4 for n in range(129)), 'QSL/QSH'
+_sq=[_qs[(v if v<128 else 256-v) if v!=128 else 128] for v in range(256)]
+_sqtab='ALIGN 256,0\nfzl_sql:\n'+''.join('DB '+','.join(str(x&255) for x in _sq[i:i+32])+'\n' for i in range(0,256,32))+'fzl_sqh:\n'+''.join('DB '+','.join(str(x>>8) for x in _sq[i:i+32])+'\n' for i in range(0,256,32))+' ASSERT LOW(fzl_sql)==0 && fzl_sqh==fzl_sql+256\n'
 def _setb(src):
     return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
 def _axis(ax,off):
@@ -2096,7 +2096,7 @@ LD HL,0x1DD6
 OR (HL)
 JR fzl_f5
 fzl_dot:
-{_term(0).replace('LD A,E\nADD A,(HL)\nLD E,A\n','LD E,(HL)\n',1).replace('LD A,D\nADC A,(HL)\nLD D,A\n','LD D,(HL)\n',1)}{_term(1)}{_term(2)}RET
+{_term(0)}{_term(1)}{_term(2)}RET
 fzl_r32:
 LD HL,16
 ADD HL,DE
@@ -2108,7 +2108,8 @@ RET
 fzl_h:
 DB 0,0,0,0
 fzl_ls:
-DB 0,0,0'''
+DB 0,0,0
+'''+_sqtab
 _fzO('B6',0xAA8F,0xAC04,_LREC)
 
 # ---- f_sight2 (B6 &93D4-&947B): overwritten? (bit 7 of R_WR or this buffer's R_DIRTYR on rows 76..117),
