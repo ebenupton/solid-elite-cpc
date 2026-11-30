@@ -371,21 +371,24 @@ def stack_audit():
 OV={}          # (map,addr) -> (endaddr, text)
 HWOPS=[]
 def is_hw(v): return v is not None and 0xFC00<=v<0xFF00
+_INDKEEP=re.compile(r"^(LD A,\(HL\)|LD \(HL\),[A-E]|(ADD A,|ADC A,|SUB |SBC A,|AND |OR |XOR |CP )(\(HL\)|\d+|[A-E])|INC A|DEC A|CPL|CCF|SCF|PUSH AF|POP AF|EX AF,AF'|(RL|RR|SLA|SRL|INC|DEC) \(HL\))$")
 class Gen:
     def __init__(g,mp):
-        g.mp=mp; g.o=[]; g.cs='N'; g.dead=False; g.hk=None; g.hv=None
+        g.mp=mp; g.o=[]; g.cs='N'; g.dead=False; g.hk=None; g.hv=None; g.ind=None
     def E(g,*l):
         for x in l:
             g.o.append('  '+x)
+            # (zp),Y / (zp) address in HL (g.ind): kept only across instructions that leave HL, D and E alone
+            if g.ind is not None and not _INDKEEP.match(x): g.ind=None
             # HL value tracking
             t=x.split()[0]
             if t in('CALL','RET','JP','JR','DJNZ','EXX','POP') or x in('EX DE,HL',):
-                if t!='JP' or True: g.hk=None; g.hv=None
+                if t!='JP' or True: g.hk=None; g.hv=None; g.ind=None
             elif x.startswith('LD HL,') or x.startswith('ADD HL') or x.startswith('LD H,') or x.startswith('INC HL') or x.startswith('DEC HL') or x.startswith('LD SP') :
-                g.hk=None; g.hv=None
+                g.hk=None; g.hv=None; g.ind=None
             elif x.startswith('LD L,') or x.startswith('INC L') or x.startswith('DEC L'):
                 g.hv=None
-    def lab(g,n): g.o.append(n+':'); g.hk=None; g.hv=None
+    def lab(g,n): g.o.append(n+':'); g.hk=None; g.hv=None; g.ind=None
     def ldhl(g,e,num=None):
         """HL := address e (num = its value when low RAM)"""
         if num is not None and num<256:
@@ -506,14 +509,17 @@ def hl_addr0(g,it,guard):
         opmark(g,it); g.E(f'LD HL,{e}',f'ADD HL,{r}')
         if m in('zpx','zpy'): g.E('LD H,0')
         if guard: g.E("EX AF,AF'")
-    elif m=='indy':
-        if guard: g.E("EX AF,AF'")
-        opmark(g,it); g.E(f'LD HL,({e})','ADD HL,DE')
-        if guard: g.E("EX AF,AF'")
+    elif m in('indy','ind'):
+        # the same pointer (and Y) as the instruction before, HL untouched since (EOR (SC),Y : STA (SC),Y): reuse HL
+        k=(m,e)
+        if g.ind==k and (it.map,it.addr) not in smc_targets: return
+        if m=='indy':
+            if guard: g.E("EX AF,AF'")
+            opmark(g,it); g.E(f'LD HL,({e})','ADD HL,DE')
+            if guard: g.E("EX AF,AF'")
+        else: opmark(g,it); g.E(f'LD HL,({e})')
         if it.val in SCRZP: g.E('CALL zxl')
-    elif m=='ind':
-        opmark(g,it); g.E(f'LD HL,({e})')
-        if it.val in SCRZP: g.E('CALL zxl')
+        g.ind=k
     else: raise Exception(it)
 def carry_alive(g,i):
     return g.cs in('N','I') and bool(live_out[i]&FC)
@@ -709,7 +715,7 @@ def gen(g,i,it):
     elif op=='JSR' and it.tgt is not None and items[i+1].kind=='I' and items[i+1].op=='RTS' and it.tgt not in NOTAIL and (it.map,it.addr) not in smc_targets:
         tl=items[it.tgt]
         mat(g,i,'N',True) if (live_in[it.tgt]&FC or live_out[i+1]&FC) else None
-        g.o.append(f'@J  {zlabel(tl)}'); g.hk=None; g.hv=None
+        g.o.append(f'@J  {zlabel(tl)}'); g.hk=None; g.hv=None; g.ind=None
     elif op=='JSR':
         tl=items[it.tgt] if it.tgt is not None else None
         if tl is None or live_in[it.tgt]&FC: mat(g,i,'N',True)
@@ -719,7 +725,7 @@ def gen(g,i,it):
             elif tl is None: g.E('CALL '+(operand_expr(it) if smc_operand_changed(it) else 'zbadcall'))
             else: g.E(f'CALL {zfar_expr(tl,it)}')
         else:
-            g.o.append(f'@C {zlabel(tl)}'); g.hk=None; g.hv=None
+            g.o.append(f'@C {zlabel(tl)}'); g.hk=None; g.hv=None; g.ind=None
         g.cs='N'
     elif op=='RTS':
         if lo&FC: mat(g,i,'N',True)
@@ -832,7 +838,7 @@ def emit_map(mp):
             for ln in text.split('\n'):
                 if ln.strip(): g.o.append(ln.strip() if (ln.strip().endswith(':') or ln.strip()[0]=='@') else '  '+ln.strip())
             while k<len(L) and L[k].addr!=endaddr: k+=1
-            g.cs='N'; g.dead=False; g.hk=None; g.hv=None
+            g.cs='N'; g.dead=False; g.hk=None; g.hv=None; g.ind=None
             prev_end=endaddr
             continue
         if prev_end is not None and it.addr>prev_end:
