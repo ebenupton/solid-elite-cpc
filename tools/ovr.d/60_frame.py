@@ -1399,6 +1399,34 @@ LD IX,0x14F5+96
 fzt2a:
 ADD IX,BC
 LD H,0x1D
+; nothing written in the row's 8 lines (R_WR and R_DIRTYR all 0, the usual case): no glyph to redraw
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD L,C
+JR NZ,fzt2q
+OR (IX+96)
+OR (IX+97)
+OR (IX+98)
+OR (IX+99)
+OR (IX+100)
+OR (IX+101)
+OR (IX+102)
+OR (IX+103)
+JP Z,fzt2x
+fzt2q:
 LD DE,0x00FF
 fzt2l:
 LD A,(HL)
