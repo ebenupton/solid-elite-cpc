@@ -1345,8 +1345,12 @@ SBC A,A
 CPL
 RET
 ; ---- the records are last call's moved by (dx, dy) (PF_HOOK's pf_hold): when the disc's rows moved with them
-; (same radius and window, the disc inside the window horizontally in both frames, NDT and NDB moved by dy), last
-; call's rows moved are this call's: R_NDN[r + dy] = R_NDN[r], R_NDXi[r + dy] = R_NDXi[r] + dx
+; (same radius and window, the frame's centre moved by (dx, dy), |dy| < 64, this call's rows NDT..NDB inside last
+; call's moved, both centres inside the window horizontally so no row is empty), this call's rows are last call's
+; moved: R_NDN[r + dy] = R_NDN[r], R_NDXi[r + dy] = R_NDXi[r] + dx.  If the disc crosses the window's side in either
+; frame, each row's moved crossings are clipped again to its new span (at or left of NDISCL: the colour flips;
+; right of NDISCR: dropped); that is exact when no crossing last call clipped away can come back: dx > 0 needs
+; last call's disc clear of CL, dx < 0 clear of CR.  A row with four boundaries then falls back to the full rows.
 ztr:
 XOR A
 LD (zmvf),A
@@ -1379,44 +1383,56 @@ RLA
 SBC A,A
 CP D
 JP NZ,zcmiss
-LD HL,(zck1+1)
-LD A,L
-ADD A,E
+LD A,(zck1+1)
 LD L,A
+LD H,0
+ADD HL,DE
+LD A,(0x1133)
+SUB L
+LD A,0
+SBC A,H
+JP NZ,zcmiss
+LD A,(zck1+2)
+LD L,A
+LD H,0
+ADD HL,DE
+LD A,(0x1134)
+LD C,A
+LD A,L
+SUB C
 LD A,H
-ADD A,E
-LD H,A
-LD BC,(0x1133)
-OR A
-SBC HL,BC
+SBC A,0
 JP NZ,zcmiss
 LD HL,(LB6_80BB)
 LD DE,(zck4+1)
+OR A
 SBC HL,DE
 LD DE,(LB7_BB0E)
 OR A
 SBC HL,DE
 JP NZ,zcmiss
+LD HL,(LB6_80BB)
+CALL ztcen
+JP C,zcmiss
+LD HL,(zck4+1)
+CALL ztcen
+JP C,zcmiss
 LD A,(LB6_80BF)
 LD B,A
 LD HL,(LB6_80BB)
-CALL ztfast
-JP C,zcmiss
-LD HL,(zck4+1)
-CALL ztfast
-JP C,zcmiss
-LD HL,(0x1133)
-LD (zck1+1),HL
+CALL ztlc
+JP C,ztslow
 LD HL,(LB6_80BB)
-LD (zck4+1),HL
-LD HL,(LB6_80BD)
-LD (zck5+1),HL
-LD A,(0x84)
-LD (zcm+1),A
-LD A,(LB7_BB0E)
-LD C,A
-LD A,(LB7_BB10)
-LD B,A
+CALL ztrc
+JP C,ztslow
+LD HL,(zck4+1)
+CALL ztlc
+JP C,ztslow
+LD HL,(zck4+1)
+CALL ztrc
+JP C,ztslow
+CALL ztkeys
+LD A,B
 OR A
 JP M,ztup
 LD A,(0x1133)
@@ -1556,24 +1572,271 @@ POP DE
 POP HL
 LD B,0
 JR ztnu
-; the disc (centre x HL, radius B) within the window horizontally (f_discspans' fast path): NC
-ztfast:
+ztslow:
+LD A,D
+OR E
+JR Z,zts2
+BIT 7,D
+JR NZ,zts1
+LD HL,(zck4+1)
+CALL ztlc
+JP C,zcmiss
+JR zts2
+zts1:
+LD HL,(zck4+1)
+CALL ztrc
+JP C,zcmiss
+zts2:
+CALL ztkeys
+LD A,0
+LD H,zqdnd-zqwd-2
+LD L,zqdnu-zqwu-2
+BIT 7,D
+JR Z,zts3
+LD A,0x3F
+LD H,zqfld-zqwd-2
+LD L,zqflu-zqwu-2
+zts3:
+LD (zqc1d),A
+LD (zqc2d),A
+LD (zqc1u),A
+LD (zqc2u),A
+LD A,H
+LD (zqwd+1),A
+LD A,L
+LD (zqwu+1),A
+LD A,B
+OR A
+JP M,zqup
+LD A,(0x1133)
+DEC A
+LD (zqde+1),A
+LD A,(0x1134)
+LD E,A
+SUB B
+LD L,A
+zqd1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+AND 0x7F
+JR Z,zqcpd
+CP 4
+JP NC,zqab
+LD IXH,A
+LD B,L
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD IXL,A
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD IYH,A
+LD L,B
+LD H,0x0E
+LD A,(HL)
+AND 0x80
+LD IYL,A
+LD B,0
+LD H,0x18
+LD D,H
+zqfd:
+LD A,(HL)
+ADD A,C
+zqc1d:
+NOP
+JR C,zqwd
+CP IYH
+JR Z,zqfld
+JR NC,zqk1d
+zqfld:
+LD A,IYL
+XOR 0x80
+LD IYL,A
+INC H
+DEC IXH
+JR NZ,zqfd
+JR zqdnd
+zqwd:
+JR zqfld
+zqkd:
+LD A,(HL)
+ADD A,C
+zqc2d:
+NOP
+JR C,zqdnd
+zqk1d:
+CP IXL
+JR Z,zqkkd
+JR NC,zqdnd
+zqkkd:
+LD (DE),A
+INC D
+INC B
+INC H
+DEC IXH
+JR NZ,zqkd
+zqdnd:
+LD A,IYL
+OR B
+LD H,0x0E
+LD D,H
+LD (DE),A
+JR zqnxd
+zqcpd:
+LD A,(HL)
+LD (DE),A
+zqnxd:
+DEC E
+DEC L
+LD A,E
+zqde:
+CP 0
+JP NZ,zqd1
+XOR A
+LD D,A
+LD B,A
+RET
+zqup:
+LD A,(0x1134)
+INC A
+LD (zque+1),A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+zqu1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+AND 0x7F
+JR Z,zqcpu
+CP 4
+JP NC,zqab
+LD IXH,A
+LD B,L
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD IXL,A
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD IYH,A
+LD L,B
+LD H,0x0E
+LD A,(HL)
+AND 0x80
+LD IYL,A
+LD B,0
+LD H,0x18
+LD D,H
+zqfu:
+LD A,(HL)
+ADD A,C
+zqc1u:
+NOP
+JR C,zqwu
+CP IYH
+JR Z,zqflu
+JR NC,zqk1u
+zqflu:
+LD A,IYL
+XOR 0x80
+LD IYL,A
+INC H
+DEC IXH
+JR NZ,zqfu
+JR zqdnu
+zqwu:
+JR zqflu
+zqku:
+LD A,(HL)
+ADD A,C
+zqc2u:
+NOP
+JR C,zqdnu
+zqk1u:
+CP IXL
+JR Z,zqkku
+JR NC,zqdnu
+zqkku:
+LD (DE),A
+INC D
+INC B
+INC H
+DEC IXH
+JR NZ,zqku
+zqdnu:
+LD A,IYL
+OR B
+LD H,0x0E
+LD D,H
+LD (DE),A
+JR zqnxu
+zqcpu:
+LD A,(HL)
+LD (DE),A
+zqnxu:
+INC E
+INC L
+LD A,E
+zque:
+CP 0
+JP NZ,zqu1
+XOR A
+LD D,A
+LD B,A
+RET
+zqab:
+JP zcmiss
+; the keys noted; C = dx, B = dy
+ztkeys:
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD HL,(LB6_80BB)
+LD (zck4+1),HL
+LD HL,(LB6_80BD)
+LD (zck5+1),HL
+LD A,(0x84)
+LD (zcm+1),A
+LD A,(LB7_BB0E)
+LD C,A
+LD A,(LB7_BB10)
+LD B,A
+RET
+; centre x HL inside the window (CL <= x <= CR): NC
+ztcen:
 LD A,H
 OR A
 SCF
 RET NZ
+LD A,(0x0B)
+CP L
+RET C
+LD A,L
+LD HL,0x0A
+CP (HL)
+RET
+; the disc (centre x HL, 0 <= x <= 255, radius B) clear of CL (ztlc) or of CR (ztrc): NC
+ztlc:
 LD A,L
 SUB B
 RET C
 LD HL,0x0A
 CP (HL)
-RET C
-ADD A,B
+RET
+ztrc:
+LD A,L
 ADD A,B
 RET C
 LD C,A
-INC L
-LD A,(HL)
+LD A,(0x0B)
 CP C
 RET
 {_ROWCODE}
