@@ -59,6 +59,12 @@ thunks+=[f' IF LOW($)+{14*len(segs)+24}>256',' DS 256-LOW($),0',' ENDIF',_zfr]
 _zhot=6
 ZRETS=14
 for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'"]+([f'  LD A,{segbits(k)|1}'] if k==_zhot else ['  LD A,(zxs)',f'  OR {segbits(k)}'])+['  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']+([' DS 3,0'] if k==_zhot else [])
+# zw<s>_<k>: store A at (HL) in segment k for code running in segment s (link.py's cross-segment SMC stores), with
+# a shared tail per caller segment (kzw<s>). No DI: an interrupt meanwhile maps back whatever segment it found
+# ((zsid)), and B' (0x7F) survives it. A, F, BC, DE kept; AF' and B' as after a far call.
+for s_ in sorted({s_ for s_,k_ in ZWP}):
+    for k_ in sorted(k_ for s2,k_ in ZWP if s2==s_): thunks+=[f'zw{s_}_{k_}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k_)}',f'  JR kzw{s_}']
+    thunks+=[f'kzw{s_}:','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  LD (HL),A',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(s_)}','  EXX','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
 thunks+=[f'zrethot EQU zret{_zhot}',f'zhotbits EQU {segbits(_zhot)}',f'zrets EQU {ZRETS}']
 thunks+=[f'zretn EQU {len(segs)}',f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']
 for k in range(len(segs)): thunks+=[f'zfN{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP (HL)']
