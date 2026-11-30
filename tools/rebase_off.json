@@ -41,11 +41,6 @@
 ],
 [
 "B7",
-42240,
-"32_planet3 pc_circ (+ pms_core): records differ from upstream (K0 off by a little at iter 61): compiled, maths native on zero page"
-],
-[
-"B7",
 44469,
 "31_planet2 pm_isqrt: upstream leaves pmi_n/pmi_c in zero page &23-&26 (live through F_FRAME save): compiled"
 ],

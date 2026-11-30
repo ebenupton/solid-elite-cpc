@@ -21,6 +21,10 @@ O_D,O_HX,O_HY,O_R,O_T,O_V,O_CN,O_RC=10,6,8,12,14,16,18,20
 _t=f'''LD A,({PCN_})
 CP 3
 RET NC
+LD HL,0x1D
+LD (HL),0x70
+LD L,0x1F
+LD (HL),0x72
 LD E,0
 '''
 for _i in range(3):      # pcl1: magnitudes >> 2, signs, non-zero flags
@@ -36,10 +40,14 @@ vzhl{_i}:
 LD ({PM_NZ}+{2*_i}),A
 AND C
 LD ({PM_SG}+{2*_i}),A
+{'LD A,H' if _i==2 else ''}
+{'LD (0x21),A' if _i==2 else ''}
 SRL H
 RR L
 SRL H
 RR L
+{'LD A,L' if _i==2 else ''}
+{'LD (0x20),A' if _i==2 else ''}
 LD ({PV}+{2*_i}),HL
 LD A,H
 OR L
