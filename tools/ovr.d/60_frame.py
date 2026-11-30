@@ -2118,6 +2118,7 @@ for _a in (0x8000,0x95BC,0x80C6): refs['B6'].add(_a)
 for _a in (0x22BF,0x2331): refs['M'].add(_a)
 for _a in (0x99CA,0x99CC,0x99D6,0x99D7): refs['B5'].add(_a)
 refs['B6'].add(0xB601)
+SPOK.append((7500,40))   # f_sight2 POP-reads R_WR rows 76..115
 def _varm():
     t=''
     for y in list(range(76,86))+list(range(107,117)):
@@ -2159,82 +2160,88 @@ LD A,(0x1000+96)
 CP 149
 JP C,LB6_9652
 fzsg_h0:
+; Grind6: rows 76..115 of R_WR POP-read (interrupts off, SP in R_WR; fzsg_wh uses no stack)
+DI
+LD (fzsg_sp),SP
+LD SP,7500
 ; rows SGY-SGOUT..SGY+SGOUT (76..116): one covers x = SGX (f_wcov with A = X = SGX: R_WR >= &80 and R_WL <= &80,
 ; or this buffer's R_DIRTYR >= &80 and R_DIRTYL <= &80) -> redraw (fsg3).  The 6502's pair walk and f_sgs reach
 ; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.
 ; Grind4: rows 76..115 read two at a time (LD HL,(nn)), eight rows ORed per test; a group with a bit 7 is looked
 ; at row by row (fzsg_wh/fzsg_dh, back through IY).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
 ASSERT LOW(0x12B5+116)<0x40 && HIGH(0x12B5+76)==HIGH(0x12B5+116) && HIGH(0x15B5+76)==HIGH(0x15B5+116)
-LD HL,(7500)
+POP HL
 LD A,L
 OR H
-LD HL,(7502)
+POP HL
 OR L
 OR H
-LD HL,(7504)
+POP HL
 OR L
 OR H
-LD HL,(7506)
+POP HL
 OR L
 OR H
 JP M,fzsw0
 fzswr0:
-LD HL,(7508)
+POP HL
 LD A,L
 OR H
-LD HL,(7510)
+POP HL
 OR L
 OR H
-LD HL,(7512)
+POP HL
 OR L
 OR H
-LD HL,(7514)
+POP HL
 OR L
 OR H
 JP M,fzsw1
 fzswr1:
-LD HL,(7516)
+POP HL
 LD A,L
 OR H
-LD HL,(7518)
+POP HL
 OR L
 OR H
-LD HL,(7520)
+POP HL
 OR L
 OR H
-LD HL,(7522)
+POP HL
 OR L
 OR H
 JP M,fzsw2
 fzswr2:
-LD HL,(7524)
+POP HL
 LD A,L
 OR H
-LD HL,(7526)
+POP HL
 OR L
 OR H
-LD HL,(7528)
+POP HL
 OR L
 OR H
-LD HL,(7530)
+POP HL
 OR L
 OR H
 JP M,fzsw3
 fzswr3:
-LD HL,(7532)
+POP HL
 LD A,L
 OR H
-LD HL,(7534)
+POP HL
 OR L
 OR H
-LD HL,(7536)
+POP HL
 OR L
 OR H
-LD HL,(7538)
+POP HL
 OR L
 OR H
 JP M,fzsw4
 fzswr4:
+LD SP,(fzsg_sp)
+EI
 LD A,(0x1D00+116)
 ADD A,A
 JR NC,fzsg_r1
@@ -2463,6 +2470,12 @@ LD (HL),0xFF
 JP LB6_9652
 fzsg_dc:
 DB 0xFF,0xFF
+fzsg_sp:
+DW 0
+fzsg_wrd:
+LD SP,(fzsg_sp)
+EI
+JP LB6_9652
 fzsw0:
 LD HL,7500
 LD IY,fzswr0
@@ -2571,56 +2584,56 @@ LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb0
 fzsg_wc1:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb1
 fzsg_wc2:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb2
 fzsg_wc3:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb3
 fzsg_wc4:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb4
 fzsg_wc5:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb5
 fzsg_wc6:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb6
 fzsg_wc7:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
-JP M,LB6_9652
+JP M,fzsg_wrd
 JR fzsg_wb7
 fzsg_dh:
 LD C,8
