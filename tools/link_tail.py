@@ -109,6 +109,21 @@ del _zl[_zi[0]]; rt='\n'.join(_zl)
 for s_ in sorted({s_ for s_,k_ in ZWP}):
     for k_ in sorted(k_ for s2,k_ in ZWP if s2==s_): thunks+=[f'zw{s_}_{k_}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k_)}',f'  JR kzw{s_}']
     thunks+=[f'kzw{s_}:','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  LD (HL),A',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(s_)}','  EXX','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
+# zacc_set<m>_<k> / zacc_clr<m>_<k> (link.py): ACCCON |= m / &= ~m for code in segment k; with X (bit 2) in m, zxs and
+# the gate array too, with the segment's constant config byte (entry: PUSH BC : LD BC,&7F00+cfg : JR to a tail shared
+# by the mask; B and C saved, C' may be live).  A, F kept.  _x: any segment (fixed code), through zacc_tsb/trb.
+for op_,m_ in sorted({(o,m) for o,m,k in ZACCV}):
+    ks=sorted(k for o,m,k in ZACCV if (o,m)==(op_,m_))
+    t_=f'kzac_{op_}{m_}'
+    for k_ in ks:
+        n_=f'zacc_{op_}{m_}_{k_ if k_>=0 else "x"}'
+        if k_<0: thunks+=[f'{n_}:','  PUSH AF',f'  LD A,{m_}',f'  CALL zacc_{"tsb" if op_=="set" else "trb"}','  POP AF','  RET']
+        elif m_&4: thunks+=[f'{n_}:','  PUSH BC',f'  LD BC,0x7F00+{segbits(k_)|(3 if op_=="set" else 1)}',f'  JR {t_}']
+        else: thunks+=[f'{n_}:',f'  JR {t_}']
+    if any(k>=0 for k in ks):
+        thunks+=[f'{t_}:','  LD HL,zaccv']+[f'  {"SET" if op_=="set" else "RES"} {b},(HL)' for b in range(8) if m_>>b&1]
+        if m_&4: thunks+=['  INC HL',f'  LD (HL),{3 if op_=="set" else 1}','  OUT (C),C','  POP BC']
+        thunks+=['  RET']
 thunks+=[f'zrets EQU {ZRETS}']
 thunks+=[f'zretn EQU {len(segs)}']
 body+=[f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']

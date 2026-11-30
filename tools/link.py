@@ -452,6 +452,12 @@ def conv(lines,src):
                     cnt[0]+=1; k=f'zs_{cnt[0]}'
                     out+= [f'  JP {inv},{k}',f'  CALL {f}','  RET',f'{k}:']
                 else: out+=[f'  CALL {f}','  RET']
+        elif re.match(r'\s*(CALL|JP)\s+(?:\w+,)?zacc_(set|clr)\d+\s*$',l):
+            # ACCCON TSB/TRB with a constant mask (x6z, or hand-written): the variant for this segment (link_tail.py)
+            m_=re.match(r'\s*(CALL|JP)\s+((?:\w+,)?)zacc_(set|clr)(\d+)\s*$',l)
+            k_=src if src is not None and src>=0 else -1
+            ZACCV.add((m_[3],int(m_[4]),k_))
+            out.append(f'  {m_[1]} {m_[2]}zacc_{m_[3]}{m_[4]}_{k_ if k_>=0 else "x"}')
         elif l.startswith('@C'):
             t=l.split()[1]
             if src>=0 and _isfar(t,src) and (src,t) in ZDP: out.append(f'  CALL {ZDP[(src,t)]}')
@@ -516,6 +522,7 @@ for sk,w in _zcw.most_common():
 print('ZDP',{v:round(_zdw[k],2) for k,v in ZDP.items()}); print('ZCP',{v:round(_zcw[k],2) for k,v in ZCP.items()})
 PREV={}
 SMC16BAD=[]
+ZACCV=set()
 exec(open(ROOT+'tools/link_tail.py').read())
 print('pass1 ok')
 PREV=dict(sym)
