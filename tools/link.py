@@ -26,6 +26,9 @@ class _RTXRec(list):
     def append(s,v):
         RTXSITE.append(_ovsite()[0]); list.append(s,v)
 RTX=_RTXRec()
+# stack-pointer tricks (e.g. POP-reading a table): an override may declare SPOK.append((label, length)): cpce's WILD
+# check then accepts SP in [label, label+length] while interrupts are disabled (outside the normal stack &3000-&3E00)
+SPOK=[]
 exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
 _skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):

@@ -93,6 +93,9 @@ static unsigned symval(const char *out,const char *name){ char p[700],ln[256]; s
     while(fgets(ln,sizeof ln,f)) if(!strncmp(ln,name,n)&&ln[n]==':'){ char*q=strstr(ln,"0x"); if(q) v=strtoul(q,0,16); break; }
     fclose(f); return v; }
 static int invchk=0;
+/* SP ranges a stack trick may use with interrupts disabled (build/out/spok.txt from link.py's SPOK) */
+static unsigned spok_lo[16],spok_hi[16]; static int nspok=0;
+static int spok(unsigned sp,int iff1){ if(iff1) return 0; for(int i=0;i<nspok;i++) if(sp>=spok_lo[i]&&sp<=spok_hi[i]) return 1; return 0; }
 static uint64_t shotpend=0;
 static long trace=0;
 static int wcode=0; static unsigned A_XX21;
@@ -360,7 +363,7 @@ static void dbg(void *ud,uint64_t pins){
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000&&!(pc>=0x4000&&pc<0x7800&&(pc&0x7C0)==0x7C0))||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000&&!(pc>=0x4000&&pc<0x7800&&(pc&0x7C0)==0x7C0))||((z->sp<0x3000||z->sp>0x3E00)&&!spok(z->sp,z->iff1))||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
@@ -422,6 +425,7 @@ int main(int argc,char**argv){
     { static char rb[600]; snprintf(rb,sizeof rb,"%sref/gate/",getenv("ELITE_SHARED")?getenv("ELITE_SHARED"):"/Users/ebenupton/elite_cpc/"); REF=argc>2?argv[2]:rb; }
     if(argc>3) maxit=atoi(argv[3]);
     A_ZXL=symval(OUT,"zxl");
+    { char q[700]; snprintf(q,sizeof q,"%sspok.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nspok<16&&fscanf(f,"%x %x",&spok_lo[nspok],&spok_hi[nspok])==2) nspok++; fclose(f); } }
     if(getenv("V")) verbose=atoi(getenv("V")); if(getenv("TRACE")) trace=atol(getenv("TRACE"));
     const char *roms="/Users/ebenupton/CLK/ROMImages/AmstradCPC"; char p[1024]; size_t n;
     snprintf(p,sizeof p,"%s/os6128.rom",roms); void*os=slurp(p,&n);

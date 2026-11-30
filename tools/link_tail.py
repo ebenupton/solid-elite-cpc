@@ -225,3 +225,5 @@ for mp in ORDER:
 open(OUT+'lmap.txt','w').write('\n'.join(lm)+'\n')
 print('zirq',hex(sym['zirq']),hex(sym['zirq9']))
 open(OUT+'zirq.txt','w').write(f"{sym['zirq']:x} {sym['zirqr']+1:x}\n")
+# SP ranges allowed with interrupts off (link.py SPOK): 'lo hi' hex, for cpce's WILD check
+open(OUT+'spok.txt','w').write(''.join(f'{sym[l_]:x} {sym[l_]+n_:x}\n' for l_,n_ in SPOK if l_ in sym))
