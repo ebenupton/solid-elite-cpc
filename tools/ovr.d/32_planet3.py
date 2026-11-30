@@ -64,15 +64,9 @@ LD HL,({PCN})
 SRL H
 RR L
 LD ({PV_CN}),HL
-XOR A
-LD L,A
-LD H,A
-LD ({PC_A9}),HL
-LD ({PC_A9}+2),A
 LD A,({PCC})
 LD C,A
 LD A,({PCR})
-LD ({PV_R}),A
 CALL LB7_AD7C
 LD ({PV_D}),HL
 LD A,H
@@ -115,6 +109,8 @@ CALL pc_abdfq
 EX DE,HL
 JR vzp5
 vzd0:
+LD ({PC_A9}),HL
+LD ({PC_A9}+2),A
 LD ({PC_DNZ}),A
 LD ({PC_DN}),A
 LD A,({PM_NZ}+2)
