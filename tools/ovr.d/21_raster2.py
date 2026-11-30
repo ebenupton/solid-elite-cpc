@@ -1552,7 +1552,14 @@ INC B
 JR rzsp_ps
 '''
 # star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 2-byte records): INC L inside a record
-O('B5',0xB800,0xBABB,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
+# (Grind4) zsrec0 / zsrec1 each start a page (zsrec1 = zsrec0 + 256): a record list (at most 96 records) never
+# crosses a page, so the fast paths step the record pointer with INC L (the erase loop and rzsp's record writes)
+_zst=_STAR[:_i0]+_RZSP+_STAR[_i1:]
+assert _zst.count('\nALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
+_zst=_zst.replace('\nALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n','\nALIGN 256,0\nzsrec0:\nDS 256\nzsrec1:\nDS 192\n')
+assert _zst.count('LD A,H\nEXX\nLD (HL),A\nINC HL\nEXX\n')==4 and _zst.count('LD D,(HL)\nINC HL\nLD (DE),A\n')==3
+_zst=_zst.replace('LD A,H\nEXX\nLD (HL),A\nINC HL\nEXX\n','LD A,H\nEXX\nLD (HL),A\nINC L\nEXX\n').replace('LD D,(HL)\nINC HL\nLD (DE),A\n','LD D,(HL)\nINC L\nLD (DE),A\n')
+O('B5',0xB800,0xBABB,_zst)
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
 _OV=0xABC0
