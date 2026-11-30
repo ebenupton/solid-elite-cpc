@@ -37,7 +37,7 @@ def _bf(x):
     while _bpar[x]!=x: _bpar[x]=_bpar[_bpar[x]]; x=_bpar[x]
     return x
 _IDR=re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
-# a cross-segment @J becomes CALL thunk + RET: that adds a frame, so it is only safe where the 6502 stack depth is
+# a cross-segment @J becomes JP thunk (which pushes zret<k>): that adds a frame, so it is only safe where the 6502 stack depth is
 # 0 at the jump (relative to the routine entry) and the code jumped to never pops below its own level.
 _PUSH={'PHA','PHX','PHY','PHP'}; _POP={'PLA','PLX','PLY','PLP'}
 _dep=_kc.defaultdict(set)

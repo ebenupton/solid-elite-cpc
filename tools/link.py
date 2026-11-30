@@ -431,6 +431,11 @@ def conv(lines,src):
                 j='JP'
                 if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and t in owner_of and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
                 out.append(f'  {j} {cond},{t}' if cond else f'  {j} {t}')
+            elif src>=0:
+                # a far tail jump: straight into the caller's own thunk (it pushes zret<src>, which returns to
+                # whoever called this routine with segment src mapped: right for a local or a far caller), not
+                # CALL thunk : RET (5 NOPs and a stack slot more)
+                out.append(f'  JP {cond},{f}' if cond else f'  JP {f}')
             else:
                 if cond:
                     inv={'Z':'NZ','NZ':'Z','C':'NC','NC':'C','M':'P','P':'M','PO':'PE','PE':'PO'}[cond]
