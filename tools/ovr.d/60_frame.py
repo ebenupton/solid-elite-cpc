@@ -1772,8 +1772,6 @@ JR NZ,fzgl
 LD B,0
 LD D,B
 RET
-gzgu_8:
-LD IXL,8
 fzgm:
 gzgu:
 LD A,(DE)
@@ -1805,6 +1803,224 @@ ADD A,8
 LD H,A
 DEC IXL
 JR NZ,fzgm
+LD B,0
+LD D,B
+RET
+; Grind4: the usual 8 lines unrolled
+gzgu_8:
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_0
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_0:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_1
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_1:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_2
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_2:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_3:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_4
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_4:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_5
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_5:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_6
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_6:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_7
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_7:
 LD B,0
 LD D,B
 RET
