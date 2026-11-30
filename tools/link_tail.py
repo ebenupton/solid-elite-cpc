@@ -56,7 +56,17 @@ _zfr=open(ROOT+'src/zfar.asm').read()
 thunks+=[f' IF LOW($)+{14*len(segs)+24}>256',' DS 256-LOW($),0',' ENDIF',_zfr]
 # zret<k>: zrets bytes each; the hot one (_zhot) holds its config byte as an SMC immediate, patched by kz2ax
 # whenever zxs changes (padding keeps the stride that zdrop and the ASSERTs rely on)
-_zhot=6
+# the hot one: the segment whose code makes the most far calls per iteration (tools/callw.txt edges that this
+# layout cuts; every such call returns through zret<caller's segment>)
+_zw=collections.Counter()
+if os.path.exists(ROOT+'tools/callw.txt'):
+    for _ln in open(ROOT+'tools/callw.txt'):
+        _p=_ln.split()
+        if len(_p)!=3: continue
+        _oa=owner_of.get(_p[1]); _ob=owner_of.get(_p[2])
+        if _oa is None or _ob is None or _oa.kind!='code' or _ob.kind!='code': continue
+        if _oa.seg is not None and _ob.seg is not None and _oa.seg!=_ob.seg: _zw[_oa.seg]+=float(_p[0])
+_zhot=_zw.most_common(1)[0][0] if _zw else 6
 ZRETS=14
 for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'"]+([f'  LD A,{segbits(k)|1}'] if k==_zhot else ['  LD A,(zxs)',f'  OR {segbits(k)}'])+['  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']+([' DS 3,0'] if k==_zhot else [])
 # zw<s>_<k>: store A at (HL) in segment k for code running in segment s (link.py's cross-segment SMC stores), with
