@@ -1976,7 +1976,7 @@ LD L,C
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (0x18),A
+LD IXL,A
 INC H
 INC H
 LD C,(HL)
@@ -1992,10 +1992,12 @@ ADD HL,HL
 ADC A,0
 ADD HL,BC
 ADC A,0
-LD (0x19),HL
-LD (0x1B),A
+LD E,H
+LD D,A
+LD H,L
+LD A,IXL
+LD L,A
 LD B,0
-LD D,B
 RET
 LB7_AD7C:
 LD E,A
@@ -2247,40 +2249,28 @@ LD A,B
 LD ({_h(0xB54B)}),A
 LD BC,({_h(0xB523)})
 CALL pc_abdfq
-EXX
-LD HL,(0x18)
 LD ({_h(0xB54E)}),HL
-LD D,H
-LD E,L
-LD HL,(0x1A)
-LD ({_h(0xB550)}),HL
-LD B,H
-LD C,L
-EXX
+LD ({_h(0xB550)}),DE
 LD BC,({_h(0xB523)}+2)
 CALL pc_abdfq
-EXX
-LD HL,(0x18)
 LD ({_h(0xB552)}),HL
-ADD HL,DE
+LD ({_h(0xB554)}),DE
+LD BC,({_h(0xB54E)})
+ADD HL,BC
 LD ({_h(0xB562)}),HL
-LD HL,(0x1A)
-LD ({_h(0xB554)}),HL
-ADC HL,BC
+LD HL,({_h(0xB550)})
+ADC HL,DE
 LD ({_h(0xB564)}),HL
-EXX
 LD BC,({_h(0xB523)}+4)
 CALL pc_abdfq
-EXX
-LD HL,(0x18)
 LD ({_h(0xB556)}),HL
-ADD HL,DE
+LD ({_h(0xB558)}),DE
+LD BC,({_h(0xB54E)})
+ADD HL,BC
 LD ({_h(0xB55E)}),HL
-LD HL,(0x1A)
-LD ({_h(0xB558)}),HL
-ADC HL,BC
+LD HL,({_h(0xB550)})
+ADC HL,DE
 LD ({_h(0xB560)}),HL
-EXX
 LD IX,({_h(0xB523)})
 LD IY,({_h(0xB523)}+2)
 CALL LB7_AC45

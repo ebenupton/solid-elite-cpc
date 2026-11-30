@@ -112,7 +112,7 @@ CALL vzoff
 LD ({R_C0}+2),HL
 LD BC,({PV_D})
 CALL pc_abdfq
-LD HL,(0x1A)
+EX DE,HL
 JR vzp5
 vzd0:
 LD ({PC_DNZ}),A
