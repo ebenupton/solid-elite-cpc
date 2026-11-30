@@ -519,12 +519,15 @@ LD D,A'''
 # or magnitude subtracts taking the sign of the larger, the term's sign on a tie (MU8's -0). q >= 64
 # (DELTA >= z_hi) uses zm3h. alpha = 0 (patched JP mz_a0) skips the two roll products, and a pitch product
 # below 256 (m < mz_t's threshold) adds nothing. mzXS/mzYS map X/Y high bytes to the screen bytes, 0 = kill
-# (X) / off (Y), &FF = kill (Y). Frame constants are patched in by STARS1. Per star only the tables and
+# (X), &FE = off (Y), &FF = kill (Y). Frame constants are patched in by STARS1. Per star only the tables and
 # R_SS/R_SX/R_SY are stored; the 6502's zero-page leftovers (XX X1 Y1 ZZ T T1 YY P Q R S widget) are dead
 # after STARS (TT100, then MLOOP, rewrite them before reading) and are not made.  Of the exit's registers only
 # the carry is live (hframe and TT100 keep it into DORND when MCNT wraps): PIXEL2's for star 1, C = |Y1| >= 96
 # OR ZZ >= 80 (Y1 = SY+1, ZZ = SZ+1; YY+1, the killed star's, is dead). With GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star
 # leaves to the compiled PIX1 / kill / PIXEL2 path at &39F4, which loops to LM_39AF.
+# Table pages carried between stars: at lz_st2 the main H is HIGH mzqc (= HIGH mzTL - 1: the X MAC's INC H) and
+# H' is HIGH mzTL + 1 (the Y MAC's DEC H): mz4's products leave it there, mz4z / mz_a0 step it from the Y MAC's
+# HIGH mzTL, lz_vz (no Y MAC) sets HIGH mzTL, the loop entries set it.
 # R_SY+0 (&1100: star 0 does not exist, so no producer or reader uses it) is a CPC-private flag for R_STARPLOT
 # (21_raster2): set (NOSTM) by the native loop's entry: every R_SY is in 1..191 and every R_SX in 2..252, except
 # a respawned star's whose x byte is outside 2..252: that star's R_SS is &83 (type 2 + &81, R_STARPLOT's "clip me";
@@ -544,7 +547,9 @@ for _a in (0xDB00,0xDC00,0xDD00,0xDE00): refs['HZ'].add(_a)
 _TL='HIGH mzTL'
 _XS='HIGH mzXS'
 def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for i in range(0,len(b),32))
-_mzdat='mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])+'mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDF00-0xC000])
+# the private mzYS: off = &FE (HAZEL's 0), kill = &FF, so one CP &C0 tests both (valid y is 1..191)
+_mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
+_mzdat='mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])+'mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)
 assert _qs4(192)<0x10000
 def _mac(t):
     # DE += A*B (A = m 0..127, B = k 0..63) from the symmetric table. Clobbers A C H L.
@@ -686,7 +691,7 @@ INC H
 LD A,D
 ADC A,(HL)
 LD D,A'''
-def _rot(t,src,s,done):
+def _rot(t,src,s,done,zh=''):
     # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
     # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
     # dispatch on the term's sign (S after CP src: m-src = 0 or 0x80) then D's sign; A = m = |src| on entry
@@ -702,7 +707,7 @@ JR NZ,{t}m
 {_accs(t+'p',False)}
 JP {done}
 {t}z:
-LD A,D
+{zh}LD A,D
 CP 0x80
 JP NZ,{done}
 LD A,E
@@ -774,7 +779,7 @@ AND 127
 LD C,A
 ADD A,B
 LD L,A
-LD H,{_TL}
+DEC H
 LD A,(IX+63)
 ADD A,(HL)
 LD E,A
@@ -800,7 +805,7 @@ AND 127
 LD C,A
 ADD A,B
 LD L,A
-LD H,{_TL}
+INC H
 LD A,(IX+21)
 ADD A,(HL)
 LD E,A
@@ -823,7 +828,7 @@ lz_st4:
 LD A,D
 EXX
 LD C,A
-{_rot('mz4','C','mz_s1','mz4d')}
+{_rot('mz4','C','mz_s1','mz4d','INC H'+chr(10))}
 mz4d:
 LD A,D
 EXX
@@ -919,9 +924,8 @@ INC H
 LD L,C
 LD A,(HL)
 LD B,A
-INC A
-CP 2
-JR C,lz_yr
+CP 0xC0
+JR NC,lz_yr
 EX AF,AF'
 CP 16
 JR C,lz_kct
@@ -952,7 +956,7 @@ JP lz_ks
 lz_kct:
 JP lz_kc
 lz_yr:
-OR A
+INC A
 JR Z,lz_kst
 EX AF,AF'
 CP 16
@@ -979,6 +983,7 @@ RET'''
 _rare=f'''mz_a0:
 LD A,D
 EXX
+INC H
 LD C,A
 LD A,D
 ADD A,A
@@ -1208,6 +1213,7 @@ INC L
 SBC A,(HL)
 LD (IX+84),A
 EX AF,AF'
+LD H,HIGH mzqc
 LD A,B
 CP 64
 JP C,lz_st2
@@ -1227,6 +1233,7 @@ ADD HL,DE
 EX DE,HL
 EXX
 POP DE
+LD H,{_TL}
 EXX
 JP lz_st4
 lz_o8b:
@@ -1276,9 +1283,8 @@ INC H
 LD L,C
 LD A,(HL)
 LD B,A
-INC A
-CP 2
-JR C,lz_yro
+CP 0xC0
+JR NC,lz_yro
 EX AF,AF'
 CP 16
 JR C,lz_kcto
@@ -1298,12 +1304,12 @@ DEC A
 JP NZ,lz_body
 JP lz_xx
 lz_yro:
-OR A
+INC A
 JR Z,lz_ksto
 EX AF,AF'
 CP 16
 JR C,lz_kcto
-LD (IY+0),B
+LD (IY+0),0
 DEC IYL
 DEC IXL
 LD A,IXL
@@ -1368,6 +1374,7 @@ DS 256,0
 ALIGN 256,0
 mzqc:
 DS 256,0
+ ASSERT HIGH(mzqc)+1==HIGH(mzTL)
 '''+_mzdat
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
@@ -1582,6 +1589,9 @@ LD IX,0x0BA0
 ADD IX,DE
 LD IY,0x0FD0
 ADD IY,DE
+EXX
+LD H,{_TL}+1
+EXX
 JP lz_body
 lz_qm:
 LD C,L
@@ -1619,6 +1629,7 @@ LD (mz_za),A
 LD A,B
 RRA
 LD B,A
+LD H,HIGH mzqc
 JP lz_q2
 lz_ff:
 LD A,255
@@ -1641,6 +1652,9 @@ LD A,(LM_283B)
 LD (LM_3BCB),A
 LD (LM_3BEE),A
 LM_39AF:
+EXX
+LD H,{_TL}+1
+EXX
 LD IX,0x0BA0
 ADD IX,DE
 LD A,(IX+0)
