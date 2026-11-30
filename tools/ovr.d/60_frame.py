@@ -166,10 +166,12 @@ JR NC,fzslow
 fzfast:
 LD A,(fzv_cx)
 LD (fzfs_c1+1),A
+LD (fzfs_c3+1),A
 LD (fzft_c1+1),A
 SCF
 RLA
 LD (fzfs_c2+1),A
+LD (fzfs_c4+1),A
 LD (fzft_c2+1),A
 LD HL,fzfs
 LD (fzk_sym+1),HL
@@ -578,6 +580,9 @@ LD B,H
 EXX
 LD L,D
 LD D,H
+; unrolled by two (an odd count enters at the second copy); the table never crosses a page here (k <= 128)
+SRL B
+JR C,fzfs_o
 fzfs_x:
 EXX
 LD A,(DE)
@@ -588,7 +593,25 @@ LD (BC),A
 CPL
 fzfs_c2:
 ADD A,0
-INC DE
+INC E
+DEC L
+INC C
+EXX
+LD (HL),A
+LD (DE),A
+DEC L
+INC E
+fzfs_y:
+EXX
+LD A,(DE)
+fzfs_c3:
+ADD A,0
+LD (HL),A
+LD (BC),A
+CPL
+fzfs_c4:
+ADD A,0
+INC E
 DEC L
 INC C
 EXX
@@ -599,6 +622,9 @@ INC E
 DJNZ fzfs_x
 LD D,L
 RET
+fzfs_o:
+INC B
+JR fzfs_y
 fzft:
 LD A,(DE)
 fzft_c1:
@@ -758,7 +784,7 @@ gzs_c1c:
 ADD A,0
 LD (HL),A
 LD (BC),A
-INC DE
+INC E
 DEC L
 INC C
 EXX
@@ -790,7 +816,7 @@ gzs_cr1:
 LD A,0
 LD (HL),A
 LD (BC),A
-INC DE
+INC E
 DEC L
 INC C
 EXX
@@ -811,7 +837,7 @@ LD (BC),A
 CPL
 gzs_c2a:
 ADD A,0
-INC DE
+INC E
 DEC L
 INC C
 EXX
@@ -836,7 +862,7 @@ LD A,0
 LD (BC),A
 gzs_cl3:
 LD A,0
-INC DE
+INC E
 DEC L
 INC C
 EXX
@@ -2227,14 +2253,13 @@ XOR A
 RET
 ; row L: R_WR or R_DIRTYR has bit 7: covered?
 fzsg_hit:
-LD A,(HL)
-OR A
-JP P,fzsg_h2
+BIT 7,(HL)
+JR Z,fzsg_h2
 LD H,0x10
-LD A,(HL)
+LD A,0x80
+CP (HL)
 LD H,0x1D
-CP 0x81
-JR C,fzsg_cov
+JR NC,fzsg_cov
 fzsg_h2:
 LD A,(DE)
 OR A
