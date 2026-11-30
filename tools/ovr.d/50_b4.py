@@ -368,8 +368,7 @@ bzsc5b:
 LD (0x0CC8),A
 LD (0x4B),A
 czsdf:
-LD A,4
-CALL zacc_tsb
+@ACC set 4 -
 LD A,(0x85)
 LD C,A
 LD HL,LB4_821D
@@ -518,8 +517,7 @@ bzscex:
 AND 7
 LD E,A
 LD C,0
-LD A,4
-CALL zacc_trb
+@ACC clr 4 -
 LD A,9
 LD B,0
 LD D,0
@@ -561,8 +559,7 @@ INC A
 AND 7
 LD E,A
 LD C,0
-LD A,4
-CALL zacc_trb
+@ACC clr 4 -
 LD A,9
 LD B,0
 LD D,0

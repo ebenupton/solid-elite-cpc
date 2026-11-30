@@ -100,6 +100,7 @@ def lsize(l):
     l=l.strip()
     if l.startswith('@J'): return 3
     if l.startswith('@C'): return 3
+    if l.startswith('@ACC'): return 16
     if l.startswith('ALIGN ') and int(l.split()[1].split(',')[0],0)<=16: return int(l.split()[1].split(',')[0],0)-1
     if l.startswith('DS '): return 255
     if not l or l.endswith(':') or ' EQU ' in l or l.startswith(';'): return 0
@@ -461,6 +462,26 @@ def conv(lines,src):
             k_=src if src is not None and src>=0 else -1
             ZACCV.add((m_[3],int(m_[4]),k_))
             out.append(f'  {m_[1]} {m_[2]}zacc_{m_[3]}{m_[4]}_{k_ if k_>=0 else "x"}')
+        elif l.startswith('@ACC'):
+            # ACCCON bits in line (hand-written code, or x6z's ACCINL sites): '@ACC set|clr m R', R = what the site
+            # gives up: A (A ends = m, compiled LDA #m semantics), - (A dead after), BC (B and C dead after; A kept),
+            # K (nothing: A, BC kept).  A and - leave B = 0 (they need B = 0 or dead at the site).
+            # HL clobbered, F and the shadow registers kept; zaccv / zxs / gate array as zacc_set<m>/zacc_clr<m>
+            # (zxs first: an interrupt in between maps (zsid)|(zxs), the new X early, which the OUT repeats).
+            _p=l.split(); op_,m_,r_=_p[1],int(_p[2]),_p[3]
+            if src is None or src<0:
+                out.append(f'  CALL zacc_{op_}{m_}_x'); ZACCV.add((op_,m_,-1))
+                if r_=='A': out.append(f'  LD A,{m_}')
+            else:
+                out.append('  LD HL,zaccv')
+                out+=[f'  {"SET" if op_=="set" else "RES"} {b},(HL)' for b in range(8) if m_>>b&1]
+                if m_&4:
+                    zx_=3 if op_=='set' else 1
+                    out+=['  INC HL',f'  LD (HL),{zx_}']
+                    if r_=='BC': out+=[f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C']
+                    elif r_=='K': out+=['  PUSH BC',f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C','  POP BC']
+                    else: out+=['  LD B,0x7F',f'  LD A,{segbits(src)|zx_}','  OUT (C),A','  LD B,0']
+                if r_=='A': out.append(f'  LD A,{m_}')
         elif l.startswith('@C'):
             t=l.split()[1]
             if src>=0 and _isfar(t,src) and (src,t) in ZDP: out.append(f'  CALL {ZDP[(src,t)]}')

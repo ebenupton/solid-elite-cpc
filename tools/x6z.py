@@ -369,6 +369,7 @@ def stack_audit():
             for y in succ[x]: work.append((y,nd))
 # ---------- code generation
 OV={}          # (map,addr) -> (endaddr, text)
+ACCINL=set()   # (map,addr) of LDA #m : TSB/TRB &FE34 TSB/TRB items to compile in line (link.py @ACC), hot sites only
 HWOPS=[]
 def is_hw(v): return v is not None and 0xFC00<=v<0xFF00
 _INDKEEP=re.compile(r"^(LD A,\(HL\)|LD \(HL\),[A-E]|(ADD A,|ADC A,|SUB |SBC A,|AND |OR |XOR |CP )(\(HL\)|\d+|[A-E])|INC A|DEC A|CPL|CCF|SCF|PUSH AF|POP AF|EX AF,AF'|(RL|RR|SLA|SRL|INC|DEC) \(HL\))$")
@@ -793,7 +794,10 @@ def hw(g,i,it):
         # (constant config byte, A and F kept): 16 NOPs less on an X flip
         xm=op in('TSB','TRB') and i>0 and items[i-1].kind=='I' and items[i-1].op=='LDA' and items[i-1].mode=='imm' \
             and i not in _jtgts()
-        if xm: g.E(f"CALL zacc_{'set' if op=='TSB' else 'clr'}{items[i-1].val}")
+        if xm and (it.map,it.addr) in ACCINL and items[i-1].val&4:
+            # hot site (ACCINL, from the overrides): in line (link.py @ACC: A ends = m as the 6502 leaves it)
+            g.hk=None; g.hv=None; g.ind=None; g.o.append(f"@ACC {'set' if op=='TSB' else 'clr'} {items[i-1].val} A")
+        elif xm: g.E(f"CALL zacc_{'set' if op=='TSB' else 'clr'}{items[i-1].val}")
         elif op=='TSB': g.E('CALL zacc_tsb')
         elif op=='TRB': g.E('CALL zacc_trb')
         elif op=='STA': g.E('CALL zacc_sta')

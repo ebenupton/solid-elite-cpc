@@ -472,11 +472,13 @@ PUSH DE
 CALL bzqdil
 POP DE
 czCQn45:
-LD BC,5
-LD D,B
 LD A,(zaccv)
 AND 4
-CALL NZ,zacc_trb
+JR Z,czCQn45z
+@ACC clr 4 BC
+czCQn45z:
+LD BC,5
+LD D,B
 LD A,4
 @J  LB4_9A15
 bzqdxi:
@@ -822,7 +824,7 @@ assert _DIALS.count(_g4o)==1
 _DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
 _DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nXOR A\n'
          +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
-         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\nLD A,4\nJP zacc_tsb\n')
+         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
 O('B4',0x8D0C,0x8F82,_DIALS)
 O('B4',0x8FA2,0x9054,'RET')
 

@@ -234,8 +234,7 @@ AND 0x20
 # BBC layout as the 6502 leaves them.  ddot: A = screen row, X = C = the dt* column index; ends Y = E = the last
 # row (mod 8), ddn = 0, carry = that row's bit 0.  dot9 recomputes the carry of the 6502's CMP #214.
 refs['B4'].add(0x8ACD)
-O('B4',0x89BA,0x8A85,'''LD A,4
-CALL zacc_tsb
+O('B4',0x89BA,0x8A85,'''@ACC set 4 -
 LD A,(0x0C82)
 LD (0x4A),A
 CP 186
@@ -283,8 +282,7 @@ LD (0x0CB5),A
 dzdt6:
 LD A,(0x0CB4)
 CALL LB4_8A19
-LD A,4
-CALL zacc_trb
+@ACC clr 4 -
 LD A,9
 RET
 dzdt9:
@@ -295,8 +293,7 @@ LD A,195
 dzdt7:
 CP 214
 CCF
-LD A,4
-CALL zacc_trb
+@ACC clr 4 -
 LD A,9
 RET
 LB4_8A19:
@@ -635,11 +632,9 @@ JP dzLx{v}3
 """
 _dzt="""LD A,E
 LD (0x7E),A
-LD A,6
-CALL zacc_tsb
+@ACC set 6 -
 CALL LB4_825D
-LD A,6
-CALL zacc_trb
+@ACC clr 6 -
 LD A,(0x7E)
 LD E,A
 INC E
