@@ -22,7 +22,8 @@ _LDI=lambda n:'LDI\n'*n
 # PLUT test (M:3223, a copy of 50_b4's override: VIEW = 0 needs no call), whose OR A ends the carry's life;
 # then HITCH's z_sign exit (as the M:3226 override) and LL9, then MA15/MAC1/MA27 as the M:3292 override but
 # without its INWK+35 store: off the laser path (M:322B, which ends in that override) nothing has changed
-# INWK+35 since MALW, which copied it (or, for the planet and sun, left the equal slot byte).  X = XSAV is made only on the exits that need it
+# INWK+35 since MALW, which copied it (or, for the planet and sun, left the equal slot byte), and MA15's NEWB
+# bit 7 test is the one made before LL9 (only SOLAR, TACTICS, NWSHP, the scooping and docking code write NEWB).  X = XSAV is made only on the exits that need it
 # (PLUT's path sets X = VIEW).
 O('M',0x345B,0x3523,'RET')       # MALW: in line in MA21 below
 O('M',0x315D,0x3163,f'''@C LB4_B59D
@@ -48,14 +49,11 @@ JR Z,zmw_3e
 LD L,192
 BIT 7,(HL)
 JR NZ,zmw_scan
-LD L,129
-LD A,(HL)
-OR A
-JR NZ,zmw_15
 LD A,(0x877)
 LD C,A
-OR A
-JR NZ,zmw_plut
+LD L,129
+OR (HL)
+JR NZ,zmw_qv
 zmw_hit:
 LD A,(164)
 OR A
@@ -65,10 +63,7 @@ JR NZ,zmw_ll9
 @J LM_322B
 zmw_ll9:
 @C LB4_AB77
-LD HL,192
-BIT 7,(HL)
-@J NZ LM_32C9
-LD L,187
+LD HL,187
 LD A,(HL)
 BIT 7,A
 JR NZ,zmw_r
@@ -102,6 +97,10 @@ zmw_f:
 zmw_r:
 LD IX,(56)
 @J LM_32A0
+zmw_qv:
+LD A,(HL)
+OR A
+JR NZ,zmw_15
 zmw_plut:
 @C LB4_B901
 JR zmw_hit
