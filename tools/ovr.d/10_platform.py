@@ -142,63 +142,64 @@ zfill:
     LD BC,0xF792
     OUT (C),C
     LD D,0x40
+    LD H,0xF4           ; PPI port A (IN A,(n) puts A on the high address byte)
     DEC B
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
-    IN A,(0x92)
-    AND E
-    LD E,A
-    OUT (C),D
-    INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
     OUT (C),D
     INC D
-    LD A,0xF4
+    LD A,H
+    IN A,(0x92)
+    AND E
+    LD E,A
+    OUT (C),D
+    INC D
+    LD A,H
     IN A,(0x92)
     AND E
     LD E,A
