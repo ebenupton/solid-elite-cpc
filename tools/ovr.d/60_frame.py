@@ -382,18 +382,16 @@ OR A
 JP M,gzdc_e9
 LD A,1
 LD (LB6_B804),A
-LD HL,LB6_80BB
-LD DE,gzdc_key
-LDI
-LDI
-LDI
-LDI
-LDI
-LD HL,0x0A
-LDI
-LDI
-LDI
-LDI
+LD HL,(LB6_80BB)
+LD (gzdc_key),HL
+LD HL,(LB6_80BD)
+LD (gzdc_key+2),HL
+LD A,(LB6_80BF)
+LD (gzdc_key+4),A
+LD HL,(0x0A)
+LD (gzdc_key+5),HL
+LD HL,(0x0C)
+LD (gzdc_key+7),HL
 LD HL,(0x1133)
 LD (gzdc_o),HL
 gzdc_e9:
@@ -566,12 +564,18 @@ JP 0
 fzk_sym:
 JP 0
 fzt_dir:
+LD HL,fzv_tdir
+CP (HL)
+RET Z
+LD (HL),A
 LD (fzgt_d1),A
 LD (fzft_d1),A
 SUB 0x20
 LD (fzgt_d2),A
 LD (fzft_d2),A
 RET
+fzv_tdir:
+DB 0
 ; ---- fast loops (no clipping): R = cx + n, L = (2cx + 1) + NOT R
 fzfs:
 EXX
