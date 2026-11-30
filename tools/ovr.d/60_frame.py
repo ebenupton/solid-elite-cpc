@@ -1274,11 +1274,102 @@ CP (HL)
 CCF
 RET
 LB6_9433:
+; Grind6: the usual case, one row r = f_tlo = f_thi with characters, unchanged for this buffer (F_TCH), r <> 9
+; (its dirty extents cross a page): R_WR and this buffer's R_DIRTYR over its 8 lines ORed straight; nothing
+; written -> only f_tany's bookkeeping (f_tlo/f_thi would be set to r, r again); written -> the row's columns
+; (fzt2d8, as fzt_row2 would reach it) then the bookkeeping (fzt2e).  Anything else: the general walk.
+LD A,(LB6_80F4)
+OR A
+JP M,fzt2_none
+LD C,A
+LD HL,LB6_80F5
+CP (HL)
+JR NZ,fzt2_gen
+CP 9
+JR Z,fzt2_gen
+LD HL,LB6_B5D5
+ADD HL,BC
+LD A,(HL)
+OR A
+JR Z,fzt2_gen
+LD HL,LB6_8001
+ADD HL,BC
+LD A,(LB6_80F1)
+AND (HL)
+JR NZ,fzt2_gen
+LD A,C
+ADD A,A
+ADD A,A
+ADD A,A
+LD L,A
+LD E,A
+LD H,0x1D
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD IXH,A
+LD A,(LB6_8000)
+OR A
+LD H,0x12
+JR Z,$+4
+LD H,0x15
+LD A,E
+ADD A,0xB5
+LD L,A
+JR NC,$+3
+INC H
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD E,A
+OR IXH
+JR NZ,fzt2_w
+LD A,C
+LD (0xDE),A
+LD A,(LB6_80F2)
+LD HL,LB6_80F3
+AND (HL)
+LD (HL),A
+RET
+fzt2_w:
+LD A,C
+LD (0xDE),A
+LD (LB6_80F6),A
+LD A,E
+CALL fzt2d8
+JP fzt2e
+fzt2_none:
+LD A,0xFF
+LD (0xDE),A
+RET
+fzt2_gen:
 LD A,0xFF
 LD (0xDE),A
 LD A,(LB6_80F4)
-OR A
-RET M
 ; rows f_thi..f_tlo with characters (F_TMR <> 0), top down
 ASSERT HIGH(LB6_B5D5)==HIGH(LB6_B5D5+23)
 ADD A,LOW(LB6_B5D5)
