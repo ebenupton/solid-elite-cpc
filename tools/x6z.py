@@ -388,6 +388,9 @@ class Gen:
                 g.hk=None; g.hv=None; g.ind=None
             elif x.startswith('LD L,') or x.startswith('INC L') or x.startswith('DEC L'):
                 g.hv=None
+            elif re.match(r'LD \((?:0\+\()?[LO][A-Z0-9]*_[0-9A-F]{4}.*\),[A-E]$',x):
+                # a store to a code-or-data label: link.py turns it into LD HL,x : CALL zw.. when x is code in another segment
+                g.hk=None; g.hv=None; g.ind=None
     def lab(g,n): g.o.append(n+':'); g.hk=None; g.hv=None; g.ind=None
     def ldhl(g,e,num=None):
         """HL := address e (num = its value when low RAM)"""
