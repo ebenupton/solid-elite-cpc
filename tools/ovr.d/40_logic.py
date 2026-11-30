@@ -1627,6 +1627,8 @@ lz_r0:
 XOR A
 JR lz_r
 mzs_g1:
+XOR A
+LD (0x1100),A
 LD A,(116)
 LD (lz_s3+1),A
 LD HL,0xC3+((lz_fb&255)<<8)
