@@ -5,7 +5,7 @@ _PRIV={0xB1AD:'pzv_a32',0xB1AF:'pzv_a32+2',0xB1B1:'pzv_a32+4',0xB1B3:'pzv_a32+6'
 # The row loop's state differs from the 6502's: instead of D and H it steps E = D - H - 1/8 (24 bits),
 # so s only needs looking at when E goes negative.  H is never kept: H(s) = s(s-1)/2 is exactly the sum of
 # the steps still to come, so if s runs out before E is positive then E + H < 0 is the "past the ellipse" test.
-for _a in (0xB5A0,0xB5A1,0xB5BD):
+for _a in (0xB5A0,0xB5A1,0xB5BD,0xBB0E,0xBB10):
     if _a not in _PRIV: refs['B7'].add(_a)
 _PC_N,_PC_INV,_PCB='LB7_B5A0','LB7_B5A1','LB7_B5BD'
 OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
@@ -268,6 +268,9 @@ INC A
 zcm:
 CP 0
 JR NZ,zcmiss
+LD A,(zmvf)
+OR A
+JP NZ,ztr
 LD HL,(0x1133)
 zck1:
 LD DE,0
@@ -306,7 +309,11 @@ LD B,A
 RET
 zcver:
 DB 0
+zmvf:
+DB 0
 zcmiss:
+XOR A
+LD (zmvf),A
 LD A,(zcver)
 LD (zcv+1),A
 LD A,(0x84)
@@ -323,10 +330,10 @@ LD HL,(LB6_80BD)
 LD (zck5+1),HL
 LD A,(LB6_80BF)
 LD (zck6+1),A
+LD A,LOW({_PCB})
+LD (zrpi+2),A
 LD A,({_PC_N})
 LD (zrn),A
-LD HL,{_PCB}
-LD (zrp),HL
 LD B,A
 LD HL,zlt
 OR A
@@ -549,17 +556,29 @@ LD A,C
 zim2:
 JP zrqa
 zrfs:
+LD E,L
+LD D,H
+INC HL
+INC HL
+LD (zkuy+1),HL
+XOR A
+SUB E
+LD L,A
+SBC A,A
+SUB D
+LD H,A
+LD (zkdy+1),HL
 LD A,zkdg-zkdj-2
 LD H,zkug-zkuj-2
 JP zrf1
 zrec1:
 DEC A
 LD (zrn),A
-LD IX,(zrp)
-LD HL,(zrp)
-LD DE,24
-ADD HL,DE
-LD (zrp),HL
+zrpi:
+LD IX,{_PCB}
+LD A,(zrpi+2)
+ADD A,24
+LD (zrpi+2),A
 LD A,(IX+20)
 LD L,(IX+21)
 CP L
@@ -574,24 +593,13 @@ LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
 LD (zyc),HL
-LD E,L
-LD D,H
-INC HL
-INC HL
-LD (zkuy+1),HL
-XOR A
-SUB E
-LD L,A
-SBC A,A
-SUB D
-LD H,A
-LD (zkdy+1),HL
-LD A,D
+LD A,H
 OR A
 JR NZ,zrfs
-LD A,E
+LD A,L
 CP 254
 JR NC,zrfs
+LD E,A
 LD (zkdj+3),A
 INC A
 LD L,A
@@ -1337,10 +1345,503 @@ ADD A,A
 SBC A,A
 CPL
 RET
+; ---- the records are last call's moved by (dx, dy) (PF_HOOK's pf_hold): when the disc's rows moved with them
+; (same radius and window, the frame's centre moved by (dx, dy), |dy| < 64, this call's rows NDT..NDB inside last
+; call's moved, both centres inside the window horizontally so no row is empty), this call's rows are last call's
+; moved: R_NDN[r + dy] = R_NDN[r], R_NDXi[r + dy] = R_NDXi[r] + dx.  If the disc crosses the window's side in either
+; frame, each row's moved crossings are clipped again to its new span (at or left of NDISCL: the colour flips;
+; right of NDISCR: dropped); that is exact when no crossing last call clipped away can come back: dx > 0 needs
+; last call's disc clear of CL, dx < 0 clear of CR.  A row with four boundaries then falls back to the full rows.
+ztr:
+XOR A
+LD (zmvf),A
+LD HL,(0x0A)
+LD DE,(zck2+1)
+SBC HL,DE
+JP NZ,zcmiss
+LD HL,(0x0C)
+LD DE,(zck3+1)
+SBC HL,DE
+JP NZ,zcmiss
+LD A,(zck6+1)
+LD B,A
+LD A,(LB6_80BF)
+CP B
+JP NZ,zcmiss
+LD HL,(LB6_80BD)
+LD DE,(zck5+1)
+SBC HL,DE
+LD DE,(LB7_BB10)
+OR A
+SBC HL,DE
+JP NZ,zcmiss
+LD A,E
+ADD A,64
+CP 128
+JP NC,zcmiss
+LD A,E
+RLA
+SBC A,A
+CP D
+JP NZ,zcmiss
+LD A,(zck1+1)
+LD L,A
+LD H,0
+ADD HL,DE
+LD A,(0x1133)
+SUB L
+LD A,0
+SBC A,H
+JP NZ,zcmiss
+LD A,(zck1+2)
+LD L,A
+LD H,0
+ADD HL,DE
+LD A,(0x1134)
+LD C,A
+LD A,L
+SUB C
+LD A,H
+SBC A,0
+JP NZ,zcmiss
+LD HL,(LB6_80BB)
+LD DE,(zck4+1)
+OR A
+SBC HL,DE
+LD DE,(LB7_BB0E)
+OR A
+SBC HL,DE
+JP NZ,zcmiss
+LD HL,(LB6_80BB)
+CALL ztcen
+JP C,zcmiss
+LD HL,(zck4+1)
+CALL ztcen
+JP C,zcmiss
+LD A,(LB6_80BF)
+LD B,A
+LD HL,(LB6_80BB)
+CALL ztlc
+JP C,ztslow
+LD HL,(LB6_80BB)
+CALL ztrc
+JP C,ztslow
+LD HL,(zck4+1)
+CALL ztlc
+JP C,ztslow
+LD HL,(zck4+1)
+CALL ztrc
+JP C,ztslow
+CALL ztkeys
+LD A,B
+OR A
+JP M,ztup
+LD A,(0x1133)
+DEC A
+LD (ztde+1),A
+LD A,(0x1134)
+LD E,A
+SUB B
+LD L,A
+ztd1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+JR Z,ztnd
+LD B,A
+LD H,0x18
+LD D,H
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DJNZ ztbd
+ztnd:
+DEC E
+DEC L
+LD A,E
+ztde:
+CP 0
+JR NZ,ztd1
+XOR A
+LD D,A
+LD B,A
+RET
+ztbd:
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnd
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnd
+PUSH HL
+PUSH DE
+LD A,L
+ADD A,0xC0
+LD L,A
+LD A,0x1A
+ADC A,0
+LD H,A
+LD A,E
+ADD A,0xC0
+LD E,A
+LD A,0x1A
+ADC A,0
+LD D,A
+LD A,(HL)
+ADD A,C
+LD (DE),A
+POP DE
+POP HL
+LD B,0
+JR ztnd
+ztup:
+LD A,(0x1134)
+INC A
+LD (ztue+1),A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+ztu1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+JR Z,ztnu
+LD B,A
+LD H,0x18
+LD D,H
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DJNZ ztbu
+ztnu:
+INC E
+INC L
+LD A,E
+ztue:
+CP 0
+JR NZ,ztu1
+XOR A
+LD D,A
+LD B,A
+RET
+ztbu:
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnu
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnu
+PUSH HL
+PUSH DE
+LD A,L
+ADD A,0xC0
+LD L,A
+LD A,0x1A
+ADC A,0
+LD H,A
+LD A,E
+ADD A,0xC0
+LD E,A
+LD A,0x1A
+ADC A,0
+LD D,A
+LD A,(HL)
+ADD A,C
+LD (DE),A
+POP DE
+POP HL
+LD B,0
+JR ztnu
+ztslow:
+LD A,D
+OR E
+JR Z,zts2
+BIT 7,D
+JR NZ,zts1
+LD HL,(zck4+1)
+CALL ztlc
+JP C,zcmiss
+JR zts2
+zts1:
+LD HL,(zck4+1)
+CALL ztrc
+JP C,zcmiss
+zts2:
+CALL ztkeys
+LD A,0
+LD H,zqdnd-zqwd-2
+LD L,zqdnu-zqwu-2
+BIT 7,D
+JR Z,zts3
+LD A,0x3F
+LD H,zqfld-zqwd-2
+LD L,zqflu-zqwu-2
+zts3:
+LD (zqc1d),A
+LD (zqc2d),A
+LD (zqc1u),A
+LD (zqc2u),A
+LD A,H
+LD (zqwd+1),A
+LD A,L
+LD (zqwu+1),A
+LD A,B
+OR A
+JP M,zqup
+LD A,(0x1133)
+DEC A
+LD (zqde+1),A
+LD A,(0x1134)
+LD E,A
+SUB B
+LD L,A
+zqd1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+AND 0x7F
+JR Z,zqcpd
+CP 4
+JP NC,zqab
+LD IXH,A
+LD B,L
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD IXL,A
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD IYH,A
+LD L,B
+LD H,0x0E
+LD A,(HL)
+AND 0x80
+LD IYL,A
+LD B,0
+LD H,0x18
+LD D,H
+zqfd:
+LD A,(HL)
+ADD A,C
+zqc1d:
+NOP
+JR C,zqwd
+CP IYH
+JR Z,zqfld
+JR NC,zqk1d
+zqfld:
+LD A,IYL
+XOR 0x80
+LD IYL,A
+INC H
+DEC IXH
+JR NZ,zqfd
+JR zqdnd
+zqwd:
+JR zqfld
+zqkd:
+LD A,(HL)
+ADD A,C
+zqc2d:
+NOP
+JR C,zqdnd
+zqk1d:
+CP IXL
+JR Z,zqkkd
+JR NC,zqdnd
+zqkkd:
+LD (DE),A
+INC D
+INC B
+INC H
+DEC IXH
+JR NZ,zqkd
+zqdnd:
+LD A,IYL
+OR B
+LD H,0x0E
+LD D,H
+LD (DE),A
+JR zqnxd
+zqcpd:
+LD A,(HL)
+LD (DE),A
+zqnxd:
+DEC E
+DEC L
+LD A,E
+zqde:
+CP 0
+JP NZ,zqd1
+XOR A
+LD D,A
+LD B,A
+RET
+zqup:
+LD A,(0x1134)
+INC A
+LD (zque+1),A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+zqu1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+AND 0x7F
+JR Z,zqcpu
+CP 4
+JP NC,zqab
+LD IXH,A
+LD B,L
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD IXL,A
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD IYH,A
+LD L,B
+LD H,0x0E
+LD A,(HL)
+AND 0x80
+LD IYL,A
+LD B,0
+LD H,0x18
+LD D,H
+zqfu:
+LD A,(HL)
+ADD A,C
+zqc1u:
+NOP
+JR C,zqwu
+CP IYH
+JR Z,zqflu
+JR NC,zqk1u
+zqflu:
+LD A,IYL
+XOR 0x80
+LD IYL,A
+INC H
+DEC IXH
+JR NZ,zqfu
+JR zqdnu
+zqwu:
+JR zqflu
+zqku:
+LD A,(HL)
+ADD A,C
+zqc2u:
+NOP
+JR C,zqdnu
+zqk1u:
+CP IXL
+JR Z,zqkku
+JR NC,zqdnu
+zqkku:
+LD (DE),A
+INC D
+INC B
+INC H
+DEC IXH
+JR NZ,zqku
+zqdnu:
+LD A,IYL
+OR B
+LD H,0x0E
+LD D,H
+LD (DE),A
+JR zqnxu
+zqcpu:
+LD A,(HL)
+LD (DE),A
+zqnxu:
+INC E
+INC L
+LD A,E
+zque:
+CP 0
+JP NZ,zqu1
+XOR A
+LD D,A
+LD B,A
+RET
+zqab:
+JP zcmiss
+; the keys noted; C = dx, B = dy
+ztkeys:
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD HL,(LB6_80BB)
+LD (zck4+1),HL
+LD HL,(LB6_80BD)
+LD (zck5+1),HL
+LD A,(0x84)
+LD (zcm+1),A
+LD A,(LB7_BB0E)
+LD C,A
+LD A,(LB7_BB10)
+LD B,A
+RET
+; centre x HL inside the window (CL <= x <= CR): NC
+ztcen:
+LD A,H
+OR A
+SCF
+RET NZ
+LD A,(0x0B)
+CP L
+RET C
+LD A,L
+LD HL,0x0A
+CP (HL)
+RET
+; the disc (centre x HL, 0 <= x <= 255, radius B) clear of CL (ztlc) or of CR (ztrc): NC
+ztlc:
+LD A,L
+SUB B
+RET C
+LD HL,0x0A
+CP (HL)
+RET
+ztrc:
+LD A,L
+ADD A,B
+RET C
+LD C,A
+LD A,(0x0B)
+CP C
+RET
 {_ROWCODE}
-zrp:
-DW 0
-ASSERT zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
+ASSERT HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
