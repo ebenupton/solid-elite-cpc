@@ -431,6 +431,7 @@ LD A,H
 CP 64
 JR C,qzi2
 qzi3:
+LD (0x23),HL
 ASSERT (HIGH(LM_7000)&1)==0
 ADD A,LOW({_q(0xAE32)}-64)
 LD E,A
@@ -471,6 +472,7 @@ LD E,(HL)
 INC H
 INC H
 LD D,(HL)
+LD (0x25),DE
 LD HL,(0x20)
 SBC HL,DE
 LD (0x20),HL
@@ -488,6 +490,8 @@ ADD A,A
 INC B
 CP 64
 JR C,qzs2
+qzs3:
+LD (0x24),A
 ADD A,LOW({_q(0xAE32)}-64)
 LD E,A
 ADC A,HIGH({_q(0xAE32)}-64)
@@ -499,33 +503,27 @@ RRCA
 RRCA
 RRCA
 AND 15
+INC B
+DEC B
+JR Z,qzs6
 qzs5:
 SRL A
 DJNZ qzs5
-JR qzs6
-qzs3:
-ADD A,LOW({_q(0xAE32)}-64)
-LD E,A
-ADC A,HIGH({_q(0xAE32)}-64)
-SUB E
-LD D,A
-LD A,(DE)
-RRCA
-RRCA
-RRCA
-RRCA
-AND 15
 qzs6:
 LD C,A
 LD A,L
 LD L,C
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
-SUB (HL)
+LD E,(HL)
+SUB E
 LD (0x20),A
+LD D,B
+LD (0x25),DE
+LD A,B
+LD (0x23),A
 LD A,C
-LD E,0
-LD D,E
+LD E,B
 RET''')
 
 # ---- B7c Ghy: BEQ into the operand of zZ_C's LDA #&60 (an RTS): RET Z

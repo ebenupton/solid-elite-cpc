@@ -40,11 +40,6 @@
 "40_logic MVS5 (mvs5x..mvs5sm): planet half steps (BIT TYPE) upstream: compiled"
 ],
 [
-"B7",
-44469,
-"31_planet2 pm_isqrt: upstream leaves pmi_n/pmi_c in zero page &23-&26 (live through F_FRAME save): compiled"
-],
-[
 "B4",
 48422,
 "52_b4light lv_ll/lv_rot/lv_mul: L_SUN (compiled) gets a different light vector LLT with them (iter 1294): compiled; MVEIT body moved"

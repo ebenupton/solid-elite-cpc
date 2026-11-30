@@ -566,19 +566,4 @@ INC A
 DEC A
 RET''')
 
-# ---- PF_HOOK's pfh3 (after pc_circ's circles): pc_circ's PMQH leaves the quarter-square tables' pages in pm_ql+1
-# and pm_qh+1 (&1D, &1F): the compiled code stores the Z80 pages; the BBC's are HI(QSL) = &70, HI(QSH) = &72, and
-# F_FRAME's save and restore of &06-&27 keeps them live.  Only pc_circ (which sets them first) reads them.
-O('B7',0xB865,0xB868,'''LD HL,0x1D
-LD A,(HL)
-CP HIGH(LM_7000)
-JR NZ,pzq1
-LD (HL),0x70
-pzq1:
-LD L,0x1F
-LD A,(HL)
-CP HIGH(LM_7000)+2
-JR NZ,pzq2
-LD (HL),0x72
-pzq2:
-CALL LB7_B964''')
+# (PF_HOOK's pfh3: the native pc_circ stores the BBC's quarter-square pages in pm_ql+1/pm_qh+1 itself)
