@@ -2324,22 +2324,105 @@ fzsy4:
 LD HL,5665
 LD IY,fzsyr4
 JP fzsg_dh
+; R_WL first (a group with a bit 7 is mostly rows right of the sight: R_WL > &80), then R_WR
 fzsg_wh:
-LD C,8
-fzsg_wh1:
-LD A,(HL)
-ADD A,A
-JR NC,fzsg_wh2
 LD H,0x10
 LD A,(HL)
-LD H,0x1D
 CP 0x81
-JP C,LB6_9652
-fzsg_wh2:
+JR C,fzsg_wc0
+fzsg_wb0:
 INC L
-DEC C
-JR NZ,fzsg_wh1
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc1
+fzsg_wb1:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc2
+fzsg_wb2:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc3
+fzsg_wb3:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc4
+fzsg_wb4:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc5
+fzsg_wb5:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc6
+fzsg_wb6:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc7
+fzsg_wb7:
 JP (IY)
+fzsg_wc0:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb0
+fzsg_wc1:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb1
+fzsg_wc2:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb2
+fzsg_wc3:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb3
+fzsg_wc4:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb4
+fzsg_wc5:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb5
+fzsg_wc6:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb6
+fzsg_wc7:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb7
 fzsg_dh:
 LD C,8
 fzsg_dh1:
