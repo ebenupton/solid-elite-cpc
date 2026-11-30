@@ -1846,8 +1846,8 @@ def _szsetbuf():
 # R_DISC2's own operands (B5:BABB-BD40: r_s2l/r_s2r and the layer's r_sl/r_sr) are patched by R_DISC2 itself when
 # the buffer differs from the one they were last patched for (szd2_b), not by R_SETBUF: R_DISC2 is rare, and from
 # R_SETBUF's segment every one of those stores was a cross-segment zfw call.
-_szd2no=lambda m,a: not (m=='B5' and 0xBABB<=a<0xBD40)
-_szd2=lambda m,a: not _szd2no(m,a)
+_szd2no=lambda m,a: not (m=='B5' and (0xBABB<=a<0xBD40 or a in (0xAFEE,0xAFF6,0xB2C2,0xB2C7,0xB2CC,0xB2D1,0xB5C5,0xB5CD,0xB5D7,0xB5DC)))
+_szd2=lambda m,a: m=='B5' and 0xBABB<=a<0xBD40
 O('B5',0xBABB,0xBABE,'''LD A,(LB5_99C9)
 LD HL,szd2_b
 CP (HL)

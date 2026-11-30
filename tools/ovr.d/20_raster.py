@@ -1964,23 +1964,105 @@ AND D
 XOR (HL)
 LD (HL),A
 LD D,0
-LD A,C
-DB 0x21
-OB5_AFEE:
-DW 0x11F5
+LD A,(LB5_99C9)
+LD H,A
+ADD A,A
+ADD A,H
+ADD A,0x11
+LD H,A
+LD L,0xF5
 ADD HL,DE
+LD A,C
 CP (HL)
 JR NC,LB5_AFF6
 LD (HL),A
 LB5_AFF6:
-DB 0x21
-OB5_AFF6:
-DW 0x12B5
+LD B,A
+LD A,(LB5_99C9)
+LD H,A
+ADD A,A
+ADD A,H
+ADD A,0x12
+LD H,A
+LD L,0xB5
 ADD HL,DE
+LD A,B
+LD B,0
 CP (HL)
 RET C
 LD (HL),A
 RET
+''')
+# r_dl / r_dr (this buffer's dirty extents, R_DIRTYL0/R0 + &300 x buffer) from R_PRBUF, not R_SETBUF-patched
+# operands: R_MARKDIRTY and r_dp1 are rare, and their slots were cross-segment stores (zfw) from R_SETBUF.
+refs['B5'].add(0x99CA); refs['B5'].add(0x99CC)
+O('B5',0xB2C0,0xB2E9,'''LD A,(LB5_99C9)
+LD C,A
+ADD A,A
+ADD A,C
+LD B,A
+ADD A,0x11
+LD H,A
+LD L,0xF5
+ADD HL,DE
+LD A,(8)
+CP (HL)
+JR NC,zmd_1
+LD (HL),A
+zmd_1:
+LD A,0x12
+ADD A,B
+LD B,0
+LD H,A
+LD L,0xB5
+ADD HL,DE
+LD A,(9)
+CP (HL)
+JR C,zmd_2
+LD (HL),A
+zmd_2:
+LD HL,LB5_99CA
+ADD HL,BC
+LD A,E
+CP (HL)
+JR NC,zmd_3
+LD (HL),A
+zmd_3:
+LD HL,LB5_99CC
+ADD HL,BC
+CP (HL)
+RET C
+LD (HL),A
+RET
+''')
+O('B5',0xB5C5,0xB5DF,'''LD A,(LB5_99C9)
+LD B,A
+ADD A,A
+ADD A,B
+LD B,A
+ADD A,0x11
+LD H,A
+LD L,0xF5
+ADD HL,DE
+LD A,(HL)
+LD (HL),0xFF
+LD (8),A
+LD H,0x10
+LD L,E
+LD (HL),A
+LD A,0x12
+ADD A,B
+LD B,0
+LD H,A
+LD L,0xB5
+ADD HL,DE
+LD A,(HL)
+LD (HL),B
+LD (9),A
+LD H,0x1D
+LD L,E
+LD (HL),A
+XOR A
 ''')
 
 # ---- R_SETBUF and r_dbm's patching: only the operands that still exist
