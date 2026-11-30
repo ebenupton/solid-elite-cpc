@@ -519,7 +519,7 @@ LD D,A'''
 # or magnitude subtracts taking the sign of the larger, the term's sign on a tie (MU8's -0). q >= 64
 # (DELTA >= z_hi) uses zm3h. alpha = 0 (patched JP mz_a0) skips the two roll products, and a pitch product
 # below 256 (m < mz_t's threshold) adds nothing. mzXS/mzYS map X/Y high bytes to the screen bytes, 0 = kill
-# (X) / off (Y), &FF = kill (Y). Frame constants are patched in by STARS1. Per star only the tables and
+# (X), &FE = off (Y), &FF = kill (Y). Frame constants are patched in by STARS1. Per star only the tables and
 # R_SS/R_SX/R_SY are stored; the 6502's zero-page leftovers (XX X1 Y1 ZZ T T1 YY P Q R S widget) are dead
 # after STARS (TT100, then MLOOP, rewrite them before reading) and are not made.  Of the exit's registers only
 # the carry is live (hframe and TT100 keep it into DORND when MCNT wraps): PIXEL2's for star 1, C = |Y1| >= 96
@@ -547,7 +547,9 @@ for _a in (0xDB00,0xDC00,0xDD00,0xDE00): refs['HZ'].add(_a)
 _TL='HIGH mzTL'
 _XS='HIGH mzXS'
 def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for i in range(0,len(b),32))
-_mzdat='mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])+'mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDF00-0xC000])
+# the private mzYS: off = &FE (HAZEL's 0), kill = &FF, so one CP &C0 tests both (valid y is 1..191)
+_mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
+_mzdat='mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])+'mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)
 assert _qs4(192)<0x10000
 def _mac(t):
     # DE += A*B (A = m 0..127, B = k 0..63) from the symmetric table. Clobbers A C H L.
@@ -922,9 +924,8 @@ INC H
 LD L,C
 LD A,(HL)
 LD B,A
-INC A
-CP 2
-JR C,lz_yr
+CP 0xC0
+JR NC,lz_yr
 EX AF,AF'
 CP 16
 JR C,lz_kct
@@ -955,7 +956,7 @@ JP lz_ks
 lz_kct:
 JP lz_kc
 lz_yr:
-OR A
+INC A
 JR Z,lz_kst
 EX AF,AF'
 CP 16
@@ -1282,9 +1283,8 @@ INC H
 LD L,C
 LD A,(HL)
 LD B,A
-INC A
-CP 2
-JR C,lz_yro
+CP 0xC0
+JR NC,lz_yro
 EX AF,AF'
 CP 16
 JR C,lz_kcto
@@ -1304,12 +1304,12 @@ DEC A
 JP NZ,lz_body
 JP lz_xx
 lz_yro:
-OR A
+INC A
 JR Z,lz_ksto
 EX AF,AF'
 CP 16
 JR C,lz_kcto
-LD (IY+0),B
+LD (IY+0),0
 DEC IYL
 DEC IXL
 LD A,IXL
