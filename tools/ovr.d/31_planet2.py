@@ -1,8 +1,9 @@
 # Native Z80 for more of the planet engine (map B7): PF_HOOK with pf_hold, pfo_t, pf_note and pfn_xy (gfx-planet7.asm).
 # Labels here are prefixed qz (exec'd after 30_planet.py, whose O ranges inside are dropped).
 for _a in (0xB567,0xB5A0,0xB5A1,0xB5A2,0xB5A4,0xB5A6,0xB5B1,0xB5BD,0xBB02,0xBB03,0xBB04,0xBB05,0xBB06,0xBB07,
-           0xBB08,0xBB0A,0xBB0C,0xBB0D,0xBB0E,0xBB10): refs['B7'].add(_a)
+           0xBB08,0xBB0A,0xBB0C,0xBB0D,0xBB0E,0xBB10,0xBB12): refs['B7'].add(_a)
 refs['M'].add(0x22C9)
+refs['B7'].add(0xB9B1)
 _q=lambda a:f'LB7_{a:04X}'
 def _clamp(n):
     return f'''LD A,H
@@ -19,15 +20,17 @@ qzc0{n}:
 XOR A
 qzc2{n}:
 '''
+# PF_HOOK (upstream ac16ec3): pm_zsave is XC COL YC QQ17; pf_hold keeps the records (moved with the centre) in deep
+# space on odd MCNT.  pz_zcver (PC_ROWS' cache) is bumped unless the records are kept unmoved.
 O('B7',0xB806,0xB997,f'''PUSH AF
 PUSH BC
 PUSH DE
-LD HL,LB7_B567+20
+LD HL,pz_zcver
 INC (HL)
 XOR A
 LD ({_q(0xB5A0)}),A
 LD A,(0x85)
-SRL A
+RRCA
 AND 1
 LD (LM_22C9),A
 LD A,(0x57)
@@ -38,20 +41,18 @@ CP 6
 JP C,qzh9
 LD ({_q(0xB5A6)}),A
 LD ({_q(0xBB02)}),A
+LD HL,(0x10)
+LD ({_q(0xB567)}),HL
+LD HL,(0x12)
+LD ({_q(0xB567)}+2),HL
 LD HL,(0x14)
 LD ({_q(0xB5A2)}),HL
-LD ({_q(0xB786)}),HL
 LD HL,(0x22)
 LD ({_q(0xB5A4)}),HL
-LD ({_q(0xB788)}),HL
 XOR A
 LD ({_q(0xB5A1)}),A
 CALL qzhold
-JP C,qzh3h
-LD HL,0x10
-LD DE,{_q(0xB567)}
-LD BC,23
-'''+'LDI\n'*23+f'''LD D,B
+JR C,qzh3h
 LD A,(LM_22C9)
 OR A
 JR NZ,qzh2
@@ -62,6 +63,18 @@ JR qzh3
 qzh2:
 CALL LB7_B9B1
 qzh3:
+LD HL,0x1D
+LD A,(HL)
+CP HIGH(LM_7000)
+JR NZ,qzq1
+LD (HL),0x70
+qzq1:
+LD L,0x1F
+LD A,(HL)
+CP HIGH(LM_7000)+2
+JR NZ,qzq2
+LD (HL),0x72
+qzq2:
 LD A,0x80
 LD ({_q(0xBB03)}),A
 LD A,({_q(0xBB02)})
@@ -80,16 +93,18 @@ LD HL,({_q(0xB5A2)})
 LD ({_q(0xBB08)}),HL
 LD HL,({_q(0xB5A4)})
 LD ({_q(0xBB0A)}),HL
-LD HL,{_q(0xB567)}
-LD DE,0x10
-LD BC,23
-'''+'LDI\n'*23+f'''qzh3h:
+qzh3h:
 LD A,({_q(0xB5A0)})
 LD HL,{_q(0xB5A1)}
 OR (HL)
-JR Z,qzh9
+JR Z,qzh7
 LD HL,LM_22C9
 SET 7,(HL)
+qzh7:
+LD HL,({_q(0xB567)})
+LD (0x10),HL
+LD HL,({_q(0xB567)}+2)
+LD (0x12),HL
 qzh9:
 POP DE
 POP BC
@@ -99,67 +114,64 @@ qzhold:
 LD A,({_q(0xBB03)})
 OR A
 RET P
+LD A,(0x84)
+RRCA
+JP NC,qzo0
 LD A,(0xA4)
 AND 0x7F
 CP 2
-LD A,1
-JR C,qzo1
-LD A,3
-qzo1:
-LD HL,0x84
-AND (HL)
-RET Z
+JP C,qzo0
 LD A,({_q(0xBB02)})
 LD HL,{_q(0xBB04)}
 CP (HL)
 JP NZ,qzo0
 LD A,(0x85)
-INC HL
+LD HL,{_q(0xBB05)}
 CP (HL)
 JP NZ,qzo0
 LD A,(0x0877)
-INC HL
+LD HL,{_q(0xBB06)}
 CP (HL)
 JP NZ,qzo0
 LD A,(0x84)
 INC A
-INC HL
+LD HL,{_q(0xBB07)}
 CP (HL)
 JP NZ,qzo0
 DEC A
 LD (HL),A
 LD HL,({_q(0xB5A2)})
 LD DE,({_q(0xBB08)})
-LD ({_q(0xBB08)}),HL
 OR A
 SBC HL,DE
 LD ({_q(0xBB0E)}),HL
+PUSH HL
+POP IY
 LD HL,({_q(0xB5A4)})
 LD DE,({_q(0xBB0A)})
-LD ({_q(0xBB0A)}),HL
 OR A
 SBC HL,DE
 LD ({_q(0xBB10)}),HL
-LD A,H
-OR L
+EX DE,HL
+LD A,D
+OR E
 JR NZ,qzv1
-LD BC,({_q(0xBB0E)})
-LD A,B
-OR C
+LD A,IYH
+OR IYL
 JR NZ,qzv1
-LD A,(LB7_B567+20)
-DEC A
-LD (LB7_B567+20),A
+LD HL,pz_zcver
+DEC (HL)
 qzv1:
 LD A,({_q(0xBB0C)})
 OR A
 JR Z,qzo3
 LD B,A
-EX DE,HL
-LD IY,({_q(0xBB0E)})
+DEC A
+LD ({_q(0xBB12)}),A
 LD HL,{_q(0xB5B1)}
+PUSH DE
 EXX
-LD BC,({_q(0xBB10)})
+POP BC
 LD DE,18
 LD HL,{_q(0xB5BD)}+15
 EXX
@@ -185,12 +197,10 @@ INC HL
 EXX
 LD A,(HL)
 ADD A,E
-LD (HL),A
 LD C,A
 INC HL
 LD A,(HL)
 ADC A,D
-LD (HL),A
 INC HL
 JR NZ,qzk1a
 LD A,C
@@ -205,12 +215,10 @@ INC HL
 EXX
 LD A,(HL)
 ADD A,E
-LD (HL),A
 LD C,A
 INC HL
 LD A,(HL)
 ADC A,D
-LD (HL),A
 INC HL
 JR NZ,qzk1b
 LD A,C
