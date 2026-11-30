@@ -307,13 +307,19 @@ LD (0x0F),A
 @C LB6_8915
 @C LB6_96BB
 OR A
-'''+_hzT(5,'LB5d_8019')+'''RET
+@C LB5d_8019
+INC A
+DEC A
+RET
 gzds9:
 LD A,1
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-'''+_hzT(5,'LB5d_8019')+'''RET''')
+@C LB5d_8019
+INC A
+DEC A
+RET''')
 _gzO('B6',0x88F7,0x8915,'''gz_dd:
 LD A,(LB6_8000)
 LD HL,LB6_8865
@@ -449,7 +455,10 @@ JR gzd2a
 gzd27:
 LD D,0
 SCF
-'''+_hzT(5,'LB5d_8019')+'''RET
+@C LB5d_8019
+INC A
+DEC A
+RET
 gzd29:
 LD A,(LB6_8000)
 LD C,A

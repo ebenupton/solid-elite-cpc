@@ -2,10 +2,13 @@
 # trampoline's tA (= the routine's A) and &F4 (= GFXBANK) as tback does.
 # T_STARERASE, T_STARPLOT, T_SETBUF: their (native) targets never read &F4 or tA, and A and the flags are dead
 # after them (f_discs, f_gz's LD A and f_text1 load A first): only the trampoline's leftovers are made
-def _hzL(target): return f'@C {target}\nLD (LM_22D3),A\nLD A,6\nLD (0xF4),A\n'
+# Grind4: &F4 is read only by TTX66M and the glue hooks (never inside the frame, never by interrupts or the CPC
+# runtime) and gback rewrites it at the frame's end; tA (&22D3) is always written before it is read: inside the
+# frame neither needs the trampolines' writes.  A B7 callee may leave &F4 = 7: that too is dead.
+def _hzL(target): return f'@C {target}\n'
 O('B6',0x860F,0x8612,_hzL('LB5_B800'))
 O('B6',0x863E,0x8641,_hzL('LB5_B866'))
-O('B6',0x96D4,0x96D7,_hzT(7,'LB7_AEF2',False)+'RET\n')
+O('B6',0x96D4,0x96D7,'@C LB7_AEF2\nINC A\nDEC A\nRET\n')
 O('B6',0x85EA,0x85ED,_hzT(5,'LB5_9660'))
 # BIT tests through zbit, natively (A kept; only N is tested)
 refs['B6'].add(0x9A5B); refs['M'].add(0x22C9); refs['M'].add(0x22B6)
