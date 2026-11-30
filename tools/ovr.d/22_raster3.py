@@ -1815,7 +1815,7 @@ for (_m,_a),(_b,_t) in OV.items():
         else:
             if _x=='DW 0': _szdummy.update(_run)
             _run=[]
-def _szpatch(mp,a0,a1):
+def _szpatch(mp,a0,a1,keep=lambda m,a:True):
     t=[];cur=None;pend=[]
     def flush():
         if pend:
@@ -1829,6 +1829,7 @@ def _szpatch(mp,a0,a1):
             if (m,a) in _DEAD or it.val==0x99C9: continue
             smc_targets[(m,a)]=at[m][a]
             if f'O{m}_{a:04X}' in _szdummy: continue
+            if not keep(m,a): continue
             pend.append(f'LD (O{m}_{a:04X}+1),A')
     flush()
     return '\n'.join(t)+'\n'
@@ -1840,8 +1841,26 @@ def _szsetbuf():
         g={}
         for e in rzbuf: g.setdefault(str(e[k]),[]).append(e[0])
         return ''.join(f'LD A,{v}\n'+''.join(f'LD ({n}),A\n' for n in ns) for v,ns in g.items())
-    return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x9668,0x975F)+
+    return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x9668,0x975F,_szd2no)+
             'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'JP LB5_9813\ntzsb1:\n'+grp(2)+'JP LB5_9813\n')
+# R_DISC2's own operands (B5:BABB-BD40: r_s2l/r_s2r and the layer's r_sl/r_sr) are patched by R_DISC2 itself when
+# the buffer differs from the one they were last patched for (szd2_b), not by R_SETBUF: R_DISC2 is rare, and from
+# R_SETBUF's segment every one of those stores was a cross-segment zfw call.
+_szd2no=lambda m,a: not (m=='B5' and 0xBABB<=a<0xBD40)
+_szd2=lambda m,a: not _szd2no(m,a)
+O('B5',0xBABB,0xBABE,'''LD A,(LB5_99C9)
+LD HL,szd2_b
+CP (HL)
+JP Z,szd2_ok
+LD (HL),A
+LD C,A
+'''+_szpatch('B5',0x9668,0x975F,_szd2)+'''szd2_ok:
+LD A,(LB5_99C9)
+LD C,A
+JP LB5_BABE
+szd2_b:
+DB 0xFF
+''')
 O('B5',0x9660,0x9762,_szsetbuf())
 # r_dbm's boundary-array operand patching: only the operands that are still real code
 O('B5d',0x815B,0x81CD,_szpatch('B5d',0x815B,0x81BA))
