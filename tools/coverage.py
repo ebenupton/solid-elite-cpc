@@ -82,34 +82,42 @@ def six():
     secs = m.sections(lines)
     out = []
     si = 0
-    name = cat = None; lab = None; curfile = None
+    # the routine of an instruction: the last "Name:" header of its own source file (the Elite sources have them; a
+    # macro's lines come from another file and keep the routine of the code around them), else, in the files
+    # without them (the gfx-*.asm renderer), the last label that looks like a routine's (a capital or an underscore:
+    # R_LINE, f_lines, rl_gen; not t0 or fln1)
+    hdr = {}; cats = {}; lab = None; rlab = None; f = None; macro = 0
     for i, l in enumerate(lines):
         while si + 1 < len(secs) and secs[si + 1][0] <= i:
             si += 1
         mp = secs[si][1]
+        if l.startswith('Macro '):
+            macro += 1; continue
+        if l.startswith('End macro'):
+            macro = max(0, macro - 1); continue
         if l.startswith('@@'):
             h, _, t = l.partition('|')
-            f = h[3:].partition(':')[0]
-            if f != curfile:
-                curfile = f
+            if not macro:
+                f = h[3:].partition(':')[0]
             mm = re.match(r'\\\s+Name: (.*)', t)
-            if mm:
-                name = mm[1].strip(); cat = None; lab = None
+            if mm and not macro:
+                hdr[f] = mm[1].strip(); cats[f] = ''
             mm = re.match(r'\\\s+Category: (.*)', t)
-            if mm:
-                cat = mm[1].strip()
+            if mm and not macro:
+                cats[f] = mm[1].strip()
             continue
         if l.startswith('.'):
             nm = l[1:].strip().split(' ')[0]
             if not re.match(r'^(CODE|LOAD)', nm):
                 lab = nm
-                if name is None:
-                    name = nm
+                if re.match(r'^[A-Z]', nm) or '_' in nm:
+                    rlab = nm
             continue
         mm = m.insre.match(l)
         if not mm or not mm[3] or mp not in BBCMAP:
             continue
-        out.append((mp, int(mm[1], 16), name or lab or '?', cat or '', lab or ''))
+        name = hdr.get(f) or rlab or lab or '?'
+        out.append((mp, int(mm[1], 16), name, cats.get(f, '') if f in hdr else ('renderer: ' + f.split('/')[-1] if f else ''), lab or ''))
     idx = {}
     for k, it in enumerate(out):
         idx.setdefault((it[0], it[1]), k)

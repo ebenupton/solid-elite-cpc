@@ -6,7 +6,7 @@ Prints one line: ITERS VAR=value ...  (the arguments of tools/session.sh after D
 Candidates are (features it aims at, configuration). Each is scored by the uncovered BBC 6502 instructions of the
 features it aims at (build/regress/coverage.json, tools/coverage.py), divided by 1 + the times it has run
 (build/regress/log.tsv), and by 4 more if its last run added nothing; the pick is random, weighted by score.
-Every pick also gets a player mode (Optimal, Curious, Fair), a SKEW (another career from the same start) and, half
+Every pick also gets a player mode (and, outside careers, often the MONKEY) (Optimal, Curious, Fair), a SKEW (another career from the same start) and, half
 the time, AJIT (other key timings). Careers continue: a CAREER candidate loads the commander the latest passing
 session of that career saved (CMDRFROM), so long careers reach the later game a session at a time.
 """
@@ -104,6 +104,10 @@ def main():
     parts.append(f'SKEW={rnd.randrange(0, 4000)}')
     if rnd.random() < 0.5:
         parts.append(f'AJIT={rnd.randrange(1, 1 << 30)}')
+    # the monkey (cpca MONKEY): keys the player never presses (views, ECM, the docking computer, pause, the screens
+    # it seldom visits, now and then the escape pod); not in careers (they should get somewhere)
+    if not name.startswith('career-') and rnd.random() < 0.6:
+        parts.append(f'MONKEY={rnd.randrange(1, 1 << 30)}:{rnd.choice([3, 5, 8])}')
     print(' '.join(p for p in parts if p))
 
 
