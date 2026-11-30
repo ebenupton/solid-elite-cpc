@@ -70,4 +70,9 @@ Port bugs found by sessions and fixed (gate 60290 POISON=0, live+POISON pass, ea
   back; the game no longer reads it), XX &3C-&3F, widget &97 (s00008, s00009, s00010, s00011, t_monkey after 4606;
   checked with RWATCH: no access at all after the first difference). TAILSKIP is no longer needed. The sessions' kept
   live.dead files were made by the old rule: regenerate (node tools/livemask.mjs session DIR OUT) before comparing.
+- Masks: F_FRAME's copy window opened only on the instruction hook at ff1, which jsbeeb sometimes does not call (an
+  interrupt taken there); that frame's keep and restore then counted as uses (s00017: K4 &22, a raster scratch value the
+  BBC's F_FRAME keeps, live for 395 iterations). It now opens at the taken BEQ ff1 or any instruction of the keep chain.
+  LMDBG=offset prints how one byte's snapshots resolve. s00017 (and its screen difference at 7920, gone on this branch)
+  is identical with a remade mask.
 Open: none known (gate 60259 POISON=0, live+POISON pass).

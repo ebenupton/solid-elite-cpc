@@ -58,11 +58,13 @@ const idx = new Int32Array(0x10000).fill(-1);
 { let o = 0; for (const [a, n] of regions) { for (let i = 0; i < n; i++) idx[a + i] = o + i; o += n; } }
 const pend = new Int32Array(N).fill(-1);       // first snapshot not yet resolved (-1: none pending)
 const dead = new Uint8Array(RUN * STRIDE);
+const LMDBG = process.env.LMDBG === undefined ? -1 : +process.env.LMDBG;
 let nsnap = 0, mism = 0, firstMism = -1, nreads = 0, nwrites = 0;
 const resolve = (o, isWrite) => {
     const f = pend[o];
     if (f < 0) return;
     pend[o] = -1;
+    if (LMDBG === o) console.log(`LMDBG ${isWrite ? "W" : "R"} snaps ${f}..${nsnap - 1} pc ${cpuRef.pc.toString(16)} romsel ${cpuRef.romsel.toString(16)}`);   // LMDBG=offset: how that byte's snapshots resolve
     if (isWrite) { const b = o >> 3, m = 1 << (o & 7); for (let k = f; k < nsnap; k++) dead[k * STRIDE + b] |= m; }
 };
 let cpuRef = null;
@@ -89,9 +91,15 @@ const res = await runElite({
         let frEnd = -1, frIn = false;
         if (sy.ff1 !== undefined && sy.ff_stars9 !== undefined) for (let a = sy.ff_stars9; a < sy.ff_stars9 + 400; a++)
             if (physRead(cpu, 6, a) === 0x85 && physRead(cpu, 6, a + 1) === 0x27) { frEnd = a + 2; break; }
+        // The window opens at F_FRAME's BEQ ff1 when taken, or at any instruction of the keep chain (LDA z : STA f_zsv
+        // pairs from ff1): jsbeeb sometimes calls no instruction hook for ff1 itself (an interrupt taken there), and a
+        // window that never opened left that frame's copies counted as uses (s00017: K4 live for 395 iterations)
+        let ffEnd = sy.ff1 ?? -1;
+        if (ffEnd >= 0) while (physRead(cpu, 6, ffEnd) === 0xa5 && physRead(cpu, 6, ffEnd + 2) === 0x8d) ffEnd += 5;
+        const ffBeq = sy.ff1 !== undefined && physRead(cpu, 6, sy.ff1 - 2) === 0xf0 ? sy.ff1 - 2 : -1;
         if (frEnd >= 0) cpu.debugInstruction.add(pc => {
             if ((cpu.romsel & 15) !== 6 || pc < 0x8000 || pc >= 0xc000) return false;
-            if (pc === sy.ff1) frIn = true; else if (pc === frEnd) frIn = false;
+            if ((pc >= sy.ff1 && pc < ffEnd) || (pc === ffBeq && cpu.p.z)) frIn = true; else if (pc === frEnd) frIn = false;
             return false; });
         const lsx = sy.LSX ?? 0xd4;
         const gz = ph => ((gzIn || (gzN & 1)) && ph >= 0x90 && ph < 0xf0) ||
