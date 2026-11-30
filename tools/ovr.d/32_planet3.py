@@ -58,11 +58,11 @@ _t+=f'''LD A,E
 OR A
 RET Z
 CALL pz_pmscore
-LD BC,0
 LD HL,({PCN})
 SRL H
 RR L
-LD ({PV_CN}),HL
+PUSH HL
+POP IY
 LD A,({PCC})
 LD C,A
 LD A,({PCR})
@@ -130,7 +130,6 @@ LD ({PV_R2}),HL
 LD DE,({PV_DD})
 OR A
 SBC HL,DE
-LD ({PV_RC}),HL
 PUSH HL
 POP IX
 LD IY,({PV}+{O_T})
@@ -251,8 +250,8 @@ JR NC,vznm
 vzn3:
 LD HL,0
 vznm:
-LD ({PV_RC}),HL
-LD IX,({PV}+{O_RC})
+PUSH HL
+POP IX
 LD IY,({PV}+{O_V})
 CALL LB7_AC45
 PUSH HL
@@ -339,34 +338,25 @@ LD HL,({PC_A9})
 LD DE,({PC_S9})
 OR A
 SBC HL,DE
-LD ({PC_NN}),HL
+LD A,({PC_S9}+2)
+LD B,A
 LD A,({PC_A9}+2)
+SBC A,B
 LD C,A
-LD HL,{PC_S9}+2
-SBC A,(HL)
-LD ({PC_NN}+2),A
-LD HL,({PC_A9})
-ADD HL,DE
-LD ({PC_NN}+3),HL
-LD A,C
-LD HL,{PC_S9}+2
-ADC A,(HL)
-LD ({PC_NN}+5),A
 '''
-for _i in range(2):      # pct1: the two thresholds
-    _m,_n=f'{R_M1}+{_i}',f'{PC_NN}+{3*_i}'
-    _t+=(f"LD A,({PC_ST})\n" if _i==0 else "LD A,C\n")+f"""LD HL,{_m}
-XOR (HL)
-LD C,A
-AND (HL)
+# pct1: nn (HL low 16 bits, C its byte 2; nn = a9 - s9, then a9 + s9) -> T = ((nn + 0x1FF + c) >> 8) >> 1 + pcby,
+# clamped to 0..192 (c: the limbs of M1/M2 toggled by the state, which IXL carries from one to the next)
+for _i in range(2):
+    _t+=f"LD A,({R_M1}+{_i})\nLD B,A\n"+(f"LD A,({PC_ST})\n" if _i==0 else "LD A,IXL\n")+f"""XOR B
+LD IXL,A
+AND B
 ADD A,0xFF
-LD HL,({_n})
 LD A,L
 ADC A,0xFF
 LD A,H
 ADC A,1
 LD L,A
-LD A,({_n}+2)
+LD A,C
 ADC A,0
 LD H,A
 SRA H
@@ -389,7 +379,17 @@ XOR A
 vztc2{_i}:
 LD ({_v(0xB595)}+{_i}),A
 """
-_t+=f'''LD A,C
+    if _i==0: _t+=f"""LD HL,({PC_A9})
+LD DE,({PC_S9})
+ADD HL,DE
+LD A,({PC_S9}+2)
+LD B,A
+LD A,({PC_A9}+2)
+ADC A,B
+LD C,A
+"""
+_t+=f'''LD A,IXL
+LD B,0
 LD ({PC_ST}),A
 LD A,({R_F})
 LD C,A
@@ -443,7 +443,6 @@ LD D,B
 RET
 vzunit:
 PUSH AF
-LD IY,({PV_CN})
 CALL LB7_AC45
 POP HL
 LD A,D
