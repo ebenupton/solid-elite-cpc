@@ -257,7 +257,9 @@ LD ({rat}),A
 """
         for x,y in pairs[:-1]: t+=_cv5(0x9C+x,0x9C+y,False,True)
         x,y=pairs[-1]
-        return t+_cv5(0x9C+x,0x9C+y,True,True)+'LD B,0\nLD D,0\n'
+        # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
+        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5(0x9C+x,0x9C+y,False,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True,True)+f'g4s_pw{rat}:\n'
+        return t+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
 JR NZ,bzNZ{rat}
