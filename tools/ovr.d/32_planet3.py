@@ -25,36 +25,10 @@ LD HL,0x1D
 LD (HL),0x70
 LD L,0x1F
 LD (HL),0x72
-LD E,0
 '''
-for _i in range(3):      # pcl1: magnitudes >> 2, signs, non-zero flags
-    _t+=f"""LD HL,({PCV}+{2*_i})
-LD A,H
-LD C,A
-AND 0x7F
-LD H,A
-OR L
-JR Z,vzhl{_i}
-LD A,0x80
-vzhl{_i}:
-LD ({PM_NZ}+{2*_i}),A
-AND C
-LD ({PM_SG}+{2*_i}),A
-{'LD A,H' if _i==2 else ''}
-{'LD (0x21),A' if _i==2 else ''}
-SRL H
-RR L
-SRL H
-RR L
-{'LD A,L' if _i==2 else ''}
-{'LD (0x20),A' if _i==2 else ''}
-LD ({PV}+{2*_i}),HL
-LD A,H
-OR L
-OR E
-LD E,A
-"""
-_t+=f'''LD A,E
+# (pcl1, the magnitudes >> 2, signs and non-zero flags, and pm_tt, is done by pf_tilt: 31_planet2.py; PC_N < 3 here
+# always, as PF_HOOK makes at most three records)
+_t+=f'''LD A,({PC_T})
 OR A
 RET Z
 LD A,(vzlast)
