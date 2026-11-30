@@ -1281,6 +1281,11 @@ LD A,({_SCOL})
 LD (rzsp_col+1),A
 LD (rzsp_ic+1),A
 LD C,A
+AND 0x11
+LD (stq_c11+1),A
+LD A,C
+AND 0x88
+LD (stq_c88+1),A
 LD A,(LB5_99C9)
 OR A
 LD HL,zsrec0
@@ -1422,6 +1427,7 @@ OR (HL)
 INC H
 LD H,(HL)
 LD L,A
+stq_r2:
 LD A,(HL)
 OR A
 RET NZ
@@ -1444,19 +1450,21 @@ rzsp_s2:
 LD D,0
 JP rzsp_ps
 rzsp_1:
-AND (HL)
-LD D,A
-JP rzsp_2
-; types 1 and 3
-rzsp_t1x:
 LD H,{_LM}
 LD L,E
 LD A,(HL)
 INC H
+AND (HL)
+LD D,A
+JP rzsp_2
+; types 1 and 3 (type 3: two rows, the second at +&800 unless the first is a character row's last)
+rzsp_t1x:
 DEC D
 JR Z,rzsp_1
-INC L
-AND (HL)
+LD L,E
+LD H,HIGH zsm2
+LD A,(HL)
+OR A
 JP Z,rzsp_split
 LD D,A
 LD A,B
@@ -1493,7 +1501,11 @@ INC L
 EXX
 rzsp_3n:
 INC B
-JP rzsp_2
+LD A,H
+ADD A,8
+JP M,rzsp_2
+LD H,A
+JP stq_r2
 ; the general path (20's zstrow) for the star in D (type) E (x) B (y); keeps BC
 rzsp_sl3:
 LD D,3
@@ -1569,8 +1581,8 @@ LD L,A
 LD A,(HL)
 OR A
 JR NZ,rzsp_pn
-LD A,(rzsp_col+1)
-AND 0x11
+stq_c11:
+LD A,0
 LD (HL),A
 LD A,L
 EXX
@@ -1587,8 +1599,8 @@ INC L
 LD A,(HL)
 OR A
 JR NZ,rzsp_pz
-LD A,(rzsp_col+1)
-AND 0x88
+stq_c88:
+LD A,0
 LD (HL),A
 LD A,L
 EXX
