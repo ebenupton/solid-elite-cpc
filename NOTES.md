@@ -75,7 +75,7 @@ Port bugs found by sessions and fixed (gate 60290 POISON=0, live+POISON pass, ea
   BBC's F_FRAME keeps, live for 395 iterations). It now opens at the taken BEQ ff1 or any instruction of the keep chain.
   LMDBG=offset prints how one byte's snapshots resolve. s00017 (and its screen difference at 7920, gone on this branch)
   is identical with a remade mask.
-Open: none known (gate 60259 POISON=0, live+POISON pass).
+Open: none known (gate 60259 POISON=0, live+POISON pass). Uncovered gaps and what reaches them: below.
 
 Coverage candidates (branch of 30 November, evening). Existing candidates had saturated (the failed sessions' traces added 24
 BBC instructions between them), so new behaviours reach the gaps. Harness only; the BBC replays what the game read, as ever.
@@ -92,8 +92,22 @@ BBC instructions between them), so new behaviours reach the gaps. Harness only; 
   held keys are let go (RDKEY sees only the highest key down: a pause during a fight, A+SPACE held, never saw DELETE and hung).
 - cmdr.py: TRIBBLE field, trumbles preset (the Master never sells Trumbles, but a save can hold them).
 - regress_pick.py: sunview, discmenu, dockcomp, equip, trumbles (the monkey always on for MDISC/MEQUIP/MKEYS).
-Measured over the driver's unions at s00027 (all PASS, identical to the BBC):
-COVRESULTS
+  MDISC=2-5 forces one disc script (0-3).
+Port bug found (MDISC script 3, session dm6: BBC replay EVENT MISMATCH, one RDKEY too many on the CPC after the menu's exit):
+- NEWBRK's JMP SVE (2F79) after a disc error. NEWBRK puts SP back as SVE_C found it (TXS from zspsave), so the stack's top
+  return is the SVE stub's 1F62, in the stub's own segment, called directly; the far JMP through G<s> pushed zret<NEWBRK's
+  segment>, and the stub's return ran C040 of the wrong segment: on into the title loop (TL1's RDKEY). Now @JX LM_1F5C
+  (11_disc.py; link.py @JX: a far jump that pushes nothing, LD HL,t : JP zfN<seg>). The player's own failed loads ("not
+  found") took the same path. Gate 60259 POISON=0, live+POISON pass; the session now identical (dm7, 9 File-not-found errors).
+Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
+driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
+  sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
+  sv2  SUNVIEW=1 CMDR=gal3 CURIOUS=1 MONKEY, 12000  417 (both: 423)
+  kc2  CMDR=equipped JOYSTICK=0 DOCKCOMP=1 MKEYS=1  40 (DOCKIT 19, DK4 16, DOKEY 3)                    Z80 222
+  tr1  CMDR=trumbles MONKEY                         27 (TT210 Trumbles 16, SOLAR breeding 11)          Z80 51
+  dm4  CMDR=rich MDISC=1 MEQUIP=1 MONKEY            62 (SVE 17, YESNO 7, EQSHP 7, CATS/DELT 5)         Z80 259
+  dm7  CMDR=equipped MDISC=5 (File not found)       30 (NEWBRK 16, SVE 8, DOSNMI 3)
+  (kc3, dm5, eq2: repeats.) All of them together: 557 new, 25805 of 27066 (95.3%).
 Not coverable this way: FILLKL and fkdet (the keyboard hardware scan: sessions feed keys at the RDKEY/DKS5 hooks), DK15's
 joystick fire button (a VIA read), the loader and one-off init; the Bitstik toggle (B in a pause flips it on every pass the key
 is down: not repeatable). Catalogue and delete with a real drive would differ by design: the BBC's *CAT lists the game disc's
