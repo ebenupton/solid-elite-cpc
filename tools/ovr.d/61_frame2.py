@@ -304,7 +304,10 @@ LD (0x17F5),A
 LD HL,0xAF5F
 LD (0x17F6),HL
 LD A,H
-@C LB7_AEF2
+@C rwsrd
+INC A
+DEC A
+RET
 gzdb9:
 OR A
 @C LB5d_8019
