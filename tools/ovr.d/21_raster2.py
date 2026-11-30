@@ -1253,57 +1253,45 @@ O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_RZQ+_RZP)
 
 # ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest.
 # stqb (D = type 1..3, E = x, B = y; keeps C) plots one star and returns.  With R_SN = NOST+1 (the frame's only
-# value: 21, ff_stars) the stars are unrolled (stqu<i>: absolute loads, clip window in IXH IXL IYH IYL, colour
-# in C, types 1/3, splits and clips through stqb's entries); any other count loops over stqb.
+# value: 21, ff_stars) the stars are unrolled (stqu<i>: absolute loads, colour in C, types 1/3, splits and clip
+# mode through stqb's entries); any other count loops over stqb.
 _i0=_STAR.index('LB5_B866:'); _i1=_STAR.index('zstrow:')
 _NU=21
+# the clip window (&0A-&0D) is patched into stqb/zstrow, and whether it holds the native stardust's stars (stw_wh,
+# for stq_go), only when it changes (stw_w0/stw_w1 hold the last one; their initial 0s match the initial operands);
+# the colour likewise (stw_cv).  stw_sub (the record base's low byte) and stw_kp (R_SK's address) per bank.
 _RZSP=f'''LB5_B866:
-LD A,(10)
-LD (rzsp_cl+1),A
-LD (zsw_cl+1),A
-LD IXH,A
-LD L,A
-LD A,(11)
-SUB L
-JR NC,rzsp_w0
-XOR A
-rzsp_w0:
-LD (rzsp_cr+1),A
-LD IXL,A
-LD A,(12)
-LD (rzsp_ct+1),A
-LD IYH,A
-LD L,A
-LD A,(13)
-LD (rzsp_c3+1),A
-INC A
-SUB L
-JR NC,rzsp_w1
-XOR A
-rzsp_w1:
-LD (rzsp_cb+1),A
-LD IYL,A
-LD A,({_SCOL})
-LD (rzsp_col+1),A
-LD (rzsp_ic+1),A
-LD C,A
-AND 0x11
-LD (stq_c11+1),A
-LD A,C
-AND 0x88
-LD (stq_c88+1),A
-LD A,(LB5_99C9)
+LD HL,(10)
+stw_w0:
+LD DE,0
 OR A
+SBC HL,DE
+JP NZ,stw_new
+LD HL,(12)
+stw_w1:
+LD DE,0
+SBC HL,DE
+JP NZ,stw_new
+stw_c:
+LD A,({_SCOL})
+stw_cv:
+CP 0
+JP NZ,stw_cnew
+stw_b:
+LD A,(LB5_99C9)
+ADD A,LOW(LB5_99D2)
+LD (stw_kp+1),A
+SUB LOW(LB5_99D2)
+EXX
 LD HL,zsrec0
 JR Z,rzsp_0
 LD HL,zsrec1
 rzsp_0:
-LD (uzsp_b+1),HL
-PUSH HL
+LD A,L
+LD (stw_sub+1),A
 EXX
-POP HL
-EXX
-LD A,({_SN})
+'''
+_RZSP+=f'''LD A,({_SN})
 CP {_NU}
 JP Z,stq_go
 OR A
@@ -1335,34 +1323,25 @@ CP 0
 JR C,rzsp_l
 JP rzsp_x
 '''
+# per star (no-clip mode, R_SS = 2, not split): D = HIGH zsm2 throughout, the mask in B.  Every other case leaves
+# through stqo<k> (R_SS <> 2, or every star in clip mode: stqcp<k>'s operand is then &FF, patched by stq_go) to
+# stqoc_j, which plots through stqb (clip mode) or rzsp_t1x (no-clip: types 1, 3 and &83); a split star through
+# stqx<k> (L = y, E = x).
 for _k in range(_NU):
-    _RZSP+=f'''stqu{_k}:
+    _RZSP+=f"""stqu{_k}:
 LD A,({_SS+_k})
-OR A
-JR Z,stqu{_k+1}
-LD D,A
+stqcp{_k}:
+CP 0xFF
+JP NZ,stqo{_k}
+LD A,({_SY+_k})
+LD L,A
+LD H,HIGH zrl
 LD A,({_SX+_k})
 LD E,A
-stqcx{_k}:
-SUB IXH
-CP IXL
-JP NC,stqy{_k}
-LD A,({_SY+_k})
-LD B,A
-stqcy{_k}:
-SUB IYH
-CP IYL
-JP NC,stqv{_k}
-BIT 0,D
-JP NZ,stqw{_k}
-LD L,E
-LD H,HIGH zsm2
-LD A,(HL)
+LD A,(DE)
 OR A
 JP Z,stqx{_k}
-LD D,A
-LD L,B
-LD H,HIGH zrl
+LD B,A
 LD A,E
 RRCA
 RRCA
@@ -1375,7 +1354,7 @@ LD A,(HL)
 OR A
 JR NZ,stqu{_k+1}
 LD A,C
-AND D
+AND B
 LD (HL),A
 LD A,L
 EXX
@@ -1387,87 +1366,58 @@ EXX
 LD (HL),A
 INC L
 EXX
-'''
+"""
 _RZSP+=f'stqu{_NU}:\nJP rzsp_x\n'
-# no-clip mode: the flag at &1100 (40_logic: the native stardust's x and y bytes all in 2..252 / 1..191) and a window
-# that holds them (CL <= 2, CR >= 253, CT <= 1, CB >= 191): each star's two clip tests become JR +5 (patched only
-# when the mode changes: stqp with HL, DE = &0518 (JR +5) or the SUB IXH / SUB IYH opcodes)
-_RZSP+=f'''stq_go:
+# clip mode: the flag at &1100 (40_logic: the native stardust's x and y bytes all in 2..252 / 1..191) clear, or a
+# window that does not hold them (no-clip needs CL <= 2, CR >= 253, CT <= 1, CB >= 191): every star leaves through
+# stqo<k> (stqcp<k> = CP &FF) and stqoc_j goes to stqb (patched only when the mode changes; initial state: clip)
+_RZSP+=f"""stq_go:
 LD HL,0x1100
 LD A,(HL)
 LD (HL),0
-LD B,0
 OR A
 JR Z,stq_m0
-LD A,(10)
-CP 3
-JR NC,stq_m0
-LD A,(11)
-CP 253
-JR C,stq_m0
-LD A,(12)
-CP 2
-JR NC,stq_m0
-LD A,(13)
-CP 191
-JR C,stq_m0
-INC B
+stw_wh:
+LD A,0
 stq_m0:
-LD A,B
 stq_md:
 CP 0
-JP Z,stqu0
+JR Z,stq_m9
 LD (stq_md+1),A
-LD HL,0x0518
-LD D,H
-LD E,L
+LD HL,rzsp_t1x
 OR A
+LD A,2
 JR NZ,stq_m1
-LD HL,0x94DD
-LD DE,0x94FD
+LD HL,stqb
+LD A,0xFF
 stq_m1:
-PUSH DE
-LD B,H
-LD C,L
-LD HL,stq_ptx
-CALL stq_pl
-POP BC
-LD HL,stq_pty
-CALL stq_pl
+LD (stqoc_j+1),HL
+"""+''.join(f'LD (stqcp{_k}+1),A\n' for _k in range(_NU))+f"""stq_m9:
 LD A,({_SCOL})
 LD C,A
-LD D,0
+LD D,HIGH zsm2
 JP stqu0
-stq_pl:
-LD A,{_NU}
-stq_m2:
-LD E,(HL)
-INC HL
-LD D,(HL)
-INC HL
-EX DE,HL
-LD (HL),C
-INC HL
-LD (HL),B
-EX DE,HL
-DEC A
-JR NZ,stq_m2
-RET
-'''+'stq_ptx:\nDW '+','.join(f'stqcx{_k}' for _k in range(_NU))+'\nstq_pty:\nDW '+','.join(f'stqcy{_k}' for _k in range(_NU))+'\n'
+stqoc_j:
+JP stqb
+"""
 for _k in range(_NU):
-    _RZSP+=f'''stqy{_k}:
+    _RZSP+=f"""stqo{_k}:
+OR A
+JP Z,stqu{_k+1}
+LD D,A
+LD A,({_SX+_k})
+LD E,A
 LD A,({_SY+_k})
 LD B,A
-stqv{_k}:
-CALL rzsp_sl
-JP stqu{_k+1}
-stqw{_k}:
-CALL rzsp_t1x
+CALL stqoc_j
+LD D,HIGH zsm2
 JP stqu{_k+1}
 stqx{_k}:
+LD B,L
 CALL rzsp_s2
+LD D,HIGH zsm2
 JP stqu{_k+1}
-'''
+"""
 _RZSP+=f'''stqb:
 LD A,E
 rzsp_cl:
@@ -1479,7 +1429,7 @@ LD A,B
 rzsp_ct:
 SUB 0
 rzsp_cb:
-CP 0
+CP 1
 JP NC,rzsp_sl
 BIT 0,D
 JR NZ,rzsp_t1x
@@ -1616,28 +1566,84 @@ LD HL,(zsp_r)
 EXX
 RET
 rzsp_x:
-CALL uzsp_k
-LD B,A
-LD HL,LB5_99D2
-LD A,(LB5_99C9)
-LD E,A
-LD D,0
-ADD HL,DE
-LD (HL),B
-LD A,B
-LD B,D
+EXX
+LD A,L
+EXX
+LD HL,stw_sub+1
+SUB (HL)
+RRCA
+AND 127
+ ASSERT HIGH(LB5_99D2)==HIGH(LB5_99D2+1)
+stw_kp:
+LD (LB5_99D2),A
+LD B,0
+LD D,B
 RET
-; A = the record count: (HL' - base) / 2 (clobbers DE')
+; A = the record count: (HL' - base) / 2
 uzsp_k:
 EXX
-uzsp_b:
-LD DE,0
 LD A,L
-SUB E
 EXX
+stw_sub:
+SUB 0
 RRCA
 AND 127
 RET
+stw_new:
+LD HL,(10)
+LD (stw_w0+1),HL
+LD HL,(12)
+LD (stw_w1+1),HL
+LD A,(10)
+LD (rzsp_cl+1),A
+LD (zsw_cl+1),A
+LD L,A
+LD A,(11)
+SUB L
+JR NC,rzsp_w0
+XOR A
+rzsp_w0:
+LD (rzsp_cr+1),A
+LD A,(12)
+LD (rzsp_ct+1),A
+LD L,A
+LD A,(13)
+LD (rzsp_c3+1),A
+INC A
+SUB L
+JR NC,rzsp_w1
+XOR A
+rzsp_w1:
+LD (rzsp_cb+1),A
+LD B,0
+LD A,(10)
+CP 3
+JR NC,stw_n0
+LD A,(11)
+CP 253
+JR C,stw_n0
+LD A,(12)
+CP 2
+JR NC,stw_n0
+LD A,(13)
+CP 191
+JR C,stw_n0
+INC B
+stw_n0:
+LD A,B
+LD (stw_wh+1),A
+JP stw_c
+stw_cnew:
+LD (stw_cv+1),A
+LD (rzsp_col+1),A
+LD (rzsp_ic+1),A
+LD C,A
+AND 0x11
+LD (stq_c11+1),A
+LD A,C
+AND 0x88
+LD (stq_c88+1),A
+JP stw_b
 ; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
 ; its byte is wholly black (r_strow's split case).  rzsp_split: type 3 (2 rows); rzsp_s2: type 2.
 rzsp_split:

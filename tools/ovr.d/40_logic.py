@@ -800,7 +800,7 @@ AND 127
 LD C,A
 ADD A,B
 LD L,A
-LD H,{_TL}
+INC H
 LD A,(IX+21)
 ADD A,(HL)
 LD E,A
@@ -1208,6 +1208,7 @@ INC L
 SBC A,(HL)
 LD (IX+84),A
 EX AF,AF'
+LD H,HIGH mzqc
 LD A,B
 CP 64
 JP C,lz_st2
@@ -1368,6 +1369,7 @@ DS 256,0
 ALIGN 256,0
 mzqc:
 DS 256,0
+ ASSERT HIGH(mzqc)+1==HIGH(mzTL)
 '''+_mzdat
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
@@ -1619,6 +1621,7 @@ LD (mz_za),A
 LD A,B
 RRA
 LD B,A
+LD H,HIGH mzqc
 JP lz_q2
 lz_ff:
 LD A,255
