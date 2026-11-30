@@ -47,7 +47,7 @@ TP = LAB['TP']
 FIELDS = {}   # name -> (offset, length)
 for n, ln in [('TP', 1), ('QQ0', 1), ('QQ1', 1), ('QQ21', 6), ('CASH', 4), ('QQ14', 1), ('COK', 1), ('GCNT', 1), ('LASER', 4),
               ('CRGO', 1), ('QQ20', 17), ('ECM', 1), ('BST', 1), ('BOMB', 1), ('ENGY', 1), ('DKCMP', 1), ('GHYP', 1),
-              ('ESCP', 1), ('TALLYL', 1), ('NOMSL', 1), ('FIST', 1), ('AVL', 17), ('QQ26', 1), ('TALLY', 2), ('SVC', 1)]:
+              ('ESCP', 1), ('TRIBBLE', 2), ('TALLYL', 1), ('NOMSL', 1), ('FIST', 1), ('AVL', 17), ('QQ26', 1), ('TALLY', 2), ('SVC', 1)]:
     FIELDS[n] = (LAB[n] - TP, ln)
 O_CHK2 = LAB['CHK2'] - (LAB['NA%'] + 8)
 O_CHK = LAB['CHK'] - (LAB['NA%'] + 8)
@@ -76,7 +76,7 @@ def setf(f, name, v):
     o, n = FIELDS[name]
     if name in ('CASH',):                       # big-endian, tenths of a credit
         f[o:o + 4] = int(v).to_bytes(4, 'big')
-    elif name == 'TALLY':                       # little-endian kills (x 256 in TALLY+1 terms: TALLY(1 0))
+    elif name in ('TALLY', 'TRIBBLE'):          # little-endian: kills (x 256 in TALLY+1 terms: TALLY(1 0)), Trumbles
         f[o:o + 2] = int(v).to_bytes(2, 'little')
     elif isinstance(v, (list, bytes, bytearray)):
         f[o:o + n] = bytes(v)
@@ -119,6 +119,8 @@ PRESETS = {
     'deadly': dict(CASH=100000, TALLY=2600, TP=0x0A, **ALL_EQ),                                               # both missions done
     'poor': dict(CASH=10, QQ14=10),                                                                          # low fuel, no cash
     'scoop': dict(CASH=3000, BST=255, QQ14=5, LASER=[0x8F, 0, 0, 0]),                                          # must scoop fuel
+    'trumbles': dict(CASH=5000, TRIBBLE=300, CRGO=37, ECM=255, LASER=[0x8F, 0, 0, 0],                    # (the Master never
+                     QQ20=[4, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),                            # sells them: a save can hold them)
     'cargo': dict(CASH=2000, CRGO=37, QQ20=[10, 2, 3, 0, 0, 0, 1, 4, 0, 0, 2, 0, 0, 0, 0, 0, 0]),               # holds goods
 }
 for g in range(1, 8):

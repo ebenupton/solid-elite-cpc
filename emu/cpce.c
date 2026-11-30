@@ -55,7 +55,9 @@ static int cq_step(uint32_t frame,int counts){
         else if(((ctt+1)&CQM)!=cth){ ctap[ctt].code=cq[cqh].c[0]; ctap[ctt].down=cq[cqh].down; ctap[ctt].up=cq[cqh].up; ctap[ctt].m=cq[cqh].m; ctap[ctt].code2=cq[cqh].n>1?cq[cqh].c[1]:0xFF; ctt=(ctt+1)&CQM; }
         cqh=(cqh+1)&CQM; }
     uint8_t want[16]={0};
-    for(int i=0;i<cnhold;i++) want[(chold[i]&127)>>3]|=(uint8_t)(1u<<(chold[i]&7));
+    /* (while the monkey's tap is next the player's held keys are let go: RDKEY sees only the highest key down, KL, so with the
+       player holding fire and SPACE through a fight, the monkey's DELETE never ended its pause: hung for good) */
+    if(!(cth!=ctt&&ctap[cth].m)) for(int i=0;i<cnhold;i++) want[(chold[i]&127)>>3]|=(uint8_t)(1u<<(chold[i]&7));
     if(cth!=ctt){
         if(cphase<0){ cphase=0; cleft=ctap[cth].down; counts=0; }     /* (the frame before it went down doesn't count) */
         if(counts&&--cleft<=0){
@@ -95,7 +97,7 @@ static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]==
 extern int g_curious, g_fair, g_no_missions, g_no_pod, g_save, g_joystick, g_show, g_shop_order[]; extern char g_name[8], g_load_name[8];
 extern void curious_env(void); extern int combat_set_param(const char *name, double v);
 extern int g_sunview, g_sv_look, g_dockcomp;     /* (emu/agent.patch) */
-static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4, amdisc=0, amkeys=0;
+static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4, amdisc=0, amkeys=0, amequip=0;
 static void a_env(void){
     const char *e;
     if((e=getenv("CURIOUS"))) g_curious=atoi(e);
@@ -121,6 +123,7 @@ static void a_env(void){
     if((e=getenv("AJIT"))) ajit=(uint32_t)atol(e)*2654435761u|1;
     if((e=getenv("MDISC"))) amdisc=atoi(e);
     if((e=getenv("MKEYS"))) amkeys=atoi(e);
+    if((e=getenv("MEQUIP"))) amequip=atoi(e);
     if((e=getenv("MONKEY"))){ amonkey=(uint32_t)atol(e)*2246822519u|1; const char*c=strchr(e,':'); if(c) amonkp=atoi(c+1); }
     fprintf(stderr,"agent: curious %d fair %d nomission %d nopod %d save %d joystick %d name %s load %s skew %ld ajit %u\n",g_curious,g_fair,g_no_missions,g_no_pod,g_save,g_joystick,g_name,g_load_name,askew,ajit);
 }
@@ -140,11 +143,17 @@ static void a_monkey(void){
     if(!amonkey) return;
     if(cqh!=cqt||cth!=ctt){ idle=0; return; }
     idle++;
-    if((int)(mrand()%1000)>=amonkp) return;
+    /* (MDISC, MEQUIP: their scripts twice a docking, 20 frames into a quiet Status screen, whatever the permille: the
+       player never leaves Status alone for the 2 s the other docked taps wait for) */
+    static int dsess=0;
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
+    if(!q12) dsess=0;
+    int dfire=q12&&q11==8&&(amdisc||amequip)&&dsess<2&&idle>=20;
+    if(!dfire&&(int)(mrand()%1000)>=amonkp) return;
     if(q12){
-        if(q11!=8||idle<100) return;
-        if(amdisc&&mrand()%2==0){                                           /* MDISC=1: the disc menu's other paths */
+        if(dfire){ dsess++; idle=0; }
+        else if(q11!=8||idle<100) return;
+        if(dfire&&amdisc&&(!amequip||mrand()%2==0)){                        /* MDISC=1: the disc menu's other paths */
             static const uint8_t ds[4][8]={{0x13,0x55},                     /* 5 N: default commander? no (YESNO) */
                 {0x11,0x24,0x62,0x34},                                      /* 3, drive 7 (none), a key, 6: out */
                 {0x12,0x26,0x34},                                           /* 4, drive 9 (none), 6 */
@@ -153,6 +162,16 @@ static void a_monkey(void){
             for(int i=0;i<8&&ds[j][i];i++) m_tap(ds[j][i],i==0?16:20);
             m_tap(0x76,8);
             if(aev) fprintf(aev,"# {\"monkey\": \"disc%d\", \"view\": %d, \"docked\": %d}\n",j,q11,q12);
+            return; }
+        if(dfire&&amequip){                                                 /* MEQUIP=1: Equip Ship, any item, any view */
+            static const uint8_t dg[10]={0x27,0x30,0x31,0x11,0x12,0x13,0x34,0x24,0x15,0x26};   /* 0-9 */
+            int it=1+mrand()%14, v=mrand()%4; k=0x73; m_tap(k,60);          /* f3 */
+            if(it>=10) m_tap(dg[1],8);
+            m_tap(dg[it%10],8); m_tap(0x49,40);                             /* the number, RETURN */
+            if(it==4||it==5||it==12||it==13) m_tap(dg[v],40);               /* a laser: which view */
+            m_tap(0x49,30);                                                 /* RETURN: out (or a key after a message) */
+            m_tap(0x76,8);
+            if(aev) fprintf(aev,"# {\"monkey\": \"equip%d.%d\", \"view\": %d, \"docked\": %d}\n",it,v,q11,q12);
             return; }
         static const uint8_t dock[]={0x75,0x77,0x14,0x74,0x75,0x77};        /* f6 f9 f4 f5 */
         static const uint8_t chart[]={0x19,0x79,0x39,0x29,0x32,0x36};      /* cursor, D, O */
@@ -166,8 +185,8 @@ static void a_monkey(void){
         k=fly[mrand()%sizeof fly]; if(mrand()%300==0) k=0x70;
         if(k>=0x71&&k<=0x73){ m_tap(k,60); m_tap(0x20,4); }                  /* a view, then the front view */
         else if(k==0x69){ m_tap(k,50);                                       /* pause, unpause */
-            if(amkeys){ static const uint8_t pp[4][2]={{0x10,0x51},{0x67,0x66},{0x66,0x67},{0x64,0x64}};   /* MKEYS: in the pause, Q S (sound off, on), */
-                int n=1+mrand()%3; for(int i=0;i<n;i++){ int j=mrand()%4; m_tap(pp[j][0],20); m_tap(pp[j][1],20); } }   /* . , or , . (volume), B B (Bitstik) */
+            if(amkeys){ static const uint8_t pp[3][2]={{0x10,0x51},{0x67,0x66},{0x66,0x67}};   /* MKEYS: in the pause, Q S (sound off, on), */
+                int n=1+mrand()%3; for(int i=0;i<n;i++){ int j=mrand()%3; m_tap(pp[j][0],20); m_tap(pp[j][1],20); } }   /* . , or , . (volume; not B, the Bitstik: FREEZE toggles it on every pass the key is down, so an odd number of times) */
             m_tap(0x59,4); }
         else m_tap(k,4);
     } else return;
