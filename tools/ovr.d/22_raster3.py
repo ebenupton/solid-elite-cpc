@@ -1779,7 +1779,8 @@ _SZM=_szt
 # (Grind6 rows) no-clip entries: when f_discs computed the rows with the disc inside the window horizontally
 # (fzfast: cx-r >= CL, cx+r <= CR, published as RWS_FAST), every span nl..nr of rows NDT..NDB (and the empty
 # rows the fill makes) is inside CL..CR, so sz1_c's two clip tests and tzr's never branch: the r_dmb set-up
-# points szm_lp's JR NZ,sz1_c at sz1_cf (sz1_c without them) and its JP tzr at tzrf (after tzr's test).
+# points szm_lp's JR NZ,sz1_c at sz1_cf (sz1_c without them) and its JP tzr at tzrf (after tzr's test), and
+# makes sz1_d's first two bytes (LD A,D : CP) a JR over its clamps to sz1_f (LD A,D : CP put back otherwise).
 RWS_FAST=0x18FF     # fixed RAM (free low RAM after R_NDX0): 1 = the disc rows are inside CL..CR (60_frame fzfast)
 assert _SZM.count('CP (HL)\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
 _SZM=_SZM.replace('CP (HL)\nJR NZ,sz1_c\n','CP (HL)\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
@@ -1817,7 +1818,11 @@ LD A,sz1_cf-szjc-2
 LD HL,tzrf
 LD (szjc+1),A
 LD (szjr+1),HL
-ASSERT sz1_cf-szjc-2<128
+LD HL,0xFE7A
+JR Z,$+5
+LD HL,0x18+256*(sz1_f-sz1_d-2)
+LD (sz1_d),HL
+ASSERT sz1_cf-szjc-2<128 && sz1_f-sz1_d-2<128
 ''',1)
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
