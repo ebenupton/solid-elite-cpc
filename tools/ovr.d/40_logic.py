@@ -20,7 +20,9 @@ _LDI=lambda n:'LDI\n'*n
 # MA21 + MALW + MAL3e's first test + MA26's NEWB and QQ11 tests as one unit (MALW's only entry is MA21's JMP;
 # MAL3e and MA26 keep their own copies for the other entries). F rides in AF' from MVEIT's return to the
 # PLUT test (M:3223, a copy of 50_b4's override: VIEW = 0 needs no call), whose OR A ends the carry's life;
-# then HITCH's z_sign exit (as the M:3226 override) and LL9.  X = XSAV is made only on the exits that need it
+# then HITCH's z_sign exit (as the M:3226 override) and LL9, then MA15/MAC1/MA27 as the M:3292 override but
+# without its INWK+35 store: off the laser path (M:322B, which ends in that override) nothing has changed
+# INWK+35 since MALW, which copied it (or, for the planet and sun, left the equal slot byte).  X = XSAV is made only on the exits that need it
 # (PLUT's path sets X = VIEW).
 O('M',0x345B,0x3523,'RET')       # MALW: in line in MA21 below
 O('M',0x315D,0x3163,f'''@C LB4_B59D
@@ -63,7 +65,43 @@ JR NZ,zmw_ll9
 @J LM_322B
 zmw_ll9:
 @C LB4_AB77
-@J LM_3292
+LD HL,192
+BIT 7,(HL)
+@J NZ LM_32C9
+LD L,187
+LD A,(HL)
+BIT 7,A
+JR NZ,zmw_r
+LD L,133
+BIT 7,(HL)
+JR NZ,zmw_t
+LD A,224
+LD L,157
+CP (HL)
+JR C,zmw_f
+LD L,160
+CP (HL)
+JR C,zmw_f
+LD L,163
+CP (HL)
+CCF
+@J NC LM_32C9
+LD A,(187)
+zmw_t:
+LD IX,(56)
+LD (IX+31),A
+LD E,31
+LD L,125
+INC (HL)
+LD C,(HL)
+EX AF,AF'
+LD A,C
+JP zm1_c
+zmw_f:
+@J LM_32C9
+zmw_r:
+LD IX,(56)
+@J LM_32A0
 zmw_plut:
 @C LB4_B901
 JR zmw_hit
