@@ -1755,6 +1755,9 @@ JP C,sz1_d
 '''
 assert _TZ1.count(_tzh_old)==1 and _SZM.count('LD E,(HL)\nJP tzl\nsz1_d:\n')==1
 _TZ1=_TZ1.replace(_tzh_old,'tzl:\n')
+# (Grind4) no 'old empty' test (or < ol) before tzl: an empty old span (ol = 255, or = 0) fails tzl's disjoint tests
+# (or < nl, nr < ol) unless nl = 0 and nr = 255, where tzl's two strips write exactly sz1_on's span and WL/WR.
+# The three bytes it took are NOPs after the JP (szcae's alignment).
 _SZM=_SZM.replace('LD E,(HL)\nJP tzl\nsz1_d:\n','''LD E,(HL)
 tzl_cl:
 CP 0
@@ -1772,9 +1775,10 @@ LD A,E
 CP D
 JR C,sz1_d
 LD A,H
-CP L
-JR C,sz1_d
 JP tzl
+NOP
+NOP
+NOP
 NOP
 tz_d2:
 JP tzl_1
@@ -1800,7 +1804,7 @@ assert _SZM[_szj:_szk].endswith('JP szq3c\n')
 # JR C,sz1_d (5.2x/iter taken) go via the trampoline sz1_dt.  szg is 260 bytes (a multiple of 4): szcae's
 # ASSERT (LOW(szcae)&3)==0 still holds after it moves by that much.
 _szgr='szg_rz:\nLD B,0\nCALL rzp\nJP szm_rl\n'
-assert _SZQ.count(_SZG)==1 and _SZQ.count(_szgr)==1 and _szt.count('JR C,sz1_d\n')==4 and _SZM[_szk:].endswith('LD D,(HL)\nJP szg\n')
+assert _SZQ.count(_SZG)==1 and _SZQ.count(_szgr)==1 and _szt.count('JR C,sz1_d\n')==3 and _SZM[_szk:].endswith('LD D,(HL)\nJP szg\n')
 _SZQ=_SZQ.replace(_SZG,'').replace(_szgr,'')
 _szt=_szt.replace('JR C,sz1_d\n','JR C,sz1_dt\n')
 for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+_SZQW+'szm_nx:\n'),('JP tzl_1\nsz1_d:\n','JP tzl_1\nsz1_dt:\nJP sz1_d\n'+_szgr+_SZM[_szk:-len('JP szg\n')]+_SZG+'sz1_d:\n'),
