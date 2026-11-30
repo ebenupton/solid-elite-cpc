@@ -166,6 +166,29 @@ INC A
 DEC A
 JR NZ,nzma4
 nzbs2:
+LD HL,196
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD L,202
+OR (HL)
+LD L,204
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD L,210
+OR (HL)
+INC L
+OR (HL)
+JP Z,nzma68
 LD A,(206)
 INC A
 DEC A
@@ -283,22 +306,21 @@ JR Z,nzma68
 LD (0x0871),A
 nzma68:
 LD A,(117)
-SRL A
-LD L,0
-RR L
-SRL A
-RR L
+RRCA
+RRCA
+LD L,A
+AND 63
 LD H,A
+XOR L
+LD L,A
 LD (118),HL
 XOR A
 LD (90),A
 LD A,(0x0878)
-INC A
-DEC A
+OR A
 JR NZ,nzma3
 LD A,(200)
-INC A
-DEC A
+OR A
 JR Z,nzma3
 LD A,(0x0879)
 CP 242
