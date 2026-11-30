@@ -525,6 +525,10 @@ LD D,A'''
 # the carry is live (hframe and TT100 keep it into DORND when MCNT wraps): PIXEL2's for star 1, C = |Y1| >= 96
 # OR ZZ >= 80 (Y1 = SY+1, ZZ = SZ+1; YY+1, the killed star's, is dead). With GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star
 # leaves to the compiled PIX1 / kill / PIXEL2 path at &39F4, which loops to LM_39AF.
+# R_SY+0 (&1100: star 0 does not exist, so no producer or reader uses it) is a CPC-private flag for R_STARPLOT
+# (21_raster2): set (NOSTM) by the native loop's entry: every R_SY is in 1..191 and every R_SX in 2..252, except
+# a respawned star's whose x byte is outside 2..252: that star's R_SS is &83 (type 2 + &81, R_STARPLOT's "clip me";
+# R_SS is CPC-internal, read only by R_STARPLOT and f_slot's nonzero tests).
 _hz=bytearray(snap['hazel'])
 def _qs4(i): return (i*i)//4
 for _i in range(256):
@@ -1061,6 +1065,14 @@ lz_p1:
 XOR 128
 lz_p2:
 LD E,A
+LD B,2
+CP 2
+JR C,lz_pq
+CP 253
+JR C,lz_pr
+lz_pq:
+LD B,0x83
+lz_pr:
 LD A,C
 AND 127
 CP 96
@@ -1076,7 +1088,7 @@ SUB 0xD0
 LD L,A
 LD H,0x11
 LD (HL),C
-LD (IY+0),2
+LD (IY+0),B
 DEC IYL
 DEC IXL
 LD A,IXL
@@ -1092,7 +1104,7 @@ SUB 0xD0
 LD L,A
 LD H,0x11
 LD (HL),C
-LD (IY+0),2
+LD (IY+0),B
 DEC IYL
 DEC IXL
 LD A,IXL
@@ -1564,6 +1576,8 @@ LD A,C
 AND 128
 LD (lz_b3+1),A
 mzs_g2:
+LD A,E
+LD (0x1100),A
 LD IX,0x0BA0
 ADD IX,DE
 LD IY,0x0FD0

@@ -1299,7 +1299,7 @@ POP HL
 EXX
 LD A,({_SN})
 CP {_NU}
-JP Z,stqu0
+JP Z,stq_go
 OR A
 JP Z,rzsp_x
 LD (rzsp_n+1),A
@@ -1337,11 +1337,13 @@ JR Z,stqu{_k+1}
 LD D,A
 LD A,({_SX+_k})
 LD E,A
+stqcx{_k}:
 SUB IXH
 CP IXL
 JP NC,stqy{_k}
 LD A,({_SY+_k})
 LD B,A
+stqcy{_k}:
 SUB IYH
 CP IYL
 JP NC,stqv{_k}
@@ -1381,6 +1383,71 @@ INC L
 EXX
 '''
 _RZSP+=f'stqu{_NU}:\nJP rzsp_x\n'
+# no-clip mode: the flag at &1100 (40_logic: the native stardust's x and y bytes all in 2..252 / 1..191) and a window
+# that holds them (CL <= 2, CR >= 253, CT <= 1, CB >= 191): each star's two clip tests become JR +5 (patched only
+# when the mode changes: stqp with HL, DE = &0518 (JR +5) or the SUB IXH / SUB IYH opcodes)
+_RZSP+=f'''stq_go:
+LD HL,0x1100
+LD A,(HL)
+LD (HL),0
+LD B,0
+OR A
+JR Z,stq_m0
+LD A,(10)
+CP 3
+JR NC,stq_m0
+LD A,(11)
+CP 253
+JR C,stq_m0
+LD A,(12)
+CP 2
+JR NC,stq_m0
+LD A,(13)
+CP 191
+JR C,stq_m0
+INC B
+stq_m0:
+LD A,B
+stq_md:
+CP 0
+JP Z,stqu0
+LD (stq_md+1),A
+LD HL,0x0518
+LD D,H
+LD E,L
+OR A
+JR NZ,stq_m1
+LD HL,0x94DD
+LD DE,0x94FD
+stq_m1:
+PUSH DE
+LD B,H
+LD C,L
+LD HL,stq_ptx
+CALL stq_pl
+POP BC
+LD HL,stq_pty
+CALL stq_pl
+LD A,({_SCOL})
+LD C,A
+LD D,0
+JP stqu0
+stq_pl:
+LD A,{_NU}
+stq_m2:
+LD E,(HL)
+INC HL
+LD D,(HL)
+INC HL
+EX DE,HL
+LD (HL),C
+INC HL
+LD (HL),B
+EX DE,HL
+DEC A
+JR NZ,stq_m2
+RET
+'''+'stq_ptx:\nDW '+','.join(f'stqcx{_k}' for _k in range(_NU))+'\nstq_pty:\nDW '+','.join(f'stqcy{_k}' for _k in range(_NU))+'\n'
 for _k in range(_NU):
     _RZSP+=f'''stqy{_k}:
 LD A,({_SY+_k})
@@ -1401,13 +1468,13 @@ rzsp_cl:
 SUB 0
 rzsp_cr:
 CP 0
-JR NC,rzsp_sl
+JP NC,rzsp_sl
 LD A,B
 rzsp_ct:
 SUB 0
 rzsp_cb:
 CP 0
-JR NC,rzsp_sl
+JP NC,rzsp_sl
 BIT 0,D
 JR NZ,rzsp_t1x
 LD L,E
@@ -1449,6 +1516,10 @@ RET
 rzsp_s2:
 LD D,0
 JP rzsp_ps
+; R_SS = &83 (40_logic: a respawned star with x outside 2..252): type 2 through the clipping body
+stq_fl:
+LD D,2
+JP stqb
 rzsp_1:
 LD H,{_LM}
 LD L,E
@@ -1459,6 +1530,8 @@ LD D,A
 JP rzsp_2
 ; types 1 and 3 (type 3: two rows, the second at +&800 unless the first is a character row's last)
 rzsp_t1x:
+BIT 7,D
+JR NZ,stq_fl
 DEC D
 JR Z,rzsp_1
 LD L,E
