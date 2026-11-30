@@ -112,7 +112,9 @@ for ui,u in enumerate(_units):
                 if v is not None and v!=ui and not _far_ok(cl_,t.split()[-1],t.startswith('@C')): _bpar[_bf(v)]=_bf(ui); _nbj[0]+=1; _why.append(('stack',ui,v,cl_,t))
                 continue
             if not t or t.endswith(':') or t[0] in ';' or '@F' in t: continue
-            if re.match(r'LD \(.*\),A$',t): continue
+            # a store to a standard label in another segment becomes a zfw (link.py); any other label (an
+            # override's own SMC slot, e.g. 61_frame2's gzwc_dl) must be in the writer's segment: bind
+            if re.match(r'LD \(.*\),A$',t) and _KLRE.search(t): continue
             addr_=('LOW' in t or 'HIGH' in t)
             for m in _IDR.findall(t.split(';')[0]):
                 if addr_ and _item_of(m) is not None and _item_of(m).kind=='I': continue   # becomes F_ (any segment)

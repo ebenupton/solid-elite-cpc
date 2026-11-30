@@ -362,7 +362,8 @@ def conv(lines,src):
             m_=[m for m in LRE.findall(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
-                out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
+                # HL may be live after the store (61_frame2's f_bufpatch walks a table in HL): keep it
+                out+=['  PUSH HL','  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw','  POP HL']
             else:
                 m2=re.match(r'\s*LD HL,(.*)$',l)
                 n2=lines[li+1].strip() if li+1<len(lines) else ''
