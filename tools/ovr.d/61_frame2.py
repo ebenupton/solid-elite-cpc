@@ -26,20 +26,22 @@ DEC E
 LD A,HIGH LB6_B836
 RET''')
 
-# ---- f_bufpatch (B6 &8814-&8842): f_wcov's (native) and the text steps' (compiled again: ft_wd1/ft_wd2) operands; f_discdirty and the
+# ---- f_bufpatch (B6 &8814-&8842): f_wcov's (native) operands; f_discdirty and the
 # text overlay are native and look at F_BACK themselves.
 _gzO('B6',0x8837,0x8865,f'''LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_8865
 ADD HL,BC
 LD A,(HL)
-LD (gzwc_dl+2),A
-LD ({lab('B6',0x94C0)}),A
 INC HL
 INC HL
-LD A,(HL)
-LD (gzwc_dr+2),A
-LD ({lab('B6',0x94B3)}),A
+LD D,(HL)
+; plain references (LD HL,label), not LD (label),A: kzpart then keeps f_wcov in this segment
+LD HL,gzwc_dl+2
+LD (HL),A
+LD HL,gzwc_dr+2
+LD (HL),D
+LD D,B
 LD A,(LM_22CB)
 OR A
 RET P

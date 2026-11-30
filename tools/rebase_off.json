@@ -23,10 +23,5 @@
 "M",
 15309,
 "40_logic stld+17..STC1: restructured upstream: compiled"
-],
-[
-"B6",
-37712,
-"60_frame _TX text steps (f_rowptr..f_glyph): upstream 69bea80 rows f_tlo..f_thi, f_tany: compiled"
 ]
 ]
