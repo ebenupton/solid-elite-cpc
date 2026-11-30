@@ -1889,6 +1889,13 @@ def _pfx(t):
     t=_re.sub(r'\b('+'|'.join(_Z)+r')\b',lambda m:str(_Z[m[1]]),t)
     ns=set(_re.findall(r'^(z\w+):',t,_re.M))
     return _re.sub(r'\b('+'|'.join(sorted(ns,key=len,reverse=True))+r')\b',lambda m:'pz_'+m[1],t)
+# (Grind6 rows) f_discs' planet path: PC_ROWS then R_DISCROWS (carry clear) in one far call (both are in this
+# block's segment when kzpart keeps them together; @C/@J are plain CALL/JP then)
+_ROWS+='''
+rwsrd:
+@C LB7_AEF2
+OR A
+@J  LB5d_8019'''
 O('B7',0xAEF2,0xB522,_pfx(_ROWS))
 
 # ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8

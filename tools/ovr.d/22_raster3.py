@@ -1461,6 +1461,7 @@ tzr_cr:
 LD A,0
 CP E
 JR C,tzr_d
+tzrf:
 LD A,H
 CP D
 JR C,tzr_d
@@ -1775,6 +1776,30 @@ for _sza,_szb in (('szm_nx:\n',_SZM[_szj:_szk]+_SZQW+'szm_nx:\n'),('JP tzl_1\nsz
                   ('JP NZ,szm_ch\nADD A,A\nJP NZ,szm_nz\n','JR NZ,szm_ch\nADD A,A\nJR NZ,szm_nz\n')):
     assert _szt.count(_sza)==1,_sza; _szt=_szt.replace(_sza,_szb)
 _SZM=_szt
+# (Grind6 rows) no-clip entries: when f_discs computed the rows with the disc inside the window horizontally
+# (fzfast: cx-r >= CL, cx+r <= CR, published as RWS_FAST), every span nl..nr of rows NDT..NDB (and the empty
+# rows the fill makes) is inside CL..CR, so sz1_c's two clip tests and tzr's never branch: the r_dmb set-up
+# points szm_lp's JR NZ,sz1_c at sz1_cf (sz1_c without them) and its JP tzr at tzrf (after tzr's test), and
+# makes sz1_d's first two bytes (LD A,D : CP) a JR over its clamps to sz1_f (LD A,D : CP put back otherwise).
+RWS_FAST=0x18FF     # fixed RAM (free low RAM after R_NDX0): 1 = the disc rows are inside CL..CR (60_frame fzfast)
+assert _SZM.count('CP (HL)\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
+_SZM=_SZM.replace('CP (HL)\nJR NZ,sz1_c\n','CP (HL)\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
+_SZM=_SZM.replace('JP tzl_1\nsz1_dt:\n','''JP tzl_1
+sz1_cf:
+LD B,(HL)
+LD H,0x11
+LD E,(HL)
+LD H,(IX-0x60)
+LD A,E
+CP H
+JR Z,tz_d2
+LD L,B
+CP D
+JR C,sz1_dt
+LD A,H
+JP tzl
+sz1_dt:
+''')
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_go').replace('(rzm0_e+1)','(szm_e+1)')
 _SZMT=_SZMT.replace('LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\nLD (sz_cl+1),A\nLD (sz_cl2+1),A\n')
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\nLD (sz_cr+1),A\n')
@@ -1783,6 +1808,22 @@ _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD HL,(14)\nLD DE,(szck0)\nO
 assert 'szcol_rb' in _SZMT
 _SZMT=_SZMT.replace('LD (sz_cl2+1),A\n','LD (sz_cl2+1),A\nLD (tzl_cl+1),A\n',1).replace('LD (sz_cr+1),A\n','LD (sz_cr+1),A\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\n',1)
 assert 'tzr_cr+1' in _SZMT
+_SZMT=_SZMT.replace('LD (tzl_cr+1),A\n',f'''LD (tzl_cr+1),A
+LD A,({RWS_FAST})
+OR A
+LD A,sz1_c-szjc-2
+LD HL,tzr
+JR Z,$+7
+LD A,sz1_cf-szjc-2
+LD HL,tzrf
+LD (szjc+1),A
+LD (szjr+1),HL
+LD HL,0xFE7A
+JR Z,$+5
+LD HL,0x18+256*(sz1_f-sz1_d-2)
+LD (sz1_d),HL
+ASSERT sz1_cf-szjc-2<128 && sz1_f-sz1_d-2<128
+''',1)
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
 # x>>2 through a table (szqx, page-aligned in this block: same segment as its users) where B is free:

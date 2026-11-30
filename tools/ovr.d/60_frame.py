@@ -50,6 +50,7 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
 # Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
+# (Grind6 rows) fzfast / fzslow publish RWS_FAST (&18FF, 22_raster3.py): 1 = the rows are inside CL..CR
 _DS=f'''XOR A
 LD (LB6_B804),A
 LD (gzdc_pl),A
@@ -158,6 +159,8 @@ CP (HL)
 JR Z,fzfast
 JR NC,fzslow
 fzfast:
+LD A,1
+LD (0x18FF),A
 LD A,(fzv_cx)
 LD (fzfs_c1+1),A
 LD (fzfs_c3+1),A
@@ -180,6 +183,8 @@ XOR A
 LD (0x1134),A
 JP gzdc_end
 fzslow:
+XOR A
+LD (0x18FF),A
 fzsl1:
 LD HL,(fzv_cx)
 LD A,H
@@ -4220,7 +4225,35 @@ POP HL
 RET C
 ; Grind4: gA and the intermediate &F4 values are dead (gA is written before it is read; &F4 is read only by
 ; G_CHAR/G_DELCHAR/G_CLRTEXT/TTX66M, never inside F_PLANET or PF_HOOK); PF_HOOK keeps A and F itself
-@C LB6_8469
+; Grind6 rows: F_PLANET's planet case in line (no far call): its stores are all fixed RAM (F_PLZH/L moved to
+; &18FD/&18FE, 61_frame2.py); the sun's case still calls B6's LB6_84A4
+LD A,(0x85)
+RRA
+JR C,hcpl_s
+LD HL,(0x14)
+LD (LB6_80BB),HL
+LD HL,(0x22)
+LD (LB6_80BD),HL
+LD A,(0x56)
+LD (LB6_80BF),A
+LD A,(0x85)
+LD (LB6_80C0),A
+LD HL,(0xA3)
+LD A,H
+OR A
+JR Z,$+4
+LD A,0xFF
+OR L
+LD (0x18FD),A
+LD A,(0xA2)
+LD (0x18FE),A
+LD A,0xFF
+LD (LB6_80BA),A
+OR A
+JR hcpl_9
+hcpl_s:
+@C LB6_84A4
+hcpl_9:
 @C LB7_B806
 LD A,4
 LD (0xF4),A
