@@ -1359,46 +1359,27 @@ AND (HL)
 LD (HL),A
 LD D,0
 RET NZ
-; no row changed for either buffer: the rows looked at become those with characters (none: &FF, 0)
+; no row changed for either buffer: the rows looked at become those with characters (none: &FF, 0);
+; f_thn (the first row found) was noted on the way
 LD A,(0xDE)
 LD (LB6_80F4),A
 OR A
 LD A,0
 JP M,fzt2n9
-LD A,(LB6_80F5)
-LD L,A
-LD H,HIGH(LB6_B5D5)
-ASSERT HIGH(LB6_B5D5)==HIGH(LB6_B5D5+23)
-LD A,LOW(LB6_B5D5)
-ADD A,L
-LD L,A
-fzt2n2:
-LD A,(HL)
-OR A
-JR NZ,fzt2n3
-DEC L
-JR fzt2n2
-fzt2n3:
-LD A,L
-SUB LOW(LB6_B5D5)
-LD (LB6_80F6),A
+LD A,(LB6_80F6)
 fzt2n9:
 LD (LB6_80F5),A
 RET
+; row C (B = 0): fz_i = C (the first row found is f_thn)
 fzt_row2:
+LD A,(0xDE)
+OR A
+JP P,fzt2r1
+LD A,C
+LD (LB6_80F6),A
+fzt2r1:
 LD A,C
 LD (0xDE),A
-RRCA
-RRCA
-RRCA
-LD H,A
-AND 0xE0
-LD L,A
-XOR H
-LD H,A
-LD DE,LB6_B8EA
-ADD HL,DE
-LD (fzv_rp),HL
 LD HL,LB6_8001
 ADD HL,BC
 LD A,(LB6_80F1)
@@ -1406,164 +1387,129 @@ AND (HL)
 JR Z,fzt2w
 XOR (HL)
 LD (HL),A
-XOR A
-LD (fzv_wl),A
-LD E,31
+LD DE,31
 JP fzt27
+; R_WR and this buffer's R_DIRTYR over the row's 8 lines: HL = R_WR + 8r, DE = R_DIRTYR + 8r
 fzt2w:
+LD A,(LB6_8000)
+OR A
+LD A,0x12
+JR Z,$+4
+LD A,0x15
+LD D,A
 LD A,C
 ADD A,A
 ADD A,A
 ADD A,A
 LD L,A
+ADD A,0xB5
+LD E,A
+JR NC,$+3
+INC D
+LD H,0x1D
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD IXH,A
+EX DE,HL
+ASSERT LOW(0x12B5)==LOW(0x15B5)
+LD A,C
+CP 9
+JP Z,fzt2d9
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+fzt2d8:
+LD IXL,A
+OR IXH
+JP Z,fzt2x
+; something written in the row: the columns from the lowest left to the highest right edge (D = max, E = min)
+LD A,C
+ADD A,A
+ADD A,A
+ADD A,A
 LD C,A
-LD IX,0x11F5+96
+LD DE,0x00FF
+LD A,IXH
+OR A
+JR Z,fzt2v
+LD L,C
+LD H,0x1D
+LD B,8
+fzt2u:
+LD A,(HL)
+OR A
+JR Z,fzt2u1
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,$+3
+LD E,A
+fzt2u1:
+INC L
+DJNZ fzt2u
+fzt2v:
+LD A,IXL
+OR A
+JR Z,fzt2k
+; dirty: R_DIRTYL = R_DIRTYR - &C0
 LD A,(LB6_8000)
 OR A
-JR Z,fzt2a
-LD IX,0x14F5+96
-fzt2a:
-ADD IX,BC
-LD H,0x1D
-; nothing written in the row's 8 lines (R_WR and R_DIRTYR all 0, the usual case): no glyph to redraw
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-LD L,C
-JR NZ,fzt2q
-OR (IX+96)
-OR (IX+97)
-OR (IX+98)
-OR (IX+99)
-OR (IX+100)
-OR (IX+101)
-OR (IX+102)
-OR (IX+103)
-JP Z,fzt2x
-fzt2q:
-LD DE,0x00FF
-fzt2l:
+LD HL,0x12B5
+JR Z,$+5
+LD HL,0x15B5
+ADD HL,BC
+LD B,8
+fzt2v1:
 LD A,(HL)
 OR A
-JR Z,fzt23_0
+JR Z,fzt2v2
 CP D
 JR C,$+3
 LD D,A
-LD H,0x10
+PUSH BC
+LD BC,0xFF40
+ADD HL,BC
 LD A,(HL)
-LD H,0x1D
+LD BC,0x00C0
+ADD HL,BC
+POP BC
 CP E
-JR NC,fzt23_0
+JR NC,$+3
 LD E,A
-fzt23_0:
-LD A,(IX+96)
-OR A
-JR Z,fzt24_0
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-96)
-CP E
-JR NC,fzt24_0
-LD E,A
-fzt24_0:
-INC L
-LD A,(HL)
-OR A
-JR Z,fzt23_1
-CP D
-JR C,$+3
-LD D,A
-LD H,0x10
-LD A,(HL)
-LD H,0x1D
-CP E
-JR NC,fzt23_1
-LD E,A
-fzt23_1:
-LD A,(IX+97)
-OR A
-JR Z,fzt24_1
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-95)
-CP E
-JR NC,fzt24_1
-LD E,A
-fzt24_1:
-INC L
-LD A,(HL)
-OR A
-JR Z,fzt23_2
-CP D
-JR C,$+3
-LD D,A
-LD H,0x10
-LD A,(HL)
-LD H,0x1D
-CP E
-JR NC,fzt23_2
-LD E,A
-fzt23_2:
-LD A,(IX+98)
-OR A
-JR Z,fzt24_2
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-94)
-CP E
-JR NC,fzt24_2
-LD E,A
-fzt24_2:
-INC L
-LD A,(HL)
-OR A
-JR Z,fzt23_3
-CP D
-JR C,$+3
-LD D,A
-LD H,0x10
-LD A,(HL)
-LD H,0x1D
-CP E
-JR NC,fzt23_3
-LD E,A
-fzt23_3:
-LD A,(IX+99)
-OR A
-JR Z,fzt24_3
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-93)
-CP E
-JR NC,fzt24_3
-LD E,A
-fzt24_3:
-INC L
-BIT 2,L
-JR Z,fzt24_7
-LD C,4
-ADD IX,BC
-JP fzt2l
-fzt24_7:
-LD A,D
-OR A
-JR Z,fzt2x
+fzt2v2:
+INC HL
+DJNZ fzt2v1
+fzt2k:
+LD B,0
 LD A,D
 RRCA
 RRCA
@@ -1575,12 +1521,25 @@ RRCA
 RRCA
 RRCA
 AND 31
+LD D,A
 LD E,L
 fzt27:
-LD HL,(fzv_rp)
+; columns E down to D: (F_TM + 32r) + E, E wrapping as the 6502's Y does
+LD A,(0xDE)
+RRCA
+RRCA
+RRCA
+LD H,A
+AND 0xE0
+LD L,A
+XOR H
+LD H,A
+PUSH DE
 LD D,0
 ADD HL,DE
-LD D,A
+LD DE,LB6_B8EA
+ADD HL,DE
+POP DE
 JR fzt27b
 fzt28:
 LD A,D
@@ -1600,12 +1559,33 @@ CALL fzt_glyph
 POP DE
 POP HL
 JR fzt28
+fzt2d9:
+LD A,(HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+JP fzt2d8
 fzt2x:
 LD A,(0xDE)
 LD C,A
 LD B,0
 LD D,B
 RET
+fzt_padc:
+NOP
+NOP
+NOP
 fzgk_x:
 LD A,E
 OR A
