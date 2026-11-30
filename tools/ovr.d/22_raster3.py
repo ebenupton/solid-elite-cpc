@@ -550,12 +550,12 @@ JR Z,szg_rz
 LD A,E
 AND 7
 CP 3
-JR NC,szg_rz
+JP NC,szg_n3
 LD L,A
 LD A,D
 AND 3
 CP 3
-JR NC,szg_rz
+JP NC,szg_o3
 LD H,A
 LD A,D
 XOR E
@@ -588,7 +588,7 @@ JR C,szg_v
 LD A,L
 CP 2
 JR C,szg_v
-JP szg_rz
+JP szg3
 szg_oz:
 LD A,(IX-0x60)
 INC A
@@ -989,6 +989,135 @@ _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 assert _SZQ.count('LD (szc0),HL\n')==6 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
 _SZQ=_SZQ.replace('LD (szc0),HL\n','LD (szc0),HL\nLD D,L\n')
 _SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n')
+# szg3: szg's rows whose edge lists, made alike, have three boundaries (a count of 3, or a virtual boundary making
+# 3): the lists built for szq3c's chain (N0..N4 in B'..H', old boundaries IYH / IYL / szo3, WL in szwl3, WR in L')
+# instead of rzp's general path.  n = 4, or a virtual boundary making 4: rzp (rs_ov: a repaint).
+_SZG+=f'''szg_n3:
+JP NZ,szg_rz
+LD A,D
+XOR E
+RLA
+JR NC,szg3
+LD A,D
+AND 3
+CP 3
+JP NC,szg_rz
+JR szg3
+szg_o3:
+szg3:
+LD L,C
+{_bdn()}LD (HL),E
+LD A,C
+LD (szqrow+1),A
+LD H,HIGH zrl
+LD A,(HL)
+INC H
+LD H,(HL)
+LD L,A
+LD (szw_b+1),HL
+LD A,(IX-0x60)
+INC A
+LD IYH,A
+LD IYL,A
+LD (szo3),A
+LD A,D
+AND 3
+JR Z,szg3_o9
+{_bdx(0,'LD A,(HL)')}LD IYH,A
+LD A,D
+AND 3
+CP 2
+JR C,szg3_o9
+{_bdx(1,'LD A,(HL)')}LD IYL,A
+LD A,D
+AND 3
+CP 3
+JR C,szg3_o9
+{_bdx(2,'LD A,(HL)')}LD (szo3),A
+szg3_o9:
+LD A,C
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+INC A
+EXX
+LD C,A
+LD D,A
+LD E,A
+LD H,A
+EXX
+LD B,0x0F
+LD A,(BC)
+EXX
+LD B,A
+EXX
+LD A,E
+AND 7
+JR Z,szg3_n9
+{_ndx(0)}{_bdx(0,'LD (HL),A')}EXX
+LD C,A
+EXX
+LD A,E
+AND 7
+CP 2
+JR C,szg3_n9
+{_ndx(1)}{_bdx(1,'LD (HL),A')}EXX
+LD D,A
+EXX
+LD A,E
+AND 7
+CP 3
+JR C,szg3_n9
+{_ndx(2)}{_bdx(2,'LD (HL),A')}EXX
+LD E,A
+EXX
+szg3_n9:
+LD A,D
+XOR E
+RLA
+JR NC,szg3_cs
+LD A,E
+AND 7
+LD L,A
+LD A,D
+AND 3
+CP L
+JR C,szg3_vo
+EXX
+LD E,D
+LD D,C
+LD C,B
+EXX
+LD A,D
+JR szg3_cc
+szg3_vo:
+LD A,IYL
+LD (szo3),A
+LD A,IYH
+LD IYL,A
+LD A,(IX+0x60)
+LD IYH,A
+szg3_cs:
+LD A,E
+szg3_cc:
+RLA
+BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD (szc0),HL
+LD D,L
+LD A,255
+LD (szwl3),A
+EXX
+LD L,0
+JP szq3c_go
+'''
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==6
 _SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3
@@ -1437,10 +1566,6 @@ _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD 
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
-# x>>2 through a table (szqx, page-aligned in this block: same segment as its users) where B is free:
-# LD B,HIGH(szqx) / LD A,(BC) (4) for LD A,C / RRCA / RRCA / AND 63 (5)
-assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==5,_tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'ALIGN 256,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
