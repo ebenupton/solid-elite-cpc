@@ -2174,6 +2174,7 @@ _fzO('B6',0xAA8F,0xAC04,_LREC)
 for _a in (0x8000,0x95BC,0x80C6): refs['B6'].add(_a)
 for _a in (0x22BF,0x2331): refs['M'].add(_a)
 for _a in (0x99CA,0x99CC,0x99D6,0x99D7): refs['B5'].add(_a)
+refs['B6'].add(0xB601)
 def _varm():
     t=''
     for y in list(range(76,86))+list(range(107,117)):
@@ -2182,14 +2183,26 @@ def _varm():
     return t
 _SG=f'''LD A,(LM_22BF)
 OR A
-RET Z
+JP Z,fzsg_off
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_95BC
 ADD HL,BC
 LD A,(HL)
 OR A
-JP Z,LB6_9652
+JP Z,fzsg_new
+; fzsg_dc[b]: F_DCOL[b] when a whole scan of rows 76..116 last found no dirty extent reaching x = 128, else &FF.
+; f_discdirty (the only writer of dirty extents outside R_PRDYT..R_PRDYB: it folds the old disc spans into every
+; row, and runs only when F_DCOL[b] changes) may have left stale ones: a change since then voids it.  Frames of b
+; without this check (no sights, sights not drawn in b) void it too.
+LD HL,LB6_B601
+ADD HL,BC
+LD A,(HL)
+LD HL,fzsg_dc
+ADD HL,BC
+CP (HL)
+JR Z,$+4
+LD (HL),0xFF
 ; Grind6: R_WR rows outside the blocks (R_PRWT AND &F8) .. (R_PRWB OR 7) are 0 (r_wclear's invariant): no block of
 ; rows 76..116 inside them (or R_PRWB < R_PRWT: none) -> no R_WR test at all
 LD HL,LB5_99D6
@@ -2293,9 +2306,15 @@ CP 0x81
 JP C,LB6_9652
 fzsg_r1:
 ; Grind6: this buffer's dirty extents are empty outside R_PRDYT..R_PRDYB (R_DISCROWS empties the rows it takes
-; and starts the range afresh; every later mark widens it): none of rows 76..116 inside -> no R_DIRTYR test
+; and starts the range afresh; every later mark widens it) but for f_discdirty's stale ones (fzsg_dc above):
+; none of rows 76..116 inside -> no R_DIRTYR test
 LD A,(LB6_8000)
 LD C,A
+LD HL,fzsg_dc
+ADD HL,BC
+LD A,(HL)
+INC A
+JR Z,fzsg_ds
 LD HL,LB5_99CC
 ADD HL,BC
 LD A,(HL)
@@ -2308,6 +2327,7 @@ JP C,fzsg_end
 LD A,(HL)
 CP 117
 JP NC,fzsg_end
+fzsg_ds:
 LD A,C
 OR A
 JP NZ,fzsg_b1
@@ -2390,11 +2410,11 @@ JP M,fzsx4
 fzsxr4:
 LD A,(0x12B5+116)
 ADD A,A
-JP NC,fzsg_end
+JP NC,fzsg_rec
 LD A,(0x12B5+116-0xC0)
 CP 0x81
 JP C,LB6_9652
-JP fzsg_end
+JP fzsg_rec
 fzsg_b1:
 LD A,(5653)
 CP 108
@@ -2475,14 +2495,37 @@ JP M,fzsy4
 fzsyr4:
 LD A,(0x15B5+116)
 ADD A,A
-JR NC,fzsg_end
+JR NC,fzsg_rec
 LD A,(0x15B5+116-0xC0)
 CP 0x81
 JP C,LB6_9652
+; the whole scan found nothing reaching x = 128: no stale extent does either (same value when it was not needed)
+fzsg_rec:
+LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_B601
+ADD HL,BC
+LD A,(HL)
+LD HL,fzsg_dc
+ADD HL,BC
+LD (HL),A
 fzsg_end:
 LD D,0
 XOR A
 RET
+fzsg_off:
+DEC A
+LD (fzsg_dc),A
+LD (fzsg_dc+1),A
+INC A
+RET
+fzsg_new:
+LD HL,fzsg_dc
+ADD HL,BC
+LD (HL),0xFF
+JP LB6_9652
+fzsg_dc:
+DB 0xFF,0xFF
 fzsw0:
 LD HL,7500
 LD IY,fzswr0
