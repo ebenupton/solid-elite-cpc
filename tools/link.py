@@ -129,6 +129,8 @@ for mp in ORDER:
     for c in allc[mp]: c.size=csize(c)
 code=[c for mp in ORDER for c in allc[mp] if c.kind=='code']
 data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
+# runtime variables that need no particular place: fixed data (no users: fixed RAM), out of the runtime's area
+_rtv=Chunk('data','RT',0x0101); _rtv.lines=['zcmd:',' DS 80,0']; _rtv.size=80; data.append(_rtv)
 print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
 big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
@@ -219,30 +221,95 @@ def isal(c):
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
 SEGLIM=16050
-RTEND=0x24C0     # runtime + global far thunks + code-store thunks + variables end here (asserted); fixed data above
-KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
-AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
+RTMIN=0x2480     # the runtime (+ global far thunks + code-store thunks + variables) is guaranteed at least up to here:
+                 # fixed data fills the low area [RTMIN,&2C00] top-down and last, and the runtime may use whatever
+                 # the data left (RTLIM, link_tail.py: the lowest fixed data address there; asserted)
+KZSCR=0xBF00     # scratch page: zxl sends BBC &C000-&FFFF pointers here (fixed bank 2, never code)
+RTAREA=6         # AREAS index of the low code area (runtime below, data top-down above)
+AREAS=[[0x8000,KZSCR,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTMIN,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
 def fixed_key(c):
     return (0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)
-def fixed_layout(fx):
+def _fitin(c,lo,hi,top):
+    """start of chunk c in the hole [lo,hi) (top: as high as possible), or None"""
+    if top:
+        st=hi-c.size
+        if isal(c): st-=(st-c.paddr)&255
+        if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st-=256     # QSL/QSH: the planet maths assume an even page
+        return st if st>=lo else None
+    st=lo+((c.paddr-lo)&255) if isal(c) else lo
+    if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st+=256
+    return st if st+c.size<=hi else None
+def fixed_layout(fx,compact=False):
     """place the fixed (low RAM) data chunks: the one placement both kzpart (does it fit?) and the link use.
-    Returns ([(area index, start, chunk)], [chunks that did not fit])."""
+    Best fit; in the low code area (RTAREA) from the top down, so that what is left there sits just above the
+    runtime.  compact (the link): then raise the runtime's limit (_rtcompact).
+    Returns ([(area index, start, chunk)], [chunks that did not fit], free holes [lo,hi,area])."""
     ai=[0,1,2,3]+list(range(5,len(AREAS)))
+    fkey=lambda x:x[1]-x[0]
     free_=[[AREAS[i][0],AREAS[i][1],i] for i in ai]; out=[]; bad=[]
+    free_.sort(key=fkey)
     for c in sorted(fx,key=fixed_key):
         if c.mp=='M' and c.addr==0x2C00: out.append((4,0x2C00,c)); continue
         ok=False
         for f in free_:
             lo,hi,i=f
-            st=lo+((c.paddr-lo)&255) if isal(c) else lo
-            if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st+=256     # QSL/QSH: the planet maths assume an even page
-            if st+c.size<=hi:
+            st=_fitin(c,lo,hi,i==RTAREA)
+            if st is not None:
                 out.append((i,st,c)); free_.remove(f)
                 if st>lo: free_.append([lo,st,i])
                 if st+c.size<hi: free_.append([st+c.size,hi,i])
-                free_.sort(key=lambda x:(x[1]-x[0])); ok=True; break
+                free_.sort(key=fkey); ok=True; break
         if not ok: bad.append(c)
+    if compact and not bad: _rtcompact(out,free_)
     return out,bad,free_
+def _rtcompact(out,free_):
+    """raise the runtime's limit: data in the low code area that fits a hole elsewhere goes there (largest first),
+    the rest is repacked from the top (kept only if no worse), then the lowest chunk there moves to a hole elsewhere or
+    higher up, while one can"""
+    def take(f,st,c):
+        free_.remove(f); lo,hi,i=f
+        if st>lo: free_.append([lo,st,i])
+        if st+c.size<hi: free_.append([st+c.size,hi,i])
+    def give(i,st,c):
+        lo,hi=st,st+c.size
+        for f in [f for f in free_ if f[2]==i and (f[1]==lo or f[0]==hi)]:
+            free_.remove(f); lo=min(lo,f[0]); hi=max(hi,f[1])
+        free_.append([lo,hi,i])
+    for k in sorted([k for k,(i,st,c) in enumerate(out) if i==RTAREA],key=lambda k:-out[k][2].size):
+        i,st0,c=out[k]; best=None
+        for f in free_:
+            if f[2]==RTAREA: continue
+            s2=_fitin(c,f[0],f[1],False)
+            if s2 is not None and (best is None or f[1]-f[0]<best[0]): best=(f[1]-f[0],f,s2)
+        if best: take(best[1],best[2],c); give(RTAREA,st0,c); out[k]=(best[1][2],best[2],c)
+    rk=[k for k,(i,st,c) in enumerate(out) if i==RTAREA]
+    fr=[[AREAS[RTAREA][0],AREAS[RTAREA][1],RTAREA]]; new={}; ok=True
+    for k in sorted(rk,key=lambda k:fixed_key(out[k][2])):
+        c=out[k][2]
+        for f in sorted(fr,key=lambda f:f[1]-f[0]):
+            s2=_fitin(c,f[0],f[1],True)
+            if s2 is not None:
+                fr.remove(f)
+                if s2>f[0]: fr.append([f[0],s2,RTAREA])
+                if s2+c.size<f[1]: fr.append([s2+c.size,f[1],RTAREA])
+                new[k]=s2; break
+        else: ok=False; break
+    if ok and min(list(new.values())+[0x2C00])>=min([out[k][1] for k in rk]+[0x2C00]):
+        for k,s2 in new.items(): out[k]=(RTAREA,s2,out[k][2])
+        free_[:]=[f for f in free_ if f[2]!=RTAREA]+fr
+    while True:
+        low=[(st,k) for k,(i,st,c) in enumerate(out) if i==RTAREA]
+        if not low: return
+        st0,k=min(low); c=out[k][2]; best=None
+        for f in free_:
+            if f[2]==RTAREA and f[0]<st0: continue
+            s2=_fitin(c,f[0],f[1],f[2]==RTAREA)
+            if s2 is None or (f[2]==RTAREA and s2<=st0): continue
+            sc=(f[2]==RTAREA,f[1]-f[0])
+            if best is None or sc<best[0]: best=(sc,f,s2)
+        if best is None: return
+        _,f,s2=best
+        take(f,s2,c); give(RTAREA,st0,c); out[k]=(f[2],s2,c)
 exec(open(ROOT+'tools/kzpart.py').read())
 for c in data: c.users=set()
 for p in pieces:
@@ -311,7 +378,7 @@ _kzfx={id(c) for c in _kz_fixed()}; _lkfx={id(c) for c in fixed}
 if _kzfx!=_lkfx:
     print('LAYOUT kzpart/link fixed data disagree: link only',[(c.mp,hex(c.addr),c.size,sorted(c.users)) for c in fixed if id(c) not in _kzfx][:8],
         'kzpart only',[(c.mp,hex(c.addr),c.size) for c in data if id(c) in _kzfx and id(c) not in _lkfx][:8])
-_pl,_bad,free=fixed_layout(fixed)
+_pl,_bad,free=fixed_layout(fixed,True)
 for i_,st_,c_ in _pl: AREAS[i_][2].append((st_,c_))
 for c in _bad: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])

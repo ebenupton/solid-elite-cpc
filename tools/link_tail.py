@@ -21,10 +21,11 @@ for k,sg in enumerate(segs):
 bodyA=[]
 for n_,A_ in enumerate(AREAS):
     if not A_[2]: continue
-    body.append(f' OUTPUT "{OUT}fix{n_}.bin"\n ORG {A_[0]}')
+    o_=A_[2][0][0]      # from the first chunk: no padding over what lies below it (the runtime, in RTAREA)
+    body.append(f' OUTPUT "{OUT}fix{n_}.bin"\n ORG {o_}')
     for st,c in A_[2]:
         body.append(f' DS {st}-$,0'); body+=conv(c.lines,-1)
-    loadmap.append(f'fix{n_}.bin {2 if A_[0]>=0x8000 else 0} {A_[0]&0x3FFF}')
+    loadmap.append(f'fix{n_}.bin {2 if o_>=0x8000 else 0} {o_&0x3FFF}')
 rt=open(ROOT+'src/rt.asm').read()
 _r=json.load(open(SNAPDIR+'init.regs.json'))
 rt=rt.replace("    LD BC,0\n    LD DE,0\n    JP ztt170",f"    LD BC,{_r['x']}\n    LD DE,{_r['y']}\n    LD A,{_r['a']}\n    JP ztt170")
@@ -33,19 +34,20 @@ eq=[('ztt170',far_of(Lb('B7c',0x9465),-99))]
 zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
 # global far thunks (6 bytes each, their number depends on the layout): in the largest hole the fixed data left,
-# not in the runtime (which must end by RTEND)
+# not in the runtime (which must end by RTLIM)
 _fth=[]
 for t in sorted(far):
     o=owner_of[t]
     _fth+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
-_fx=[f for f in free if 0x1F1E<=f[0] and f[1]<=0x2C00]     # cpce: code outside 0x1F1E-0x2BFF and the segments is WILD
+RTLIM=min([st for i,st,c in _pl if i==RTAREA]+[0x2C00])    # the runtime ends below the lowest fixed data in its area
+_fx=[f for f in free if RTLIM<f[0] and f[1]<=0x2C00]   # (holes between the data there; below RTLIM is the runtime's)     # cpce: code outside 0x1F1E-0x2BFF and the segments is WILD
 _fh=max(_fx,key=lambda f:f[1]-f[0]) if _fx else (0,0)
 _nfh=min(len(_fth)//3,(_fh[1]-_fh[0])//6)      # as many as fit the hole (6 bytes each), the rest in the runtime
 if _nfh:
     body+=[f' OUTPUT "{OUT}fixT.bin"\n ORG {_fh[0]}']+_fth[:3*_nfh]+[f' ASSERT $<={_fh[1]}']
     loadmap.append(f'fixT.bin {2 if _fh[0]>=0x8000 else 0} {_fh[0]&0x3FFF}')
 thunks+=_fth[3*_nfh:]
-print('global far thunks',len(_fth)//3,'in a fixed hole',_nfh,hex(_fh[0]),_fh[1]-_fh[0])
+print('runtime limit',hex(RTLIM)); print('global far thunks',len(_fth)//3,'in a fixed hole',_nfh,hex(_fh[0]),_fh[1]-_fh[0])
 # inline zirqcall's body (minus label and RET) at rt.asm's CALL zirqcall: saves CALL+RET in the vsync interrupt
 # The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the
 # zfN/zret thunks touch only B', leaving it 0x7F) and mapped back with the zxs in force at the end.
@@ -114,7 +116,7 @@ for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zsid)','
     '  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
+ f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zspsave: DW zstack','zfws: DB 0','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f'zrtend:',f' ASSERT $<={RTLIM}']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256

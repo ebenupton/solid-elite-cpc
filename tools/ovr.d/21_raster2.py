@@ -1442,12 +1442,12 @@ stq_pl:
 LD A,{_NU}
 stq_m2:
 LD E,(HL)
-INC HL
+INC  HL
 LD D,(HL)
-INC HL
+INC  HL
 EX DE,HL
 LD (HL),C
-INC HL
+INC  HL
 LD (HL),B
 EX DE,HL
 DEC A
@@ -1710,7 +1710,7 @@ _zsd='\nzsp_r:\nDW 0\nzsp_k:\nDB 0\nzsw_x:\nDB 0\nzsw_y:\nDB 0\nzsw_z:\nDB 0\n'
 assert _stx.count(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
 _stx=_stx.replace(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n','\nALIGN 256,0\nzsm2:\n'+''.join('DB '+','.join(str(v) for v in _zsm2[i:i+32])+'\n' for i in range(0,256,32))+_zsd+'DS (0x40-LOW($))&255,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n ASSERT LOW(zsrec0)==0x40\n')
 print('INC HL count',_stx.count('\nINC HL\n'))
-_stx=_stx.replace('\nINC HL\n','\nINC L\n')
+_stx=_stx.replace('\nINC HL\n','\nINC L\n')   # (stq_pl's 'INC  HL' stay 16-bit: its pointer table and the operands it patches may cross a page; it runs once per mode change)
 O('B5',0xB800,0xBABB,_stx)
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
