@@ -1,10 +1,5 @@
 [
 [
-"B7",
-47110,
-"31_planet2 PF_HOOK..pf_beach: upstream PF_HOOK changed (records every frame close up / every other iteration, pf_hold policy, pm_zsave 4 bytes): compiled"
-],
-[
 "M",
 14636,
 "40_logic STL1 (stlff..stld): upstream STL1 inline + STLZT divide cache (live state): compiled"
@@ -23,40 +18,5 @@
 "M",
 15309,
 "40_logic stld+17..STC1: restructured upstream: compiled"
-],
-[
-"B4",
-48067,
-"54_b4y S_SUN head (gfx-ssun gone upstream) and L_SUN (sun parking: SUNPF/SST test): compiled"
-],
-[
-"B6",
-37712,
-"60_frame _TX text steps (f_rowptr..f_glyph): upstream 69bea80 rows f_tlo..f_thi, f_tany: compiled"
-],
-[
-"M",
-15918,
-"40_logic MVS5 (mvs5x..mvs5sm): planet half steps (BIT TYPE) upstream: compiled"
-],
-[
-"B7",
-42240,
-"32_planet3 pc_circ (+ pms_core): records differ from upstream (K0 off by a little at iter 61): compiled, maths native on zero page"
-],
-[
-"B7",
-43655,
-"30_planet maths (pm_fdiv..pm_mul8, pc_mul, pc_sq): disagree with the compiled pc_circ (circle records differ at iter 61): compiled; to be found"
-],
-[
-"B7",
-44469,
-"31_planet2 pm_isqrt: upstream leaves pmi_n/pmi_c in zero page &23-&26 (live through F_FRAME save): compiled"
-],
-[
-"B4",
-48422,
-"52_b4light lv_ll/lv_rot/lv_mul: L_SUN (compiled) gets a different light vector LLT with them (iter 1294): compiled; MVEIT body moved"
 ]
 ]

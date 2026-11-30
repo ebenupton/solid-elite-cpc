@@ -5,7 +5,7 @@ _PRIV={0xB1AD:'pzv_a32',0xB1AF:'pzv_a32+2',0xB1B1:'pzv_a32+4',0xB1B3:'pzv_a32+6'
 # The row loop's state differs from the 6502's: instead of D and H it steps E = D - H - 1/8 (24 bits),
 # so s only needs looking at when E goes negative.  H is never kept: H(s) = s(s-1)/2 is exactly the sum of
 # the steps still to come, so if s runs out before E is positive then E + H < 0 is the "past the ellipse" test.
-for _a in (0xB5A0,0xB5A1,0xB5BD):
+for _a in (0xB5A0,0xB5A1,0xB5BD,0xBB0E,0xBB10):
     if _a not in _PRIV: refs['B7'].add(_a)
 _PC_N,_PC_INV,_PCB='LB7_B5A0','LB7_B5A1','LB7_B5BD'
 OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
@@ -259,8 +259,7 @@ LD (HL),A
 {ex()}
 {zpn('_'+s,ex(),ex('NC'))}'''
 _ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
-_ROWS=f'''JR zcmiss
-LD A,(LB7_B567+20)
+_ROWS=f'''LD A,(zcver)
 zcv:
 CP 0
 JR NZ,zcmiss
@@ -269,6 +268,9 @@ INC A
 zcm:
 CP 0
 JR NZ,zcmiss
+LD A,(zmvf)
+OR A
+JP NZ,ztr
 LD HL,(0x1133)
 zck1:
 LD DE,0
@@ -285,14 +287,34 @@ zck3:
 LD DE,0
 SBC HL,DE
 JR NZ,zcmiss
+LD HL,(LB6_80BB)
+zck4:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(LB6_80BD)
+zck5:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD A,(LB6_80BF)
+zck6:
+CP 0
+JR NZ,zcmiss
 LD A,(0x84)
 LD (zcm+1),A
 XOR A
 LD D,A
 LD B,A
 RET
+zcver:
+DB 0
+zmvf:
+DB 0
 zcmiss:
-LD A,(LB7_B567+20)
+XOR A
+LD (zmvf),A
+LD A,(zcver)
 LD (zcv+1),A
 LD A,(0x84)
 LD (zcm+1),A
@@ -302,10 +324,16 @@ LD HL,(0x0A)
 LD (zck2+1),HL
 LD HL,(0x0C)
 LD (zck3+1),HL
+LD HL,(LB6_80BB)
+LD (zck4+1),HL
+LD HL,(LB6_80BD)
+LD (zck5+1),HL
+LD A,(LB6_80BF)
+LD (zck6+1),A
+LD A,LOW({_PCB})
+LD (zrpi+2),A
 LD A,({_PC_N})
 LD (zrn),A
-LD HL,{_PCB}
-LD (zrp),HL
 LD B,A
 LD HL,zlt
 OR A
@@ -528,17 +556,29 @@ LD A,C
 zim2:
 JP zrqa
 zrfs:
+LD E,L
+LD D,H
+INC HL
+INC HL
+LD (zkuy+1),HL
+XOR A
+SUB E
+LD L,A
+SBC A,A
+SUB D
+LD H,A
+LD (zkdy+1),HL
 LD A,zkdg-zkdj-2
 LD H,zkug-zkuj-2
 JP zrf1
 zrec1:
 DEC A
 LD (zrn),A
-LD IX,(zrp)
-LD HL,(zrp)
-LD DE,24
-ADD HL,DE
-LD (zrp),HL
+zrpi:
+LD IX,{_PCB}
+LD A,(zrpi+2)
+ADD A,24
+LD (zrpi+2),A
 LD A,(IX+20)
 LD L,(IX+21)
 CP L
@@ -553,24 +593,13 @@ LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
 LD (zyc),HL
-LD E,L
-LD D,H
-INC HL
-INC HL
-LD (zkuy+1),HL
-XOR A
-SUB E
-LD L,A
-SBC A,A
-SUB D
-LD H,A
-LD (zkdy+1),HL
-LD A,D
+LD A,H
 OR A
 JR NZ,zrfs
-LD A,E
+LD A,L
 CP 254
 JR NC,zrfs
+LD E,A
 LD (zkdj+3),A
 INC A
 LD L,A
@@ -1316,10 +1345,503 @@ ADD A,A
 SBC A,A
 CPL
 RET
+; ---- the records are last call's moved by (dx, dy) (PF_HOOK's pf_hold): when the disc's rows moved with them
+; (same radius and window, the frame's centre moved by (dx, dy), |dy| < 64, this call's rows NDT..NDB inside last
+; call's moved, both centres inside the window horizontally so no row is empty), this call's rows are last call's
+; moved: R_NDN[r + dy] = R_NDN[r], R_NDXi[r + dy] = R_NDXi[r] + dx.  If the disc crosses the window's side in either
+; frame, each row's moved crossings are clipped again to its new span (at or left of NDISCL: the colour flips;
+; right of NDISCR: dropped); that is exact when no crossing last call clipped away can come back: dx > 0 needs
+; last call's disc clear of CL, dx < 0 clear of CR.  A row with four boundaries then falls back to the full rows.
+ztr:
+XOR A
+LD (zmvf),A
+LD HL,(0x0A)
+LD DE,(zck2+1)
+SBC HL,DE
+JP NZ,zcmiss
+LD HL,(0x0C)
+LD DE,(zck3+1)
+SBC HL,DE
+JP NZ,zcmiss
+LD A,(zck6+1)
+LD B,A
+LD A,(LB6_80BF)
+CP B
+JP NZ,zcmiss
+LD HL,(LB6_80BD)
+LD DE,(zck5+1)
+SBC HL,DE
+LD DE,(LB7_BB10)
+OR A
+SBC HL,DE
+JP NZ,zcmiss
+LD A,E
+ADD A,64
+CP 128
+JP NC,zcmiss
+LD A,E
+RLA
+SBC A,A
+CP D
+JP NZ,zcmiss
+LD A,(zck1+1)
+LD L,A
+LD H,0
+ADD HL,DE
+LD A,(0x1133)
+SUB L
+LD A,0
+SBC A,H
+JP NZ,zcmiss
+LD A,(zck1+2)
+LD L,A
+LD H,0
+ADD HL,DE
+LD A,(0x1134)
+LD C,A
+LD A,L
+SUB C
+LD A,H
+SBC A,0
+JP NZ,zcmiss
+LD HL,(LB6_80BB)
+LD DE,(zck4+1)
+OR A
+SBC HL,DE
+LD DE,(LB7_BB0E)
+OR A
+SBC HL,DE
+JP NZ,zcmiss
+LD HL,(LB6_80BB)
+CALL ztcen
+JP C,zcmiss
+LD HL,(zck4+1)
+CALL ztcen
+JP C,zcmiss
+LD A,(LB6_80BF)
+LD B,A
+LD HL,(LB6_80BB)
+CALL ztlc
+JP C,ztslow
+LD HL,(LB6_80BB)
+CALL ztrc
+JP C,ztslow
+LD HL,(zck4+1)
+CALL ztlc
+JP C,ztslow
+LD HL,(zck4+1)
+CALL ztrc
+JP C,ztslow
+CALL ztkeys
+LD A,B
+OR A
+JP M,ztup
+LD A,(0x1133)
+DEC A
+LD (ztde+1),A
+LD A,(0x1134)
+LD E,A
+SUB B
+LD L,A
+ztd1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+JR Z,ztnd
+LD B,A
+LD H,0x18
+LD D,H
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DJNZ ztbd
+ztnd:
+DEC E
+DEC L
+LD A,E
+ztde:
+CP 0
+JR NZ,ztd1
+XOR A
+LD D,A
+LD B,A
+RET
+ztbd:
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnd
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnd
+PUSH HL
+PUSH DE
+LD A,L
+ADD A,0xC0
+LD L,A
+LD A,0x1A
+ADC A,0
+LD H,A
+LD A,E
+ADD A,0xC0
+LD E,A
+LD A,0x1A
+ADC A,0
+LD D,A
+LD A,(HL)
+ADD A,C
+LD (DE),A
+POP DE
+POP HL
+LD B,0
+JR ztnd
+ztup:
+LD A,(0x1134)
+INC A
+LD (ztue+1),A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+ztu1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+JR Z,ztnu
+LD B,A
+LD H,0x18
+LD D,H
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DJNZ ztbu
+ztnu:
+INC E
+INC L
+LD A,E
+ztue:
+CP 0
+JR NZ,ztu1
+XOR A
+LD D,A
+LD B,A
+RET
+ztbu:
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnu
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnu
+PUSH HL
+PUSH DE
+LD A,L
+ADD A,0xC0
+LD L,A
+LD A,0x1A
+ADC A,0
+LD H,A
+LD A,E
+ADD A,0xC0
+LD E,A
+LD A,0x1A
+ADC A,0
+LD D,A
+LD A,(HL)
+ADD A,C
+LD (DE),A
+POP DE
+POP HL
+LD B,0
+JR ztnu
+ztslow:
+LD A,D
+OR E
+JR Z,zts2
+BIT 7,D
+JR NZ,zts1
+LD HL,(zck4+1)
+CALL ztlc
+JP C,zcmiss
+JR zts2
+zts1:
+LD HL,(zck4+1)
+CALL ztrc
+JP C,zcmiss
+zts2:
+CALL ztkeys
+LD A,0
+LD H,zqdnd-zqwd-2
+LD L,zqdnu-zqwu-2
+BIT 7,D
+JR Z,zts3
+LD A,0x3F
+LD H,zqfld-zqwd-2
+LD L,zqflu-zqwu-2
+zts3:
+LD (zqc1d),A
+LD (zqc2d),A
+LD (zqc1u),A
+LD (zqc2u),A
+LD A,H
+LD (zqwd+1),A
+LD A,L
+LD (zqwu+1),A
+LD A,B
+OR A
+JP M,zqup
+LD A,(0x1133)
+DEC A
+LD (zqde+1),A
+LD A,(0x1134)
+LD E,A
+SUB B
+LD L,A
+zqd1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+AND 0x7F
+JR Z,zqcpd
+CP 4
+JP NC,zqab
+LD IXH,A
+LD B,L
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD IXL,A
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD IYH,A
+LD L,B
+LD H,0x0E
+LD A,(HL)
+AND 0x80
+LD IYL,A
+LD B,0
+LD H,0x18
+LD D,H
+zqfd:
+LD A,(HL)
+ADD A,C
+zqc1d:
+NOP
+JR C,zqwd
+CP IYH
+JR Z,zqfld
+JR NC,zqk1d
+zqfld:
+LD A,IYL
+XOR 0x80
+LD IYL,A
+INC H
+DEC IXH
+JR NZ,zqfd
+JR zqdnd
+zqwd:
+JR zqfld
+zqkd:
+LD A,(HL)
+ADD A,C
+zqc2d:
+NOP
+JR C,zqdnd
+zqk1d:
+CP IXL
+JR Z,zqkkd
+JR NC,zqdnd
+zqkkd:
+LD (DE),A
+INC D
+INC B
+INC H
+DEC IXH
+JR NZ,zqkd
+zqdnd:
+LD A,IYL
+OR B
+LD H,0x0E
+LD D,H
+LD (DE),A
+JR zqnxd
+zqcpd:
+LD A,(HL)
+LD (DE),A
+zqnxd:
+DEC E
+DEC L
+LD A,E
+zqde:
+CP 0
+JP NZ,zqd1
+XOR A
+LD D,A
+LD B,A
+RET
+zqup:
+LD A,(0x1134)
+INC A
+LD (zque+1),A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+zqu1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+AND 0x7F
+JR Z,zqcpu
+CP 4
+JP NC,zqab
+LD IXH,A
+LD B,L
+LD A,E
+ADD A,0x35
+LD L,A
+LD H,0x11
+LD A,(HL)
+LD IXL,A
+LD H,0x0F
+LD L,E
+LD A,(HL)
+LD IYH,A
+LD L,B
+LD H,0x0E
+LD A,(HL)
+AND 0x80
+LD IYL,A
+LD B,0
+LD H,0x18
+LD D,H
+zqfu:
+LD A,(HL)
+ADD A,C
+zqc1u:
+NOP
+JR C,zqwu
+CP IYH
+JR Z,zqflu
+JR NC,zqk1u
+zqflu:
+LD A,IYL
+XOR 0x80
+LD IYL,A
+INC H
+DEC IXH
+JR NZ,zqfu
+JR zqdnu
+zqwu:
+JR zqflu
+zqku:
+LD A,(HL)
+ADD A,C
+zqc2u:
+NOP
+JR C,zqdnu
+zqk1u:
+CP IXL
+JR Z,zqkku
+JR NC,zqdnu
+zqkku:
+LD (DE),A
+INC D
+INC B
+INC H
+DEC IXH
+JR NZ,zqku
+zqdnu:
+LD A,IYL
+OR B
+LD H,0x0E
+LD D,H
+LD (DE),A
+JR zqnxu
+zqcpu:
+LD A,(HL)
+LD (DE),A
+zqnxu:
+INC E
+INC L
+LD A,E
+zque:
+CP 0
+JP NZ,zqu1
+XOR A
+LD D,A
+LD B,A
+RET
+zqab:
+JP zcmiss
+; the keys noted; C = dx, B = dy
+ztkeys:
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD HL,(LB6_80BB)
+LD (zck4+1),HL
+LD HL,(LB6_80BD)
+LD (zck5+1),HL
+LD A,(0x84)
+LD (zcm+1),A
+LD A,(LB7_BB0E)
+LD C,A
+LD A,(LB7_BB10)
+LD B,A
+RET
+; centre x HL inside the window (CL <= x <= CR): NC
+ztcen:
+LD A,H
+OR A
+SCF
+RET NZ
+LD A,(0x0B)
+CP L
+RET C
+LD A,L
+LD HL,0x0A
+CP (HL)
+RET
+; the disc (centre x HL, 0 <= x <= 255, radius B) clear of CL (ztlc) or of CR (ztrc): NC
+ztlc:
+LD A,L
+SUB B
+RET C
+LD HL,0x0A
+CP (HL)
+RET
+ztrc:
+LD A,L
+ADD A,B
+RET C
+LD C,A
+LD A,(0x0B)
+CP C
+RET
 {_ROWCODE}
-zrp:
-DW 0
-ASSERT zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
+ASSERT HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
@@ -1360,6 +1882,7 @@ def _divsteps():
     t+=['zvn11:','ADD HL,DE','zvf:','RLA']
     return '\n'.join(t)
 _MATH=f'''CALL LB7_AA8D
+zfclamp:
 LD HL,(0x1A)
 LD A,H
 OR L
@@ -1416,12 +1939,13 @@ LD L,(HL)
 LD H,A
 zfa:
 LD A,C
-CALL zfnorm
+CALL zfnormv
 EX DE,HL
 LD E,D
 LD D,A
 LD A,B
 LD B,C
+zfuu:
 CALL zfnorm
 zfrn:
 LD L,H
@@ -1574,16 +2098,116 @@ LD HL,0xFFFF
 LD (0x18),HL
 LD (0x1A),HL
 RET
+zf16s:
+CALL zfdivs
+JP zfclamp
+zfdivs:
+LD A,C
+ADD A,LOW(LB7_B54E+3)
+LD L,A
+LD A,E
+ADD A,LOW(LB7_B54E+3)
+LD E,A
+LD H,HIGH(LB7_B54E+3)
+LD D,H
+LD A,(DE)
+OR (HL)
+JR NZ,zfsbig
+LD A,E
+DEC L
+LD B,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD E,(HL)
+LD L,A
+DEC L
+LD C,(HL)
+DEC L
+LD A,(HL)
+DEC L
+LD L,(HL)
+LD H,A
+zfas:
+LD A,C
+CALL zfnormv
+EX DE,HL
+LD E,D
+LD D,A
+LD (pzv_vs),DE
+LD A,C
+LD (pzv_vs+3),A
+LD A,B
+LD B,C
+JP zfuu
+zfsbig:
+LD A,E
+LD B,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD E,(HL)
+LD L,A
+LD C,(HL)
+DEC L
+LD A,(HL)
+DEC L
+LD L,(HL)
+LD H,A
+JR zfas
+zfdivr:
+LD A,C
+ADD A,LOW(LB7_B54E+3)
+LD L,A
+LD H,HIGH(LB7_B54E+3)
+LD A,(LB7_B54E+19)
+OR A
+JR NZ,zfrb
+OR (HL)
+JR NZ,zfrg
+DEC L
+LD A,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD L,(HL)
+LD H,D
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+JP zfuu
+zfrb:
+LD A,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD L,(HL)
+LD H,D
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+JP zfuu
+zfrg:
+LD E,16
+JP LB7_AA8D
 zfdz:
 POP HL
-LD A,L
-CP LOW(zfrn)
-JR Z,zf_0
-LD A,B
-OR D
-OR E
-JR Z,zf_0
-JR zf_s
+JP zf_0
+zfnormv:
+LD C,0
+OR A
+JR NZ,zfn2
+LD A,H
+LD H,L
+LD L,0
+LD C,8
+OR A
+JR NZ,zfn2
+LD A,H
+LD H,0
+LD C,16
+OR A
+JR NZ,zfn2
+LD C,64
+RET
 zfnorm:
 LD C,0
 OR A
@@ -1630,9 +2254,10 @@ ADD HL,HL
 ADC A,A
 RET
 LB7_AC45:
-LD A,(0x14)
+LD A,IYL
 LD C,A
-LD A,(0x10)
+LD A,IXL
+pc_aafdq:
 LD B,A
 SUB C
 JR NC,zqp1
@@ -1658,10 +2283,10 @@ SBC A,(HL)
 LD H,A
 LD L,B
 LD (0x18),HL
-LD A,(0x15)
+LD A,IYH
 OR A
 JR NZ,zqm1
-LD A,(0x11)
+LD A,IXH
 OR A
 JR NZ,zqm0
 LD H,A
@@ -1709,10 +2334,10 @@ LD D,H
 RET
 zqm1:
 LD C,A
-LD A,(0x11)
+LD A,IXH
 OR A
 JR NZ,zqm2
-LD A,(0x10)
+LD A,IXL
 LD B,A
 SUB C
 JR NC,zqp3
@@ -1773,7 +2398,7 @@ INC D
 LD A,(DE)
 SBC A,(HL)
 LD (0x1B),A
-LD A,(0x10)
+LD A,IXL
 LD E,A
 SUB C
 JR NC,zqp5
@@ -1798,7 +2423,7 @@ LD A,(DE)
 SBC A,(HL)
 LD D,A
 LD E,C
-LD A,(0x14)
+LD A,IYL
 LD C,A
 SUB B
 JR NC,zqp6
@@ -1835,7 +2460,7 @@ ADC A,0
 LD HL,(0x19)
 ADD HL,DE
 LD (0x19),HL
-LD HL,LB7_B567+11
+LD HL,0x1B
 ADC A,(HL)
 LD (HL),A
 LD B,0
@@ -1873,7 +2498,7 @@ LD L,C
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (0x18),A
+LD IXL,A
 INC H
 INC H
 LD C,(HL)
@@ -1889,10 +2514,12 @@ ADD HL,HL
 ADC A,0
 ADD HL,BC
 ADC A,0
-LD (0x19),HL
-LD (0x1B),A
+LD E,H
+LD D,A
+LD H,L
+LD A,IXL
+LD L,A
 LD B,0
-LD D,B
 RET
 LB7_AD7C:
 LD E,A
@@ -1923,7 +2550,7 @@ LD L,B
 LD B,0
 LD D,B
 RET'''
-O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32:\nDS 8\npzv_tw:\nDS 4\npzv_zs:\nDS 23')
+O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32:\nDS 8\npzv_tw:\nDS 4\npzv_vs:\nDS 4\npzv_zs:\nDS 23')
 
 # ---- the loops of pc_circ and pms_core
 for _a in (0xB1AD,0xB581,0xB589,0xB575,0xB578,0xB579,0xB57A,0xB57B,0xB57E,0xB580,0xB54E,0xB550,0xB552,0xB554,0xB556,0xB558,0xB55E,0xB560,0xB562,0xB564,
@@ -2033,11 +2660,10 @@ LD D,B""")
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB523); refs['B7'].add(0xB567)
 # pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
-_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\nLB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
-_p1='LB7_AC45:\nLD A,(0x14)\nLD C,A\nLD A,(0x10)\n'
+_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
 _p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
-assert _tt.count(_p1)==1 and _tt.count(_p2)==1
-if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p1,_p1+'pc_aafdq:\n').replace(_p2,_p2+'pc_abdfq:\n'))
+assert _tt.count(_p2)==1
+if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p2,_p2+'pc_abdfq:\n'))
 _e,_tt=OV.get(('B7',0xAA87),(0,''))
 _PCMULT=(f"""
 LB7_AC31:
@@ -2065,7 +2691,7 @@ INC L
 LD B,(HL)
 LD (0x10),BC
 JP pc_abdfq""")
-if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt+_PCMULT)
+# (pc_mul/pc_sq: their callers load the operands themselves and enter at pc_aafdq/pc_abdfq)
 # (PF_HOOK's zero page save/restore: PF_HOOK is compiled from the new 6502, which saves only XC COL YC QQ17)
 
 # ---- pct1: the two thresholds
@@ -2143,49 +2769,36 @@ LD A,C
 LD ({_h(0xB54A)}),A
 LD A,B
 LD ({_h(0xB54B)}),A
-LD B,0
-LD C,B
-CALL LB7_AD1F
-EXX
-LD HL,(0x18)
+LD BC,({_h(0xB523)})
+CALL pc_abdfq
 LD ({_h(0xB54E)}),HL
-LD D,H
-LD E,L
-LD HL,(0x1A)
-LD ({_h(0xB550)}),HL
-LD B,H
-LD C,L
-EXX
-LD C,2
-CALL LB7_AD1F
-EXX
-LD HL,(0x18)
+LD ({_h(0xB550)}),DE
+LD BC,({_h(0xB523)}+2)
+CALL pc_abdfq
 LD ({_h(0xB552)}),HL
-ADD HL,DE
+LD ({_h(0xB554)}),DE
+LD BC,({_h(0xB54E)})
+ADD HL,BC
 LD ({_h(0xB562)}),HL
-LD HL,(0x1A)
-LD ({_h(0xB554)}),HL
-ADC HL,BC
+LD HL,({_h(0xB550)})
+ADC HL,DE
 LD ({_h(0xB564)}),HL
-EXX
-LD C,4
-CALL LB7_AD1F
-EXX
-LD HL,(0x18)
+LD BC,({_h(0xB523)}+4)
+CALL pc_abdfq
 LD ({_h(0xB556)}),HL
-ADD HL,DE
+LD ({_h(0xB558)}),DE
+LD BC,({_h(0xB54E)})
+ADD HL,BC
 LD ({_h(0xB55E)}),HL
-LD HL,(0x1A)
-LD ({_h(0xB558)}),HL
-ADC HL,BC
+LD HL,({_h(0xB550)})
+ADC HL,DE
 LD ({_h(0xB560)}),HL
-EXX
-LD C,0
-LD DE,2
-CALL LB7_AC31
+LD IX,({_h(0xB523)})
+LD IY,({_h(0xB523)}+2)
+CALL LB7_AC45
 {_stp(0xB55A)}LD DE,16
 LD C,8
-CALL pz_fdiv16
+CALL pz_zf16s
 LD ({_h(0xB531)}),A
 LD A,C
 LD ({_h(0xB532)}),A
@@ -2195,9 +2808,8 @@ CALL pz_fdiv16
 LD ({_h(0xB533)}),A
 LD A,C
 LD ({_h(0xB534)}),A
-LD DE,16
 LD C,12
-CALL LB7_AA8D
+CALL pz_zfdivr
 LD A,(0x1B)
 OR A
 JR Z,zc2
@@ -2220,15 +2832,12 @@ LD DE,(0x1A)
 SBC HL,DE
 LD (0x1A),HL
 zc3:
-{_stp(0xB581)}LD DE,16
-LD C,4
-CALL LB7_AA8D
+{_stp(0xB581)}LD C,4
+CALL pz_zfdivr
 LD HL,(0x18)
 LD ({_h(0xB54C)}),HL
-LD HL,(0x1A)
-LD (0x10),HL
-LD HL,({_h(0xB531)})
-LD (0x14),HL
+LD IX,(0x1A)
+LD IY,({_h(0xB531)})
 CALL LB7_AC45
 LD HL,(0x18)
 LD DE,({_h(0xB531)})
@@ -2238,10 +2847,7 @@ LD HL,(0x1A)
 LD DE,0
 ADC HL,DE
 LD ({_h(0xB587)}),HL
-LD HL,({_h(0xB54C)})
-LD (0x10),HL
-LD HL,({_h(0xB531)})
-LD (0x14),HL
+LD IX,({_h(0xB54C)})
 CALL LB7_AC45
 LD HL,({_h(0xB585)})
 LD DE,(0x1A)

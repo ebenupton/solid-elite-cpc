@@ -211,7 +211,7 @@ def isal(c):
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
 SEGLIM=16050
-RTEND=0x2480     # runtime + global far thunks + variables end here (asserted); fixed data above
+RTEND=0x24C0     # runtime + global far thunks + code-store thunks + variables end here (asserted); fixed data above
 KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
 AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
 exec(open(ROOT+'tools/kzpart.py').read())
@@ -329,6 +329,7 @@ def is_entry(t):
     it_=at[m_[1]].get(int(m_[2],16))
     return it_ is not None and it_.kind=='I'
 locfar=collections.defaultdict(set)
+ZWP=set()       # (caller seg, target seg) pairs with cross-segment code stores
 def far_loc(t,src):
     # a direct call/jump site: its thunk lives in the caller's own segment
     if src<0: return far_of(t,src)
@@ -373,13 +374,15 @@ def conv(lines,src):
             m_=[m for m in _smclabs(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
-                out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
+                if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']
+                else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
             else:
                 m2=re.match(r'\s*LD HL,(.*)$',l)
                 n2=lines[li+1].strip() if li+1<len(lines) else ''
                 m3=re.match(r'LD \(HL\),([CE])$',n2)
                 if m2 and m3:
-                    out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}','  CALL zfw','  POP AF']; skip[0]=True
+                    if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=['  PUSH AF',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}',f'  CALL zw{src}_{owner_of[m_].seg}','  POP AF']; skip[0]=True
+                    else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}','  CALL zfw','  POP AF']; skip[0]=True
                 else:
                     W('XSEG form: '+l.strip()[:40]+' / '+n2); out.append(l)
         else:
@@ -406,7 +409,7 @@ SMC16BAD=[]
 exec(open(ROOT+'tools/link_tail.py').read())
 print('pass1 ok')
 PREV=dict(sym)
-far=set(); cnt[0]=0; locfar.clear(); SMC16BAD.clear()
+far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
 # fail loudly: the gate must not run on a partial layout
 _bad=[l for l in open(OUT+'elite.lst') if 'error' in l]

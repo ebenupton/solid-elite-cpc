@@ -611,11 +611,22 @@ def gen(g,i,it):
         z={'AND':'AND ','ORA':'OR ','EOR':'XOR '}[op]
         if carry_alive(g,i):
             # preserve 6502 carry across the logic op
-            if m=='imm':
+            ie=imm_expr(it) if m=='imm' and (it.map,it.addr) not in smc_targets else None
+            kv=int(ie) if ie is not None and ie.isdigit() else None
+            if kv is not None and op=='AND': nb=[b for b in range(8) if not kv>>b&1]
+            elif kv is not None and op=='ORA': nb=[b for b in range(8) if kv>>b&1]
+            else: nb=None
+            # carry-safe forms: CPL (EOR #&FF) and SET/RES n,A leave the carry (and V) alone; INC A : DEC A then
+            # sets S and Z (and P/V: only where the 6502 V is dead)
+            if kv is not None and ((op=='EOR' and kv==255) or (nb is not None and len(nb)<=2)) and not (nzl and lo&FV):
+                if op=='EOR': g.E('CPL')
+                else: g.E(*[('RES' if op=='AND' else 'SET')+f' {b},A' for b in nb])
+            elif m=='imm':
                 g.E('PUSH AF'); opmark(g,it); g.E(f'{z}{imm_expr(it)}','LD L,A','POP AF','LD A,L')
             else:
                 hl_addr(g,it,needs_guard(g,it,i)); g.E('LD L,(HL)','PUSH AF',f'{z}L','LD L,A','POP AF','LD A,L')
             if nzl: g.E('INC A','DEC A')
+        elif op=='EOR' and m=='imm' and not nzl and (it.map,it.addr) not in smc_targets and imm_expr(it)=='255': g.E('CPL')
         else:
             memop(g,i,it,z)
     elif op in('ASL','LSR'):

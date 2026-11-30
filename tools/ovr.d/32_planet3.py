@@ -21,6 +21,10 @@ O_D,O_HX,O_HY,O_R,O_T,O_V,O_CN,O_RC=10,6,8,12,14,16,18,20
 _t=f'''LD A,({PCN_})
 CP 3
 RET NC
+LD HL,0x1D
+LD (HL),0x70
+LD L,0x1F
+LD (HL),0x72
 LD E,0
 '''
 for _i in range(3):      # pcl1: magnitudes >> 2, signs, non-zero flags
@@ -36,10 +40,14 @@ vzhl{_i}:
 LD ({PM_NZ}+{2*_i}),A
 AND C
 LD ({PM_SG}+{2*_i}),A
+{'LD A,H' if _i==2 else ''}
+{'LD (0x21),A' if _i==2 else ''}
 SRL H
 RR L
 SRL H
 RR L
+{'LD A,L' if _i==2 else ''}
+{'LD (0x20),A' if _i==2 else ''}
 LD ({PV}+{2*_i}),HL
 LD A,H
 OR L
@@ -56,15 +64,9 @@ LD HL,({PCN})
 SRL H
 RR L
 LD ({PV_CN}),HL
-XOR A
-LD L,A
-LD H,A
-LD ({PC_A9}),HL
-LD ({PC_A9}+2),A
 LD A,({PCC})
 LD C,A
 LD A,({PCR})
-LD ({PV_R}),A
 CALL LB7_AD7C
 LD ({PV_D}),HL
 LD A,H
@@ -78,34 +80,37 @@ LD HL,{PCNEG}
 XOR (HL)
 AND 0x80
 LD ({PC_DN}),A
-LD C,0
+LD A,({PM_NZ})
+LD IX,({PV})
 CALL vzunit
 LD ({PV_HX}),A
-LD C,2
+LD A,({PM_NZ}+2)
+LD IX,({PV}+2)
 CALL vzunit
 LD ({PV_HY}),A
-LD HL,({PV_D})
-LD (0x10),HL
-LD HL,({PV}+{O_HX})
-LD (0x14),HL
-CALL LB7_AC45
+LD IX,({PV_D})
+LD A,({PV}+{O_HX})
+LD C,A
+CALL vm168
 LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
 LD ({R_C0}),HL
-LD HL,({PV}+{O_HY})
-LD (0x14),HL
-CALL LB7_AC45
-LD HL,(0x19)
-LD ({PM_Y2}+1),HL
+LD A,({PV}+{O_HY})
+LD C,A
+CALL vm168
+LD ({PM_Y2}+1),DE
 LD A,({PM_SY})
 LD HL,({PCBX}+2)
 CALL vzoff
 LD ({R_C0}+2),HL
-CALL LB7_AD29
-LD HL,(0x1A)
+LD BC,({PV_D})
+CALL pc_abdfq
+EX DE,HL
 JR vzp5
 vzd0:
+LD ({PC_A9}),HL
+LD ({PC_A9}+2),A
 LD ({PC_DNZ}),A
 LD ({PC_DN}),A
 LD A,({PM_NZ}+2)
@@ -127,9 +132,9 @@ LD DE,({PV_DD})
 OR A
 SBC HL,DE
 LD ({PV_RC}),HL
-LD (0x10),HL
-LD HL,({PV}+{O_T})
-LD (0x14),HL
+PUSH HL
+POP IX
+LD IY,({PV}+{O_T})
 CALL LB7_AC45
 LD HL,(0x18)
 LD ({R_K0}),HL
@@ -193,17 +198,15 @@ INC H
 LD H,(HL)
 LD L,A
 ADD HL,DE
-LD ({PM_X2}),HL
 LD A,0
 ADC A,A
-LD ({PM_X2}+2),A
-XOR A
-LD ({PM_X2}+3),A
-LD ({PM_Y2}),A
-LD ({PM_Y2}+3),A
-LD BC,4
-LD DE,0
-CALL LB7_AA8D
+LD C,A
+LD A,({PM_Y2}+2)
+LD B,A
+LD A,({PM_Y2}+1)
+LD D,A
+LD E,0
+CALL pz_zfas
 LD HL,(0x19)
 LD A,(0x1B)
 OR A
@@ -237,12 +240,10 @@ SBC A,E
 LD ({PC_A9}+2),A
 vzn2:
 LD HL,({PV_DD})
-LD ({PM_Y2}),HL
 XOR A
-LD ({PM_Y2}+2),A
-LD BC,4
-LD DE,0
-CALL LB7_AA8D
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+CALL pz_zfuu
 LD HL,(0x1A)
 LD A,H
 OR L
@@ -256,9 +257,9 @@ vzn3:
 LD HL,0
 vznm:
 LD ({PV_RC}),HL
-LD BC,{O_RC}
-LD DE,{O_V}
-CALL LB7_AC31
+LD IX,({PV}+{O_RC})
+LD IY,({PV}+{O_V})
+CALL LB7_AC45
 LD HL,(0x1A)
 LD (0x20),HL
 CALL LB7_ADB5
@@ -279,10 +280,12 @@ LD ({PC_S9}+1),A
 LD A,0
 ADC A,A
 LD ({PC_S9}+2),A
-LD BC,{O_HY}
-LD DE,{O_R}
-CALL LB7_AC31
-LD HL,(0x18)
+LD A,({PV}+{O_HY})
+LD C,A
+LD A,({PCR})
+CALL LB7_AD7C
+LD A,({PCR})
+LD (0x1E),A
 LD DE,({PV_D})
 LD A,({PC_DN})
 OR A
@@ -454,13 +457,9 @@ LDI
 LD D,B
 RET
 vzunit:
-LD HL,{PM_NZ}
-ADD HL,BC
-LD A,(HL)
-vzunit_a:
 PUSH AF
-LD DE,{O_CN}
-CALL LB7_AC31
+LD IY,({PV_CN})
+CALL LB7_AC45
 POP DE
 LD HL,(0x1A)
 LD A,H
@@ -479,7 +478,6 @@ vzoff:
 LD C,A
 LD A,({PC_DN})
 XOR C
-LD DE,(0x19)
 JP M,vzo1
 RL E
 LD E,D
@@ -496,6 +494,60 @@ SBC A,A
 LD D,A
 ADD HL,DE
 LD D,B
+RET
+vm168:
+LD A,IXL
+LD E,A
+SUB C
+JR NC,vm1a
+NEG
+vm1a:
+LD L,A
+LD A,E
+ADD A,C
+LD E,A
+LD A,HIGH(LM_7000)
+LD H,A
+ADC A,0
+LD D,A
+LD A,(DE)
+CP (HL)
+INC D
+INC D
+INC H
+INC H
+LD A,(DE)
+SBC A,(HL)
+LD IYL,A
+LD A,IXH
+LD E,A
+SUB C
+JR NC,vm1b
+NEG
+vm1b:
+LD L,A
+LD A,E
+ADD A,C
+LD E,A
+LD A,HIGH(LM_7000)
+LD H,A
+ADC A,0
+LD D,A
+LD A,(DE)
+SUB (HL)
+LD C,A
+INC D
+INC D
+INC H
+INC H
+LD A,(DE)
+SBC A,(HL)
+LD D,A
+LD A,IYL
+ADD A,C
+LD E,A
+RET NC
+INC D
 RET'''
 O('B7',0xA500,0xAA87,_t+'\n'+_PMS)   # pc_circ through pms_stp (pms_core is in line upstream: native here)
 
@@ -558,19 +610,4 @@ INC A
 DEC A
 RET''')
 
-# ---- PF_HOOK's pfh3 (after pc_circ's circles): pc_circ's PMQH leaves the quarter-square tables' pages in pm_ql+1
-# and pm_qh+1 (&1D, &1F): the compiled code stores the Z80 pages; the BBC's are HI(QSL) = &70, HI(QSH) = &72, and
-# F_FRAME's save and restore of &06-&27 keeps them live.  Only pc_circ (which sets them first) reads them.
-O('B7',0xB865,0xB868,'''LD HL,0x1D
-LD A,(HL)
-CP HIGH(LM_7000)
-JR NZ,pzq1
-LD (HL),0x70
-pzq1:
-LD L,0x1F
-LD A,(HL)
-CP HIGH(LM_7000)+2
-JR NZ,pzq2
-LD (HL),0x72
-pzq2:
-CALL LB7_B964''')
+# (PF_HOOK's pfh3: the native pc_circ stores the BBC's quarter-square pages in pm_ql+1/pm_qh+1 itself)
