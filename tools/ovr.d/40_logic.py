@@ -17,11 +17,16 @@ _LDI37='LDI\n'*37
 # counters +29/+30 and +31 (SCAN returns at once for TYPE < 0). Only those bytes are copied back: the others
 # still equal the slot's.  The sun (TYPE bit 0 set, MV45 returns) without TIDY: +0..8 only.
 _LDI=lambda n:'LDI\n'*n
-O('M',0x345B,0x3523,f'''EX AF,AF'
+# MA21 + MALW + MAL3e's first test + MA26's NEWB and QQ11 tests as one unit (MALW's only entry is MA21's JMP;
+# MAL3e and MA26 keep their own copies for the other entries). F rides in AF' from MVEIT's return to the
+# PLUT test at M:3223, whose OR A ends the carry's life.
+O('M',0x345B,0x3523,'RET')       # MALW: in line in MA21 below
+O('M',0x315D,0x3163,f'''@C LB4_B59D
+EX AF,AF'
 LD DE,(56)
 LD HL,133
 BIT 7,(HL)
-JR NZ,zmw_neg
+JP NZ,zmw_neg
 zmw_full:
 LD HL,156
 {_LDI37}zmw_done:
@@ -29,12 +34,40 @@ LD A,(125)
 LD C,A
 LD B,0
 LD DE,255
+LD A,(187)
+AND 0xA0
+LD HL,157
+OR (HL)
+LD L,160
+OR (HL)
+LD L,163
+OR (HL)
+JR Z,zmw_3e
+LD L,192
+BIT 7,(HL)
+JR NZ,zmw_scan
+LD L,129
+LD A,(HL)
+OR A
+JR NZ,zmw_15
 EX AF,AF'
-JP LM_316D
+JP LM_3223
+zmw_3e:
+EX AF,AF'
+JP LM_3179
+zmw_scan:
+EX AF,AF'
+LD A,(192)
+INC A
+DEC A
+JP LM_321C
+zmw_15:
+EX AF,AF'
+JP LM_3292
 zmw_neg:
 LD A,(187)
 AND 0xA0
-JR NZ,zmw_full
+JP NZ,zmw_full
 BIT 0,(HL)
 JR Z,zmw_pl
 LD A,(132)
