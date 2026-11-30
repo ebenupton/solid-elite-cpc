@@ -1586,6 +1586,8 @@ fzt_padc:
 NOP
 NOP
 NOP
+NOP
+NOP
 fzgk_x:
 LD A,E
 OR A
