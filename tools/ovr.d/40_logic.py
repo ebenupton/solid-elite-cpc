@@ -18,7 +18,8 @@ _LDI37='LDI\n'*37
 # still equal the slot's.  The sun (TYPE bit 0 set, MV45 returns) without TIDY: +0..8 only.
 _LDI=lambda n:'LDI\n'*n
 # MA21 + MALW + MAL3e's first test + MA26's NEWB and QQ11 tests as one unit (MALW's only entry is MA21's JMP;
-# MAL3e and MA26 keep their own copies for the other entries). F rides in AF' from MVEIT's return to the
+# MAL3e and MA26 keep their own copies for the other entries). The tail is made twice (_mwtail), for TYPE >= 0
+# (FAROF) and TYPE < 0 (straight to MA27), so TYPE is not tested again after LL9. F rides in AF' from MVEIT's return to the
 # PLUT test (M:3223, a copy of 50_b4's override: VIEW = 0 needs no call), whose OR A ends the carry's life;
 # then HITCH's z_sign exit (as the M:3226 override) and LL9, then MA15/MAC1/MA27 as the M:3292 override but
 # without its INWK+35 store: off the laser path (M:322B, which ends in that override) nothing has changed
@@ -26,15 +27,9 @@ _LDI=lambda n:'LDI\n'*n
 # bit 7 test is the one made before LL9 (only SOLAR, TACTICS, NWSHP, the scooping and docking code write NEWB).  X = XSAV is made only on the exits that need it
 # (PLUT's path sets X = VIEW).
 O('M',0x345B,0x3523,'RET')       # MALW: in line in MA21 below
-O('M',0x315D,0x3163,f'''@C LB4_B59D
-EX AF,AF'
-LD DE,(56)
-LD HL,133
-BIT 7,(HL)
-JP NZ,zmw_neg
-zmw_full:
-LD HL,156
-{_LDI37}zmw_done:
+def _mwtail(k,neg):
+    # the tests after MALW, PLUT, HITCH's z_sign exit, LL9, MA15/MAC1/MA27; k: label suffix, neg: TYPE < 0
+    t=f"""zmw_done{k}:
 LD B,0
 LD DE,255
 LD A,(187)
@@ -45,45 +40,50 @@ LD L,160
 OR (HL)
 LD L,163
 OR (HL)
-JR Z,zmw_3e
+JR Z,zmw_3e{k}
 LD L,192
 BIT 7,(HL)
-JR NZ,zmw_scan
+JR NZ,zmw_scan{k}
 LD A,(0x877)
 LD C,A
 LD L,129
 OR (HL)
-JR NZ,zmw_qv
-zmw_hit:
+JR NZ,zmw_qv{k}
+zmw_hit{k}:
 LD A,(164)
 OR A
-JR NZ,zmw_ll9
+JR NZ,zmw_ll9{k}
 @C LM_7A09
 @J NC LM_328F
 @J LM_322B
-zmw_ll9:
+zmw_qv{k}:
+LD A,(HL)
+OR A
+JR NZ,zmw_15{k}
+@C LB4_B901
+JR zmw_hit{k}
+zmw_ll9{k}:
 @C LB4_AB77
 LD HL,187
 LD A,(HL)
 BIT 7,A
-JR NZ,zmw_r
-LD L,133
-BIT 7,(HL)
-JR NZ,zmw_t
-LD A,224
+JR NZ,zmw_r{k}
+"""
+    if not neg:
+        t+=f"""LD A,224
 LD L,157
 CP (HL)
-JR C,zmw_f
+JR C,zmw_f{k}
 LD L,160
 CP (HL)
-JR C,zmw_f
+JR C,zmw_f{k}
 LD L,163
 CP (HL)
 CCF
 @J NC LM_32C9
 LD A,(187)
-zmw_t:
-LD IX,(56)
+"""
+    t+=f"""LD IX,(56)
 LD (IX+31),A
 LD E,31
 LD L,125
@@ -92,24 +92,15 @@ LD C,(HL)
 EX AF,AF'
 LD A,C
 JP zm1_c
-zmw_f:
-@J LM_32C9
-zmw_r:
+zmw_r{k}:
 LD IX,(56)
 @J LM_32A0
-zmw_qv:
-LD A,(HL)
-OR A
-JR NZ,zmw_15
-zmw_plut:
-@C LB4_B901
-JR zmw_hit
-zmw_3e:
+zmw_3e{k}:
 LD A,(125)
 LD C,A
 EX AF,AF'
 JP LM_3179
-zmw_scan:
+zmw_scan{k}:
 LD A,(125)
 LD C,A
 EX AF,AF'
@@ -117,15 +108,32 @@ LD A,(192)
 INC A
 DEC A
 JP LM_321C
-zmw_15:
+zmw_15{k}:
 LD A,(125)
 LD C,A
 EX AF,AF'
 JP LM_3292
-zmw_neg:
+"""
+    if not neg: t+=f"""zmw_f{k}:
+@J LM_32C9
+"""
+    return t
+O('M',0x315D,0x3163,f"""@C LB4_B59D
+EX AF,AF'
+LD DE,(56)
+LD HL,133
+BIT 7,(HL)
+JP NZ,zmw_neg
+LD HL,156
+{_LDI37}{_mwtail('',False)}zmw_neg:
 LD A,(187)
 AND 0xA0
-JP NZ,zmw_full
+JR Z,zmw_n0
+LD HL,156
+LD BC,37
+LDIR
+JP zmw_donen
+zmw_n0:
 BIT 0,(HL)
 JR Z,zmw_pl
 LD A,(132)
@@ -134,13 +142,13 @@ XOR (HL)
 AND 15
 JR Z,zmw_pl
 LD L,156
-{_LDI(9)}JP zmw_done
+{_LDI(9)}JP zmw_donen
 zmw_pl:
 LD L,156
 {_LDI(27)}INC DE
 INC DE
 LD L,185
-{_LDI(3)}JP zmw_done''')
+{_LDI(3)}{_mwtail('n',True)}""")
 # ---- MAL1 + MALC as one unit: XSAV = X, TYPE = FRIN(X) (empty -> SUNSC with the entry carry, which reaches
 # DORND), INF = UNIV(X) (= K% + malct(X) for slots 0-5, the UNIV table for the rest), INWK = (INF) by LDI. The
 # 6502 leaves carry clear after MALC (TXA : ASL A) and MVEIT's planet/sun path does not read it; the ships go
