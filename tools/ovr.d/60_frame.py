@@ -4225,7 +4225,35 @@ POP HL
 RET C
 ; Grind4: gA and the intermediate &F4 values are dead (gA is written before it is read; &F4 is read only by
 ; G_CHAR/G_DELCHAR/G_CLRTEXT/TTX66M, never inside F_PLANET or PF_HOOK); PF_HOOK keeps A and F itself
-@C LB6_8469
+; Grind6 rows: F_PLANET's planet case in line (no far call): its stores are all fixed RAM (F_PLZH/L moved to
+; &18FD/&18FE, 61_frame2.py); the sun's case still calls B6's LB6_84A4
+LD A,(0x85)
+RRA
+JR C,hcpl_s
+LD HL,(0x14)
+LD (LB6_80BB),HL
+LD HL,(0x22)
+LD (LB6_80BD),HL
+LD A,(0x56)
+LD (LB6_80BF),A
+LD A,(0x85)
+LD (LB6_80C0),A
+LD HL,(0xA3)
+LD A,H
+OR A
+JR Z,$+4
+LD A,0xFF
+OR L
+LD (0x18FD),A
+LD A,(0xA2)
+LD (0x18FE),A
+LD A,0xFF
+LD (LB6_80BA),A
+OR A
+JR hcpl_9
+hcpl_s:
+@C LB6_84A4
+hcpl_9:
 @C LB7_B806
 LD A,4
 LD (0xF4),A

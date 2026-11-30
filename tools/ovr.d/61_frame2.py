@@ -121,7 +121,9 @@ LD (0x1DE3),A
 gzft9:
 @J  LB6_9433''')
 
-# ---- F_PLANET (B6 &8442-&849C, F_PLZH/L data kept): record the planet (TYPE even) or the sun
+# ---- F_PLANET (B6 &8442-&849C): record the planet (TYPE even) or the sun.  (Grind6 rows) F_PLZH/L live at
+# &18FD/&18FE (free low RAM; the compiled readers in f_bounds through OPFIX) so H_CIRC can do this in line
+OPFIX[('B6',0x96FA)]='0x18FD'; OPFIX[('B6',0x9700)]='0x18FE'
 _gzO('B6',0x8469,0x84A2,'''LD A,(0x85)
 RRA
 JP C,LB6_84A4
@@ -139,9 +141,9 @@ JR Z,$+4
 LD A,0xFF
 LD HL,0xA3
 OR (HL)
-LD (LB6_84A2),A
+LD (0x18FD),A
 LD A,(0xA2)
-LD (LB6_84A3),A
+LD (0x18FE),A
 LD A,0xFF
 LD (LB6_80BA),A
 OR A
