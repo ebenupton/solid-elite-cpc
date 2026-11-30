@@ -507,10 +507,12 @@ LD (zkdj+1),A
 LD A,H
 LD (zkuj+1),A
 LD A,(IX+22)
-LD (zm1),A
+LD (zxm0+1),A
+LD (zxm4+1),A
 LD L,A
 LD A,(IX+23)
-LD (zm2),A
+LD (zxm1+1),A
+LD (zxm5+1),A
 XOR L
 LD L,A
 LD A,(IX+19)
@@ -607,7 +609,8 @@ LD A,L
 LD (zhi),A
 LD L,(IX+17)
 LD H,(IX+18)
-LD (zyc),HL
+LD A,L
+LD (zyv+1),A
 LD A,H
 OR A
 JR NZ,zrfs
@@ -624,10 +627,12 @@ XOR A
 LD (zkdj+1),A
 LD (zkuj+1),A
 LD A,(IX+22)
-LD (zm1),A
+LD (zxm0+1),A
+LD (zxm4+1),A
 LD H,A
 LD A,(IX+23)
-LD (zm2),A
+LD (zxm1+1),A
+LD (zxm5+1),A
 XOR H
 LD H,A
 LD A,(IX+19)
@@ -853,16 +858,18 @@ LD C,A
 CP E
 JR NC,zxn0
 LD C,255
-LD A,(zm1)
-XOR D
+LD A,D
+zxm0:
+XOR 0
 LD D,A
 zxn0:
 INC L
 LD A,(HL)
 CP E
 JR NC,zxc1
-LD A,(zm2)
-XOR D
+LD A,D
+zxm1:
+XOR 0
 LD D,A
 JR zxn1
 zxc2:
@@ -923,16 +930,18 @@ LD D,A
 LD A,(HL)
 CP E
 JR NC,zxc4
-LD A,(zm1)
-XOR D
+LD A,D
+zxm4:
+XOR 0
 LD D,A
 zxn4:
 INC L
 LD A,(HL)
 CP E
 JR NC,zxc5
-LD A,(zm2)
-XOR D
+LD A,D
+zxm5:
+XOR 0
 LD D,A
 zxn5:
 INC L
@@ -953,10 +962,11 @@ LD C,A
 zxn7:
 DEC E
 LD A,C
-LD (zke),A
+LD (zkev+1),A
 SUB E
 LD IXH,A
-LD A,(zyc)
+zyv:
+LD A,0
 LD L,A
 ADD A,E
 LD C,A
@@ -1057,7 +1067,8 @@ DEC IXH
 JP NZ,zk_top
 LD A,D
 LD (zs_s+1),A
-LD A,(zke)
+zkev:
+LD A,0
 JP zseg+3
 zkcT:
 JP zkc
@@ -1227,9 +1238,9 @@ LD (tk+7),A
 LD A,IXH
 DEC A
 LD E,A
-LD A,(zke)
+LD A,(zkev+1)
 SUB E
-LD (zke),A
+LD (zkev+1),A
 LD A,1
 LD IXH,A
 LD D,0
