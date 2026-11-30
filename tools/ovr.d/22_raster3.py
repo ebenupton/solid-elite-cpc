@@ -2152,6 +2152,42 @@ LD H,HIGH(LB5_9000)
 LD (HL),0x40
 RET
 """+_dum('OB5_964A','OB5_9650','OB5_9656'))
+# ---- cold per-buffer slots: the R_SETBUF-patched page operands in rarely run code (the dirty two-colour loop,
+# r_dq, rzp, r_drg, szr, tzoe, szq3s, r_dla/r_dlb's head ...) read the page from a per-buffer variable instead (one
+# R_SETBUF store per variable, not per site): LD HL,(szv_x0) / LD L,C for LD H,page / LD L,C; LD HL,szv_b+1 /
+# ADD A,(HL) for ADD A,HIGH(r_bdx2 base); LD HL,(szv_dl/dr) for the r_dl / r_dr LD HL,nn; LD A,(szv_ix) for LD A,19.
+_SZVCOLD=('rzm1_','LB5d_88B4','LB5d_8846','LB5d_8870','rzq','rzp','rzld','rzcrzx','rzf','szq3s','szr_','tzoe','tzdg','tzb_','rzl1_')
+_szvn=[0]
+def _szvconv(t):
+    ls=t.split('\n'); out=[]; ctx=''; i=0
+    while i<len(ls):
+        l=ls[i]
+        m=_re.match(r'^([A-Za-z_]\w*):$',l)
+        if m and not _re.match(r'^(rzx\d+|OB5d?_[0-9A-F]{4})$',m[1]): ctx=m[1]
+        cold=ctx.startswith(_SZVCOLD)
+        if cold and m and _re.match(r'^(rzx\d+|rz2_ixh)$',m[1]) and i+2<len(ls):
+            a,b=ls[i+1],ls[i+2]
+            r=None
+            if a=='LD H,HIGH(LB5_9000+0x100)' and b=='LD L,C': r=['LD HL,(szv_x0)','LD L,C']
+            elif a=='LD H,HIGH(LB5_9000+0x200)' and b=='LD L,C': r=['LD HL,(szv_x1)','LD L,C']
+            elif a=='ADD A,HIGH(LB5_9000)' and b=='LD H,A': r=['LD HL,szv_b+1','ADD A,(HL)','LD H,A']
+            elif a=='DW 0x11F5' and out and out[-1]=='DB 0x21': out.pop(); r=['LD HL,(szv_dl)',b]
+            elif a=='DW 0x12B5' and out and out[-1]=='DB 0x21': out.pop(); r=['LD HL,(szv_dr)',b]
+            elif a=='LD A,19' and b=='ADC A,0': r=['LD A,(szv_ix)','ADC A,0']
+            if r is not None:
+                out+=r; i+=3; _szvn[0]+=1; continue
+        out.append(l); i+=1
+    return '\n'.join(out)
+for _k,(_b,_t) in list(OV.items()):
+    if _k[0] in ('B5d','B5') and ('rzx' in _t or 'rz2_ixh' in _t): OV[_k]=(_b,_szvconv(_t))
+assert _szvn[0]>=20,_szvn[0]
+_k=('B5d',0x8242); OV[_k]=(OV[_k][0],OV[_k][1]+'\nszv_x0:\nDB 0,HIGH(LB5_9000+0x100)\nszv_x1:\nDB 0,HIGH(LB5_9000+0x200)\nszv_b:\nDB 0,HIGH(LB5_9000)\nszv_dl:\nDW 0x11F5\nszv_dr:\nDW 0x12B5\nszv_ix:\nDB 19\n')
+rzslot('szv_x0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
+rzslot('szv_x1+1','HIGH(LB5_9000+0x200)','HIGH(LB5_9000+0x500)')
+rzslot('szv_b+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
+rzslot('szv_dl+1','0x11','0x14')
+rzslot('szv_dr+1','0x12','0x15')
+rzslot('szv_ix',19,22)
 # ---- R_SETBUF again: drop the slots whose code was replaced above, then re-emit (keep last)
 _szdef=set()
 for (_m,_a),(_b,_t) in OV.items():
