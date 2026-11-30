@@ -40,10 +40,12 @@ for t in sorted(far):
     _fth+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
 _fx=[f for f in free if 0x1F1E<=f[0] and f[1]<=0x2C00]     # cpce: code outside 0x1F1E-0x2BFF and the segments is WILD
 _fh=max(_fx,key=lambda f:f[1]-f[0]) if _fx else (0,0)
-if _fh[1]-_fh[0]>=2*len(_fth):
-    body+=[f' OUTPUT "{OUT}fixT.bin"\n ORG {_fh[0]}']+_fth+[f' ASSERT $<={_fh[1]}']
+_nfh=min(len(_fth)//3,(_fh[1]-_fh[0])//6)      # as many as fit the hole (6 bytes each), the rest in the runtime
+if _nfh:
+    body+=[f' OUTPUT "{OUT}fixT.bin"\n ORG {_fh[0]}']+_fth[:3*_nfh]+[f' ASSERT $<={_fh[1]}']
     loadmap.append(f'fixT.bin {2 if _fh[0]>=0x8000 else 0} {_fh[0]&0x3FFF}')
-else: thunks+=_fth      # no hole big enough: in the runtime as before
+thunks+=_fth[3*_nfh:]
+print('global far thunks',len(_fth)//3,'in a fixed hole',_nfh,hex(_fh[0]),_fh[1]-_fh[0])
 # inline zirqcall's body (minus label and RET) at rt.asm's CALL zirqcall: saves CALL+RET in the vsync interrupt
 # The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the
 # zfN/zret thunks touch only B', leaving it 0x7F) and mapped back with the zxs in force at the end.

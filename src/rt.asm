@@ -174,11 +174,10 @@ kzhvf:
     JR kzhv0
 kzhv1:
     LD A,(LM_22B7)
-    AND 1
-    LD C,A
+    RRA                 ; carry = GFRONT bit 0
     LD A,(zaccv)
-    AND 0xFE
-    OR C
+    RRA
+    RLCA                ; zaccv with bit 0 = carry
 kzhv9:
     LD (zaccv),A
 ; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
