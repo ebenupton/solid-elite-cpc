@@ -185,6 +185,9 @@ POP BC
 LD DE,18
 LD HL,{_q(0xB5BD)}+15
 EXX
+LD A,B
+DEC A
+CALL Z,qzlast
 qzo2:
 EXX
 LD A,(HL)
@@ -241,7 +244,20 @@ EXX
 LD (HL),A
 ADD HL,DE
 EXX
-DJNZ qzo2
+DEC B
+JR Z,qzo3
+LD A,B
+DEC A
+CALL Z,qzlast
+JR qzo2
+qzlast:
+LD A,(vzlast)
+OR A
+RET Z
+EXX
+LD HL,LB7_B581+15
+EXX
+RET
 qzo3:
 LD A,({_q(0xBB0C)})
 LD ({_q(0xB5A0)}),A

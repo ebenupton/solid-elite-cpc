@@ -57,6 +57,9 @@ LD E,A
 _t+=f'''LD A,E
 OR A
 RET Z
+LD A,(vzlast)
+OR A
+CALL NZ,vzflush
 CALL pz_pmscore
 LD HL,({PCN})
 SRL H
@@ -418,17 +421,10 @@ vzy2:
 LD HL,{PCN_}
 LD A,(HL)
 INC (HL)
-LD C,A
-LD HL,{PCB_O}
-ADD HL,BC
-LD E,(HL)
-LD D,B
-LD HL,{PCB_}
-ADD HL,DE
-EX DE,HL
-LD HL,{WR}
-LD BC,28
-'''+'LDI\n'*24+f'''ASSERT HIGH({PCTU})==HIGH({PCTU}+11)
+LD HL,vzlast
+LD (HL),H
+ASSERT HIGH({PCTU})==HIGH({PCTU}+11)
+LD BC,4
 ADD A,A
 ADD A,A
 ADD A,LOW({PCTU})
@@ -441,6 +437,25 @@ LDI
 LDI
 LD D,B
 RET
+vzflush:
+XOR A
+LD (vzlast),A
+LD A,({PCN_})
+DEC A
+RET M
+LD C,A
+LD B,0
+LD HL,{PCB_O}
+ADD HL,BC
+LD E,(HL)
+LD D,B
+LD HL,{PCB_}
+ADD HL,DE
+EX DE,HL
+LD HL,{WR}
+'''+'LDI\n'*24+f'''RET
+vzlast:
+DB 0
 vzunit:
 PUSH AF
 CALL LB7_AC45

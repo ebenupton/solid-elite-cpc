@@ -341,6 +341,14 @@ JR Z,zt9
 LD IX,{_PCB}
 LD DE,24
 zt1:
+DEC B
+JR NZ,zt1b
+LD A,(vzlast)
+OR A
+JR Z,zt1b
+LD IX,LB7_B581
+zt1b:
+INC B
 BIT 0,(IX+22)
 JR Z,zt2
 LD A,(IX+20)
@@ -574,11 +582,18 @@ JP zrf1
 zrec1:
 DEC A
 LD (zrn),A
+JR NZ,zrpi
+LD A,(vzlast)
+OR A
+JR Z,zrpi
+LD IX,LB7_B581
+JR zrpj
 zrpi:
 LD IX,{_PCB}
 LD A,(zrpi+2)
 ADD A,24
 LD (zrpi+2),A
+zrpj:
 LD A,(IX+20)
 LD L,(IX+21)
 CP L
