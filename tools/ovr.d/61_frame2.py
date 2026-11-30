@@ -485,8 +485,8 @@ LD (0x1133),A
 XOR A
 LD (0x1134),A
 JP gzd22''')
-# f_enter uses F_HW as scratch: the planet rows' keep ends
-_gzO('B6',0x878C,0x878E,'XOR A\nLD (LB6_B804),A\nLD A,64')
+# (f_enter does not end the planet rows' keep: the BBC's F_DROK lives on through direct mode, and f_discspans reuses its rows when the key matches; clearing it here made the port rebuild them, and the first frame after a view change differed: session t_monkey iter 278)
+_gzO('B6',0x878C,0x878E,'LD A,64')
 
 # R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
 _gzpi='XOR A\nLD (LB6_B804),A\n'

@@ -42,7 +42,8 @@ const res = await runElite({
             cpu.debugInstruction.add(pc => {
                 if (curIter < from) return false;
                 for (const [mp, a] of at) if (pc === a && (mp === "m" || mapAt(cpu.romsel, pc) === (mp === "A" ? "A" : +mp))) {
-                    let o = `PP it=${curIter} ${mp}:${a.toString(16)} a${cpu.a.toString(16)} x${cpu.x.toString(16)} y${cpu.y.toString(16)} c${cpu.p.c ? 1 : 0}`;
+                    const rt = (cpu.readmem(0x101 + ((cpu.s) & 255)) | cpu.readmem(0x101 + ((cpu.s + 1) & 255)) << 8);
+                    let o = `PP it=${curIter} ${mp}:${a.toString(16)} ret=${((rt + 1) & 0xffff).toString(16)} a${cpu.a.toString(16)} x${cpu.x.toString(16)} y${cpu.y.toString(16)} c${cpu.p.c ? 1 : 0}`;
                     for (const q of mem) { const [ad, ln] = q.split(":"); o += ` [${ad}]`; for (let k = 0; k < +(ln || 1); k++) o += " " + cpu.readmem(parseInt(ad, 16) + k).toString(16).padStart(2, "0"); }
                     console.log(o);
                 }
