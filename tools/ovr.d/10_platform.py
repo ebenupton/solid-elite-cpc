@@ -448,3 +448,9 @@ OV.pop(('B4',0xBAD5),None); OV.pop(('B4',0xBB4E),None); OV.pop(('M',0x297C),None
 O('B4',0xBAD5,0xBB4C,'JP zfill')     # a plain JP: binds the keyboard RTX code into this unit (same segment, no far hop)
 O('B4',0xBB4E,0xBB5F,'@C zdks')
 O('M',0x297C,0x2992,'@C zsn\nLD C,255\nLD A,8')
+# Grind6 calls: the dashboard text-row clear (B4 8CD1-8CF2, the 6502's STA (SC),Y loops over BBC &6A08-&6FF7 through
+# zxl) straight into the CPC screen: char rows 21-23, columns 1-62 of each of the 8 lines (the BBC skips the first
+# column of each even page and the last of each odd one), A = 0 stored.  Leaves SC = &7000, X = Y = 0 as the 6502;
+# carry untouched (INC H steps the line).
+O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\n'+'LD (HL),A\nINC L\n'*62
+  +'INC L\nJR Z,gclr_nx\nINC L\nJP gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJP NZ,gclr_ln\nLD (0x0A),A\nLD A,0x70\nLD (0x0B),A\nLD C,B\nLD E,B')
