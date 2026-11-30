@@ -1929,6 +1929,31 @@ assert 'szw_b' not in _tzt.replace('LD (szw_b+1),HL','').replace('LD (szw_b+1),A
 # (Grind5) szw's row base operand holds H = the row's high byte, L = the page of szqx for its low byte: szqx is four pages
 # (page k: k*64 + x>>2, page 0 the old x>>2 table), szyp[row] = HIGH(szqx) + (row>>3 AND 3); the strip's first byte is
 # then LD B,L / LD A,(BC) / LD L,A (no OR).  _SZBASEX's users (real base in HL, OR L) still read page 0.
+# (Grind5) szq1c / szq2c chain in two copies: A (nothing written yet: WL = the first strip's x0, LD H,A without the min
+# test; its end, reached with no strip, goes straight to szq_x) and B (after the first strip: WL fixed, no min test; its
+# end goes straight to szq_wr).  Every strip in A continues at B's matching n<j>; B starts at n0 (its j = 0 is dead).
+def _szqab(t,c):
+    p=f'szq{c}c'; q=f'szq{c}cB'
+    i=t.index(f'\n{p}_go:\n')+1; j=t.index(f'\nszq{c+1}c:\n',i)+1
+    A=t[i:j]
+    B=_re.sub(rf'\b{p}_',q+'_',A)
+    B=B[B.index(f'{q}_n0:\n'):]
+    _mn='CP H\nJR NC,$+3\nLD H,A\n'
+    assert A.count(_mn)>=2*c
+    A=A.replace(_mn,'LD H,A\n'); B=B.replace(_mn,'')
+    _end='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
+    assert A.count(_end)==2 and B.count(_end)==2
+    B=B.replace(_end,'LD A,L\nJP szq_wr\n')
+    A=A.replace('LD (IX-0x60),L\n'+_end,'LD (IX-0x60),L\nLD A,L\nJP szq_wr\n')
+    assert A.count(_end)==1; A=A.replace(_end,'JP szq_x\n')
+    n=0
+    for w in ('szw','szk'):
+        for k in range(c+2):
+            for o,r in ((f'CALL {w}\nEXX\nJR {p}_n{k}\n',f'CALL {w}\nEXX\nJP {q}_n{k}\n'),(f'CALL {w}\nEXX\n{p}_n{k}:\n',f'CALL {w}\nEXX\nJP {q}_n{k}\n{p}_n{k}:\n')):
+                n+=A.count(o); A=A.replace(o,r)
+    assert n==A.count('CALL sz')-1,(n,A.count('CALL sz'))
+    return t[:i]+A+B+t[j:]
+_tzt=_szqab(_szqab(_tzt,1),2)
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
