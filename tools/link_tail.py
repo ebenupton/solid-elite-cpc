@@ -85,6 +85,20 @@ for _b in (1,3):
     body.append(f' ASSERT $<={ZFA+64}')
     body+=[f' ASSERT zret{k}_b3==zret{k}' for k in range(len(segs)) if _b==3]+[f' ASSERT zfN{k}_b3==zfN{k}' for k in range(len(segs)) if _b==3]
     loadmap+=[f'zr{_b}.bin {_b} {ZRA&0x3FFF}',f'zf{_b}.bin {_b} {ZFA&0x3FFF}']
+# pair thunks (link.py ZCP), three to a hole (18 bytes each) in blocks 2-6, again one copy per bank
+_zcl=sorted(ZCP.items(),key=lambda x:x[1])
+assert len(_zcl)<=15
+for _b in (1,3):
+    _sx='' if _b==1 else '_b3'
+    for _h in range(5):
+        _g=_zcl[3*_h:3*_h+3]
+        if not _g: break
+        _ha=0x4000+(_h+2)*0x800+0x7C0
+        body.append(f' OUTPUT "{OUT}zc{_h}_{_b}.bin"\n ORG {_ha}')
+        for (s_,k_),n_ in _g: body+=[f'{n_}{_sx}:','  EXX',f'  LD BC,0x7F00+{segbits(k_)|_b}','  OUT (C),C','  EXX','  CALL zjphl','  EXX',f'  LD BC,0x7F00+{segbits(s_)|_b}','  OUT (C),C','  EXX','  RET']
+        body.append(f' ASSERT $<={_ha+64}')
+        if _b==3: body+=[f' ASSERT {n_}_b3=={n_}' for _,n_ in _g]
+        loadmap.append(f'zc{_h}_{_b}.bin {_b} {_ha&0x3FFF}')
 _zl=rt.split('\n'); _zi=[i for i,s_ in enumerate(_zl) if s_.startswith(';@ZPATCH')]
 assert len(_zi)==1
 del _zl[_zi[0]]; rt='\n'.join(_zl)

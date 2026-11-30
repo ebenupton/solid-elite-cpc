@@ -407,36 +407,29 @@ zdrop:
     POP HL
     EX (SP),HL          ; the return address takes the dropped slot; HL = the dropped address
     LD A,H
-    CP HIGH zret0
-    JR Z,kz2dx          ; page of the zret<k> thunks (screen row 31, link_tail.py) or of zfar_ret: maybe a far
-    CP HIGH zfar_ret    ; frame, the slow path
-    JR Z,kz2dx
+    AND 0xC7
+    CP 0x47
+    JR Z,kz2dz          ; a screen row-31 page (zret<k>, zc<s>_<k>: link_tail.py): a local-thunk far frame
+    LD A,H
+    CP HIGH zfar_ret
+    JR Z,kz2dx          ; zfar_ret's page: maybe a global far frame, the slow path
     EX AF,AF'
     RET
+kz2dz:                  ; keep the thunk's return, drop the caller's return address under it instead
+    EX (SP),HL
+    LD (zdr_ret+1),HL   ; SMC: the operand of the JP at zdr_ret
+    POP HL
+    INC SP
+    INC SP
+    PUSH HL
+    JR zdrop1
 kz2dx:
     EX (SP),HL          ; undo: as the old code had it (return address in zdr_ret, HL = dropped)
     LD (zdr_ret+1),HL   ; SMC: the operand of the JP at zdr_ret
     POP HL
-    LD A,H
-    CP HIGH zfar_ret
-    JR NZ,kz2dq
     LD A,L
     CP LOW zfar_ret
-    JR Z,kz2do
-kz2dr:                  ; a local-thunk far frame: just the return into zret<k>
-    LD A,H
-kz2dq:                  ; from zdrop with A = H already
-    CP HIGH zret0
     JR NZ,zdrop1
-    LD A,L
-    SUB LOW zret0
-    CP zretn*zrets
-    JR NC,zdrop1
-    INC SP
-    INC SP              ; the caller's return address goes
-    PUSH HL
-    JR zdrop1
-kz2do:
     POP HL              ; saved seg word
     INC SP
     INC SP              ; the caller's return address goes

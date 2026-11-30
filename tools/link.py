@@ -431,6 +431,14 @@ def conv(lines,src):
                 j='JP'
                 if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and t in owner_of and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
                 out.append(f'  {j} {cond},{t}' if cond else f'  {j} {t}')
+            elif src>=0 and (src,owner_of[t].seg) in ZCP:
+                # a far tail jump through the pair thunk: it returns to whoever called this routine, segment src mapped
+                zc=ZCP[(src,owner_of[t].seg)]
+                if cond:
+                    inv={'Z':'NZ','NZ':'Z','C':'NC','NC':'C','M':'P','P':'M','PO':'PE','PE':'PO'}[cond]
+                    cnt[0]+=1; k=f'zs_{cnt[0]}'
+                    out+=[f'  JP {inv},{k}',f'  LD HL,{t}',f'  JP {zc}',f'{k}:']
+                else: out+=[f'  LD HL,{t}',f'  JP {zc}']
             elif src>=0:
                 # a far tail jump: straight into the caller's own thunk (it pushes zret<src>, which returns to
                 # whoever called this routine with segment src mapped: right for a local or a far caller), not
@@ -443,7 +451,9 @@ def conv(lines,src):
                     out+= [f'  JP {inv},{k}',f'  CALL {f}','  RET',f'{k}:']
                 else: out+=[f'  CALL {f}','  RET']
         elif l.startswith('@C'):
-            t=l.split()[1]; out.append(f'  CALL {far_loc(t,src)}')
+            t=l.split()[1]
+            if src>=0 and _isfar(t,src) and (src,owner_of[t].seg) in ZCP: out+=[f'  LD HL,{t}',f'  CALL {ZCP[(src,owner_of[t].seg)]}']
+            else: out.append(f'  CALL {far_loc(t,src)}')
         elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in _smclabs(l)):
             m_=[m for m in _smclabs(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
             mm=re.match(r'\s*LD \((.*)\),A$',l)
@@ -478,6 +488,20 @@ def conv(lines,src):
             out.append(l)
     return out
 
+# pair thunks zc<s>_<k> (link_tail.py, in the screen banks' row-31 holes) for the busiest (caller segment, target
+# segment) pairs by tools/callw.txt: a far @C/@J site becomes LD HL,target : CALL/JP zc<s>_<k>, which maps k, calls
+# (HL), maps s back and returns: 5 NOPs less than CALL G<s>_<t> (LD HL,zret<s> : PUSH HL : LD HL,t : JP zfN<k>)
+_zcw=collections.Counter()
+if os.path.exists(ROOT+'tools/callw.txt'):
+    for _ln in open(ROOT+'tools/callw.txt'):
+        _p=_ln.split()
+        if len(_p)!=3: continue
+        _oa=owner_of.get(_p[1]); _ob=owner_of.get(_p[2])
+        if _oa is None or _ob is None or _oa.kind!='code' or _ob.kind!='code': continue
+        if _oa.seg is not None and _ob.seg is not None and _oa.seg!=_ob.seg: _zcw[(_oa.seg,_ob.seg)]+=float(_p[0])
+ZCN=int(os.environ.get('ZCN','15'))
+ZCP={sk:f'zc{sk[0]}_{sk[1]}' for sk,w in _zcw.most_common(ZCN) if w>=0.25}
+print('ZCP',{v:round(_zcw[k],2) for k,v in ZCP.items()})
 PREV={}
 SMC16BAD=[]
 exec(open(ROOT+'tools/link_tail.py').read())
