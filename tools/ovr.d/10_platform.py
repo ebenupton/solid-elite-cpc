@@ -444,6 +444,6 @@ zay:                    ; AY register A := C
     RET
 ''')
 OV.pop(('B4',0xBAD5),None); OV.pop(('B4',0xBB4E),None); OV.pop(('M',0x297C),None)
-O('B4',0xBAD5,0xBB4C,'@J  zfill')
+O('B4',0xBAD5,0xBB4C,'JP zfill')     # a plain JP: binds the keyboard RTX code into this unit (same segment, no far hop)
 O('B4',0xBB4E,0xBB5F,'@C zdks')
 O('M',0x297C,0x2992,'@C zsn\nLD C,255\nLD A,8')

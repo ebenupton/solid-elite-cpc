@@ -134,7 +134,7 @@ big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
 # ---- segments
 CAP=12400
-PIECEMIN=int(os.environ.get('KZPIECE','300'))
+PIECEMIN=int(os.environ.get('KZPIECE','30'))   # small pieces: finer units, a much lower cut (300: 20.7, 30: 12.5 far calls/iter)
 def split(c):
     out=[];cur=[];sz=0
     L=c.lines
