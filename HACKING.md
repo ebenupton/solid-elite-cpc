@@ -79,3 +79,21 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
 - Stack tricks: SPOK.append((label, length)) in an override lets SP sit in [label, label+length] while interrupts
   are disabled (cpce WILD check). Hand-written return drops (POP HL for PLA:PLA) need their caller in the same
   segment: add the pair to kzpart.py's _KZBINDL.
+
+## Commander Claude regression (tools/regress.sh)
+Agent sessions on the CPC, replayed on the BBC reference, compared with per-session liveness masks; coverage of both.
+
+    nohup tools/regress.sh > build/regress/regress.out 2>&1 &     # for ever; kill $(cat build/regress/regress.pid) to stop
+    build/regress/log.tsv       one line a session: config, iterations, PASS/FAIL, coverage gain, first divergence, wall time
+    build/regress/coverage.md   CPC (Z80, by origin and 6502 routine) and BBC (6502, by routine) coverage, uncovered by feature
+    tools/session.sh DIR ITERS [VAR=v ...]   one session by hand (CMDR=preset, CMDRFROM=dir, MONKEY=seed:permille, CURIOUS=1, FAIR=1, SKEW, AJIT ...)
+
+Sessions live in /Users/ebenupton/elite_cpc_up/sessions/regress/ (failing ones whole). The driver freezes the build it runs
+(build/regress/run/<build>-<harness>/), so gate.sh and rebuilding meanwhile are safe; a new build is picked up at the next session.
+Pieces: tools/regress_pick.py (next config, aimed at uncovered features), tools/cmdr.py (commander files: presets for missions,
+equipment, galaxies, fugitives...; CPC and BBC data discs), tools/coverage.py, tools/bbcsess.mjs (the BBC event feeder and the
+joystick hooks, found from DK15), cpca's player options and MONKEY (emu/cpce.c a_env, a_monkey).
+Debugging a divergence: tools/replay.sh SESSION OUT [ITERS] (CPC replay on this build), replay_bbc.mjs probes (PEEK=it:map:addr:len,
+PCPEEK=map:addr + PCPEEKIT + PCPEEKMEM, RWATCH=addr:from:to, ADUMP=it) against cpca's (PCDUMP/PCDCFG/PCDIT/PCDMEM, WLOG, ADUMP),
+tools/snapat.py DIR ITER LABEL[:LEN] (both snapshots side by side), cmpagent.py ALL=1. Liveness masks (livemask.mjs) ignore the copies
+that getzp (disc commands) and F_FRAME (the renderer's zero page) make, and cmpagent skips the last TAILSKIP iterations' state.

@@ -293,7 +293,9 @@ def report():
     L.append('# Coverage of the Commander Claude regression\n')
     L.append(f'Updated {time.strftime("%Y-%m-%d %H:%M:%S")} by tools/coverage.py (tools/regress.sh runs it after each session). '
              f'CPC build {build_id()}; BBC reference: {SHARED}build/listing.txt.\n')
-    L.append(f'Inputs: {nc_s} CPC profiles and {nb_s} BBC traces (build/regress/cov/adds.log), the gate included where listed there.\n')
+    L.append(f'Inputs: {nc_s} CPC profiles and {nb_s} BBC traces (build/regress/cov/adds.log), the gate included where listed there. '
+             'The BBC traces start at TT170 (the game\'s entry), so the loader and the renderer\'s one-off set-up (BEGIN, SETINTS, '
+             'F_INIT, R_INIT) are never covered; the CPC union restarts with each build (cov/cpc.build).\n')
     L.append('## Totals\n')
     L.append('| | covered | total | % |\n|---|---:|---:|---:|')
     L.append(f'| BBC 6502 instructions (reference) | {cb} | {tb} | {pct(cb, tb)} |')

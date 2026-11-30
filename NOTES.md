@@ -46,3 +46,17 @@ Rebased onto upstream ac16ec3 (tools/rebase*.py, build/rebase_notes.md in the re
 six rounds of parallel native rewrites. The gate (POISON=0) runs at 60,290 NOPs/iter (16.587 it/s) against the BBC Master's
 60,300 (16.58 it/s): target met. live+POISON also passes. Still needs the emulated 512K expansion (8 code segments); not done:
 bootable .dsk with loader, real-ROM boot, real-hardware/MAME timing check, agent-session replays on the new reference.
+
+## Regression on the new reference, 30 November 2026 (branch regress)
+Session pipeline brought up on ac16ec3: the BBC replay's joystick hooks were the old &A544/&A54E (now found from DK15: &A4FD/&A507),
+cpca's GSTASH was the old LM_2299 (now from hooks.txt), liveness masks per session (getzp and F_FRAME zero-page copies are not uses).
+Port bugs found by sessions and fixed (gate 60290 POISON=0, live+POISON pass, each time):
+- disc (11_disc.py): zload / zsave's re-save took the slot from A after LD A,H : OR L; a commander saved once never loaded.
+- LL48G (50_b4.py): Y lost in the XX16 transpose; ships firing at us drew no beam (screen diff, session r2 iter 4054).
+- f_enter (61_frame2.py): ended the planet-rows keep, which the BBC's F_DROK keeps; first frame after a view change differed.
+Open (recorded, not fixed):
+- Front-view stardust STL1 (40_logic.py O('M',0x392C,0x3B69)): session t_monkey (CMDR=rich MONKEY=5:10, replayable with
+  tools/replay.sh), iteration 3845: DELTA 27 > z_hi 20 for particle 3 (the 6502's stl_dvs DVID4 path), ALPHA &88, BETA &80 (-0);
+  the BBC respawns particles 3 and 12 (KILL1, 6 more DORNDs from &3C3B), the port does not (particle 3's z_hi becomes &94), so
+  RAND and the stardust diverge. Lead: the port's lz_vd path (DELTA >= z_hi) and what it leaves for the z subtraction (the 6502's
+  SBC DELT4 uses the carry from the division path) and for the KILL1 tests.
