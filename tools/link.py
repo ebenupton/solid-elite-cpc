@@ -98,6 +98,7 @@ for mp in ORDER:
         c=Chunk('data',mp,a); c.lines=g.o; allc[mp].append(c); print('extra gap',mp,hex(a),hex(e))
 def lsize(l):
     l=l.strip()
+    if l.startswith('@JX'): return 6
     if l.startswith('@J'): return 3
     if l.startswith('@C'): return 3
     if l.startswith('@ACC'): return 16
@@ -427,7 +428,14 @@ def conv(lines,src):
         if _m16 and src is not None and src>=-1:
             _o=owner_of.get(_m16[1])
             if _o is not None and _o.kind=='code' and _o.seg is not None and _o.seg!=src: W(f'SMC16 cross seg {_m16[1]} written from seg {src} target seg {_o.seg}'); SMC16BAD.append(l.strip())
-        if l.startswith('@J'):
+        if l.startswith('@JX '):
+            # a far jump that pushes nothing: maps the target's segment and jumps (zfN<k>). For a 6502 JMP after a TXS
+            # (NEWBRK): the return address the stack now holds belongs to whatever segment pushed it, not to this one,
+            # so @J's zret<src> (which returns with src mapped) would return into the wrong segment
+            t=l.split()[-1]; o_=owner_of.get(t)
+            if o_ is None or o_.seg is None or o_.seg==src: out.append(f'  JP {t}')
+            else: out+=[f'  LD HL,{t}',f'  JP zfN{o_.seg}']
+        elif l.startswith('@J'):
             p=l.split()
             t=p[-1]; cond=p[1] if len(p)==3 else None
             f=far_loc(t,src)

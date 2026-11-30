@@ -320,7 +320,7 @@ static void hook(int id){
     if(playmode){ if(id==H_MLOOP){ iter++; if(iter>=maxit) stopped=true; } return; }
     if(verbose>1) fprintf(stderr,"H%d t=%.3f A=%02x sp=%04x\n",id,ticks/4e6,z->a,z->sp);
     switch(id){
-    case H_RDK:{
+    case H_RDK:{ if(getenv("KCALLER")&&iter>=atoi(getenv("KCALLER"))) { fprintf(stderr,"KC it=%d cfg=%02x sp=%04x stk",iter,cpc.ga.ram_config,z->sp); for(int q=0;q<32&&z->sp+q<0x3e00;q+=2) fprintf(stderr," %02x%02x",mrd(z->sp+q+1),mrd(z->sp+q)); fputc(10,stderr); }
 #ifdef AGENT
         if(amode){ int ks[64],n=0;
             if(arep){ const char*q=a_next('K'); while(q){ char*e; long v=strtol(q,&e,16); if(e==q||n>=60) break; ks[n++]=(int)v; q=e; } }
