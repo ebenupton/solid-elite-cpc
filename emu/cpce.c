@@ -151,12 +151,14 @@ static void a_monkey(void){
     static int dsess=0;
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
     if(!q12) dsess=0;
-    int dfire=q12&&q11==8&&(amdisc||amequip)&&dsess<2&&idle>=2;
+    int dfire=q12&&q11==8&&(amdisc||amequip||amkeys)&&dsess<2&&idle>=2;
     if(!dfire&&(int)(mrand()%1000)>=amonkp) return;
     if(q12){
         if(dfire){ dsess++; idle=0; aparked=1; }
         else if(q11!=8||idle<100) return;
-        if(dfire&&amdisc&&(!amequip||mrand()%2==0)){                        /* MDISC=1: the disc menu's other paths */
+        int dw=dfire?(int)(mrand()%3):-1;                                   /* (which: disc, equip, screens; as enabled) */
+        if(dfire){ int t=0; for(;t<3;t++,dw=(dw+1)%3) if((dw==0&&amdisc)||(dw==1&&amequip)||(dw==2&&amkeys)) break; }
+        if(dw==0){                        /* MDISC=1: the disc menu's other paths */
             static const uint8_t ds[4][8]={{0x13,0x55},                     /* 5 N: default commander? no (YESNO) */
                 {0x11,0x24,0x62,0x34},                                      /* 3, drive 7 (none), a key, 6: out */
                 {0x12,0x26,0x34},                                           /* 4, drive 9 (none), 6 */
@@ -166,7 +168,7 @@ static void a_monkey(void){
             m_tap(0x76,8);
             if(aev) fprintf(aev,"# {\"monkey\": \"disc%d\", \"view\": %d, \"docked\": %d}\n",j,q11,q12);
             return; }
-        if(dfire&&amequip){                                                 /* MEQUIP=1: Equip Ship, any item, any view */
+        if(dw==1){                                                 /* MEQUIP=1: Equip Ship, any item, any view */
             static const uint8_t dg[10]={0x27,0x30,0x31,0x11,0x12,0x13,0x34,0x24,0x15,0x26};   /* 0-9 */
             int it=1+mrand()%14, v=mrand()%4; k=0x73; m_tap(k,60);          /* f3 */
             if(it>=10) m_tap(dg[1],8);
