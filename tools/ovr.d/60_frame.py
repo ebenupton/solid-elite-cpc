@@ -1834,6 +1834,9 @@ fzv_rp:
 DW 0
 fzv_wl:
 DB 0
+; (two spare bytes: without them this build's segment partition fails NO ROOM)
+fzv_pad:
+DS 2
 '''
 _fzO('B6',0x9350,0x95AB,_TX)
 
@@ -1845,7 +1848,9 @@ refs['B6'].add(0xB804)
 # MLOOP too but must be kept: the gate fails at iteration 5009 without it.
 # (The dropped words used to be skipped by a JR: the shrunk layout let the ship blueprints into segment data,
 # out of zxl's reach, and c1 failed at iteration 2691. link.py now keeps such data in fixed RAM.)
-_hzx=(0x0A,0x0C,0x14,0x16,0x18,0x1A,0x1C)
+# Grind4: &D8/&D9 (fz_v3) are never written by the CPC frame (checked by logging every zero-page write between
+# the keep and the restore over the gate run): not kept either.
+_hzx=(0x0A,0x0C,0x14,0x16,0x18,0x1A,0x1C,0xD8)
 _hzw=[a for a in list(range(6,0x28,2))+list(range(0xD2,0xE2,2)) if a not in _hzx]
 _fzO('B6',0x84D1,0x85C6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
 _fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
