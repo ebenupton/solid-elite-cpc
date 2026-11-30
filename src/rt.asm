@@ -182,12 +182,9 @@ kzhv1:
 kzhv9:
     LD (zaccv),A
 ; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
-    LD A,(LM_2A7A)
-    LD C,A
-    LD A,(LM_2A7A+1)
-    OR C
-    LD C,A
+    LD BC,(LM_2A7A)
     LD A,(LM_2A7A+2)
+    OR B
     OR C
     JR NZ,kzso
     POP BC
