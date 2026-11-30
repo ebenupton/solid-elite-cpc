@@ -1382,7 +1382,15 @@ LD A,0
 stq_m0:
 stq_md:
 CP 0
-JR Z,stq_m9
+JP NZ,stq_mp
+stq_m9:
+LD A,({_SCOL})
+LD C,A
+LD D,HIGH zsm2
+JP stqu0
+stqoc_j:
+JP stqb
+stq_mp:
 LD (stq_md+1),A
 LD HL,rzsp_t1x
 OR A
@@ -1392,16 +1400,23 @@ LD HL,stqb
 LD A,0xFF
 stq_m1:
 LD (stqoc_j+1),HL
-"""+''.join(f'LD (stqcp{_k}+1),A\n' for _k in range(_NU))+f"""stq_m9:
-LD A,({_SCOL})
-LD C,A
-LD D,HIGH zsm2
-JP stqu0
-stqoc_j:
-JP stqb
+"""+''.join(f'LD (stqcp{_k}+1),A\n' for _k in range(_NU))+'CP 0xFF\nJR Z,stq_m3\nINC A\nstq_m3:\n'+''.join(f'LD (stqt{_k}+1),A\n' for _k in range(_NU))+"""
+JP stq_m9
 """
+# stqt<k> (CP 3, &FF in clip mode): a type-3 star through stq3 (L = y, E = x); stqx<k>: a split type-2 star
+# through stqs2 (H = HIGH zrl, L = y, E = x).  Both keep C and D.
 for _k in range(_NU):
     _RZSP+=f"""stqo{_k}:
+stqt{_k}:
+CP 0xFF
+JP NZ,stqn{_k}
+LD A,({_SY+_k})
+LD L,A
+LD A,({_SX+_k})
+LD E,A
+CALL stq3
+JP stqu{_k+1}
+stqn{_k}:
 OR A
 JP Z,stqu{_k+1}
 LD D,A
@@ -1413,10 +1428,96 @@ CALL stqoc_j
 LD D,HIGH zsm2
 JP stqu{_k+1}
 stqx{_k}:
-LD B,L
-CALL rzsp_s2
-LD D,HIGH zsm2
+CALL stqs2
 JP stqu{_k+1}
+"""
+REC='''LD A,L
+EXX
+LD (HL),A
+INC L
+EXX
+LD A,H
+EXX
+LD (HL),A
+INC L
+EXX
+'''
+_RZSP+="""; type 3, both rows in the window (y < CB) and not split: as rzsp_t1x's 2-row case; the second row at +&800, or
+; at -&3800+64 when y is a character row's last (CPC layout: zrl/zrh are linear in y)
+stq3:
+LD A,L
+stq3c:
+CP 0
+JR NC,stq3g
+LD A,(DE)
+OR A
+JR Z,stq3g
+LD B,A
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+JR NZ,stq3r
+LD A,C
+AND B
+LD (HL),A
+"""+REC+"""stq3r:
+LD A,H
+ADD A,8
+JP M,stq3w
+LD H,A
+stq3p:
+LD A,(HL)
+OR A
+RET NZ
+LD A,C
+AND B
+LD (HL),A
+"""+REC+"""RET
+stq3w:
+LD A,L
+ADD A,64
+LD L,A
+LD A,H
+ADC A,0xC8
+LD H,A
+JR stq3p
+stq3g:
+LD D,3
+LD B,L
+CALL rzsp_t1x
+LD D,HIGH zsm2
+RET
+; type 2 split across two bytes (x AND 3 = 3), inside the window: rzsp_ps's one-row case
+stqs2:
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+LD A,(HL)
+OR A
+JR NZ,stqs2a
+stqs2c:
+LD (HL),0
+"""+REC+"""stqs2a:
+INC L
+LD A,(HL)
+OR A
+RET NZ
+stqs2d:
+LD (HL),0
+"""+REC+"""RET
 """
 _RZSP+=f'''stqb:
 LD A,E
@@ -1609,6 +1710,7 @@ LD (rzsp_ct+1),A
 LD L,A
 LD A,(13)
 LD (rzsp_c3+1),A
+LD (stq3c+1),A
 INC A
 SUB L
 JR NC,rzsp_w1
@@ -1640,9 +1742,11 @@ LD (rzsp_ic+1),A
 LD C,A
 AND 0x11
 LD (stq_c11+1),A
+LD (stqs2c+1),A
 LD A,C
 AND 0x88
 LD (stq_c88+1),A
+LD (stqs2d+1),A
 JP stw_b
 ; two pixels split across bytes (x AND 3 = 3), inside the window: &11 in x's byte, &88 in the next, each only if
 ; its byte is wholly black (r_strow's split case).  rzsp_split: type 3 (2 rows); rzsp_s2: type 2.
