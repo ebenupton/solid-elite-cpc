@@ -461,3 +461,10 @@ ACCINL.update({('B6',0x860C),('M',0x2B26),('M',0x2BE3)})
 # path): TT100's BIT QQ12 (B4 A220; then CMPs, the view keys, LABEL_3's key tests), the text routine's BIT DTW4
 # (M 74F0; BMI, else JMP CHPR, which never reads V or Z first; the BMI path tests DTW4 again), BL's BIT FLAG (M 384E)
 BITN.update({('B4',0xA220),('M',0x74F0),('M',0x384E)})
+# Grind6 calls: WPLS2's JSR H_WPLS2 (B4 9D6A) in line: H_WPLS2 (M 282B) returns with A = QQ11 OR GFORCE when that is
+# non-zero, else drops its return address (PLA:PLA: CALL zdrop) and jumps to WP1, as here without the call or the drop
+refs['M'].add(0x22BE)
+O('B4',0x9D6A,0x9D6D,'''LD A,(0x81)
+LD HL,LM_22BE
+OR (HL)
+@J Z LB4_9DA7''')
