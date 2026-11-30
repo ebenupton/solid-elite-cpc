@@ -542,9 +542,6 @@ INC HL
 CP (HL)
 JR C,$+3
 LD (HL),A
-LD (LM_22D3),A
-LD A,6
-LD (0xF4),A
 LD A,E
 RET
 gz_mdk:
