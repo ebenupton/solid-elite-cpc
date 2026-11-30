@@ -94,25 +94,24 @@ LD A,({PM_NZ}+2)
 LD HL,({PV}+2)
 CALL vzunit
 LD ({PV_HY}),A
-LD HL,({PV_D})
-LD (0x10),HL
-LD HL,({PV}+{O_HX})
-LD (0x14),HL
-CALL LB7_AC45
+LD IX,({PV_D})
+LD A,({PV}+{O_HX})
+LD C,A
+CALL vm168
 LD A,({PM_SX})
 LD HL,({PCBX})
 CALL vzoff
 LD ({R_C0}),HL
-LD HL,({PV}+{O_HY})
-LD (0x14),HL
-CALL LB7_AC45
-LD HL,(0x19)
-LD ({PM_Y2}+1),HL
+LD A,({PV}+{O_HY})
+LD C,A
+CALL vm168
+LD ({PM_Y2}+1),DE
 LD A,({PM_SY})
 LD HL,({PCBX}+2)
 CALL vzoff
 LD ({R_C0}+2),HL
-CALL LB7_AD29
+LD BC,({PV_D})
+CALL pc_abdfq
 LD HL,(0x1A)
 JR vzp5
 vzd0:
@@ -289,16 +288,12 @@ LD ({PC_S9}+1),A
 LD A,0
 ADC A,A
 LD ({PC_S9}+2),A
-LD HL,({PV}+{O_HY})
-LD (0x10),HL
-LD A,L
-LD HL,({PV}+{O_R})
-LD (0x14),HL
-LD C,L
-CALL pc_aafdq
+LD A,({PV}+{O_HY})
+LD C,A
+LD A,({PCR})
+CALL LB7_AD7C
 LD A,({PCR})
 LD (0x1E),A
-LD HL,(0x18)
 LD DE,({PV_D})
 LD A,({PC_DN})
 OR A
@@ -495,7 +490,6 @@ vzoff:
 LD C,A
 LD A,({PC_DN})
 XOR C
-LD DE,(0x19)
 JP M,vzo1
 RL E
 LD E,D
@@ -512,6 +506,60 @@ SBC A,A
 LD D,A
 ADD HL,DE
 LD D,B
+RET
+vm168:
+LD A,IXL
+LD E,A
+SUB C
+JR NC,vm1a
+NEG
+vm1a:
+LD L,A
+LD A,E
+ADD A,C
+LD E,A
+LD A,HIGH(LM_7000)
+LD H,A
+ADC A,0
+LD D,A
+LD A,(DE)
+CP (HL)
+INC D
+INC D
+INC H
+INC H
+LD A,(DE)
+SBC A,(HL)
+LD IYL,A
+LD A,IXH
+LD E,A
+SUB C
+JR NC,vm1b
+NEG
+vm1b:
+LD L,A
+LD A,E
+ADD A,C
+LD E,A
+LD A,HIGH(LM_7000)
+LD H,A
+ADC A,0
+LD D,A
+LD A,(DE)
+SUB (HL)
+LD C,A
+INC D
+INC D
+INC H
+INC H
+LD A,(DE)
+SBC A,(HL)
+LD D,A
+LD A,IYL
+ADD A,C
+LD E,A
+RET NC
+INC D
 RET'''
 O('B7',0xA500,0xAA87,_t+'\n'+_PMS)   # pc_circ through pms_stp (pms_core is in line upstream: native here)
 
