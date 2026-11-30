@@ -144,6 +144,20 @@ iter 3051 (RAND and the stardust SX..SZL, remade mask), then buffer 0 from 3134 
   which regress.sh logs as the first divergence. livemask.mjs catches it too, writes the masks up to there and says
   LIVEMASK FAIL (for debugging a failed replay: cmpagent with the partial mask). replay_bbc KTRACE=iter: a line per RDKEY
   (caller as runElite names it: DOKEY, TL1...), the BBC side of cpca's KCALLER.
+Session s00037 (gal3 curious, CMDR=gal3 CURIOUS=1 SKEW=1297 AJIT=289096617, 12000 it; build dc850a9ee7fd, before the s00036
+fix): STATE differs at iter 10108, RAND and the stardust SX (&0BA1..). The same bug as s00036, not a new one: the agent's only
+death ("Died: reloading the last save") came at 10108 with '?' (K &68) held from 10099 on, so DELTA ran 7, 3, 1, 0 and the
+death loop's M% wrapped it to 255 (the lz_qm path). Copy: /Users/ebenupton/elite_cpc_up/sessions/fail_s00037.
+- The mask made again by the current livemask.mjs (live2.dead) is byte for byte the session's live.dead. With it the
+  session's own CPC snapshots still differ first at 10108. A CPC replay of the events on the old frozen build (rpold)
+  differs at 10108 too: the failure is the build's, not the agent's. A CPC replay on master (6a69f939e4cb, rp1) is identical
+  for all 12000 iterations, with either mask. Between the two builds the port's only change is cc923fa (40_logic lz_qm).
+- The config run again on master (rerun) PASSes: BBC replay 12000 iterations with no bad event, remade mask, identical
+  through 12000 iterations (state and both framebuffers). Its CPC snapshots match the old run's through 10107. Its events
+  are not the same as the old run's, though: from iter 3170 (docked, DELTA 0) one key lands one RDKEY earlier. The old
+  build run again replays its own events exactly (oldagain, 3300 it), so the agent is deterministic for a given build;
+  the shift comes from the build. It changes no game state.
+- Gate on master 3959d55: 60259 NOPs/iter with POISON=0, live+POISON pass (62060 poisoned). No port or harness change.
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
   sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
