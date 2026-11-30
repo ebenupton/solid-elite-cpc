@@ -86,10 +86,12 @@ LD HL,{PCNEG}
 XOR (HL)
 AND 0x80
 LD ({PC_DN}),A
-LD C,0
+LD A,({PM_NZ})
+LD HL,({PV})
 CALL vzunit
 LD ({PV_HX}),A
-LD C,2
+LD A,({PM_NZ}+2)
+LD HL,({PV}+2)
 CALL vzunit
 LD ({PV_HY}),A
 LD HL,({PV_D})
@@ -264,9 +266,13 @@ vzn3:
 LD HL,0
 vznm:
 LD ({PV_RC}),HL
-LD BC,{O_RC}
-LD DE,{O_V}
-CALL LB7_AC31
+LD HL,({PV}+{O_RC})
+LD (0x10),HL
+LD A,L
+LD HL,({PV}+{O_V})
+LD (0x14),HL
+LD C,L
+CALL pc_aafdq
 LD HL,(0x1A)
 LD (0x20),HL
 CALL LB7_ADB5
@@ -287,9 +293,13 @@ LD ({PC_S9}+1),A
 LD A,0
 ADC A,A
 LD ({PC_S9}+2),A
-LD BC,{O_HY}
-LD DE,{O_R}
-CALL LB7_AC31
+LD HL,({PV}+{O_HY})
+LD (0x10),HL
+LD A,L
+LD HL,({PV}+{O_R})
+LD (0x14),HL
+LD C,L
+CALL pc_aafdq
 LD A,({PCR})
 LD (0x1E),A
 LD HL,(0x18)
@@ -464,13 +474,13 @@ LDI
 LD D,B
 RET
 vzunit:
-LD HL,{PM_NZ}
-ADD HL,BC
-LD A,(HL)
-vzunit_a:
 PUSH AF
-LD DE,{O_CN}
-CALL LB7_AC31
+LD (0x10),HL
+LD A,L
+LD HL,({PV_CN})
+LD (0x14),HL
+LD C,L
+CALL pc_aafdq
 POP DE
 LD HL,(0x1A)
 LD A,H

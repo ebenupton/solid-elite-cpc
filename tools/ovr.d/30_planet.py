@@ -2065,7 +2065,7 @@ INC L
 LD B,(HL)
 LD (0x10),BC
 JP pc_abdfq""")
-if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt+_PCMULT)
+# (pc_mul/pc_sq: their callers load the operands themselves and enter at pc_aafdq/pc_abdfq)
 # (PF_HOOK's zero page save/restore: PF_HOOK is compiled from the new 6502, which saves only XC COL YC QQ17)
 
 # ---- pct1: the two thresholds
@@ -2143,9 +2143,8 @@ LD A,C
 LD ({_h(0xB54A)}),A
 LD A,B
 LD ({_h(0xB54B)}),A
-LD B,0
-LD C,B
-CALL LB7_AD1F
+LD BC,({_h(0xB523)})
+CALL pc_abdfq
 EXX
 LD HL,(0x18)
 LD ({_h(0xB54E)}),HL
@@ -2156,8 +2155,8 @@ LD ({_h(0xB550)}),HL
 LD B,H
 LD C,L
 EXX
-LD C,2
-CALL LB7_AD1F
+LD BC,({_h(0xB523)}+2)
+CALL pc_abdfq
 EXX
 LD HL,(0x18)
 LD ({_h(0xB552)}),HL
@@ -2168,8 +2167,8 @@ LD ({_h(0xB554)}),HL
 ADC HL,BC
 LD ({_h(0xB564)}),HL
 EXX
-LD C,4
-CALL LB7_AD1F
+LD BC,({_h(0xB523)}+4)
+CALL pc_abdfq
 EXX
 LD HL,(0x18)
 LD ({_h(0xB556)}),HL
@@ -2180,9 +2179,13 @@ LD ({_h(0xB558)}),HL
 ADC HL,BC
 LD ({_h(0xB560)}),HL
 EXX
-LD C,0
-LD DE,2
-CALL LB7_AC31
+LD HL,({_h(0xB523)})
+LD (0x10),HL
+LD A,L
+LD HL,({_h(0xB523)}+2)
+LD (0x14),HL
+LD C,L
+CALL pc_aafdq
 {_stp(0xB55A)}LD DE,16
 LD C,8
 CALL pz_fdiv16
