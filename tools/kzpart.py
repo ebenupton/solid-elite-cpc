@@ -232,6 +232,11 @@ if os.path.exists(_cw):
         a_=_lab2u.get(p_[1]); b_=_lab2u.get(p_[2])
         if a_ is None or b_ is None or a_==b_: continue
         _W[(a_,b_)]+=float(p_[0]); _W[(b_,a_)]+=float(p_[0])
+# layout experiments: KZJOIN="labA+labB,..." adds a heavy edge (KZJW calls/iter) between two labels' units
+for _j in filter(None,os.environ.get('KZJOIN','').split(',')):
+    _a,_b=(_lab2u.get(x) for x in _j.split('+'))
+    if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=float(os.environ.get('KZJW','50')); _W[(_b,_a)]+=float(os.environ.get('KZJW','50'))
+    else: print('kzpart: KZJOIN?',_j)
 # the vsync interrupt calls these two back to back (link_tail zirqcall): one segment switch if together
 _a,_b=_lab2u.get('LM_2647'),_lab2u.get('LM_2A19')
 if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=6.4; _W[(_b,_a)]+=6.4
@@ -255,23 +260,10 @@ _adj=_kc.defaultdict(dict)
 for (a_,b_),w_ in _W.items(): _adj[a_][b_]=w_
 _NS=len(segs)
 def _kz_fits(fx_list):
-    """would these fixed data chunks fit the low-RAM areas (same placement as link.py)?"""
-    fr=[[A_[0],A_[1]] for A_ in AREAS[:4]+AREAS[5:]]
-    for c in sorted(fx_list,key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)):
-        if c.mp=='M' and c.addr==0x2C00: continue
-        ok=False
-        for f in fr:
-            lo,hi=f
-            st=lo+((c.paddr-lo)&255) if isal(c) else lo
-            if st+c.size<=hi:
-                fr.remove(f)
-                if st>lo: fr.append([lo,st])
-                if st+c.size<hi: fr.append([st+c.size,hi])
-                fr.sort(key=lambda x:(x[1]-x[0])); ok=True; break
-        if not ok:
-            if os.environ.get('KZDUMP'): print('  FITFAIL',c.mp,hex(c.addr),c.size,'al' if isal(c) else '','free',sorted((hex(a),b-a) for a,b in fr))
-            return False
-    return True
+    """would these fixed data chunks fit the low-RAM areas? (link.py's fixed_layout: the same placement)"""
+    _o,_b,_f=fixed_layout(fx_list)
+    if _b and os.environ.get('KZDUMP'): print('  FITFAIL',[(c.mp,hex(c.addr),c.size) for c in _b],'free',sorted((hex(a),b-a) for a,b,_ in _f))
+    return not _b
 def _kz_fixed():
     code=[0]*_NS
     for ui,s in enumerate(_useg): code[s]+=_usz[ui]
@@ -551,7 +543,9 @@ for _try in range(6):
     _full=_kz_full(); _ov=max(_full)-(16384-64)
     print('kzpart: segment estimate with thunks',_full)
     if _ov<=0: break
-    KZLIM-=_ov+64; SEGLIM-=_ov+64
+    _d=min(_ov+64,KZLIM-max(_usz)-16)     # never below the largest unit (the legaliser could not place it)
+    if _d<=0: _kz_fail('segments overflow with their far thunks (largest unit %d)'%max(_usz))
+    KZLIM-=_d; SEGLIM-=_d
     print('kzpart: a segment would overflow by',_ov,'- searching again with KZLIM',KZLIM)
 else: _kz_fail('segments overflow with their far thunks')
 if not _kz_fits(_kz_fixed()): _kz_fail('shared data (%d bytes) does not fit the fixed low-RAM areas'%_kz_state()[2])

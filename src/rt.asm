@@ -308,8 +308,7 @@ kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in 
     XOR (HL)            ; the new X early, which the OUT below repeats
     LD (HL),A
     LD L,A
-    OR zhotbits
-    LD (zrethot+2),A    ; the hot zret's SMC config byte
+;@ZPATCH (link_tail.py: the SMC config bytes of the hot zfN<k>/zret<k> thunks, from L = the new zxs)
     LD A,(zsid)
     OR L
     EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
@@ -520,48 +519,5 @@ zxl9:
     RET
 
 
-; the span store: HL = run entry (L = 3*(c0-1)), (&14) = plant (3*(c1-1)), A = colour, E = row
-zrun:
-    PUSH AF
-    PUSH BC
-    PUSH DE
-    LD B,A
-    LD C,L              ; off
-    LD D,HIGH zrl
-    LD A,(DE)
-    LD L,A
-    INC D
-    LD A,(DE)
-    LD H,A              ; row base (CPC)
-    LD E,1              ; c
-    LD A,C
-zrun1:
-    CP 3
-    JR C,zrun2
-    SUB 3
-    INC E
-    JR zrun1
-zrun2:
-    LD A,L
-    ADD A,E
-    LD L,A
-    LD A,(0x14)
-    LD D,A              ; plant
-zrun3:
-    LD A,C
-    CP D
-    JR Z,zrun9
-    CP 189
-    JR NC,zrun9
-    LD (HL),B
-    INC L
-    ADD A,3
-    LD C,A
-    JR zrun3
-zrun9:
-    POP DE
-    POP BC
-    POP AF
-    RET
 zbadcall:
     JR zbadcall

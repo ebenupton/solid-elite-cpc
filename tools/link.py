@@ -222,6 +222,27 @@ SEGLIM=16050
 RTEND=0x24C0     # runtime + global far thunks + code-store thunks + variables end here (asserted); fixed data above
 KZSCR=0x2500     # scratch page: zxl sends BBC &C000-&FFFF pointers here
 AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTEND,KZSCR,[]],[KZSCR+256,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
+def fixed_key(c):
+    return (0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)
+def fixed_layout(fx):
+    """place the fixed (low RAM) data chunks: the one placement both kzpart (does it fit?) and the link use.
+    Returns ([(area index, start, chunk)], [chunks that did not fit])."""
+    ai=[0,1,2,3]+list(range(5,len(AREAS)))
+    free_=[[AREAS[i][0],AREAS[i][1],i] for i in ai]; out=[]; bad=[]
+    for c in sorted(fx,key=fixed_key):
+        if c.mp=='M' and c.addr==0x2C00: out.append((4,0x2C00,c)); continue
+        ok=False
+        for f in free_:
+            lo,hi,i=f
+            st=lo+((c.paddr-lo)&255) if isal(c) else lo
+            if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st+=256     # QSL/QSH: the planet maths assume an even page
+            if st+c.size<=hi:
+                out.append((i,st,c)); free_.remove(f)
+                if st>lo: free_.append([lo,st,i])
+                if st+c.size<hi: free_.append([st+c.size,hi,i])
+                free_.sort(key=lambda x:(x[1]-x[0])); ok=True; break
+        if not ok: bad.append(c)
+    return out,bad,free_
 exec(open(ROOT+'tools/kzpart.py').read())
 for c in data: c.users=set()
 for p in pieces:
@@ -286,40 +307,13 @@ for k in warn:
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users))
 
-for A_ in AREAS: A_.append(A_[0])
-free=[[A_[0],A_[1],A_] for A_ in AREAS[:4]+AREAS[5:]]
-def place(c):
-    for f in free:
-        lo,hi,A_=f
-        st=lo+((c.paddr-lo)&255) if isal(c) else lo
-        if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st+=256     # QSL/QSH: the planet maths assume an even page
-        if st+c.size<=hi:
-            A_[2].append((st,c))
-            free.remove(f)
-            if st>lo: free.append([lo,st,A_])
-            if st+c.size<hi: free.append([st+c.size,hi,A_])
-            free.sort(key=lambda x:(x[1]-x[0]))
-            return True
-    return False
-def place_top(c):
-    best=None
-    for f in free:
-        lo,hi,A_=f
-        st=hi-c.size; st-=(st-c.paddr)&255
-        if st>=lo and (best is None or st>best[0]): best=(st,f)
-    if best is None: return False
-    st,f=best; lo,hi,A_=f
-    A_[2].append((st,c)); free.remove(f)
-    if st>lo: free.append([lo,st,A_])
-    if st+c.size<hi: free.append([st+c.size,hi,A_])
-    free.sort(key=lambda x:(x[1]-x[0]))
-    return True
-fixed.sort(key=lambda c:(0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size))
-for c in fixed:
-    if c.mp=='M' and c.addr==0x2C00:
-        AREAS[4][2].append((0x2C00,c)); continue
-    ok_=place(c)
-    if not ok_: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
+_kzfx={id(c) for c in _kz_fixed()}; _lkfx={id(c) for c in fixed}
+if _kzfx!=_lkfx:
+    print('LAYOUT kzpart/link fixed data disagree: link only',[(c.mp,hex(c.addr),c.size,sorted(c.users)) for c in fixed if id(c) not in _kzfx][:8],
+        'kzpart only',[(c.mp,hex(c.addr),c.size) for c in data if id(c) in _kzfx and id(c) not in _lkfx][:8])
+_pl,_bad,free=fixed_layout(fixed)
+for i_,st_,c_ in _pl: AREAS[i_][2].append((st_,c_))
+for c in _bad: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
 for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()

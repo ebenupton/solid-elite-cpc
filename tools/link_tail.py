@@ -32,9 +32,18 @@ def Lb(mp,a): return f'L{mp}_{a:04X}'
 eq=[('ztt170',far_of(Lb('B7c',0x9465),-99))]
 zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
+# global far thunks (6 bytes each, their number depends on the layout): in the largest hole the fixed data left,
+# not in the runtime (which must end by RTEND)
+_fth=[]
 for t in sorted(far):
     o=owner_of[t]
-    thunks+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
+    _fth+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
+_fx=[f for f in free if 0x1F1E<=f[0] and f[1]<=0x2C00]     # cpce: code outside 0x1F1E-0x2BFF and the segments is WILD
+_fh=max(_fx,key=lambda f:f[1]-f[0]) if _fx else (0,0)
+if _fh[1]-_fh[0]>=2*len(_fth):
+    body+=[f' OUTPUT "{OUT}fixT.bin"\n ORG {_fh[0]}']+_fth+[f' ASSERT $<={_fh[1]}']
+    loadmap.append(f'fixT.bin {2 if _fh[0]>=0x8000 else 0} {_fh[0]&0x3FFF}')
+else: thunks+=_fth      # no hole big enough: in the runtime as before
 # inline zirqcall's body (minus label and RET) at rt.asm's CALL zirqcall: saves CALL+RET in the vsync interrupt
 # The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the
 # zfN/zret thunks touch only B', leaving it 0x7F) and mapped back with the zxs in force at the end.
@@ -55,35 +64,55 @@ _zl[_i-4:_i+5]=_zirqin(); rt='\n'.join(_zl)
 # zfar_call/zfar_ret (rt) share zret<k>'s page: zdrop tells a far frame by that page
 _zfr=open(ROOT+'src/zfar.asm').read()
 thunks+=[f' IF LOW($)+{14*len(segs)+24}>256',' DS 256-LOW($),0',' ENDIF',_zfr]
-# zret<k>: zrets bytes each; the hot one (_zhot) holds its config byte as an SMC immediate, patched by kz2ax
-# whenever zxs changes (padding keeps the stride that zdrop and the ASSERTs rely on)
-# the hot one: the segment whose code makes the most far calls per iteration (tools/callw.txt edges that this
-# layout cuts; every such call returns through zret<caller's segment>)
-_zw=collections.Counter()
+# zret<k>/zfN<k>: the hot ones hold the segment's whole config byte as an SMC immediate (EXX : LD BC,0x7F00+cfg :
+# OUT (C),C : EXX: 10/12 NOPs instead of 17/19), which kz2ax re-patches whenever zxs changes (rt.asm ;@ZPATCH:
+# LD A,L : OR bits : LD (imm),A per segment, + LD (imm),A for its second thunk).  Hot = worth more than the patches:
+# calls/iter from tools/callw.txt's edges that this layout cuts (zret<k>: caller in k; zfN<s>: target in s) against
+# ZFLIPS X flips per iteration (kz2ax runs).  zret<k> keep a 14-byte stride (zdrop and the ASSERTs rely on it).
+_zr=collections.Counter(); _zf=collections.Counter()
 if os.path.exists(ROOT+'tools/callw.txt'):
     for _ln in open(ROOT+'tools/callw.txt'):
         _p=_ln.split()
         if len(_p)!=3: continue
         _oa=owner_of.get(_p[1]); _ob=owner_of.get(_p[2])
         if _oa is None or _ob is None or _oa.kind!='code' or _ob.kind!='code': continue
-        if _oa.seg is not None and _ob.seg is not None and _oa.seg!=_ob.seg: _zw[_oa.seg]+=float(_p[0])
-_zhot=_zw.most_common(1)[0][0] if _zw else 6
+        if _oa.seg is not None and _ob.seg is not None and _oa.seg!=_ob.seg: _zr[_oa.seg]+=float(_p[0]); _zf[_ob.seg]+=float(_p[0])
+ZFLIPS=float(os.environ.get('ZFLIPS','5.3'))
+ZSMC=set()      # ('r'|'f', k)
+for k in range(len(segs)):
+    best=(0.5,())
+    for opt in (('r',),('f',),('r','f')):
+        g=sum(7*(_zr[k] if t=='r' else _zf[k]) for t in opt)-ZFLIPS*(7+4*(len(opt)-1))
+        if g>best[0]: best=(g,opt)
+    ZSMC|={(t,k) for t in best[1]}
+print('ZSMC',sorted(ZSMC),{k:(round(_zr[k],1),round(_zf[k],1)) for k in range(len(segs))})
 ZRETS=14
-for k in range(len(segs)): thunks+=[f'zret{k}:',"  EX AF,AF'"]+([f'  LD A,{segbits(k)|1}'] if k==_zhot else ['  LD A,(zxs)',f'  OR {segbits(k)}'])+['  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']+([' DS 3,0'] if k==_zhot else [])
+for k in range(len(segs)):
+    if ('r',k) in ZSMC: thunks+=[f'zret{k}:','  EXX',f'kzrc{k}: LD BC,0x7F00+{segbits(k)|1}','  OUT (C),C','  EXX','  RET',' DS 6,0']
+    else: thunks+=[f'zret{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
+_zp=[]
+for k in range(len(segs)):
+    t_=[f'kzrc{k}+1' for x in 'r' if ('r',k) in ZSMC]+[f'kzfc{k}+1' for x in 'f' if ('f',k) in ZSMC]
+    if t_: _zp+=['    LD A,L',f'    OR {segbits(k)}']+[f'    LD ({x}),A' for x in t_]
+_zl=rt.split('\n'); _zi=[i for i,s_ in enumerate(_zl) if s_.startswith(';@ZPATCH')]
+assert len(_zi)==1
+_zl[_zi[0]:_zi[0]+1]=_zp; rt='\n'.join(_zl)
 # zw<s>_<k>: store A at (HL) in segment k for code running in segment s (link.py's cross-segment SMC stores), with
 # a shared tail per caller segment (kzw<s>). No DI: an interrupt meanwhile maps back whatever segment it found
 # ((zsid)), and B' (0x7F) survives it. A, F, BC, DE kept; AF' and B' as after a far call.
 for s_ in sorted({s_ for s_,k_ in ZWP}):
     for k_ in sorted(k_ for s2,k_ in ZWP if s2==s_): thunks+=[f'zw{s_}_{k_}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k_)}',f'  JR kzw{s_}']
     thunks+=[f'kzw{s_}:','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  LD (HL),A',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(s_)}','  EXX','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
-thunks+=[f'zrethot EQU zret{_zhot}',f'zhotbits EQU {segbits(_zhot)}',f'zrets EQU {ZRETS}']
+thunks+=[f'zrets EQU {ZRETS}']
 thunks+=[f'zretn EQU {len(segs)}',f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']
-for k in range(len(segs)): thunks+=[f'zfN{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP (HL)']
+for k in range(len(segs)):
+    if ('f',k) in ZSMC: thunks+=[f'zfN{k}:','  EXX',f'kzfc{k}: LD BC,0x7F00+{segbits(k)|1}','  OUT (C),C','  EXX','  JP (HL)']
+    else: thunks+=[f'zfN{k}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k)}','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP (HL)']
 for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zsid)','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
     '  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zt0: DB 0','zfnew: DB 0','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
+ f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zspsave: DW zstack','zfws: DB 0','zcmd: DS 80','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f' ASSERT $<={RTEND}']
 def _xtab():
     L=[f' OUTPUT "{OUT}xt.bin"\n ORG 0x3800']
     c=[0]*256; d=[0]*256
