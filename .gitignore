@@ -8,3 +8,5 @@ emu/cpce
 __pycache__/
 .claude/
 emu/cpca
+emu/cpca.*
+emu/cpce.regress
