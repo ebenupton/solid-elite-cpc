@@ -103,7 +103,9 @@ LD L,185
 # DORND), INF = UNIV(X) (= K% + malct(X) for slots 0-5, the UNIV table for the rest), INWK = (INF) by LDI. The
 # 6502 leaves carry clear after MALC (TXA : ASL A) and MVEIT's planet/sun path does not read it; the ships go
 # through MAL2e's ASL A. Exits as MALC: X kept, Y = &FF (or 2*TYPE at MAL2e's XX0 lookup, which sets it).
-# TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the LDIs (none of them writes S) to the JP M.
+# The copy: POP HL / LD (nn),HL from INF with interrupts off (8 NOPs for 2 bytes; the last POP reads one byte
+# past the slot). TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the LDIs (none of them writes S) to the JP M.
+_MALCPOP=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(18))
 O('M',0x3113,0x3122,f'''EX AF,AF'
 LD A,C
 LD (125),A
@@ -124,10 +126,15 @@ LD L,A
 LD H,4
 zm1_inf:
 LD (56),HL
-LD DE,156
-LD A,C
-{_LDI37}LD C,A
-LD B,0
+DI
+LD (zm1_sp+1),SP
+LD SP,HL
+{_MALCPOP}POP HL
+LD A,L
+LD (192),A
+zm1_sp:
+LD SP,0
+EI
 JP M,zm1_neg
 LD A,(133)
 LD D,B
