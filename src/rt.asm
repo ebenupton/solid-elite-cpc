@@ -306,10 +306,9 @@ zacc_nc:
 kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in between maps (zsid)|(zxs),
     XOR (HL)            ; the new X early, which the OUT below repeats
     LD (HL),A
-    LD L,A
-;@ZPATCH (link_tail.py: the SMC config bytes of the hot zfN<k>/zret<k> thunks, from L = the new zxs)
-    LD A,(zsid)
-    OR L
+;@ZPATCH (link_tail.py: removed; the zfN<k>/zret<k> thunks need no patching, one copy per screen bank)
+    LD HL,zsid
+    OR (HL)
     EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
     LD B,0x7F
     OUT (C),A
@@ -408,12 +407,12 @@ zdrop:
     POP HL
     EX (SP),HL          ; the return address takes the dropped slot; HL = the dropped address
     LD A,H
-    AND 0xFD
-    CP HIGH(zfar_ret & 0xFDFF)
-    JR Z,kz2dx          ; page of zfar_ret or of the zret<k> thunks: maybe a far frame, the slow path
+    CP HIGH zret0
+    JR Z,kz2dx          ; page of the zret<k> thunks (screen row 31, link_tail.py) or of zfar_ret: maybe a far
+    CP HIGH zfar_ret    ; frame, the slow path
+    JR Z,kz2dx
     EX AF,AF'
     RET
-    ASSERT HIGH(zret0 & 0xFDFF)==HIGH(zfar_ret & 0xFDFF)
 kz2dx:
     EX (SP),HL          ; undo: as the old code had it (return address in zdr_ret, HL = dropped)
     LD (zdr_ret+1),HL   ; SMC: the operand of the JP at zdr_ret

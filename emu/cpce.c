@@ -360,7 +360,7 @@ static void dbg(void *ud,uint64_t pins){
         { static int nops=0; if(mrd(pc)==0&&pc>=0xC000) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000)||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000&&!(pc>=0x4000&&pc<0x7800&&(pc&0x7C0)==0x7C0))||z->sp<0x3000||z->sp>0x3E00||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
