@@ -54,3 +54,15 @@ LD HL,0xBF01
 LD (0x0C),HL
 LD A,(LB6_8000)
 ''')
+# Grind5: F_FRAME's tail (B6 &873E-&875D): TRB &FE34, GPEND = F_BACK, F_BACK EOR 1, GFLIP = &FF; the System VIA
+# writes (A = 2, &82) are no-ops on the CPC and the flags are dead (f_reset's LDA follows)
+refs['M'].add(0x22B9); refs['M'].add(0x22B8)
+O('B6',0x873E,0x875D,'''LD A,4
+CALL zacc_trb
+LD A,(LB6_8000)
+LD (LM_22B9),A
+XOR 1
+LD (LB6_8000),A
+LD A,255
+LD (LM_22B8),A
+''')
