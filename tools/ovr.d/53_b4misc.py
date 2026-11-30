@@ -1,0 +1,155 @@
+# Native Z80 for B4: TAS2/TAL2/TA2 (normalise K3 into XX15, then falls into NORM).
+# The shift count is the leading-zero count of W = (OR of mids):(OR of los)|1; W runs in IX, the three
+# 16-bit vectors in HL, BC, DE.  All of K3 (zero page) is stored back as the 6502 leaves it.
+O('B4',0xA3B9,0xA3F1,'''LD A,(0x14)
+LD HL,0x17
+OR (HL)
+LD L,0x1A
+OR (HL)
+OR 1
+LD IXL,A
+LD A,(0x15)
+LD L,0x18
+OR (HL)
+LD L,0x1B
+OR (HL)
+LD IXH,A
+LD HL,(0x14)
+LD BC,(0x17)
+LD DE,(0x1A)
+bzta1:
+ADD IX,IX
+JR C,bzta2
+ADD HL,HL
+SLA C
+RL B
+SLA E
+RL D
+ADD IX,IX
+JR C,bzta2
+ADD HL,HL
+SLA C
+RL B
+SLA E
+RL D
+JP bzta1
+LB4_A3DC:
+LD A,(0x15)
+SRL A
+LD HL,0x16
+OR (HL)
+LD (0x4A),A
+LD A,(0x18)
+SRL A
+LD L,0x19
+OR (HL)
+LD (0x4B),A
+LD A,(0x1B)
+SRL A
+LD L,0x1C
+OR (HL)
+LD (0x4C),A
+JR bzta3
+bzta2:
+LD (0x14),HL
+LD (0x17),BC
+LD (0x1A),DE
+LD A,IXL
+LD (0x1D),A
+LD A,H
+SRL A
+LD HL,0x16
+OR (HL)
+LD (0x4A),A
+LD A,B
+SRL A
+LD L,0x19
+OR (HL)
+LD (0x4B),A
+LD A,D
+SRL A
+LD L,0x1C
+OR (HL)
+LD (0x4C),A
+bzta3:
+LD B,H
+LD D,H''')
+
+# H_MVS4 (M:7F4C) is dead: its only caller (B4:B2B8) is inside the native MVEIT, which inlines it.  Its
+# JMP MV5 would otherwise bind M's unit to MVEIT's entry for the partitioner.
+# (H_MVS4 is gone upstream: the half steps are in MVS5)
+
+# TT51 token scan (B4:9782-9791): HL walks the token table directly instead of being rebuilt from the
+# SMC base + Y for every byte.  The 6502 carry is parked in B bit 7 (RR B, B=0 on entry) so the scan can
+# use XOR A / CP (HL); SLA B restores it and re-zeroes B on every exit.  OB4_9809 stays the low operand
+# byte of the LD HL (OB4_9809+1 = page, patched by 9755/975C/9774).
+O('B4',0x9809,0x9819,'''RR B
+DB 0x21
+OB4_9809:
+DW LHZ_D371
+ADD HL,DE
+XOR A
+tt51z_lp:
+CP (HL)
+JR Z,tt51z_z
+INC HL
+INC E
+JR NZ,tt51z_lp
+DEC HL
+LD A,(HL)
+SLA B
+JR LB4_97DA
+tt51z_zw:
+SLA B
+JR LB4_97E1
+LB4_9816:
+DEC C
+JR NZ,LB4_9809
+JR LB4_9819
+tt51z_z:
+INC HL
+INC E
+JR Z,tt51z_zw
+DEC C
+JR NZ,tt51z_lp
+INC C
+SLA B
+DEC C''')
+
+# MU8K (9054-907C; the compiled RTS at 907C stays: no item starts at 907D): (A X) = (S R) - (T1 P) sign-magnitude, sign flipped by T (the stardust's subtract path).
+# Flags are dead at both callers (live.py: A X Y out), so the 6502's CLC and final N/Z/C are not made.
+O('B4',0x9054,0x907C,'''LD A,(0x7A)
+LD HL,0x0C
+SUB (HL)
+LD C,A
+JR Z,dzmk_z
+LD A,(0x7B)
+LD L,6
+SBC A,(HL)
+JP P,dzmk_b
+dzmk_a:
+LD HL,0x7C
+XOR (HL)
+RET
+dzmk_z:
+LD A,(0x7B)
+LD L,6
+SBC A,(HL)
+CP 0x81
+JR NC,dzmk_a
+dzmk_b:
+LD A,(6)
+XOR 0x80
+LD L,A
+LD A,(0x7A)
+LD H,A
+LD A,(0x0C)
+SUB H
+LD C,A
+LD A,(0x7B)
+LD H,A
+LD A,L
+SBC A,H
+LD HL,0x7C
+XOR (HL)
+RET''')

@@ -1,0 +1,599 @@
+# Frame layer (B6) native rewrites, round 2.  Label prefix gz.
+_gz_items={(i.map,i.addr) for i in items}
+def _gzO(mp,a,b,t=''):
+    if (mp,a) in _OFF: return
+    if not ((mp,a) in _gz_items and (mp,b) in _gz_items): print('REBASE-OFF wrapper bounds',mp,hex(a),hex(b)); return
+    O(mp,a,b,t)
+for _a in (0x801A,0x80BB,0x80BD,0x80C0,0x847B,0x84A3,0xA7AE,0xA7D0,0xB479,0x8000,0x8019,0x8062,0x8064,0x8095,0x80BA,0x80BF,0x81CF,0x8865,0x88D2,0x88F6,0x9A5B,0xB416,0xB836):
+    refs['B6'].add(_a)
+for _a in (0x22C0,0x22C3,0x22C4): refs['M'].add(_a)
+
+# ---- f_lists (B6 &8744-&8769): empty the frame's lists; exits Y = f_ysav, A = HI(F_SR)
+_gzO('B6',0x8767,0x878C,'''XOR A
+LD (LM_22C0),A
+LD (LB6_9A5B),A
+LD (LB6_8019),A
+LD (LB6_8064),A
+LD (LB6_8095),A
+LD (LB6_80BA),A
+LD (LM_22C3),A
+LD HL,LB6_B836
+LD (LB6_8062),HL
+LD A,(LB6_81CF)
+LD E,A
+INC E
+DEC E
+LD A,HIGH LB6_B836
+RET''')
+
+# ---- f_bufpatch (B6 &8814-&8842): f_wcov's (native) operands; f_discdirty and the
+# text overlay are native and look at F_BACK themselves.
+_gzO('B6',0x8837,0x8865,f'''LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_8865
+ADD HL,BC
+LD A,(HL)
+INC HL
+INC HL
+LD D,(HL)
+; plain references (LD HL,label), not LD (label),A: kzpart then keeps f_wcov in this segment
+LD HL,gzwc_dl+2
+LD (HL),A
+LD HL,gzwc_dr+2
+LD (HL),D
+LD D,B
+LD A,(LM_22CB)
+OR A
+RET P
+XOR A
+LD (LB6_B804),A
+RET''')
+
+# ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
+_gzO('B6',0x95F2,0x9618,'''LD (0xE0),A
+LD B,A
+LD A,C
+LD (0xE1),A
+LD H,0x1D
+LD L,E
+LD A,(HL)
+OR A
+JR Z,gzwc2
+CP B
+JR C,gzwc2
+LD H,0x10
+LD A,C
+CP (HL)
+JR NC,gzwc9
+gzwc2:
+gzwc_dr:
+LD HL,0x12B5
+ADD HL,DE
+LD A,(HL)
+OR A
+JR Z,gzwc8
+CP B
+JR C,gzwc8
+gzwc_dl:
+LD HL,0x11F5
+ADD HL,DE
+LD A,C
+CP (HL)
+JR NC,gzwc9
+gzwc8:
+LD B,0
+OR A
+RET
+gzwc9:
+LD B,0
+SCF
+RET''')
+
+# ---- f_flt (B6 &B190-&B1C8): the sun's flare (T_FLARE with this buffer's dirty tables), then f_text2
+_gzO('B6',0xB37B,0xB3B3,'''LD A,(LM_22C3)
+OR A
+JR Z,gzft9
+LD A,(0x0877)
+LD HL,0x1DE0
+OR (HL)
+LD L,0xE2
+OR (HL)
+JR NZ,gzft9
+LD A,(0x1DDF)
+OR A
+JR Z,gzft9
+XOR 0x80
+LD (0x10),A
+LD A,(0x1DE1)
+CP 0xC0
+JR NC,gzft9
+SUB 0x60
+LD (0x11),A
+LD A,(gzwc_dl+2)
+LD C,A
+LD A,(gzwc_dr+2)
+LD E,A
+LD A,(LB6_88F6)
+SRL A
+RRA
+LD (0x1DE3),A
+@C LM_234C
+gzft9:
+@J  LB6_9433''')
+
+# ---- F_PLANET (B6 &8442-&849C): record the planet (TYPE even) or the sun.  (Grind6 rows) F_PLZH/L live at
+# &18FD/&18FE (free low RAM; the compiled readers in f_bounds through OPFIX) so H_CIRC can do this in line
+OPFIX[('B6',0x96FA)]='0x18FD'; OPFIX[('B6',0x9700)]='0x18FE'
+_gzO('B6',0x8469,0x84A2,'''LD A,(0x85)
+RRA
+JP C,LB6_84A4
+LD HL,(0x14)
+LD (LB6_80BB),HL
+LD HL,(0x22)
+LD (LB6_80BD),HL
+LD A,(0x56)
+LD (LB6_80BF),A
+LD A,(0x85)
+LD (LB6_80C0),A
+LD A,(0xA4)
+OR A
+JR Z,$+4
+LD A,0xFF
+LD HL,0xA3
+OR (HL)
+LD (0x18FD),A
+LD A,(0xA2)
+LD (0x18FE),A
+LD A,0xFF
+LD (LB6_80BA),A
+OR A
+RET''')
+_gzO('B6',0x84A4,0x84C4,f'''LD HL,(0x14)
+LD (0x1DDF),HL
+LD HL,(0x22)
+LD (0x1DE1),HL
+LD A,(0x56)
+LD (LM_22C4),A
+LD A,({lab('B6',0x862E)})
+LD (LM_22C3),A
+OR A
+SCF
+RET''')   # (38d6769) GSUNON = the star count at ff_stars (0 inside the station)
+
+# ---- f_sdot (B6 &8D2D-&8DB7): ship X as a dot: x = 128 +- 256 F_RP0/Z, y = 96 -+ 256 F_RP3/Z (fsd_div: HL / DE)
+_gzO('B6',0x8F37,0x8FC1,'''LD IX,LB6_B479
+ADD IX,BC
+LD E,(IX+72)
+LD D,(IX+84)
+LD (0x20),DE
+LD L,(IX+0)
+LD H,(IX+12)
+CALL gzsd_div
+BIT 7,(IX+24)
+JR NZ,gzsq1
+XOR 0x80
+JP P,gzsq9
+JR gzsq2
+gzsq1:
+CPL
+ADD A,0x81
+JR NC,gzsq9
+gzsq2:
+LD (0x25),A
+LD L,(IX+36)
+LD H,(IX+48)
+CALL gzsd_div
+BIT 7,(IX+60)
+JR NZ,gzsq3
+CPL
+ADD A,0x61
+JR NC,gzsq9
+JR gzsq4
+gzsq3:
+ADD A,0x60
+JR C,gzsq9
+CP 0xBE
+JR NC,gzsq9
+gzsq4:
+LD (0x24),A
+LD D,0
+LD HL,LB6_801A
+ADD HL,BC
+LD E,(HL)
+LD HL,LB6_A7AE
+ADD HL,DE
+LD A,(HL)
+LD (6),A
+LD HL,LB6_A7D0
+ADD HL,DE
+LD A,(HL)
+LD (7),A
+LD A,(0x25)
+LD C,A
+LD A,(0x24)
+LD E,A
+LD A,3
+@C LM_23D5
+RET
+gzsq9:
+LB6_8F75:
+LD D,0
+RET
+; HL / DE -> A = 8-bit quotient (the 6502's restoring loop with a sentinel bit), (0x22) = remainder low, (0x24) = A
+gzsd_div:
+LD A,1
+gzsd1:
+ADD HL,HL
+JR C,gzsd3
+SBC HL,DE
+JR NC,gzsd2
+ADD HL,DE
+OR A
+RLA
+JR NC,gzsd1
+JR gzsd4
+gzsd3:
+OR A
+SBC HL,DE
+gzsd2:
+SCF
+RLA
+JR NC,gzsd1
+gzsd4:
+LD (0x24),A
+LD B,A
+LD A,L
+LD (0x22),A
+LD A,B
+LD B,0
+RET''')
+
+# ---- f_discs (B6 &884A-&88D2) and f_discdirty (B6 &88D4-&88F2)
+_gzO('B6',0x886D,0x88F5,'''LD A,(LM_22C3)
+OR A
+JR Z,gzds_ns
+LD A,(LB6_80BA)
+OR A
+LD HL,0x0001
+JR Z,gzds4
+LD A,(LM_22C4)
+LD HL,LB6_80BF
+CP (HL)
+LD HL,0x0201
+JR NC,gzds4
+LD HL,0x0102
+JR gzds4
+gzds_ns:
+LD A,(LB6_80BA)
+OR A
+LD HL,0
+JR Z,gzds4
+LD L,2
+gzds4:
+LD (LB6_88F5),HL
+LD A,(LB6_8000)
+LD C,A
+LD A,L
+LD HL,LB6_B601
+ADD HL,BC
+CP (HL)
+JR Z,gzds5
+LD (HL),A
+CALL gz_dd
+gzds5:
+LD A,(LB6_88F5)
+OR A
+JR Z,gzds9
+DEC A
+JR Z,gzds6
+LD HL,0x5A05
+LD (0x0E),HL
+@C LB6_895B
+; Grind5: f_bounds inline (was a far call to the compiled one); A is dead at R_DISCROWS
+XOR A
+LD (0x17F5),A
+LD A,(0x1133)
+LD HL,0x1134
+CP (HL)
+JR Z,gzdb1
+JR NC,gzdb9
+gzdb1:
+LD HL,LM_22C9
+BIT 7,(HL)
+JR Z,gzdb9
+LD A,1
+LD (0x17F5),A
+LD HL,0xAF5F
+LD (0x17F6),HL
+LD A,H
+@C rwsrd
+INC A
+DEC A
+RET
+gzdb9:
+OR A
+@C LB5d_8019
+INC A
+DEC A
+RET
+gzds6:
+LD A,0xFF
+LD (0x0E),A
+LD A,0xFA
+LD (0x0F),A
+@C LB6_8915
+XOR A
+LD (0x17F5),A
+@C LB5d_8019
+INC A
+DEC A
+RET
+gzds9:
+LD A,1
+LD (0x1133),A
+XOR A
+LD (0x1134),A
+@C LB5d_8019
+INC A
+DEC A
+RET''')
+_gzO('B6',0x88F7,0x8915,'''gz_dd:
+LD A,(LB6_8000)
+LD HL,LB6_8865
+ADD A,L
+LD L,A
+ADC A,H
+SUB L
+LD H,A
+LD D,(HL)
+INC HL
+INC HL
+LD C,(HL)
+INC HL
+INC HL
+LD A,(HL)
+INC HL
+INC HL
+LD B,(HL)
+PUSH BC
+LD H,A
+LD L,0x35
+LD E,0xF5
+LD B,192
+gzdd1:
+LD A,(HL)
+EX DE,HL
+CP (HL)
+JR NC,gzdd2
+LD (HL),A
+gzdd2:
+EX DE,HL
+INC HL
+INC DE
+DJNZ gzdd1
+POP BC
+LD H,B
+LD L,0x75
+LD D,C
+LD E,0xB5
+LD B,192
+gzdd3:
+LD A,(HL)
+EX DE,HL
+CP (HL)
+JR C,gzdd4
+LD (HL),A
+gzdd4:
+EX DE,HL
+INC HL
+INC DE
+DJNZ gzdd3
+LD D,B
+LD E,0xFF
+SCF
+RET''')
+
+# ---- f_disc2 (B6 &8BB7-&8C37): the second disc, then empty the rows the last frame's second disc had
+# (R_S2T..R_S2B of this buffer) outside the new one; T_DISCROWS with carry set.  Emptying rows ends the
+# planet rows' keep (LB6_B804).
+_gzO('B6',0x8DC1,0x8E41,'''LD A,(LB6_88F6)
+OR A
+JP Z,gzd29
+DEC A
+JR Z,gzd21
+LD A,5
+LD (6),A
+LD A,0x5A
+LD (7),A
+@C LB6_895B
+JR gzd22
+gzd21:
+LD A,0xFF
+LD (6),A
+LD A,0xFA
+LD (7),A
+@C LB6_8915
+gzd22:
+XOR A
+LD (LB6_B804),A
+LD A,(LB6_8000)
+LD C,A
+LD HL,0x1117
+ADD HL,BC
+LD A,(HL)
+LD HL,0x1134
+CP (HL)
+JR NC,$+3
+LD A,(HL)
+LD (0xE0),A
+LD D,A
+LD HL,0x1115
+ADD HL,BC
+LD E,(HL)
+LD A,(0x1133)
+CP E
+JR NC,$+3
+LD E,A
+gzd24:
+LD A,E
+LD HL,0x1133
+CP (HL)
+JR NC,gzd26
+LD A,D
+CP E
+JR C,gzd27
+LD H,0x0F
+LD L,E
+LD (HL),0xFF
+LD L,E
+LD H,HIGH(LB7_BF00)
+LD (HL),0
+INC E
+JR NZ,gzd24
+gzd26:
+LD A,(0x1134)
+LD E,A
+gzd2a:
+LD A,E
+CP D
+JR NC,gzd27
+INC E
+LD H,0x0F
+LD L,E
+LD (HL),0xFF
+LD L,E
+LD H,HIGH(LB7_BF00)
+LD (HL),0
+JR gzd2a
+gzd27:
+LD D,0
+SCF
+@C LB5d_8019
+INC A
+DEC A
+RET
+gzd29:
+LD A,(LB6_8000)
+LD C,A
+LD HL,0x1115
+ADD HL,BC
+LD A,(HL)
+INC A
+RET Z
+LD A,0xFF
+LD (0x1133),A
+XOR A
+LD (0x1134),A
+JP gzd22''')
+# f_enter uses F_HW as scratch: the planet rows' keep ends
+_gzO('B6',0x878C,0x878E,'XOR A\nLD (LB6_B804),A\nLD A,64')
+
+# R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
+_gzpi='XOR A\nLD (LB6_B804),A\n'
+_gzO('B6',0x920A,0x920D,_gzpi+'@C LM_23A7')
+_gzO('B6',0xACA5,0xACA8,_gzpi+'@C LM_23A7')
+_gzO('B6',0xACDB,0xACDE,_gzpi+'@J  LM_23A7')
+_gzO('B6',0xB473,0xB476,'LD (0x0FC8),A\n'+_gzpi)
+
+# ---- f_sight1 (B6 &937A-&93AE): the sight is gone (GSIGHT clear) and was drawn in this buffer: mark its box dirty
+for _a in (0x95BC,): refs['B6'].add(_a)
+refs['M'].add(0x22BF)
+_gzO('B6',0x95BE,0x95F2,'''LD A,(LB6_8000)
+LD C,A
+LD HL,LB6_95BC
+ADD HL,BC
+LD A,(HL)
+OR A
+RET Z
+LD A,(LM_22BF)
+OR A
+RET NZ
+LD (HL),A
+LD A,0x6C
+LD (8),A
+LD A,0x94
+LD (9),A
+LD E,0x60
+CALL gz_mdy
+LD A,0x80
+LD (8),A
+LD (9),A
+LD E,0x4C
+gzsg1:
+LD A,E
+LD (0xDE),A
+CALL gz_mdy
+LD A,(0xDE)
+INC A
+LD E,A
+CP 0x75
+JR C,gzsg1
+RET
+; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
+; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
+; K mode records too: through the trampoline.
+gz_mdy:
+LD A,(LM_22CB)
+OR A
+JP M,gz_mdk
+LD HL,(gzwc_dl+1)
+ADD HL,DE
+LD A,(8)
+CP (HL)
+JR NC,$+3
+LD (HL),A
+LD HL,(gzwc_dr+1)
+ADD HL,DE
+LD A,(9)
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5_99CA
+ADD HL,BC
+LD A,E
+CP (HL)
+JR NC,$+3
+LD (HL),A
+INC HL
+INC HL
+CP (HL)
+JR C,$+3
+LD (HL),A
+LD A,E
+RET
+gz_mdk:
+@C LM_237F
+RET''')
+
+# ---- ff_stars9 (B6 &861E-&8626): f_gback when f_gz is set
+refs['B6'].add(0x995E)
+_gzO('B6',0x8641,0x8649,'''LD A,(LB6_995E)
+OR A
+JP P,gzfs9
+@C LB6_99C7
+gzfs9:''')
+
+# ---- T_KCOMMIT (B6 &85FB) only in K mode.  (f_lines inline at ff_lin diverged after the round-2 runtime merge:
+# left compiled.)
+_gzO('B6',0x861E,0x8621,'''LD A,(LM_22CB)
+OR A
+JP P,gzkc9
+@C LM_2569
+gzkc9:''')
+
+# ---- Grind6: f_ships, f_dots and f_lasers called only when they have something to draw (F_NSHIP, F_NDOT, GLASV
+# not 0).  Skipped, they would leave fz_i (&DE) = 0 and X = 0 (f_ships, f_dots) and A = 0, Z (f_lasers): fz_i is
+# set again by f_dots / f_text2 before it is read (f_flt and the K mode T_KCOMMIT between do not read it, nor X),
+# and F_FRAME's restore rewrites &DE; OR A leaves A = 0, Z for the skipped f_lasers.
+refs['B6'].add(0x8019); refs['B6'].add(0x8095); refs['M'].add(0x22C0)
+_gzO('B6',0x861B,0x861E,'''LD A,(LB6_8019)
+OR A
+CALL NZ,LB6_8F21''')
+_gzO('B6',0x8621,0x8627,'''LD A,(LB6_8095)
+OR A
+CALL NZ,LB6_92C2
+LD A,(LM_22C0)
+OR A
+CALL NZ,LB6_931F''')

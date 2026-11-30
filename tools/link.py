@@ -1,0 +1,564 @@
+#!/usr/bin/env python3
+"""Phase-1 driver: generate, place, write one sjasmplus file, assemble."""
+import sys,subprocess,re,os
+sys.argv=['x6z']
+from x6z import *
+import x6z
+import glob
+RTX=[]
+# origin markers for tools/z80flow (comments only): where each override / RTX block was defined
+def _ovsite():
+    f=sys._getframe(2); inner=outer=None
+    while f is not None:
+        fn=f.f_code.co_filename
+        if '/ovr.d/' in fn or fn.endswith('/ovr.py'):
+            if inner is None and not (fn.endswith('/ovr.py') and f.f_code.co_name=='O'): inner=(os.path.basename(fn),f.f_lineno)
+            outer=(os.path.basename(fn),f.f_lineno)
+        f=f.f_back
+    return inner or outer or ('?',0),outer or ('?',0)
+OVSITE={}
+class _OVRec(dict):
+    def __setitem__(s,k,v):
+        OVSITE[k]=_ovsite(); dict.__setitem__(s,k,v)
+OV=x6z.OV=_OVRec(OV)
+RTXSITE=[]
+class _RTXRec(list):
+    def append(s,v):
+        RTXSITE.append(_ovsite()[0]); list.append(s,v)
+RTX=_RTXRec()
+# stack-pointer tricks (e.g. POP-reading a table): an override may declare SPOK.append((label, length)): cpce's WILD
+# check then accepts SP in [label, label+length] while interrupts are disabled (outside the normal stack &3000-&3E00)
+SPOK=[]
+exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
+_skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
+for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):
+    if os.path.basename(f_) in _skip: continue      # rebase: whole files against changed upstream code, off until rewritten
+    exec(compile(open(f_).read(),f_,'exec'))
+# layout robustness testing: KZPAD="B5:B800:600,M:2644:-1" pads override (map,start) with n never-executed bytes
+for _n,_s in enumerate(filter(None,os.environ.get('KZPAD','').split(','))):
+    _m,_a,_k=_s.split(':'); _a=int(_a,16); _k=int(_k)
+    _b,_t=OV[(_m,_a)]
+    OV[(_m,_a)]=(_b,f'JP kz2pad{_n}\n'+''.join('DB '+','.join(['0']*min(16,_k-i))+'\n' for i in range(0,_k,16))+f'kz2pad{_n}:\n'+_t)
+    print('KZPAD',_m,hex(_a),_k)
+print('liveness',liveness())
+stack_audit()
+_u={x for x,d,e in stack_pops}
+for x in sorted(_u):
+    if items[x].op=='PLA' and items[x+1].op=='PLA' and x+1 in _u and x not in DROP2:
+        DROP1.add(x); DROP2.add(x+1)
+print('drops',len(DROP1))
+NOTAIL.update(e for x,d,e in stack_pops)
+rg=json.load(open(SNAPDIR+'regions.json'))
+for a,n,nm in rg:
+    if a>=LOWTOP:
+        mp='M'; refs[mp].add(a); refs[mp].add(a+n)
+refs["M"].add(0x2B0A)   # VSCAN+1, read by the vsync interrupt (zvscan1)
+RTREF={'LM_2B0A','LM_22B6','LM_22B7','LM_22B8','LM_22B9','LM_22BA','LM_2A7A'}         # data read by the runtime (any segment mapped): must be in fixed RAM
+RUNO={f'O{m}_{a:04X}' for m,a in RUNSLOT}
+ORDER=['M','B4','B7c','B7','B5','B5d','A','B6','HZ']
+for rnd in range(2):
+    joinset.clear(); deflab.clear()
+    allc={};emit={}
+    for mp in ORDER: allc[mp],emit[mp]=emit_map(mp)
+# z80flow origin markers (comments, no code): after an override's labels '; @ovr file:line map:start-end',
+# after other labels inside compiled code '; @x map:addr' (so a piece split at any label keeps its origin)
+_LBL=re.compile(r'^L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4}):$')
+for mp in ORDER:
+    for c_ in allc[mp]:
+        if c_.kind!='code': continue
+        o_=[]; cur_=None
+        for l_ in c_.lines:
+            o_.append(l_)
+            if not l_.endswith(':') or l_.startswith(' '): continue
+            m_=_LBL.match(l_)
+            if m_:
+                k_=(m_[1],int(m_[2],16))
+                if k_ in OV:
+                    (f1,n1),(f2,n2)=OVSITE.get(k_,(('?',0),('?',0)))
+                    cur_=('ovr',f'; @ovr {f1}:{n1} {k_[0]}:{k_[1]:04X}-{OV[k_][0]:04X} top {f2}:{n2}',k_[0],k_[1],OV[k_][0])
+                    o_.append(cur_[1]); continue
+                if cur_ and cur_[0]=='ovr' and cur_[2]==k_[0] and cur_[3]<=k_[1]<cur_[4]:
+                    o_.append(cur_[1]); continue
+                cur_=('x',f'; @x {k_[0]}:{k_[1]:04X}'); continue
+            if cur_: o_.append(cur_[1])
+        c_.lines=o_
+# leftover refs: emit trailing/unlinked gap data
+extra=[]
+for mp in ORDER:
+    miss=sorted(x for x in refs[mp] if x not in emit[mp] and x not in cover[mp])
+    runs=[]
+    for x in miss:
+        if runs and x-runs[-1][1]<=256: runs[-1][1]=x
+        else: runs.append([x,x])
+    for a,b in runs:
+        # extend to the next covered byte, at most +256
+        e=b+1
+        while e<b+256 and e not in cover[mp] and e not in emit[mp] and e<=MAPRANGES[mp][-1][1]: e+=1
+        g=Gen(mp); emit_gap(g,mp,a,e)
+        c=Chunk('data',mp,a); c.lines=g.o; allc[mp].append(c); print('extra gap',mp,hex(a),hex(e))
+def lsize(l):
+    l=l.strip()
+    if l.startswith('@J'): return 3
+    if l.startswith('@C'): return 3
+    if l.startswith('@ACC'): return 16
+    if l.startswith('ALIGN ') and int(l.split()[1].split(',')[0],0)<=16: return int(l.split()[1].split(',')[0],0)-1
+    if l.startswith('DS '): return 255
+    if not l or l.endswith(':') or ' EQU ' in l or l.startswith(';'): return 0
+    if l.startswith('DB '): return l.count(',')+1
+    if l.startswith('DW '): return 2
+    op=l.split()[0]
+    if op in('RET','EI','DI','CCF','SCF','EX','PUSH','POP','RLA','RRA','CPL','EXX'): return 1
+    if op in('INC','DEC'): return 1
+    if op=='CALL' or op=='JP': return 3
+    if op in('SLA','SRL','RL','RR','BIT','RES','SET'): return 2
+    if op=='LD':
+        a=l[3:].replace(' ','')
+        if re.match(r'^[ABCDEHL],[ABCDEHL]$',a) or a in('A,(HL)','(HL),A') or re.match(r'^[ABCDEHL],\(HL\)$',a) or re.match(r'^\(HL\),[ABCDEHL]$',a): return 1
+        if a.startswith('(HL),'): return 2
+        if a.startswith('SP,('): return 4
+        if a.startswith('(z') and 'SP' in a: return 4
+        if re.match(r'^[ABCDEHL],',a) and not a.startswith('A,(') : return 2
+        return 3
+    if op=='ADD' and 'HL' in l: return 1
+    if l.endswith('(HL)') or re.match(r'^(ADD|ADC|SUB|SBC|AND|OR|XOR|CP) (A,)?[ABCDEHL]$',l): return 1
+    return 2
+def csize(c):
+    cur=c.addr
+    for l in c.lines:
+        m_=re.match(r'\s*DS \((\d+)-\$\)&255',l)
+        if m_: cur+=(int(m_[1])-cur)&255
+        else: cur+=lsize(l)
+    return cur-c.addr
+for mp in ORDER:
+    for c in allc[mp]: c.size=csize(c)
+code=[c for mp in ORDER for c in allc[mp] if c.kind=='code']
+data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
+# runtime variables that need no particular place: fixed data (no users: fixed RAM), out of the runtime's area
+_rtv=Chunk('data','RT',0x0101); _rtv.lines=['zcmd:',' DS 80,0']; _rtv.size=80; data.append(_rtv)
+print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
+big=sorted(data,key=lambda c:-c.size)[:14]
+print([(c.mp,hex(c.addr),c.size) for c in big])
+# ---- segments
+CAP=12400
+PIECEMIN=int(os.environ.get('KZPIECE','30'))   # small pieces: finer units, a much lower cut (300: 20.7, 30: 12.5 far calls/iter)
+def split(c):
+    out=[];cur=[];sz=0
+    L=c.lines
+    # relative jumps (JR/DJNZ in hand-written text) must not cross a split point
+    pos={l[:-1]:n for n,l in enumerate(L) if l.endswith(':')}
+    nos=[0]*(len(L)+1)
+    for n,l in enumerate(L):
+        m_=re.match(r'\s*(?:JR|DJNZ)\s+(?:\w+,)?(\w+)\s*$',l)
+        if m_ and m_[1] in pos:
+            a_,b_=sorted((n,pos[m_[1]])); nos[a_]+=1; nos[b_]-=1
+    acc=0
+    for n in range(len(L)): acc+=nos[n]; nos[n]=acc
+    for n,l in enumerate(L):
+        cur.append(l); sz+=lsize(l)
+        t=l.strip()
+        safe=nos[n]==0 and (t=='RET' or t.startswith('@J  ') or (t.startswith('JP ') and ',' not in t)) and n+1<len(L) and L[n+1].endswith(':')
+        if safe and sz>=PIECEMIN:
+            d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d); cur=[];sz=0
+    if cur:
+        d=Chunk('code',c.mp,c.addr); d.lines=cur; d.size=sz; out.append(d)
+    return out
+GROUPS=[['M','B4'],['B7c','B7'],['B5','B5d','A'],['B6']]
+CAP=15000
+pieces=[];segs=[];fill=[]
+for grp in GROUPS:
+    segs.append([]);fill.append(0)
+    for c in code:
+        if c.mp not in grp: continue
+        for p in split(c):
+            if fill[-1]+p.size>CAP: segs.append([]);fill.append(0)
+            segs[-1].append(p);fill[-1]+=p.size;p.seg=len(segs)-1;pieces.append(p)
+# at most 8 segments (segbits: k<<3 in the gate array's bank bits; a 9th wraps onto segment 0's RAM): this greedy
+# start is only kzpart's seed, so fold the smallest seed segments together until 8 remain
+NSEGMAX=8
+while len(segs)>NSEGMAX:
+    _o=sorted(range(len(segs)),key=lambda k:fill[k]); _a,_b=sorted(_o[:2])
+    segs[_a]+=segs[_b]; fill[_a]+=fill[_b]; del segs[_b]; del fill[_b]
+    for _k,_s in enumerate(segs):
+        for p in _s: p.seg=_k
+# platform code (keyboard, sound, disc...): one piece per RTX block, each first in the emptiest segment (kzpart
+# then places it by its call edges)
+def _rtxsize(l):
+    t=l.strip()
+    m_=re.match(r'\w+:\s*DS\s+(\d+)',t)
+    if m_: return int(m_[1])
+    m_=re.match(r'\w+:\s*DB\s+(.*)$',t)
+    if m_: return m_[1].count(',')+1
+    return lsize(l)
+for blk,(sf_,sl_) in zip(RTX,RTXSITE):
+    p_=Chunk('code','M',0); p_.lines=[f'; @rtx {sf_}:{sl_}']
+    for ln in blk.split('\n'):
+        if not ln.strip() or ln.strip().startswith(';'): continue
+        ln=ln.split(';')[0].rstrip()
+        t_=ln.strip()
+        p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
+    p_.size=sum(_rtxsize(l) for l in p_.lines)+16
+    k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
+print('segs',fill)
+LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
+owner_of={}
+for p in pieces:
+    for l in p.lines:
+        if l.endswith(':'): owner_of[l[:-1]]=p
+        elif ': DB' in l or ': DS' in l: owner_of[l.split(':')[0]]=p
+        elif ' EQU ' in l: owner_of[l.split()[0]]=p
+for c in data:
+    for l in c.lines:
+        if l.endswith(':'): owner_of[l[:-1]]=c
+for e_ in ALIGNCHK:
+    for m_ in LRE.findall(e_):
+        o_=owner_of.get(m_)
+        if o_ is not None and o_.kind=='data': o_.force=True
+for c in data:
+    c.paddr=c.addr
+    if c.mp=='B5' and (c.addr&255)==0xBF and 0xA000<=c.addr<0xB800:
+        c.paddr=0x42*(((c.addr>>8)-0xA0)%3); c.runv=True
+def isal(c):
+    if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
+    if c.mp=="B5" and 0xA0C0<=c.addr<=0xA9C0 and (c.addr&255)==0xC0 and not getattr(c,"force",False): return False   # rebase: star tables r_s0y..r_s1b, compiled users only for now
+    if (c.mp,c.addr)==("B6",0x9AE8) and not getattr(c,"force",False): return False   # FC_ face tables: compiled code only, no page arithmetic
+    return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
+def segpad(f,c):
+    return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
+SEGLIM=16050
+RTMIN=0x2480     # the runtime (+ global far thunks + code-store thunks + variables) is guaranteed at least up to here:
+                 # fixed data fills the low area [RTMIN,&2C00] top-down and last, and the runtime may use whatever
+                 # the data left (RTLIM, link_tail.py: the lowest fixed data address there; asserted)
+KZSCR=0xBF00     # scratch page: zxl sends BBC &C000-&FFFF pointers here (fixed bank 2, never code)
+RTAREA=6         # AREAS index of the low code area (runtime below, data top-down above)
+AREAS=[[0x8000,KZSCR,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTMIN,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
+def fixed_key(c):
+    return (0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)
+def _fitin(c,lo,hi,top):
+    """start of chunk c in the hole [lo,hi) (top: as high as possible), or None"""
+    if top:
+        st=hi-c.size
+        if isal(c): st-=(st-c.paddr)&255
+        if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st-=256     # QSL/QSH: the planet maths assume an even page
+        return st if st>=lo else None
+    st=lo+((c.paddr-lo)&255) if isal(c) else lo
+    if (c.mp,c.addr)==('M',0x7000) and (st>>8)&1: st+=256
+    return st if st+c.size<=hi else None
+def fixed_layout(fx,compact=False):
+    """place the fixed (low RAM) data chunks: the one placement both kzpart (does it fit?) and the link use.
+    Best fit; in the low code area (RTAREA) from the top down, so that what is left there sits just above the
+    runtime.  compact (the link): then raise the runtime's limit (_rtcompact).
+    Returns ([(area index, start, chunk)], [chunks that did not fit], free holes [lo,hi,area])."""
+    ai=[0,1,2,3]+list(range(5,len(AREAS)))
+    fkey=lambda x:x[1]-x[0]
+    free_=[[AREAS[i][0],AREAS[i][1],i] for i in ai]; out=[]; bad=[]
+    free_.sort(key=fkey)
+    for c in sorted(fx,key=fixed_key):
+        if c.mp=='M' and c.addr==0x2C00: out.append((4,0x2C00,c)); continue
+        ok=False
+        for f in free_:
+            lo,hi,i=f
+            st=_fitin(c,lo,hi,i==RTAREA)
+            if st is not None:
+                out.append((i,st,c)); free_.remove(f)
+                if st>lo: free_.append([lo,st,i])
+                if st+c.size<hi: free_.append([st+c.size,hi,i])
+                free_.sort(key=fkey); ok=True; break
+        if not ok: bad.append(c)
+    if compact and not bad: _rtcompact(out,free_)
+    return out,bad,free_
+def _rtcompact(out,free_):
+    """raise the runtime's limit: data in the low code area that fits a hole elsewhere goes there (largest first),
+    the rest is repacked from the top (kept only if no worse), then the lowest chunk there moves to a hole elsewhere or
+    higher up, while one can"""
+    def take(f,st,c):
+        free_.remove(f); lo,hi,i=f
+        if st>lo: free_.append([lo,st,i])
+        if st+c.size<hi: free_.append([st+c.size,hi,i])
+    def give(i,st,c):
+        lo,hi=st,st+c.size
+        for f in [f for f in free_ if f[2]==i and (f[1]==lo or f[0]==hi)]:
+            free_.remove(f); lo=min(lo,f[0]); hi=max(hi,f[1])
+        free_.append([lo,hi,i])
+    for k in sorted([k for k,(i,st,c) in enumerate(out) if i==RTAREA],key=lambda k:-out[k][2].size):
+        i,st0,c=out[k]; best=None
+        for f in free_:
+            if f[2]==RTAREA: continue
+            s2=_fitin(c,f[0],f[1],False)
+            if s2 is not None and (best is None or f[1]-f[0]<best[0]): best=(f[1]-f[0],f,s2)
+        if best: take(best[1],best[2],c); give(RTAREA,st0,c); out[k]=(best[1][2],best[2],c)
+    rk=[k for k,(i,st,c) in enumerate(out) if i==RTAREA]
+    fr=[[AREAS[RTAREA][0],AREAS[RTAREA][1],RTAREA]]; new={}; ok=True
+    for k in sorted(rk,key=lambda k:fixed_key(out[k][2])):
+        c=out[k][2]
+        for f in sorted(fr,key=lambda f:f[1]-f[0]):
+            s2=_fitin(c,f[0],f[1],True)
+            if s2 is not None:
+                fr.remove(f)
+                if s2>f[0]: fr.append([f[0],s2,RTAREA])
+                if s2+c.size<f[1]: fr.append([s2+c.size,f[1],RTAREA])
+                new[k]=s2; break
+        else: ok=False; break
+    if ok and min(list(new.values())+[0x2C00])>=min([out[k][1] for k in rk]+[0x2C00]):
+        for k,s2 in new.items(): out[k]=(RTAREA,s2,out[k][2])
+        free_[:]=[f for f in free_ if f[2]!=RTAREA]+fr
+    while True:
+        low=[(st,k) for k,(i,st,c) in enumerate(out) if i==RTAREA]
+        if not low: return
+        st0,k=min(low); c=out[k][2]; best=None
+        for f in free_:
+            if f[2]==RTAREA and f[0]<st0: continue
+            s2=_fitin(c,f[0],f[1],f[2]==RTAREA)
+            if s2 is None or (f[2]==RTAREA and s2<=st0): continue
+            sc=(f[2]==RTAREA,f[1]-f[0])
+            if best is None or sc<best[0]: best=(sc,f,s2)
+        if best is None: return
+        _,f,s2=best
+        take(f,s2,c); give(RTAREA,st0,c); out[k]=(f[2],s2,c)
+exec(open(ROOT+'tools/kzpart.py').read())
+for c in data: c.users=set()
+for p in pieces:
+    for l in p.lines:
+        for m in LRE.findall(l):
+            o=owner_of.get(m)
+            if m=='OM_74CD' or m in RUNO: continue
+            if o is None: W(f'undefined {m}'); continue
+            if o.kind=='data': o.users.add(p.seg)
+            elif m[0]=='O' and o.seg!=p.seg: W(f'SMC cross seg {m} written from seg {p.seg} target seg {o.seg}')
+for c in data:
+    for l in c.lines:
+        if ' EQU ' in l: continue
+        for m in LRE.findall(re.sub(r'^\w+:','',l)):
+            o=owner_of.get(m)
+            # an address stored as data, its own chunk's included: fixed RAM (zxl, see kzpart.py)
+            if o is not None and o.kind=='data': o.users.add(-1)
+for m in RTREF:
+    o=owner_of.get(m)
+    if o is not None and o.kind=='data': o.users.add(-1)
+# data whose address is loaded (LOW/HIGH) and stored to a SCRZP pointer is read through zxl: fixed RAM (as kzpart)
+_SZ0=set(SCRZP)|{z+1 for z in SCRZP}
+for p in pieces:
+    for i,l in enumerate(p.lines):
+        if ('LOW' not in l and 'HIGH' not in l) or ' EQU ' in l: continue
+        for m in LRE.findall(re.sub(r'^\w+:','',l)):
+            o=owner_of.get(m)
+            if o is None or o.kind!='data': continue
+            for l2 in p.lines[i+1:i+6]:
+                m2=re.match(r'\s*LD \((\d+)\),[A-E]$',l2)
+                if m2 and int(m2[1]) in _SZ0: o.users.add(-1)
+fixed=[];segdata=[[] for _ in segs]
+for c in data:
+    for a,n,nm in rg:
+        if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
+for c in data:
+    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+segpad(fill[list(c.users)[0]],c)+c.size<SEGLIM:
+        s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=segpad(fill[s_],c)+c.size
+    else: fixed.append(c); c.seg=None
+print('fixed data',sum(c.size for c in fixed),'segs',fill)
+# segment data must never be reached through zxl (x6z: (zp),Y on a SCRZP pointer): zxl sends pages &C0-&FF to the
+# KZSCR scratch page, so a pointer to data in the paged window reads scratch.  Checked here: a segment-data label
+# stored as data (DW / DB LOW,HIGH), or loaded as LOW/HIGH and stored to a SCRZP pointer within a few instructions.
+_SZ=set(SCRZP)|{z+1 for z in SCRZP}
+_segd={id(c) for c in data if c.seg is not None}
+def _zxlchk(lines,where):
+    for i,l in enumerate(lines):
+        if ' EQU ' in l: continue
+        for m in LRE.findall(re.sub(r'^\w+:','',l)):
+            o=owner_of.get(m)
+            if o is None or id(o) not in _segd: continue
+            if where=='data': W(f'ZXL segment data {m} (seg {o.seg}) has its address stored as data'); continue
+            if 'LOW' not in l and 'HIGH' not in l: continue
+            if l.strip().startswith('LD H,HIGH') and i+2<len(lines) and lines[i+2].strip().startswith('LD A,(HL)'): continue   # a table lookup, not a pointer
+            for l2 in lines[i+1:i+6]:
+                m2=re.match(r'\s*LD \((\d+)\),[A-E]$',l2)
+                if m2 and int(m2[1]) in _SZ: W(f'ZXL segment data {m} (seg {o.seg}) stored to SCRZP pointer {int(m2[1]):#x}')
+for c in data: _zxlchk(c.lines,'data')
+for p in pieces: _zxlchk(p.lines,'code')
+for k in warn:
+    if k.startswith('ZXL'): print(k)
+for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
+print('nouser',sum(c.size for c in fixed if not c.users))
+
+_kzfx={id(c) for c in _kz_fixed()}; _lkfx={id(c) for c in fixed}
+if _kzfx!=_lkfx:
+    print('LAYOUT kzpart/link fixed data disagree: link only',[(c.mp,hex(c.addr),c.size,sorted(c.users)) for c in fixed if id(c) not in _kzfx][:8],
+        'kzpart only',[(c.mp,hex(c.addr),c.size) for c in data if id(c) in _kzfx and id(c) not in _lkfx][:8])
+_pl,_bad,free=fixed_layout(fixed,True)
+for i_,st_,c_ in _pl: AREAS[i_][2].append((st_,c_))
+for c in _bad: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
+for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
+print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
+far=set()
+def _isfar(t,src):
+    o=owner_of.get(t)
+    if o is None: W(f'undefined target {t}'); return False
+    return not (o.seg is None or o.seg==src)
+def far_of(t,src):
+    if not _isfar(t,src): return t
+    far.add(t); return 'F_'+t
+curpiece=[None]
+def is_entry(t):
+    m_=re.match(r'L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4})$',t)
+    if not m_: return False
+    it_=at[m_[1]].get(int(m_[2],16))
+    return it_ is not None and it_.kind=='I'
+locfar=collections.defaultdict(set)
+ZWP=set()       # (caller seg, target seg) pairs with cross-segment code stores
+def far_loc(t,src):
+    # a direct call/jump site: its thunk lives in the caller's own segment
+    if src<0: return far_of(t,src)
+    if not _isfar(t,src): return t
+    locfar[src].add(t); return f'G{src}_{t}'
+cnt=[0]
+curl=[None]
+# the labels an SMC store can target: L/O labels, and (for LD (label...),A) any override label: a store to a code
+# label in another segment must go through zfw, else it writes whatever segment is paged in at that address
+_SMCST=re.compile(r'\s*LD \(([A-Za-z_]\w*)(?:[+-][^)]*)?\),A$')
+def _smclabs(l):
+    m=_SMCST.match(l)
+    return LRE.findall(l)+([m[1]] if m and not LRE.match(m[1]) else [])
+_SMC16=re.compile(r'\s*LD \(([A-Za-z_]\w*)(?:[+-][^)]*)?\),(HL|DE|BC|SP|IX|IY)$')
+def conv(lines,src):
+    out=[]; curl[0]=None
+    skip=[False]
+    for li,l in enumerate(lines):
+        if skip[0]: skip[0]=False; continue
+        if l.endswith(':') and l[0]=='L': curl[0]=l[:-1]
+        _m16=_SMC16.match(l)
+        if _m16 and src is not None and src>=-1:
+            _o=owner_of.get(_m16[1])
+            if _o is not None and _o.kind=='code' and _o.seg is not None and _o.seg!=src: W(f'SMC16 cross seg {_m16[1]} written from seg {src} target seg {_o.seg}'); SMC16BAD.append(l.strip())
+        if l.startswith('@J'):
+            p=l.split()
+            t=p[-1]; cond=p[1] if len(p)==3 else None
+            f=far_loc(t,src)
+            if f==t:
+                j='JP'
+                if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and t in owner_of and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
+                out.append(f'  {j} {cond},{t}' if cond else f'  {j} {t}')
+            elif src>=0 and (src,t) in ZDP:
+                out.append(f'  JP {cond},{ZDP[(src,t)]}' if cond else f'  JP {ZDP[(src,t)]}')
+            elif src>=0 and (src,owner_of[t].seg) in ZCP:
+                # a far tail jump through the pair thunk: it returns to whoever called this routine, segment src mapped
+                zc=ZCP[(src,owner_of[t].seg)]
+                if cond:
+                    inv={'Z':'NZ','NZ':'Z','C':'NC','NC':'C','M':'P','P':'M','PO':'PE','PE':'PO'}[cond]
+                    cnt[0]+=1; k=f'zs_{cnt[0]}'
+                    out+=[f'  JP {inv},{k}',f'  LD HL,{t}',f'  JP {zc}',f'{k}:']
+                else: out+=[f'  LD HL,{t}',f'  JP {zc}']
+            elif src>=0:
+                # a far tail jump: straight into the caller's own thunk (it pushes zret<src>, which returns to
+                # whoever called this routine with segment src mapped: right for a local or a far caller), not
+                # CALL thunk : RET (5 NOPs and a stack slot more)
+                out.append(f'  JP {cond},{f}' if cond else f'  JP {f}')
+            else:
+                if cond:
+                    inv={'Z':'NZ','NZ':'Z','C':'NC','NC':'C','M':'P','P':'M','PO':'PE','PE':'PO'}[cond]
+                    cnt[0]+=1; k=f'zs_{cnt[0]}'
+                    out+= [f'  JP {inv},{k}',f'  CALL {f}','  RET',f'{k}:']
+                else: out+=[f'  CALL {f}','  RET']
+        elif re.match(r'\s*(CALL|JP)\s+(?:\w+,)?zacc_(set|clr)\d+\s*$',l):
+            # ACCCON TSB/TRB with a constant mask (x6z, or hand-written): the variant for this segment (link_tail.py)
+            m_=re.match(r'\s*(CALL|JP)\s+((?:\w+,)?)zacc_(set|clr)(\d+)\s*$',l)
+            k_=src if src is not None and src>=0 else -1
+            ZACCV.add((m_[3],int(m_[4]),k_))
+            out.append(f'  {m_[1]} {m_[2]}zacc_{m_[3]}{m_[4]}_{k_ if k_>=0 else "x"}')
+        elif l.startswith('@ACC'):
+            # ACCCON bits in line (hand-written code, or x6z's ACCINL sites): '@ACC set|clr m R', R = what the site
+            # gives up: A (A ends = m, compiled LDA #m semantics), - (A dead after), BC (B and C dead after; A kept),
+            # K (nothing: A, BC kept).  A and - leave B = 0 (they need B = 0 or dead at the site).
+            # HL clobbered, F and the shadow registers kept; zaccv / zxs / gate array as zacc_set<m>/zacc_clr<m>
+            # (zxs first: an interrupt in between maps (zsid)|(zxs), the new X early, which the OUT repeats).
+            _p=l.split(); op_,m_,r_=_p[1],int(_p[2]),_p[3]
+            if src is None or src<0:
+                out.append(f'  CALL zacc_{op_}{m_}_x'); ZACCV.add((op_,m_,-1))
+                if r_=='A': out.append(f'  LD A,{m_}')
+            else:
+                out.append('  LD HL,zaccv')
+                out+=[f'  {"SET" if op_=="set" else "RES"} {b},(HL)' for b in range(8) if m_>>b&1]
+                if m_&4:
+                    zx_=3 if op_=='set' else 1
+                    out+=['  INC HL',f'  LD (HL),{zx_}']
+                    if r_=='BC': out+=[f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C']
+                    elif r_=='K': out+=['  PUSH BC',f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C','  POP BC']
+                    else: out+=['  LD B,0x7F',f'  LD A,{segbits(src)|zx_}','  OUT (C),A','  LD B,0']
+                if r_=='A': out.append(f'  LD A,{m_}')
+        elif l.startswith('@C'):
+            t=l.split()[1]
+            if src>=0 and _isfar(t,src) and (src,t) in ZDP: out.append(f'  CALL {ZDP[(src,t)]}')
+            elif src>=0 and _isfar(t,src) and (src,owner_of[t].seg) in ZCP: out+=[f'  LD HL,{t}',f'  CALL {ZCP[(src,owner_of[t].seg)]}']
+            else: out.append(f'  CALL {far_loc(t,src)}')
+        elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in _smclabs(l)):
+            m_=[m for m in _smclabs(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
+            mm=re.match(r'\s*LD \((.*)\),A$',l)
+            if mm:
+                if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']
+                else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
+            else:
+                m2=re.match(r'\s*LD HL,(.*)$',l)
+                n2=lines[li+1].strip() if li+1<len(lines) else ''
+                m3=re.match(r'LD \(HL\),([CE])$',n2)
+                if m2 and m3:
+                    if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=['  PUSH AF',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}',f'  CALL zw{src}_{owner_of[m_].seg}','  POP AF']; skip[0]=True
+                    else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}','  CALL zfw','  POP AF']; skip[0]=True
+                else:
+                    W('XSEG form: '+l.strip()[:40]+' / '+n2); out.append(l)
+        else:
+            if '@F' in l:
+                # a direct CALL/JP of a far-capable target: plain call in the same segment, the caller's own
+                # thunk otherwise; an address taken (LOW/HIGH, DW) still needs the global thunk
+                dc=re.match(r'\s*(CALL|JP)\s+(?:\w+,)?@F\w+@\s*$',l) and src>=0
+                l=re.sub(r'@F(\w+)@',lambda m:far_loc(m[1],src) if dc else far_of(m[1],-99),l)
+            if 'LOW' in l or 'HIGH' in l or l.lstrip().startswith('DW') or l.lstrip().startswith('DB'):
+                def rp(m):
+                    t=m[1]; o=owner_of.get(t)
+                    # a routine address loaded as an immediate (LOW/HIGH) escapes to wherever it is called from:
+                    # the global thunk, unless it stays inside the same partition unit (a self-patching routine)
+                    esc=('LOW' in l or 'HIGH' in l) and is_entry(t) and UNIT_OF.get(id(curpiece[0]),-1)!=UNIT_OF.get(id(o),-2)
+                    if o is not None and o.kind=='code' and t[0]=='L' and o.seg is not None and (src!=o.seg or esc):
+                        far.add(t); return 'F_'+t
+                    return t
+                l=re.sub(LRE,rp,l)
+            out.append(l)
+    return out
+
+# row-31 thunks (link_tail.py, in the screen banks' holes) for the busiest cross-segment calls by tools/callw.txt:
+#  direct zd<s>_<t> for a hot (caller segment, target) pair: a far @C/@J site is CALL/JP zd<s>_<t>, which maps the
+#   target's segment, CALLs it, maps s back and returns (32 NOPs for a call: 11 less than CALL G<s>_<t>);
+#  pair zc<s>_<k> for the remaining busy (caller segment, target segment) pairs: LD HL,t : CALL/JP zc<s>_<k>
+#   (maps k, CALL zjphl, maps s back: 36 NOPs)
+# Grind6: the weights come from tools/farw.txt when it exists (a fresh tools/zfar.py profile of the current code, no
+# max-merge: callw.txt keeps stale edges, which steer the partition well enough but took thunk slots for calls that no
+# longer exist), else from callw.txt
+_zcw=collections.Counter(); _zdw=collections.Counter()
+_ZWF=ROOT+('tools/farw.txt' if os.path.exists(ROOT+'tools/farw.txt') else 'tools/callw.txt')
+if os.path.exists(_ZWF):
+    for _ln in open(_ZWF):
+        _p=_ln.split()
+        if len(_p)!=3: continue
+        _oa=owner_of.get(_p[1]); _ob=owner_of.get(_p[2])
+        if _oa is None or _ob is None or _oa.kind!='code' or _ob.kind!='code': continue
+        if _oa.seg is not None and _ob.seg is not None and _oa.seg!=_ob.seg:
+            _zdw[(_oa.seg,_p[2])]+=float(_p[0])
+ZTN=int(os.environ.get('ZTN','15'))     # thunks that fit the holes (3 to a hole, blocks 2-6)
+ZDMIN=float(os.environ.get('ZDMIN','0.15' if _ZWF.endswith('farw.txt') else '0.7'))
+ZDP={}; ZCP={}
+for (s_,t_),w_ in _zdw.most_common():
+    if w_>=ZDMIN and len(ZDP)<ZTN: ZDP[(s_,t_)]=f'zd{s_}_{t_}'
+    else: _zcw[(s_,owner_of[t_].seg)]+=w_
+for sk,w in _zcw.most_common():
+    if w>=0.25 and len(ZDP)+len(ZCP)<ZTN: ZCP[sk]=f'zc{sk[0]}_{sk[1]}'
+print('ZDP',{v:round(_zdw[k],2) for k,v in ZDP.items()}); print('ZCP',{v:round(_zcw[k],2) for k,v in ZCP.items()})
+PREV={}
+SMC16BAD=[]
+ZACCV=set()
+exec(open(ROOT+'tools/link_tail.py').read())
+print('pass1 ok')
+PREV=dict(sym)
+far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
+exec(open(ROOT+'tools/link_tail.py').read())
+# fail loudly: the gate must not run on a partial layout
+_bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
+if SMC16BAD: print('SMC16 cross-segment 16-bit code stores (no zfw for them):',SMC16BAD[:5])
+if _bad or SMC16BAD or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
+    print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
+    sys.exit(2)

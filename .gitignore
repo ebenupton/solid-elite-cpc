@@ -1,0 +1,10 @@
+build/
+ref/
+solid-elite-bbc-master/
+elite-agent/
+beebasm/
+emu/cpce
+*.pyc
+__pycache__/
+.claude/
+emu/cpca

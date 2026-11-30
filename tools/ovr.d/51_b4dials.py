@@ -1,0 +1,933 @@
+# Native Z80 for B4: the dashboard dials (DIALS, DIL, DIL2, DSEG, PZW; ADDK, whose leftovers are dead, not at all).
+# DSEG writes the CPC screen directly (bzcpc from 50_b4.py: BBC SC/SCH + line -> CPC address); SC/SCH are set
+# in BBC layout for each dial drawn.  The DILQ/DILC caches (&8F8F, &8F9F) stay where they are.
+# The d* workspace (&0CAD-&0CC4) is not in the compared state; it is written only where read again.
+for _a in (0x8CFA,0x8D01,0x8D08,0x8F82,0x8F92): refs['B4'].add(_a)
+refs['M'].add(0x2F19)
+def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
+# DIALS: each dial's index into the DILQ/DILC caches is fixed by its position (SC), so the per-dial check of
+# an unchanged dial is a colour select and two compares.  The 6502's leftovers (SC, K, T1, R, S, T, and ADDK's
+# Q and XX15) are dead (COMPAS, TT17 and M% write them before reading) and are not made.
+# (Grind4: ACCCON's X is set only when a segment is drawn: bzqdseg sets it if clear; the exit clears it if set)
+_DIALS='''LD C,0x3F
+LD A,(0x84)
+AND 8
+LD HL,LM_2F19
+AND (HL)
+LD A,4
+JR Z,czqe0
+LD A,5
+czqe0:
+LD E,A
+LD (czqe2+1),A
+LD (czqe3+1),A
+LD A,(117)
+CP 33
+JR C,czCQk4
+LD A,32
+czCQk4:
+LD D,A
+CP 28
+LD A,1
+JR C,czCQl3
+LD A,E
+czCQl3:
+LD HL,LB4_8F92+8
+CP (HL)
+JR NZ,czCQc2
+LD A,(LB4_8F82+8)
+CP D
+JR Z,czCQn1
+czCQc2:
+LD HL,29088
+LD (0x0A),HL
+LD A,28
+LD (0x0CC0),A
+LD A,E
+LD (0x0CBE),A
+LD A,1
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn1:
+LD A,(71)
+SRL A
+LD B,A
+LD A,(72)
+OR A
+LD A,15
+JP M,czCQdr1
+SUB B
+JR czCQdr2
+czCQdr1:
+ADD A,B
+czCQdr2:
+LD B,0
+CP 31
+JR C,czCQk6
+LD A,30
+czCQk6:
+LD D,A
+LD A,(LB4_8F82+9)
+CP D
+JR Z,czCQn5
+LD HL,29600
+LD (0x0A),HL
+LD A,D
+CALL bzqdil2
+czCQn5:
+LD A,(67)
+OR A
+JR Z,czCQdp1
+ADD A,A
+DEC A
+czCQdp1:
+LD B,A
+LD A,(0x42)
+OR A
+LD A,15
+JP M,czCQdp2
+ADD A,B
+CP 31
+JR C,czCQk8
+LD A,30
+JR czCQk8
+czCQw3:
+ADD A,32
+LD H,A
+LD L,0
+LD (0x0CC1),HL
+LD HL,0x2020
+LD (0x0CC3),HL
+XOR A
+JR czCQen6
+czCQw1:
+LD H,A
+LD L,0
+LD (0x0CC3),HL
+JR czCQwz
+czCQw2:
+SUB 32
+LD L,A
+LD H,32
+LD (0x0CC3),HL
+czCQwz:
+LD HL,0
+LD (0x0CC1),HL
+XOR A
+JR czCQen6
+czCQdp2:
+SUB B
+czCQdp3:
+CP 31
+JR C,czCQk8
+LD A,30
+czCQk8:
+LD D,A
+LD A,(LB4_8F82+10)
+CP D
+JR Z,czCQn7
+LD HL,30112
+LD (0x0A),HL
+LD A,D
+CALL bzqdil2
+czCQn7:
+czqe2:
+LD E,0
+LD A,(0xD7)
+SRL A
+CP 32
+JR C,czCQw1
+CP 64
+JR C,czCQw2
+SUB 96
+JR C,czCQw3
+LD C,A
+LD H,32
+LD L,C
+LD (0x0CC1),HL
+LD L,H
+LD (0x0CC3),HL
+LD A,C
+czCQen6:
+CP 33
+JR C,czCQk12
+LD A,32
+czCQk12:
+LD D,A
+CP 6
+LD A,E
+JR C,czCQl11
+LD A,0
+czCQl11:
+LD HL,LB4_8F92+11
+CP (HL)
+JR NZ,czCQc10
+LD A,(LB4_8F82+11)
+CP D
+JR Z,czCQn9
+czCQc10:
+LD HL,30624
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn9:
+LD A,(0x0CC2)
+CP 33
+JR C,czCQk16
+LD A,32
+czCQk16:
+LD D,A
+CP 6
+LD A,E
+JR C,czCQl15
+LD A,0
+czCQl15:
+LD HL,LB4_8F92+12
+CP (HL)
+JR NZ,czCQc14
+LD A,(LB4_8F82+12)
+CP D
+JR Z,czCQn13
+czCQc14:
+LD HL,31136
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn13:
+LD A,(0x0CC3)
+CP 33
+JR C,czCQk20
+LD A,32
+czCQk20:
+LD D,A
+CP 6
+LD A,E
+JR C,czCQl19
+LD A,0
+czCQl19:
+LD HL,LB4_8F92+13
+CP (HL)
+JR NZ,czCQc18
+LD A,(LB4_8F82+13)
+CP D
+JR Z,czCQn17
+czCQc18:
+LD HL,31648
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn17:
+LD A,(0x0CC4)
+CP 33
+JR C,czCQk24
+LD A,32
+czCQk24:
+LD D,A
+CP 6
+LD A,E
+JR C,czCQl23
+LD A,0
+czCQl23:
+LD HL,LB4_8F92+14
+CP (HL)
+JR NZ,czCQc22
+LD A,(LB4_8F82+14)
+CP D
+JR Z,czCQn21
+czCQc22:
+LD HL,32160
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn21:
+LD A,(213)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,czCQk28
+LD A,32
+czCQk28:
+LD D,A
+CP 6
+LD A,E
+JR C,czCQl27
+LD A,0
+czCQl27:
+LD HL,LB4_8F92+0
+CP (HL)
+JR NZ,czCQc26
+LD A,(LB4_8F82+0)
+CP D
+JR Z,czCQn25
+czCQc26:
+LD HL,28704
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn25:
+LD A,(214)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,czCQk32
+LD A,32
+czCQk32:
+LD D,A
+CP 6
+LD A,E
+JR C,czCQl31
+LD A,0
+czCQl31:
+LD HL,LB4_8F92+1
+CP (HL)
+JR NZ,czCQc30
+LD A,(LB4_8F82+1)
+CP D
+JR Z,czCQn29
+czCQc30:
+LD HL,29216
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn29:
+LD A,(0x0C41)
+SRL A
+CP 33
+JR C,czCQk36
+LD A,32
+czCQk36:
+LD D,A
+LD A,2
+LD HL,LB4_8F92+2
+CP (HL)
+JR NZ,czCQc34
+LD A,(LB4_8F82+2)
+CP D
+JR Z,czCQn33
+czCQc34:
+LD HL,29728
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,2
+LD (0x0CBE),A
+LD A,2
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn33:
+LD C,0x3F
+czqe3:
+LD E,0
+LD A,(2164)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,czCQk40
+LD A,32
+czCQk40:
+LD D,A
+CP 22
+LD A,1
+JR C,czCQl39
+LD A,E
+czCQl39:
+LD HL,LB4_8F92+3
+CP (HL)
+JR NZ,czCQc38
+LD A,(LB4_8F82+3)
+CP D
+JR Z,czCQn37
+czCQc38:
+LD HL,30240
+LD (0x0A),HL
+LD A,22
+LD (0x0CC0),A
+LD A,E
+LD (0x0CBE),A
+LD A,1
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn37:
+LD A,(2169)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,czCQk44
+LD A,32
+czCQk44:
+LD D,A
+CP 22
+LD A,1
+JR C,czCQl43
+LD A,E
+czCQl43:
+LD HL,LB4_8F92+4
+CP (HL)
+JR NZ,czCQc42
+LD A,(LB4_8F82+4)
+CP D
+JR Z,czCQn41
+czCQc42:
+LD HL,30752
+LD (0x0A),HL
+LD A,22
+LD (0x0CC0),A
+LD A,E
+LD (0x0CBE),A
+LD A,1
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn41:
+LD A,(3105)
+SRL A
+SRL A
+SRL A
+CP 33
+JR C,czCQk48
+LD A,32
+czCQk48:
+LD D,A
+LD A,3
+LD HL,LB4_8F92+5
+CP (HL)
+JR NZ,czCQc46
+LD A,(LB4_8F82+5)
+CP D
+JR Z,czCQn45
+czCQc46:
+LD HL,31264
+LD (0x0A),HL
+LD A,240
+LD (0x0CC0),A
+LD A,3
+LD (0x0CBE),A
+LD A,3
+LD (0x0CBF),A
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+czCQn45:
+LD A,(zaccv)
+AND 4
+JR Z,czCQn45z
+@ACC clr 4 BC
+czCQn45z:
+LD BC,5
+LD D,B
+LD A,4
+@J  LB4_9A15
+bzqdxi:
+LD HL,(0x0A)
+LD A,H
+AND 0x0E
+RRCA
+BIT 7,L
+JR Z,bzqdxi1
+OR 8
+bzqdxi1:
+LD C,A
+LD B,0
+RET
+bzqdil:
+CP 33
+JR C,bzqdl0
+LD A,32
+bzqdl0:
+LD (0x0CB0),A
+LD D,A
+CALL bzqdxi
+LD A,(0x0CC0)
+LD B,A
+LD A,D
+CP B
+LD A,(0x0CBE)
+JR NC,bzqdl2
+LD A,(0x0CBF)
+bzqdl2:
+LD B,0
+LD HL,LB4_8F92
+ADD HL,BC
+CP (HL)
+JR Z,bzqdl3
+LD (HL),A
+XOR A
+LD (0x0CAD),A
+LD A,8
+LD (0x0CAE),A
+JR bzqdl4
+bzqdl3:
+LD HL,LB4_8F82
+ADD HL,BC
+LD A,(HL)
+CP D
+JR Z,bzqdl9
+LD E,A
+JR C,bzqdq1
+ADD A,3
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAE),A
+LD A,D
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
+JR bzqdl4
+bzqdq1:
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
+LD A,D
+ADD A,3
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAE),A
+bzqdl4:
+LD HL,LB4_8F82
+ADD HL,BC
+LD (HL),D
+XOR A
+LD (0x0CAF),A
+LD A,2
+LD (0x0CB1),A
+LD A,3
+LD (0x0CB2),A
+LD HL,LB4_8F92
+ADD HL,BC
+LD E,(HL)
+CALL bzqdseg
+bzqdl9:
+LD HL,0x0B
+INC (HL)
+INC (HL)
+LD B,0
+LD D,0
+OR A
+RET
+bzqdil2:
+CP 31
+JR C,bzqd20
+LD A,30
+bzqd20:
+LD (0x0CAF),A
+LD D,A
+ADD A,2
+LD (0x0CB0),A
+CALL bzqdxi
+LD HL,LB4_8F82
+ADD HL,BC
+LD A,(HL)
+CP 0xFF
+JR Z,bzqd23
+CP D
+JR Z,bzqd29
+JR C,bzqd21
+ADD A,5
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAE),A
+LD A,D
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
+JR bzqd24
+bzqd21:
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
+LD A,D
+ADD A,5
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAE),A
+JR bzqd24
+bzqd23:
+XOR A
+LD (0x0CAD),A
+LD A,8
+LD (0x0CAE),A
+bzqd24:
+LD (HL),D
+LD A,1
+LD (0x0CB1),A
+LD A,5
+LD (0x0CB2),A
+LD E,6
+CALL bzqdseg
+bzqd29:
+LD HL,0x0B
+INC (HL)
+INC (HL)
+LD B,0
+LD D,0
+SCF
+RET
+bzqdseg:
+LD A,(zaccv)
+AND 4
+CALL Z,g4s_dtsb
+LD A,E
+LD (0x0CBC),A
+LD D,0
+LD HL,LB4_8CFA
+ADD HL,DE
+LD A,(HL)
+LD IXL,A
+LD HL,LB4_8D01
+ADD HL,DE
+LD A,(HL)
+LD IXH,A
+LD A,(0x0CB0)
+LD B,A
+AND 3
+LD E,A
+LD HL,LB4_8D08
+ADD HL,DE
+LD A,(HL)
+LD IYL,A
+LD A,B
+RRCA
+RRCA
+AND 0x3F
+LD IYH,A
+LD A,(0x0CAF)
+LD B,A
+AND 3
+LD E,A
+LD HL,LB4_8D08
+ADD HL,DE
+LD A,(HL)
+CPL
+LD (0x0CB9),A
+LD A,B
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CB8),A
+LD HL,(0x0A)
+LD A,(0x0CB1)
+CALL bzqcpd
+LD A,(0x0CAD)
+LD C,A
+ADD A,L
+LD L,A
+bzqdsl:
+LD A,(0x0CAE)
+LD B,A
+LD A,C
+CP B
+JR NC,bzqds9
+LD A,IYH
+CP C
+LD A,0xFF
+JR Z,bzqdsq
+JR NC,bzqdsb
+XOR A
+JR bzqdsb
+bzqdsq:
+LD A,IYL
+bzqdsb:
+LD B,A
+LD A,(0x0CB8)
+CP C
+JR C,bzqdsk
+LD A,0
+JR NZ,bzqdsk0
+LD A,(0x0CB9)
+AND B
+bzqdsk0:
+LD B,A
+bzqdsk:
+LD A,B
+AND IXL
+LD D,A
+LD A,B
+AND IXH
+LD E,A
+LD A,(0x0CB1)
+RRCA
+LD B,H
+LD A,H
+JR NC,bzqdse
+LD (HL),E
+ADD A,8
+LD H,A
+LD (HL),D
+ADD A,8
+LD H,A
+LD (HL),E
+ADD A,8
+LD H,A
+LD (HL),D
+ADD A,8
+LD H,A
+LD (HL),E
+LD H,B
+INC L
+INC C
+JR bzqdsl
+bzqdse:
+LD (HL),D
+ADD A,8
+LD H,A
+LD (HL),E
+ADD A,8
+LD H,A
+LD (HL),D
+LD H,B
+INC L
+INC C
+JR bzqdsl
+bzqds9:
+LD A,(0x0CAD)
+CP C
+JR NC,bzqdsn
+LD A,C
+DEC A
+ADD A,A
+ADD A,A
+ADD A,A
+LD E,A
+LD A,(0x0CB1)
+OR E
+LD E,A
+LD A,(0x0CB2)
+ADD A,E
+LD E,A
+JR bzqdsx
+bzqdsn:
+LD A,(0x0CBC)
+LD E,A
+bzqdsx:
+LD B,0
+LD D,0
+RET
+bzqcpd:
+ADD A,A
+ADD A,A
+ADD A,A
+LD B,A
+LD A,H
+RRCA
+RRCA
+RRCA
+LD H,A
+AND 0x1F
+ADD A,0x38
+ADD A,B
+LD B,A
+LD A,L
+RRCA
+RRCA
+RRCA
+AND 0x1F
+LD L,A
+LD A,H
+AND 0xE0
+OR L
+LD L,A
+LD H,B
+LD B,0
+RET'''
+# Grind4: an unchanged bar is found by its length alone.  DILC = f(DILQ, flash colour E) holds after every DIALS
+# for each bar, so when the length equals DILQ and E is the one of the last pass the colour test cannot fail: a
+# length compare comes first (JR Z to the next bar).  When E changes (flashing), g4s_dfix zeroes those JR offsets
+# for one full pass (the colour tests as before) and restores them on the next call with the same E.
+# g4s_dle = E (fast), E|&80 (a full pass was just made with this E), &FF at start (the first pass is a full one).
+import re as _re
+_g4dj=[]
+_g4pat=_re.compile(r'(czCQk\d+:\n)LD D,A\n((?:[^\n]*\n){0,6}?LD HL,LB4_8F92\+(\d+)\nCP \(HL\)\nJR NZ,czCQc\d+\n'
+                   r'LD A,\(LB4_8F82\+\3\)\nCP D\nJR Z,(czCQn\d+)\n)')
+def _g4bar(m):
+    i=int(m.group(3)); body=m.group(2); nxt=m.group(4)
+    if 'LD A,E' in body:
+        _g4dj.append((i,nxt)); jr=f'g4s_dj{i}:\nJR Z,{nxt}\n'
+    else: jr=f'JR Z,{nxt}\n'
+    return f'{m.group(1)}LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{jr}{body}'
+_DIALS,_g4n=_g4pat.subn(_g4bar,_DIALS)
+assert _g4n==11 and len(_g4dj)==9, (_g4n,_g4dj)
+_g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
+assert _DIALS.count(_g4o)==1
+# (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
+_DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
+_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nXOR A\n'
+         +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
+         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
+O('B4',0x8D0C,0x8F82,_DIALS)
+O('B4',0x8FA2,0x9054,'RET')
+
+# COMPAS: the compass dot is XORed away (DOT) and drawn again (SP2's JMP DOT) every frame.  The first DOT is
+# deferred: when the dot it would erase is the one cached from the last real draw and the new dot is the same,
+# both XORs cancel and only DOT's leftovers are produced (X1 Y1 COL from the triple, SC/SCH X Y AF cached).
+# Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
+# DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
+O('B4',0x9A15,0x9A32,"@J  czCYcomp")
+O('B4',0x9A84,0x9AF9,'''czCYcfl:
+LD A,0
+OR A
+JR Z,czCYd2
+LD HL,(0x0C82)
+czCYcxy:
+LD DE,0xFFFF
+SBC HL,DE
+JR NZ,czCYd1
+LD A,(0x2F00)
+czCYccc:
+CP 0xFF
+JR NZ,czCYd1
+LD (0x11),A
+CP 0x0F
+JR NZ,czCYd0
+DEC D
+czCYd0:
+LD (0x4A),DE
+czCYcsc:
+LD HL,0
+LD (0x0A),HL
+czCYcvc:
+LD C,0
+czCYcve:
+LD E,0
+LD D,B
+czCYcaf:
+LD HL,0
+PUSH HL
+POP AF
+RET
+czCYd1:
+LD HL,(0x0C82)
+PUSH HL
+LD A,(0x2F00)
+PUSH AF
+LD HL,(czCYcxy+1)
+LD (0x0C82),HL
+LD A,(czCYccc+1)
+LD (0x2F00),A
+LD B,0
+LD D,0
+@C LB4_89BA
+POP AF
+LD (0x2F00),A
+POP HL
+LD (0x0C82),HL
+czCYd2:
+LD B,0
+LD D,0
+@C LB4_89BA
+PUSH AF
+LD A,C
+LD (czCYcvc+1),A
+LD A,E
+LD (czCYcve+1),A
+POP HL
+LD (czCYcaf+1),HL
+PUSH HL
+LD HL,(0x0A)
+LD (czCYcsc+1),HL
+LD HL,(0x0C82)
+LD (czCYcxy+1),HL
+LD A,(0x2F00)
+LD (czCYccc+1),A
+LD B,0
+LD D,0
+POP AF
+RET
+czCYcomp:
+LD HL,(0x0C82)
+LD DE,(czCYcxy+1)
+OR A
+SBC HL,DE
+JR NZ,czCYc1
+LD A,(0x2F00)
+LD HL,czCYccc+1
+CP (HL)
+JR NZ,czCYc1
+LD A,1
+LD (czCYcfl+1),A
+JR czCYc2
+czCYc1:
+XOR A
+LD (czCYcfl+1),A
+LD B,A
+LD D,A
+@C LB4_89BA
+czCYc2:
+LD B,0
+LD D,0
+LD A,(0x0850)
+OR A
+@J NZ LB4_9A5D
+@C LB4_A3AA
+@J  LB4_9A60''')

@@ -1,0 +1,589 @@
+# kzpart.py: profile-weighted partition of code pieces into the paged segments (exec'd by link.py after the
+# initial greedy placement). Edges come from tools/callw.txt (tools/zfar.py makes it from a profile).
+# Moves pieces between segments to minimise the per-iteration count of cross-segment calls/jumps, keeping each
+# segment's code + private data within KZLIM and the data shared between segments (which must sit in fixed
+# low RAM) no larger than with the greedy placement.
+import collections as _kc, random
+_KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
+KZLIM=int(os.environ.get('KZLIM','15600'))
+def _kz_uncond(p):
+    for l in reversed(p.lines):
+        t=l.strip()
+        if not t or t.endswith(':') or t.startswith(';'): continue
+        if t=='RET' or t=='JP (HL)' or t=='JP (IX)' or t=='JP (IY)': return True
+        if t.startswith('@J  ') and len(t.split())==2: return True
+        if (t.startswith('JP ') or t.startswith('JR ')) and ',' not in t: return True
+        return False
+    return False
+_kp=[p for p in pieces]
+# units: runs of pieces that fall through into the next one stay together, in order
+_units=[]; _cur=[]
+for p in _kp:
+    _cur.append(p)
+    if p.lines and _kz_uncond(p) or p is _kp[-1]:
+        _units.append(_cur); _cur=[]
+if _cur: _units.append(_cur)
+# plain references between units (hand-written CALL/JP/JR, LD HL,label ...) need the same segment: merge them.
+# Only @J/@C sites and LD (O..),A stores are safe across segments (LOW/HIGH/DW of a code label would become
+# a thunk address, wrong when the label is a table inside code).
+_l2u={}
+for ui,u in enumerate(_units):
+    for p in u:
+        for l in p.lines:
+            if l.endswith(':'): _l2u[l[:-1]]=ui
+            elif ' EQU ' in l: _l2u[l.split()[0]]=ui
+_bpar=list(range(len(_units)))
+def _bf(x):
+    while _bpar[x]!=x: _bpar[x]=_bpar[_bpar[x]]; x=_bpar[x]
+    return x
+_IDR=re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+# a cross-segment @J becomes JP thunk (which pushes zret<k>): that adds a frame, so it is only safe where the 6502 stack depth is
+# 0 at the jump (relative to the routine entry) and the code jumped to never pops below its own level.
+_PUSH={'PHA','PHX','PHY','PHP'}; _POP={'PLA','PLX','PLY','PLP'}
+_dep=_kc.defaultdict(set)
+for e_ in entries:
+    seen={}; work=[(e_,0)]
+    while work:
+        x,d=work.pop()
+        if x in seen or x not in succ: continue
+        seen[x]=d; _dep[x].add(d)
+        it=items[x]; nd=d
+        if it.kind=='I':
+            if it.op in _PUSH: nd=d+1
+            elif it.op in _POP: nd=d-1
+        if it.kind=='I' and it.op=='JSR': work.append((x+1,nd)); continue
+        for y in succ[x]: work.append((y,nd))
+_popc={}; _pbw={}
+# pops the static depth walk cannot pair up, though they are balanced at run time: pop -> its push. BPRNT's PLP
+# (M:3EA6) runs once, when XX17 reaches 0; the loop back through TT35 then exits at BMI rT10 before it again.
+# The pop is ignored only on paths that went through the push.
+_KZBAL={('M',0x74B7):('M',0x7414)}
+def _pops_below(t0,drops):
+    """does code from item t0 (until RTS) pop below its own level? drops: count PLA:PLA return drops too"""
+    k=(t0,drops)
+    if k in _popc: return _popc[k]
+    seen=set(); seenx=set(); work=[(t0,0)]; bad=False
+    while work and not bad:
+        x,d=work.pop()
+        if (x,d) in seen or x not in succ: continue
+        seen.add((x,d)); seenx.add(x)
+        if len(seen)>20000: bad=True; _pbw[k]='big'; break
+        it=items[x]; nd=d
+        if it.kind=='I':
+            if it.op in _PUSH: nd=d+1
+            elif it.op in _POP:
+                if d<=0 and (it.map,it.addr) in _KZBAL and at[_KZBAL[(it.map,it.addr)][0]].get(_KZBAL[(it.map,it.addr)][1]) is not None and at[_KZBAL[(it.map,it.addr)][0]][_KZBAL[(it.map,it.addr)][1]].idx in seenx: continue
+                if d<=0 and (drops or not (x in DROP1 or x in DROP2)): bad=True; _pbw[k]=f'{items[x].map}:{items[x].addr:04X} {it.op}'; break
+                nd=d-1
+            elif it.op=='TXS': continue      # LD SP,...: frames above are discarded anyway
+            elif it.op in('RTS','RTI'): continue
+        if it.kind=='I' and it.op=='JSR': work.append((x+1,nd)); continue
+        for y in succ[x]: work.append((y,nd))
+    _popc[k]=bad; return bad
+_LRE2=re.compile(r'^L(M|B4|B7c|B7|B5d|B5|A|B6|HZ)_([0-9A-F]{4})$')
+def _item_of(lab):
+    m=_LRE2.match(lab)
+    if not m: return None
+    return at[m[1]].get(int(m[2],16))
+_SPE=set()
+for x_,d_,e_ in stack_pops:
+    if x_ in DROP1 or x_ in DROP2: continue
+    _SPE.add(e_)
+def _far_ok(curlab,t,call):
+    """A cross-segment @C (and a tail call) works where the callee pops nothing of its caller's except a
+    PLA:PLA return drop (zdrop sees through the far frame); a JMP/branch also needs nothing pushed at the
+    jump and no drop at all in the code jumped to."""
+    ti=_item_of(t)
+    if ti is None: return True
+    ci=_item_of(curlab) if curlab else None
+    if call or (ci is not None and ci.kind=='I' and ci.op=='JSR'):
+        return not _pops_below(ti.idx,False)
+    if ci is None: return False
+    return _dep.get(ci.idx,{0})<={0} and not _pops_below(ti.idx,True)
+_nbj=[0]; _why=[]
+for ui,u in enumerate(_units):
+    for p in u:
+        cl_=None
+        for l in p.lines:
+            t=l.strip()
+            if _LRE2.match(t[:-1]) and t.endswith(':'): cl_=t[:-1]
+            if t.startswith('@J') or t.startswith('@C'):
+                v=_l2u.get(t.split()[-1])
+                if v is not None and v!=ui and not _far_ok(cl_,t.split()[-1],t.startswith('@C')): _bpar[_bf(v)]=_bf(ui); _nbj[0]+=1; _why.append(('stack',ui,v,cl_,t))
+                continue
+            if not t or t.endswith(':') or t[0] in ';' or '@F' in t: continue
+            if re.match(r'LD \(.*\),A$',t) and _KLRE.search(t) and not any(m[0]!='O' and m in _l2u for m in _IDR.findall(t[4:t.index(')')])): continue   # standard label, not a hand-written code label's byte (those bind: same segment)
+            addr_=('LOW' in t or 'HIGH' in t)
+            for m in _IDR.findall(t.split(';')[0]):
+                if addr_ and _item_of(m) is not None and _item_of(m).kind=='I': continue   # becomes F_ (any segment)
+                v=_l2u.get(m)
+                if v is not None and v!=ui: _bpar[_bf(v)]=_bf(ui); _why.append(('ref',ui,v,cl_,t))
+# hand-written return drops (POP HL for a PLA:PLA that the override knows drops a near return address) are wrong
+# behind a far frame: the caller and the dropper must share a segment.  Such pairs, (dropper, its only caller):
+# H_CIRC (60_frame.py) drops CIRCLE's return (B4 &9CF0 calls it), then the PLANET glue's (54_b4y.py binds CIRCLE
+# to it with a raw reference).  (Found by a relayout: H_CIRC in another segment returned into the wrong one.)
+_KZBINDL=[('LM_27F3','LB4_9CF0')]
+for _a,_b in _KZBINDL:
+    _ua,_ub=_l2u.get(_a),_l2u.get(_b)
+    if _ua is None or _ub is None: print('kzpart: bind label missing',_a,_b); continue
+    if _bf(_ua)!=_bf(_ub): _bpar[_bf(_ub)]=_bf(_ua); _why.append(('drop',_ua,_ub,_a,_b))
+# a far jump nests a frame until the target returns, so a loop must not cross segments: every control-flow
+# cycle of the 6502 code (JSR edges excluded) stays in one unit
+def _sccs():
+    idx={}; low={}; onst=set(); st=[]; out=[]; n=[0]
+    for root in succ:
+        if root in idx: continue
+        work=[(root,0)]
+        while work:
+            v,k=work.pop()
+            if k==0:
+                idx[v]=low[v]=n[0]; n[0]+=1; st.append(v); onst.add(v)
+            ss=succ.get(v,[])
+            if k<len(ss):
+                work.append((v,k+1)); w=ss[k]
+                if w not in succ: continue
+                if w not in idx: work.append((w,0))
+                elif w in onst: low[v]=min(low[v],idx[w])
+                continue
+            for w in ss:
+                if w in succ and w in onst and idx[w]>idx[v]: low[v]=min(low[v],low[w])
+            if low[v]==idx[v]:
+                c=[]
+                while True:
+                    w=st.pop(); onst.discard(w); c.append(w)
+                    if w==v: break
+                out.append(c)
+    return out
+_nscc=0
+for c in _sccs():
+    if len(c)<2: continue
+    us={_l2u.get(f'L{items[x].map}_{items[x].addr:04X}') for x in c}-{None}
+    us=list(us)
+    for u in us[1:]:
+        if _bf(u)!=_bf(us[0]): _bpar[_bf(u)]=_bf(us[0]); _nscc+=1; _why.append(('loop',us[0],u,'',''))
+print('kzpart: loop binds',_nscc)
+_bg=_kc.defaultdict(list)
+if os.environ.get('KZWHY'):
+    _wl=os.environ['KZWHY']; _wr=_bf(_l2u[_wl]) if _wl!='*' else None
+    def _un(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')+'/%d'%sum(p.size for p in _units[u])
+    for k,a,b,c,t in _why:
+        if _wr is None or _bf(a)==_wr:
+            ti=_item_of(t.split()[-1]) if t else None
+            print('  why',k,_un(a),_un(b),c,t[:60],_pbw.get((ti.idx,False)) if ti else '',_pbw.get((ti.idx,True)) if ti else '')
+for ui in range(len(_units)): _bg[_bf(ui)].append(ui)
+_units=[[p for ui in sorted(g) for p in _units[ui]] for g in sorted(_bg.values())]
+print('kzpart: bound units',len(_units),'stack binds',_nbj[0],'largest',max(sum(p.size for p in u) for u in _units))
+_uof={}; _lab2u={}
+for ui,u in enumerate(_units):
+    for p in u:
+        _uof[id(p)]=ui
+        for l in p.lines:
+            if l.endswith(':'): _lab2u[l[:-1]]=ui
+            elif ' EQU ' in l: _lab2u[l.split()[0]]=ui
+_usz=[sum(p.size for p in u) for u in _units]
+_useg=[max({p.seg for p in u},key=lambda s:sum(q.size for q in u if q.seg==s)) for u in _units]
+# data chunks: which units reference them; always-fixed ones
+_dlab={}
+for c in data:
+    for l in c.lines:
+        if l.endswith(':'): _dlab[l[:-1]]=c
+_dusers=_kc.defaultdict(set); _dfix=set(); _desc=set()
+for ui,u in enumerate(_units):
+    for p in u:
+        for l in p.lines:
+            for m in _KLRE.findall(l):
+                c=_dlab.get(m)
+                if c is not None:
+                    _dusers[id(c)].add(ui)
+                    if 'LOW' in l or 'HIGH' in l: _desc.add(id(c))
+# a data label stored AS DATA (DW / DB LOW,HIGH in any data chunk, its own included: the ship blueprint table
+# B6 &9907/&994B points into its own chunk) is a pointer that 6502 code copies into zero page and reads with
+# (zp),Y.  For the zero-page pointers in x6z's SCRZP that goes through zxl, which sends pages &C0-&FF to the
+# KZSCR scratch page (a BBC address there is HAZEL/MOS), not to the paged segment: such data must sit in fixed
+# low RAM, whichever segment its users end up in.  (Placed in a segment, the blueprints' face-data pointer read
+# &DC/&DD as scratch: c1 replay iteration 2691 lost a polygon edge, only in layouts where the chunk fitted.)
+for c in data:
+    for l in c.lines:
+        if ' EQU ' in l: continue
+        for m in _KLRE.findall(re.sub(r'^\w+:','',l)):
+            o=_dlab.get(m)
+            if o is not None: _dfix.add(id(o))
+    for a_,n_,nm_ in rg:
+        if a_>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a_<=int(l[3:7],16)<a_+n_ for l in c.lines): _dfix.add(id(c))
+for m in RTREF:
+    if m in _dlab: _dfix.add(id(_dlab[m]))
+# data whose address is loaded (LOW/HIGH) and stored to a SCRZP pointer is read through zxl: fixed RAM too
+# (the same test as link.py's ZXL check)
+_SZk=set(SCRZP)|{z+1 for z in SCRZP}
+for _u in _units:
+    for _p in _u:
+        _L=_p.lines
+        for _i,_l in enumerate(_L):
+            if ('LOW' not in _l and 'HIGH' not in _l) or ' EQU ' in _l: continue
+            for _m in _KLRE.findall(re.sub(r'^\w+:','',_l)):
+                _c=_dlab.get(_m)
+                if _c is None: continue
+                for _l2 in _L[_i+1:_i+6]:
+                    _m2=re.match(r'\s*LD \((\d+)\),[A-E]$',_l2)
+                    if _m2 and int(_m2[1]) in _SZk: _dfix.add(id(_c))
+_dby={id(c):c for c in data}
+print('kzpart: data with escaping addresses',len(_desc),sum(_dby[k].size for k in _desc),[(_dby[k].mp,hex(_dby[k].addr),_dby[k].size) for k in _desc if _dby[k].size>100])
+_udata=_kc.defaultdict(list)
+for k,us in _dusers.items():
+    for ui in us: _udata[ui].append(k)
+# edges between units
+_W=_kc.defaultdict(float)
+_cw=ROOT+'tools/callw.txt'
+if os.path.exists(_cw):
+    for ln in open(_cw):
+        p_=ln.split()
+        if len(p_)!=3: continue
+        a_=_lab2u.get(p_[1]); b_=_lab2u.get(p_[2])
+        if a_ is None or b_ is None or a_==b_: continue
+        _W[(a_,b_)]+=float(p_[0]); _W[(b_,a_)]+=float(p_[0])
+# layout experiments: KZJOIN="labA+labB,..." adds a heavy edge (KZJW calls/iter) between two labels' units
+for _j in filter(None,os.environ.get('KZJOIN','').split(',')):
+    _a,_b=(_lab2u.get(x) for x in _j.split('+'))
+    if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=float(os.environ.get('KZJW','50')); _W[(_b,_a)]+=float(os.environ.get('KZJW','50'))
+    else: print('kzpart: KZJOIN?',_j)
+# the vsync interrupt calls these two back to back (link_tail zirqcall): one segment switch if together
+_a,_b=_lab2u.get('LM_2647'),_lab2u.get('LM_2A19')
+if _a is not None and _b is not None and _a!=_b: _W[(_a,_b)]+=6.4; _W[(_b,_a)]+=6.4
+# a data table of code addresses (DW of routine labels: dispatch tables) gets a global far thunk (fixed RAM, which
+# is nearly full: link.py asserts the runtime end) for every target outside the table's own segment: a small edge
+# between the table's users and its targets keeps them together where it costs nothing else
+KZDW=float(os.environ.get('KZDW','0.2'))
+for c in data:
+    us=_dusers.get(id(c))
+    if not us or KZDW<=0: continue
+    ts=set()
+    for l in c.lines:
+        if 'DW' not in l: continue
+        for m in _KLRE.findall(re.sub(r'^\w+:','',l)):
+            v=_lab2u.get(m)
+            if v is not None: ts.add(v)
+    for u in us:
+        for v in ts:
+            if u!=v: _W[(u,v)]+=KZDW; _W[(v,u)]+=KZDW
+_adj=_kc.defaultdict(dict)
+for (a_,b_),w_ in _W.items(): _adj[a_][b_]=w_
+_NS=len(segs)
+def _kz_fits(fx_list):
+    """would these fixed data chunks fit the low-RAM areas? (link.py's fixed_layout: the same placement)"""
+    _o,_b,_f=fixed_layout(fx_list)
+    if _b and os.environ.get('KZDUMP'): print('  FITFAIL',[(c.mp,hex(c.addr),c.size) for c in _b],'free',sorted((hex(a),b-a) for a,b,_ in _f))
+    return not _b
+def _kz_fixed():
+    code=[0]*_NS
+    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    f=list(code); out=[]
+    for c in data:
+        k=id(c); us=_dusers.get(k)
+        ss={_useg[u] for u in us} if us else set()
+        if len(ss)==1 and k not in _dfix:
+            s=next(iter(ss))
+            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size; continue
+        out.append(c)
+    return out
+def _kz_state():
+    code=[0]*_NS
+    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    f=list(code); priv=[0]*_NS; fx=0
+    for c in data:
+        k=id(c); us=_dusers.get(k)
+        ss={_useg[u] for u in us} if us else set()
+        if len(ss)==1 and k not in _dfix:
+            s=next(iter(ss))
+            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size; priv[s]+=c.size; continue
+        fx+=c.size
+    return code,priv,fx
+def _kz_cut():
+    return sum(w for (a_,b_),w in _W.items() if a_<b_ and _useg[a_]!=_useg[b_])
+def _kz_fail(msg):
+    # no legal layout: say so where gate.sh looks (NO ROOM), leave no stale binaries behind and stop
+    print('NO ROOM kzpart: '+msg)
+    _o=ROOT+'build/out/'
+    if os.path.isdir(_o):
+        for _f in os.listdir(_o): os.remove(_o+_f)
+    sys.stdout.flush(); sys.exit(3)
+for _u in range(len(_units)):
+    if _usz[_u]>KZLIM: _kz_fail(f'unit {_u} ({_usz[_u]} bytes) is larger than a segment (KZLIM {KZLIM})')
+def _kz_att(u,s):
+    return sum(w for v,w in _adj[u].items() if v!=u and _useg[v]==s)
+def _kz_legalise(perbyte=False):
+    """move units out of any segment over KZLIM, cheapest cut first, into segments with room"""
+    code=_kz_state()[0]; nmv=0
+    while True:
+        over=[s for s in range(_NS) if code[s]>KZLIM]
+        if not over: return nmv
+        s=max(over,key=lambda x:code[x]); ex=code[s]-KZLIM; best=None
+        for u in range(len(_units)):
+            if _useg[u]!=s: continue
+            a0=_kz_att(u,s)
+            for t in range(_NS):
+                if t==s or code[t]+_usz[u]>KZLIM: continue
+                # cut added per byte of excess removed; a unit at least as big as the excess finishes the job
+                d=a0-_kz_att(u,t)
+                k=(0,d,_usz[u]) if _usz[u]>=ex and not perbyte else (1,(d+0.01)/min(_usz[u],ex),0)
+                if best is None or k<best[0]: best=(k,u,t)
+        if best is None:
+            # nothing fits anywhere directly: repack everything first-fit decreasing (cut is repaired later)
+            code=[0]*_NS
+            for u in sorted(range(len(_units)),key=lambda u:-_usz[u]):
+                t=min(range(_NS),key=lambda x:code[x])
+                if code[t]+_usz[u]>KZLIM: _kz_fail(f'code does not fit {_NS} segments of {KZLIM} bytes (total {sum(_usz)})')
+                _useg[u]=t; code[t]+=_usz[u]
+            return nmv+len(_units)
+        _,u,t=best; _useg[u]=t; code[s]-=_usz[u]; code[t]+=_usz[u]; nmv+=1
+_kz_u0=list(_useg)
+print('kzpart: start seg code',_kz_state()[0]); print('kzpart: legalise moves',_kz_legalise(),'seg code',_kz_state()[0])
+_code,_priv,_fx0=_kz_state()
+_FXCAP=int(os.environ.get('KZFIX','21800'))+sum(c.size for c in data if c.mp=='RT')   # (the runtime's own variables, zcmd, are fixed data outside the cap)
+print('kzpart: units',len(_units),'cut before %.1f'%_kz_cut(),'fixed data',_fx0)
+KZLAM=float(os.environ.get('KZLAM','0.1'))   # calls/iter that one byte of fixed data over the cap is worth
+def _kz_pen(fx): return KZLAM*max(0,fx-_FXCAP)
+_kzst=[0]; _KZSTEPS=int(os.environ.get("KZSTEPS","100000"))
+def _nm(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(":")),"?")
+# KZTH: moves must also keep every segment's code + private data + far-thunk estimate inside its 16K window
+KZTH=int(os.environ.get('KZTH','1'))
+def _kz_try(moves,gcut=None):
+    """moves: list of (unit,newseg). Applies and returns the total gain (cut + fixed-data penalty) if positive."""
+    old=[(u,_useg[u]) for u,_ in moves]
+    fx0=_kz_state()[2]; c0=_kz_cut()
+    for u,s in moves: _useg[u]=s
+    code,priv,fx=_kz_state()
+    g=c0-_kz_cut()+_kz_pen(fx0)-_kz_pen(fx)
+    if gcut is not None and gcut>=1e5: g=1e6
+    if g>0.05 and all(code[s]<=KZLIM for s in range(_NS)) and _kzst[0]<_KZSTEPS and (not KZTH or max(_kz_full())<=16384-64):
+        _kzst[0]+=1
+        if _kzst[0]==_KZSTEPS: print("kzpart: last move",[(_nm(u),s) for u,s in moves][:6])
+        return g
+    for u,s in old: _useg[u]=s
+    return None
+def _kz_gain(G,s):
+    gs=set(G); cur=_useg[G[0]]; g=0.0
+    for u in G:
+        for v,w in _adj[u].items():
+            if v in gs: continue
+            if _useg[v]==s: g+=w
+            elif _useg[v]==cur: g-=w
+    return g
+def _kz_evict(G,s,force=False):
+    """move group G to s, first evicting s's least attached units to the emptiest other segment"""
+    code=_kz_state()[0]
+    need=code[s]+sum(_usz[u] for u in G)-KZLIM
+    gs=set(G); ev=[]
+    for v in range(len(_units)):
+        if _useg[v]!=s or v in gs: continue
+        att=sum(w for x,w in _adj[v].items() if _useg[x]==s)
+        ev.append((att/max(_usz[v],1),v))
+    ev.sort()
+    t=min((x for x in range(_NS) if x!=s),key=lambda x:code[x])
+    mv=[]; fr=0
+    for _,v in ev:
+        if fr>=need: break
+        mv.append(v); fr+=_usz[v]
+    if fr<need: return None
+    return _kz_try([(u,s) for u in G]+[(v,t) for v in mv],1e6 if force else None)
+def _kz_refine(groups,rounds=30):
+    for _it in range(rounds):
+        imp=0
+        order=sorted(range(len(groups)),key=lambda i:-sum(sum(_adj[u].values()) for u in groups[i]))
+        for gi in order:
+            G=groups[gi]
+            if len({_useg[u] for u in G})!=1: continue
+            hasd=any(_udata.get(u) for u in G)
+            if not any(_adj[u] for u in G) and not hasd: continue
+            exc=_kz_state()[2]>_FXCAP
+            cur=_useg[G[0]]; best=[]
+            for s in range(_NS):
+                if s==cur: continue
+                g=_kz_gain(G,s)
+                if g>0.05 or (exc and hasd): best.append((g,s))
+            done=False
+            for g,s in sorted(best,reverse=True):
+                r=_kz_try([(u,s) for u in G],g)
+                if r: imp+=r; done=True; break
+            if done or not best: continue
+            g,s=max(best)
+            if g<=0.05: continue
+            cands=[]
+            for hi,H in enumerate(groups):
+                if hi==gi or len({_useg[u] for u in H})!=1 or _useg[H[0]]!=s: continue
+                cross=sum(_W.get((u,v),0) for u in G for v in H)
+                g2=g+_kz_gain(H,cur)-2*cross
+                if g2>0.05: cands.append((g2,hi))
+            done=False
+            for g2,hi in sorted(cands,reverse=True)[:12]:
+                r=_kz_try([(u,s) for u in G]+[(v,cur) for v in groups[hi]],g2)
+                if r: imp+=r; done=True; break
+            if done: continue
+            r=_kz_evict(G,s)
+            if r: imp+=r
+        if imp<0.05: break
+# heavy-edge clusters, coarse to fine
+KZV=os.environ.get('KZV')
+def _kz_cl():
+    for CL in (12000,9000,6000,4000,2500,1500,0):
+        par=list(range(len(_units))); csz=list(_usz)
+        def fnd(x):
+            while par[x]!=x: par[x]=par[par[x]]; x=par[x]
+            return x
+        if CL:
+            for (a_,b_),w in sorted(_W.items(),key=lambda x:-x[1]):
+                if w<0.3: break
+                ra,rb=fnd(a_),fnd(b_)
+                if ra!=rb and csz[ra]+csz[rb]<=CL: par[rb]=ra; csz[ra]+=csz[rb]
+        cl=_kc.defaultdict(list)
+        for u in range(len(_units)): cl[fnd(u)].append(u)
+        groups=list(cl.values())
+        # gather each cluster into the segment holding most of it
+        for G in groups:
+            if len({_useg[u] for u in G})>1:
+                by=_kc.Counter()
+                for u in G: by[_useg[u]]+=_usz[u]
+                for s,_ in by.most_common():
+                    if _kz_try([(u,s) for u in G]) or _kz_evict(G,s): break
+        _kz_refine(groups)
+        if KZV: print('kzpart: CL',CL,'cut %.1f'%_kz_cut())
+def _kz_group_to(G,s):
+    """move units G into segment s, evicting s's least attached other units to segments with room.
+    Returns the move list (not applied) or None."""
+    code=_kz_state()[0]; gs=set(G)
+    mv=[(u,s) for u in G if _useg[u]!=s]
+    if not mv: return None
+    for u,_ in mv: code[_useg[u]]-=_usz[u]
+    code[s]+=sum(_usz[u] for u,_ in mv)
+    if code[s]>KZLIM:
+        ev=sorted((_kz_att(v,s)/max(_usz[v],1),v) for v in range(len(_units)) if _useg[v]==s and v not in gs)
+        for _,v in ev:
+            if code[s]<=KZLIM: break
+            ts=[t for t in range(_NS) if t!=s and code[t]+_usz[v]<=KZLIM]
+            if not ts: continue
+            t=max(ts,key=lambda t:(_kz_att(v,t),-code[t]))
+            mv.append((v,t)); code[s]-=_usz[v]; code[t]+=_usz[v]
+        if code[s]>KZLIM: return None
+    return mv
+def _kz_fixfit(maxit=60):
+    """shrink the shared (fixed low RAM) data until it fits: bring all code users of one shared chunk into
+    one segment, choosing the chunk/segment with the most fixed bytes saved per unit of cut added"""
+    for _it in range(maxit):
+        fx=_kz_fixed()
+        if _kz_fits(fx): return True
+        fx0=sum(c.size for c in fx); c0=_kz_cut(); best=None
+        for c in sorted(fx,key=lambda c:-c.size)[:40]:
+            us=_dusers.get(id(c))
+            if not us or id(c) in _dfix: continue
+            for s in range(_NS):
+                mv=_kz_group_to(sorted(us),s)
+                if mv is None: continue
+                old=[(u,_useg[u]) for u,_ in mv]
+                for u,t in mv: _useg[u]=t
+                code,priv,fx1=_kz_state()
+                if all(x<=KZLIM for x in code) and fx1<fx0:
+                    k=(fx0-fx1)/(max(0.0,_kz_cut()-c0)+0.5)
+                    if best is None or k>best[0]: best=(k,mv,fx1)
+                for u,t in old: _useg[u]=t
+        if best is None: return False
+        for u,t in best[1]: _useg[u]=t
+        print('kzpart: fixfit moved',len(best[1]),'units, fixed data',best[2],'cut %.1f'%_kz_cut())
+    return _kz_fits(_kz_fixed())
+def _kz_opt():
+    global _FXCAP
+    _FXCAP=_FXCAP0
+    _kz_cl()
+    for _r in range(12):
+        if _kz_fits(_kz_fixed()): break
+        _FXCAP-=300
+        _kz_refine([[u] for u in range(len(_units))])
+        if KZV: print('kzpart: fixed data does not fit, cap',_FXCAP,'cut %.1f'%_kz_cut())
+        if _kz_fixfit():
+            # tidy the cut with the fixed data held below what now fits
+            _FXCAP=_kz_state()[2]; _kz_refine([[u] for u in range(len(_units))]); _kz_fixfit()
+    return (0 if _kz_fits(_kz_fixed()) and max(_kz_state()[0])<=KZLIM else 1,round(_kz_cut(),2))
+# several starts (the search is local): the legalised greedy layout two ways, then the best result again
+_FXCAP0=_FXCAP
+def _kz_search():
+    global _kzbest
+    _kzbest=None
+    for _st in range(int(os.environ.get('KZSTARTS','80'))):
+        if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
+        else:
+            # iterated local search: kick a few units of the best layout into other segments (seeded, so the
+            # build stays reproducible), keeping only legal kicks
+            _useg[:]=_kzbest[1]; _rk=random.Random(_st)
+            for _k in range(_rk.randint(2,6)):
+                _code=_kz_state()[0]; _u=_rk.randrange(len(_units))
+                _ts=[t for t in range(_NS) if t!=_useg[_u] and _code[t]+_usz[_u]<=KZLIM]
+                if _ts: _useg[_u]=_rk.choice(_ts)
+        _r=_kz_opt()
+        if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
+        if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
+    _useg[:]=_kzbest[1]
+# far thunks (10 bytes per distinct far target of a segment) are not in the unit sizes: estimate them and
+# search again with tighter limits if a segment would overflow its 16K window
+_KFR=_kc.defaultdict(set)
+_FRE=re.compile(r'^\s*(?:@C\s+(\S+)|@J\s+(?:\w+\s+)?(\S+)|(?:CALL|JP)\s+(?:\w+,)?@F(\w+)@)\s*$')
+for _ui,_u in enumerate(_units):
+    for _p in _u:
+        for _l in _p.lines:
+            _m=_FRE.match(_l)
+            if _m:
+                _t=_m[1] or _m[2] or _m[3]
+                if _lab2u.get(_t) is not None and _lab2u[_t]!=_ui: _KFR[_ui].add(_t)
+def _kz_full():
+    code=[0]*_NS
+    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    f=list(code)
+    for c in data:
+        k=id(c); us=_dusers.get(k)
+        ss={_useg[u] for u in us} if us else set()
+        if len(ss)==1 and k not in _dfix:
+            s=next(iter(ss))
+            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size
+    th=[set() for _ in range(_NS)]
+    for ui,ts in _KFR.items():
+        s=_useg[ui]
+        for t in ts:
+            if _useg[_lab2u[t]]!=s: th[s].add(t)
+    return [f[s]+10*len(th[s]) for s in range(_NS)]
+for _try in range(6):
+    _kz_search()
+    _full=_kz_full(); _ov=max(_full)-(16384-64)
+    print('kzpart: segment estimate with thunks',_full)
+    if _ov<=0: break
+    _d=min(_ov+64,KZLIM-max(_usz)-16)     # never below the largest unit (the legaliser could not place it)
+    if _d<=0: _kz_fail('segments overflow with their far thunks (largest unit %d)'%max(_usz))
+    KZLIM-=_d; SEGLIM-=_d
+    print('kzpart: a segment would overflow by',_ov,'- searching again with KZLIM',KZLIM)
+else: _kz_fail('segments overflow with their far thunks')
+if not _kz_fits(_kz_fixed()): _kz_fail('shared data (%d bytes) does not fit the fixed low-RAM areas'%_kz_state()[2])
+_code,_priv,_fx=_kz_state()
+if max(_code)>KZLIM: _kz_fail(f'segment code over KZLIM: {_code}')
+print('kzpart: cut after %.1f'%_kz_cut(),'fixed data',_fx,'seg code',_code,'priv',_priv)
+UNIT_OF={id(p):ui for ui,u in enumerate(_units) for p in u}
+segs=[[] for _ in range(_NS)]; fill=[0]*_NS
+for ui,u in enumerate(_units):
+    for p in u:
+        p.seg=_useg[ui]; segs[p.seg].append(p); fill[p.seg]+=p.size
+print('segs',fill)
+def _nm(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')
+_ce=sorted(((w,a_,b_) for (a_,b_),w in _W.items() if a_<b_ and _useg[a_]!=_useg[b_]),reverse=True)[:int(os.environ.get('KZDBG','0'))]
+for w,a_,b_ in _ce: print('  cut %.1f'%w,_nm(a_),_useg[a_],_usz[a_],_nm(b_),_useg[b_],_usz[b_])
+if os.environ.get('KZPIECES'):
+    # the pieces of one unit: size, first label, origin marker
+    _u=_lab2u.get(os.environ['KZPIECES'])
+    if _u is not None:
+        for _p in _units[_u]:
+            _o=next((l for l in _p.lines if l.startswith('; @')),'')
+            print('  piece',_p.size,next((l[:-1] for l in _p.lines if l.endswith(':')),'?'),_o[:70])
+if os.environ.get('KZUNIT'):
+    for _l in os.environ['KZUNIT'].split(','):
+        _u=_lab2u.get(_l)
+        if _u is None: print('  unit?',_l); continue
+        print('  unit',_l,_u,'seg',_useg[_u],'size',_usz[_u],'first',_nm(_u),'edges',sorted(((round(w,2),_nm(v),_useg[v]) for v,w in _adj[_u].items()),reverse=True)[:8])
+if os.environ.get('KZDATA'):
+    for c in data:
+        us=_dusers.get(id(c))
+        if c.size>500 and us:
+            print('  data',c.mp,hex(c.addr),c.size,'fix' if id(c) in _dfix else '',sorted((_useg[u],_nm(u),_usz[u]) for u in us))

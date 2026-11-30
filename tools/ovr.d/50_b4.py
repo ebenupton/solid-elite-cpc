@@ -1,0 +1,4288 @@
+# Native Z80 for map B4: ship movement (MVEIT), ship drawing (LL9 and helpers), dust, dials.
+# Exec'd with x6z's globals by link.py.  Local labels are prefixed bz.
+#
+# Conventions inside these routines: the multiplies run in the shadow set (EXX) with q in C'; QSL/QSH are the
+# quarter-square tables at LM_7000 (QS(n) = n*n/4, n = 0..511, lo bytes at +0, hi at +&200).
+# The 6502 temporaries (P, Q, R, S, T, T1, K2 ...) are stored with the values the 6502 leaves, because the gate
+# compares zero page at every main-loop iteration.
+for _a in (0x9100,0x9200,0x9300): refs['B4'].add(_a)
+refs['M'].add(0x7000)
+_bzn=[0]
+def _u(s):
+    _bzn[0]+=1; return f'bz{s}{_bzn[0]}'
+
+def m8(lo_store):
+    """A = a, C = q (current register set) -> A = hi(a*q), lo passed to lo_store with carry live. Uses DE, HL."""
+    l=_u('m')
+    return f'''LD E,A
+SUB C
+JR NC,{l}
+NEG
+{l}:
+LD L,A
+LD A,E
+ADD A,C
+LD E,A
+LD A,HIGH(LM_7000)
+ADC A,0
+LD D,A
+LD H,HIGH(LM_7000)
+LD A,(DE)
+SUB (HL)
+{lo_store}
+INC H
+INC H
+INC D
+INC D
+LD A,(DE)
+SBC A,(HL)'''
+
+def mu16(ahi,alo):
+    """MLTU2 in the shadow set (C = q): (P+2 P+1 P) = (ahi alo) * q; stores 12,13,14. Uses B, DE, HL, IYH."""
+    return f'''LD A,({ahi})
+{m8('LD B,A')}
+LD IYH,A
+LD A,({alo})
+{m8('')}
+ADD A,B
+LD (13),A
+LD A,IYH
+ADC A,0
+LD (14),A'''
+
+# ---------------- MVEIT .. MVT6 (B179-B416); MV40 stays compiled and rejoins at MV45 ----------------
+_fml=''; _fmx=''
+for _i,(_nose,_co) in enumerate(((166,0x9C),(168,0x9F),(170,0xA2))):
+    _s=_u('fs'); _x=_u('fx')
+    _fml+=f'''LD A,({_nose})
+LD C,A
+AND 0x7F
+JR Z,{_s}
+XOR C
+LD B,A
+XOR C
+EXX
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+ADD A,C
+DEC H
+LD A,(HL)
+ADC A,B
+JR NC,{_x}
+LD L,A
+INC H
+INC H
+LD A,(HL)
+EXX
+LD D,A
+LD HL,{_co}
+CALL bzmt1
+'''
+    if _i<2:
+        _fmx+=f'''{_x}:
+EXX
+JR {_s}
+'''
+        _fml+=f'{_s}:\n'
+    else:
+        _fml+=f'''JR {_s}
+{_fmx}{_x}:
+EXX
+{_s}:
+'''
+
+_cv5n=[0]
+def _cv5l(t):
+    _cv5n[0]+=1; return f'czCV{t}{_cv5n[0]}'
+def _cv5sr(hi,lo,pl=False):   # (hi lo) raw -= |hi| >> 1 (planet: >> 3) (never borrows through the sign)
+    q=_cv5l('r')
+    sh='AND 0x78\nRRCA\nRRCA\nRRCA' if pl else 'AND 0x7E\nRRCA'
+    return f"""LD A,{hi}
+{sh}
+CPL
+SCF
+ADC A,{lo}
+LD {lo},A
+JR C,{q}
+DEC {hi}
+{q}:
+"""
+def _cv5sh4(hi,lo,pl=False):   # HL = |hi lo| >> 4 (planet: >> 5)
+    if pl: return f"""LD A,{lo}
+XOR {hi}
+AND 0xE0
+XOR {hi}
+RLCA
+RLCA
+RLCA
+LD L,A
+LD A,{hi}
+RLCA
+RLCA
+RLCA
+AND 3
+LD H,A
+"""
+    return f"""LD A,{lo}
+XOR {hi}
+AND 0xF0
+XOR {hi}
+RRCA
+RRCA
+RRCA
+RRCA
+LD L,A
+LD A,{hi}
+RRCA
+RRCA
+RRCA
+RRCA
+AND 7
+LD H,A
+"""
+def _cv5sub(sgn):   # base raw HL (its sign from sgn: a register, or 'AF' = saved in A') minus magnitude DE
+    # Where the 6502's MVS5 takes its rare path (|base| - |term| < 256: mvs5r/mvs5sm redo the sum with ADD) ADD
+    # leaves T = the term's sign (the opposite of the base's): stored here, as nothing overwrites T before MLOOP
+    # in the charts and other views (QQ11 <> 0)
+    n=_cv5l('n'); z=_cv5l('z'); p=_cv5l('p')
+    if sgn=='AF':
+        ga="EX AF,AF'"; gb=ga
+        ts="EX AF,AF'\nXOR 0x80\nLD (0x7C),A\nXOR 0x80\nEX AF,AF'\n"
+    else:
+        ga=f'LD A,{sgn}\nAND 0x80'; gb=ga
+        ts=f'LD A,{sgn}\nAND 0x80\nXOR 0x80\nLD (0x7C),A\n'
+    return f"""RES 7,H
+OR A
+SBC HL,DE
+JR C,{n}
+JR Z,{n}
+LD A,H
+OR A
+JR NZ,{p}
+{ts}{p}:
+{ga}
+OR H
+JP {z}
+{n}:
+{ts}XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+{gb}
+XOR 0x80
+OR H
+{z}:
+LD H,A
+"""
+def _cv5(x,y,last,pl=False):
+    # MVS5 inline: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512) - x/16 (M's ADD rules, a tie takes
+    # the term's sign).  t = (x ^ y ^ RAT2) & &80 = 0: x' is a same-sign add, y' a magnitude subtract; t = &80
+    # the reverse.  RAT2 in IXH, a = |x|>>4 in IY.  Only the group's last call, and only for QQ11 <> 0, leaves P/T1/K as the 6502 does.
+    t1=_cv5l('t'); e=_cv5l('e')
+    lt=f"""LD (12),A
+LD A,IXH
+XOR D
+CPL
+AND 0x80
+OR IYH
+LD (6),A
+""" if last else ''
+    k='LD (86),HL\n' if last else ''
+    # and Q = X, (S R) = (1 - 1/512) * y before the sum (the 6502's second half): in flight LL9 overwrites them, but
+    # in the charts and other views (QQ11 <> 0) MLOOP sees them
+    q=f'LD A,{x-0x9C}\nLD (0x79),A\n' if last else ''
+    rsh='LD (0x7A),HL\n' if last else ''
+    rsb='LD (0x7A),BC\n' if last else ''
+    return f"""{q}LD DE,({x})
+LD BC,({y})
+{_cv5sh4('D','E',pl)}LD IYH,A
+LD A,L
+LD IYL,A
+{lt}{_cv5sh4('B','C',pl)}LD A,IXH
+XOR D
+XOR B
+JP M,{t1}
+{_cv5sr('D','E',pl)}ADD HL,DE
+JR NC,{e}a
+SET 7,H
+{e}a:
+LD ({x}),HL
+{k}LD H,B
+LD L,C
+{_cv5sr('H','L',pl)}{rsh}LD E,IYL
+LD D,IYH
+{_cv5sub('B')}LD ({y}),HL
+JP {e}
+{t1}:
+EX DE,HL
+LD A,H
+AND 0x80
+EX AF,AF'
+{_cv5sr('H','L',pl)}{_cv5sub('AF')}LD ({x}),HL
+{k}{_cv5sr('B','C',pl)}{rsb}LD A,IYL
+LD L,A
+LD A,IYH
+LD H,A
+ADD HL,BC
+JR NC,{e}b
+SET 7,H
+{e}b:
+LD ({y}),HL
+{e}:
+"""
+def _mvs5(rat,pairs,pl=False):
+    # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11; the leftovers
+    # are always made (one planet an iteration: smaller code)
+    if pl:
+        t=f"""LD A,({rat})
+ADD A,A
+JR NZ,bzNZp{rat}
+RRA
+LD (146),A
+JP {{done}}
+bzNZp{rat}:
+RRA
+LD L,A
+AND 0x80
+LD (146),A
+LD IXH,A
+XOR L
+CP 0x7F
+LD A,L
+SBC A,0
+LD ({rat}),A
+"""
+        for x,y in pairs[:-1]: t+=_cv5(0x9C+x,0x9C+y,False,True)
+        x,y=pairs[-1]
+        # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
+        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5(0x9C+x,0x9C+y,False,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True,True)+f'g4s_pw{rat}:\n'
+        return t+'LD B,0\nLD D,0\n'
+    t=f"""LD A,({rat})
+ADD A,A
+JR NZ,bzNZ{rat}
+RRA
+LD (146),A
+LD IXH,A
+JP {{done}}
+bzNZ{rat}:
+RRA
+LD L,A
+AND 0x80
+LD (146),A
+LD IXH,A
+XOR L
+CP 0x7F
+LD A,L
+SBC A,0
+LD ({rat}),A
+"""
+    # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
+    # LL9 rewrites them first
+    for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5(0x9C+x,0x9C+y,False)
+    x,y=pairs[-1]
+    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True)+f'bzlw{rat}:\n'
+    return t+'LD B,0\nLD D,0\n'
+
+# SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
+# the 6502 leaves them.  COL, X1 and Y1 are left as each 6502 SCAN call leaves them (COL once TYPE passes, X1/Y1 once
+# the blip is near; the working copies are at &CC5-&CCC): in flight LL9 overwrites them, but in the charts and other
+# non-space views (QQ11 <> 0) nothing does and MLOOP sees them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
+# bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
+refs['B4'].add(0x8ACD); refs['B4'].add(0x821D); refs['M'].add(0x37E2)
+_NSCAN=True
+_SCAN='''bzscan:
+PUSH AF
+LD A,(0xBB)
+AND 0x10
+JP Z,bzscx0
+LD A,(0x85)
+LD C,A
+OR A
+JP M,bzscx1
+LD HL,LM_37E2
+ADD HL,BC
+LD A,(HL)
+LD (0x0CCC),A
+LD (0x11),A
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JP NZ,bzscx2
+POP AF
+LD A,(0x9E)
+RLA
+LD A,(0x9D)
+JR NC,bzsc2
+NEG
+bzsc2:
+ADD A,125
+LD (0x0CC5),A
+AND 0xFE
+LD (0x0CC7),A
+LD (0x4A),A
+LD A,(0xA3)
+SRL A
+SRL A
+LD H,A
+LD A,(0xA4)
+OR A
+LD A,H
+JP P,bzsc3
+CPL
+SCF
+ADC A,35
+JR bzsc3b
+bzsc3:
+ADD A,35
+bzsc3b:
+CPL
+LD (0x4D),A
+LD L,A
+LD A,(0xA0)
+SRL A
+LD H,A
+LD A,(0xA1)
+OR A
+LD A,H
+JP M,bzsc4
+CPL
+SCF
+bzsc4:
+ADC A,L
+JP P,bzsc5
+CP 194
+JR NC,bzsc4c
+LD A,194
+bzsc4c:
+CP 247
+JR C,bzsc5b
+bzsc5:
+LD A,246
+bzsc5b:
+LD (0x0CC8),A
+LD (0x4B),A
+czsdf:
+@ACC set 4 -
+LD A,(0x85)
+LD C,A
+LD HL,LB4_821D
+ADD HL,BC
+LD A,(0x0CC5)
+AND 3
+OR (HL)
+LD C,A
+LD (0x0CB4),A
+LD A,(0x4D)
+LD L,A
+LD A,(0x0CC8)
+SUB L
+LD (0x0CC6),A
+LD A,(0x0CC8)
+CP 195
+JR NC,bzsc6
+LD A,195
+bzsc6:
+LD E,A
+RRCA
+RRCA
+AND 0x3E
+OR 0x40
+LD H,A
+LD A,(0x0CC5)
+AND 0xFC
+ADD A,A
+LD L,A
+JR NC,bzsc7
+INC H
+bzsc7:
+LD (0x0A),HL
+LD A,E
+AND 7
+LD E,A
+CALL bzcpc
+LD IX,LB4_8ACD
+ADD IX,BC
+LD D,2
+bzddl:
+BIT 0,E
+JR NZ,bzddo
+LD A,(IX-0x48)
+XOR (HL)
+LD (HL),A
+LD A,(IX+0)
+JR bzddn
+bzddo:
+LD A,(IX-0x24)
+XOR (HL)
+LD (HL),A
+LD A,(IX+0x24)
+bzddn:
+OR A
+JR Z,bzddz
+INC L
+XOR (HL)
+LD (HL),A
+DEC L
+bzddz:
+DEC D
+JR Z,bzdd9
+DEC E
+JP P,bzddu
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR bzddl
+bzddu:
+LD A,H
+SUB 8
+LD H,A
+JR bzddl
+bzdd9:
+LD A,(0x0CC6)
+OR A
+JR Z,bzscz
+LD B,A
+LD A,C
+AND 3
+CP 3
+JR NZ,bzss1
+LD HL,(0x0A)
+LD A,L
+ADD A,8
+LD L,A
+JR NC,bzss0
+INC H
+bzss0:
+LD (0x0A),HL
+bzss1:
+LD HL,(0x0A)
+LD A,E
+PUSH BC
+CALL bzcpc
+POP BC
+LD A,B
+OR A
+JP M,bzsdn
+DEC B
+JR Z,bzsu9
+bzsup:
+DEC E
+JP P,bzsu1
+LD E,7
+LD A,(0x0B)
+SUB 2
+LD (0x0B),A
+LD A,L
+SUB 64
+LD L,A
+LD A,H
+SBC A,0
+ADD A,0x38
+LD H,A
+JR bzsu2
+bzsu1:
+LD A,H
+SUB 8
+LD H,A
+bzsu2:
+BIT 0,E
+LD A,(IX+0x48)
+JR Z,bzsu3
+LD A,(IX+0x6C)
+bzsu3:
+XOR (HL)
+LD (HL),A
+DJNZ bzsup
+bzsu9:
+LD A,(0x4D)
+DEC A
+JR bzscex
+bzscz:
+LD A,(0x0CC8)
+bzscex:
+AND 7
+LD E,A
+LD C,0
+@ACC clr 4 -
+LD A,9
+LD B,0
+LD D,0
+SCF
+RET
+bzsdn:
+INC E
+LD A,E
+CP 8
+JR NZ,bzsd1
+LD E,0
+LD A,(0x0B)
+ADD A,2
+LD (0x0B),A
+LD A,L
+ADD A,64
+LD L,A
+LD A,H
+ADC A,0
+SUB 0x38
+LD H,A
+JR bzsd2
+bzsd1:
+LD A,H
+ADD A,8
+LD H,A
+bzsd2:
+BIT 0,E
+LD A,(IX+0x48)
+JR Z,bzsd3
+LD A,(IX+0x6C)
+bzsd3:
+XOR (HL)
+LD (HL),A
+INC B
+JR NZ,bzsdn
+LD A,(0x4D)
+INC A
+AND 7
+LD E,A
+LD C,0
+@ACC clr 4 -
+LD A,9
+LD B,0
+LD D,0
+OR A
+RET
+bzscx0:
+POP AF
+LD A,0
+RET
+bzscx1:
+POP AF
+LD A,0x10
+RET
+bzscx2:
+LD L,A
+POP AF
+LD A,L
+RET
+bzcpc:
+ADD A,A
+ADD A,A
+ADD A,A
+LD B,A
+LD A,H
+AND 7
+OR L
+RRCA
+RRCA
+RRCA
+LD L,A
+LD A,H
+RRCA
+RRCA
+RRCA
+AND 0x1F
+ADD A,0x38
+ADD A,B
+LD H,A
+LD B,0
+RET
+czspar:
+LD HL,(0x9D)
+LD A,L
+BIT 7,H
+JR Z,bzsc2p
+NEG
+bzsc2p:
+ADD A,125
+LD (0x0CC5),A
+AND 0xFE
+LD B,A
+LD HL,(0xA3)
+LD A,L
+SRL A
+SRL A
+BIT 7,H
+JR NZ,bzsc3bp
+NEG
+bzsc3bp:
+ADD A,220
+LD (0x4D),A
+LD C,A
+LD HL,(0xA0)
+LD A,L
+SRL A
+BIT 7,H
+JR NZ,bzsc4p
+NEG
+bzsc4p:
+ADD A,C
+SUB 194
+CP 53
+JR NC,bzsc5p
+ADD A,194
+bzsc5bp:
+LD H,A
+LD L,B
+LD (0x0CC7),HL
+LD (0x4A),HL
+RET
+bzsc5p:
+CP 190
+LD A,246
+JR C,bzsc5bp
+LD A,194
+JR bzsc5bp
+
+; ---- deferred erase.  MVEIT's first SCAN (czscan_e) only records the blip it would XOR away (valid, dX1, Y1,
+; Y2 at &CC9-&CCD, scratch: the native SCAN does not use dstab); its second SCAN (czscan_d) draws the new blip,
+; and when that is the same blip both XORs cancel: only the leftovers (SC, Y2, registers) are produced, by the
+; draw without screen writes or the bank switch-in.  Otherwise, and at MVD1, the old blip is drawn first.
+czscan_e:
+LD A,(0xBB)
+AND 0x10
+JR Z,czse0
+LD A,(0x85)
+LD C,A
+OR A
+JP M,czse0
+LD HL,LM_37E2
+ADD HL,BC
+LD A,(HL)
+LD (0x11),A
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JR NZ,czse0
+LD HL,(0x9D)
+LD A,L
+BIT 7,H
+JR Z,czsi2
+NEG
+czsi2:
+ADD A,125
+LD (0x0CC5),A
+LD D,A
+AND 0xFE
+LD B,A
+LD HL,(0xA3)
+LD A,L
+SRL A
+SRL A
+BIT 7,H
+JR NZ,czsi3
+NEG
+czsi3:
+ADD A,220
+LD (0x4D),A
+LD (0x0CCD),A
+LD C,A
+LD HL,(0xA0)
+LD A,L
+SRL A
+BIT 7,H
+JR NZ,czsi4
+NEG
+czsi4:
+ADD A,C
+SUB 194
+CP 53
+JR NC,czsi5
+ADD A,194
+czsi6:
+LD H,A
+LD L,B
+LD (0x0CC7),HL
+LD (0x4A),HL
+LD L,D
+LD (0x0CCA),HL
+LD A,1
+LD (0x0CC9),A
+LD B,0
+LD D,0
+RET
+czsi5:
+CP 190
+LD A,246
+JR C,czsi6
+LD A,194
+JR czsi6
+czse0:
+XOR A
+LD (0x0CC9),A
+LD B,A
+RET
+czscan_d:
+LD A,(0x0CC9)
+OR A
+JP Z,bzscan
+LD A,(0xBB)
+AND 0x10
+JR Z,czsd1
+LD A,(0x85)
+LD C,A
+OR A
+JP M,czsd1
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JR NZ,czsd1
+XOR A
+LD (0x0CC9),A
+CALL czspar
+LD A,(0x0CCA)
+LD HL,0x0CC5
+CP (HL)
+JR NZ,czsd2
+LD A,(0x0CCB)
+LD L,0xC8
+CP (HL)
+JR NZ,czsd2
+LD A,(0x0CCD)
+LD HL,0x4D
+CP (HL)
+JR NZ,czsd2
+LD B,0
+LD D,B
+LD A,9
+RET
+czsd2:
+LD HL,(0x0CC5)
+PUSH HL
+LD A,(0x0CC8)
+LD H,A
+LD A,(0x4D)
+LD L,A
+PUSH HL
+CALL czsold
+POP HL
+LD A,L
+LD (0x4D),A
+LD A,H
+LD (0x0CC8),A
+POP HL
+LD (0x0CC5),HL
+LD B,0
+JP czsdf
+czsd1:
+PUSH AF
+PUSH BC
+PUSH DE
+CALL czflush
+POP DE
+POP BC
+POP AF
+JP bzscan
+czflush:
+LD A,(0x0CC9)
+OR A
+RET Z
+czsold:
+XOR A
+LD (0x0CC9),A
+LD A,(0x0CCA)
+LD (0x0CC5),A
+LD A,(0x0CCB)
+LD (0x0CC8),A
+LD A,(0x0CCD)
+LD (0x4D),A
+LD B,0
+JP czsdf
+'''
+if _NSCAN: O("B4",0x8101,0x821D,"@J  bzscan")
+_SCC,_SCJ=("CALL czscan_e","JP czscan_d") if _NSCAN else ("@C LB4_8101","@J  LB4_8101")
+
+O('B4',0xB59D,0xB83A,f'''LD A,(0xBB)
+AND 0xA0
+@J NZ bzMV30
+LD HL,(0x84)
+LD A,(0x7D)
+XOR L
+AND 15
+JR Z,bzMV3c
+bzMV3:
+LD A,H
+OR A
+@J M LB4_B83A
+LD A,(0xBC)
+OR A
+@J P bzMV30
+LD A,H
+LD C,A
+CP 1
+JR Z,bzMV26
+LD A,(0x7D)
+XOR L
+AND 7
+@J NZ bzMV30
+bzMV26:
+SCF
+@C LM_767E
+@J  bzMV30
+bzMV3c:
+@C LB4_A68F
+LD HL,(0x84)
+JR bzMV3
+LB4_B749:
+@J  bzmtx1
+LB4_B731:
+@J  bzMV5
+LB4_B79E:
+@J  bzmvs4''')
+# MVEIT's body lives with the lighting code (52_b4light.py appends it there): the entry above stays a small
+# unit the partitioner may bind to TACTICS (which drops its caller's frame) without dragging the body along.
+_MVBODY=f'''bzMV30:
+{_SCC}
+LD A,(183)
+ADD A,A
+ADD A,A
+JP Z,bzq0
+EXX
+LD L,A
+LD H,HIGH(LB4_9200)
+LD C,(HL)
+DEC H
+LD B,(HL)
+EXX
+{_fml}bzq0:
+LD A,(183)
+LD HL,184
+ADD A,(HL)
+JP P,bzsp1
+XOR A
+bzsp1:
+LD HL,(54)
+LD DE,15
+ADD HL,DE
+CP (HL)
+JR C,bzsp2
+LD A,(HL)
+bzsp2:
+LD (183),A
+XOR A
+LD (184),A
+LD A,(71)
+OR A
+JP Z,czrot0
+EXX
+LD C,A
+{mu16(157,156)}
+EXX
+LD A,(73)
+LD HL,158
+XOR (HL)
+LD HL,0x9F
+CALL bzmt6
+LD (150),A
+LD HL,(13)
+LD (148),HL
+czrot1:
+LD A,(67)
+OR A
+JP Z,czrot2
+EXX
+LD C,A
+{mu16(149,148)}
+EXX
+LD A,(150)
+LD HL,115
+XOR (HL)
+LD HL,0xA2
+CALL bzmt6
+LD (164),A
+LD HL,(13)
+LD (162),HL
+EXX
+{mu16(163,162)}
+EXX
+czrot3:
+LD A,(150)
+LD (161),A
+LD HL,115
+XOR (HL)
+LD HL,164
+XOR (HL)
+JP P,bzMV43
+LD HL,(13)
+LD DE,(148)
+ADD HL,DE
+LD (159),HL
+JR bzMV44
+bzMV43:
+LD HL,(148)
+LD DE,(13)
+SCF
+SBC HL,DE
+LD (159),HL
+JR NC,bzMV44
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD (159),HL
+LD A,(161)
+XOR 0x80
+LD (161),A
+bzMV44:
+LD A,(71)
+OR A
+JP Z,czrot4
+EXX
+LD C,A
+{mu16(160,159)}
+EXX
+LD A,(72)
+LD HL,161
+XOR (HL)
+LD HL,0x9C
+CALL bzmt6
+LD (158),A
+LD HL,(13)
+LD (156),HL
+LD D,0
+JP LB4_B6BC
+; ALP1 = 0 (czrot0, czrot4) or BET1 = 0 (czrot2): the product is 0 and MVT6 gives the coordinate back, with
+; the sign byte's low bits from INWK+2 as the 6502's EORs leave them; the y step (MV43/MV44, its borrow) runs.
+czrot0:
+LD A,(0x9F)
+LD (148),A
+LD A,(0xA0)
+LD (149),A
+LD A,(0x9E)
+AND 0x7F
+LD C,A
+LD A,(0xA1)
+AND 0x80
+OR C
+LD (150),A
+JP czrot1
+czrot2:
+LD A,(150)
+AND 0x7F
+LD C,A
+LD A,(0xA4)
+AND 0x80
+OR C
+LD (0xA4),A
+LD HL,0
+LD (13),HL
+JP czrot3
+czrot4:
+LD HL,(0x9C)
+LD (13),HL
+LD D,0
+LB4_B6BC:
+; MV45: z -= DELTA (MVT1 with sign &80) inline; the rare carries into the middle byte go to bzmt1's tails
+LD A,(117)
+LD D,A
+LD HL,0xA4
+BIT 7,(HL)
+LD L,0xA2
+JR Z,g4s_45s
+LD A,(HL)
+ADD A,D
+LD (HL),A
+JR NC,g4s_45d
+LD B,0x80
+CALL g4s_mt1c
+LD B,0
+JR g4s_45d
+g4s_45s:
+LD A,(HL)
+SUB D
+LD (HL),A
+JR NC,g4s_45d
+LD B,0x80
+CALL g4s_mtnc
+LD B,0
+g4s_45d:
+LD D,0
+LD A,(133)
+AND 0x81
+CP 0x81
+JR NZ,bzMV45b
+LD C,6
+SCF
+RET
+bzMV45b:
+CALL czv4
+; (b4c11a0/deb6a50) a planet's half steps are in MVS5 itself, every iteration: inline with the planet shifts
+LD A,(133)
+OR A
+JP P,bzhsp9
+{_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
+{_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
+bzhsp9:
+{_mvs5(186,((15,9),(17,11),(19,13))).replace('{done}','bzMV8')}bzMV8:
+{_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
+;
+LD A,(0xBB)
+OR 0x10
+LD (0xBB),A
+AND 0xA0
+{_SCJ.replace('JP ','JP Z,').replace('@J  ','@J Z ')}
+bzMVD1:
+PUSH BC
+PUSH DE
+CALL czflush
+POP DE
+POP BC
+LD A,(0xBB)
+AND 0xEF
+LD (0xBB),A
+RET
+; MVT1 entry for SFS2 (A = 0 or &80, so S = 0): add R to the coordinate at INWK+X with sign A
+bzmtx1:
+ADD A,A
+LD A,0
+RRA
+LD (124),A
+LD B,A
+XOR A
+LD (123),A
+LD A,(122)
+LD D,A
+LD A,C
+ADD A,0x9C
+LD L,A
+LD H,0
+CALL bzmt1
+LD B,0
+LD D,0
+RET
+; bzmt1: 24-bit sign-magnitude (INWK+X .. +2) += sign B, magnitude D.  HL -> lo.  Keeps C, E.
+bzmt1:
+INC L
+INC L
+LD A,B
+XOR (HL)
+JP M,bzmtn
+DEC L
+DEC L
+LD A,(HL)
+ADD A,D
+LD (HL),A
+RET NC
+g4s_mt1c:
+INC L
+INC (HL)
+RET NZ
+INC L
+INC (HL)
+LD A,(HL)
+OR B
+LD (HL),A
+RET
+bzmtn:
+DEC L
+DEC L
+LD A,(HL)
+SUB D
+LD (HL),A
+RET NC
+g4s_mtnc:
+INC L
+LD A,(HL)
+SUB 1
+LD (HL),A
+RET NC
+INC L
+LD A,(HL)
+AND 0x7F
+SUB 1
+JR C,bzmtx
+OR 0x80
+XOR B
+LD (HL),A
+RET
+bzmtx:
+DEC L
+DEC L
+XOR A
+SUB (HL)
+LD (HL),A
+INC L
+LD A,0
+SBC A,(HL)
+LD (HL),A
+INC L
+LD A,1
+SBC A,0
+AND 0x7F
+OR B
+LD (HL),A
+RET
+; bzmt6 = MVT6: (P+2 P+1) +/-= coordinate at HL, sign A; returns the sign in A.  Uses C, DE.
+bzmt6:
+LD C,A
+LD E,(HL)
+INC L
+LD D,(HL)
+INC L
+XOR (HL)
+LD HL,(13)
+JP M,bzmt6n
+ADD HL,DE
+LD (13),HL
+LD A,C
+RET
+bzmt6n:
+EX DE,HL
+OR A
+SBC HL,DE
+JR C,bzmt6m
+LD (13),HL
+LD A,C
+XOR 0x80
+RET
+bzmt6m:
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD (13),HL
+LD A,C
+RET
+; bzmvs4 = MVS4 (Y = E): rotate the orientation pair by ALPHA then BETA.  Exit A = hi, X = lo as the 6502.
+;
+bzmvs4:
+LD IX,0x9C
+ADD IX,DE
+LD A,(0x86)
+LD C,A
+AND 0x7F
+EXX
+LD C,A
+EXX
+LD A,C
+ADD A,A
+JR NZ,bzv4a
+LD A,(IX+3)
+CP 0x80
+JR NZ,bzv4b
+bzv4a:
+LD L,(IX+2)
+LD H,(IX+3)
+LD A,(IX+1)
+XOR 0x80
+CALL bzmad
+LD (IX+3),A
+LD (IX+2),L
+bzv4b:
+LD L,(IX+0)
+LD H,(IX+1)
+CALL bzmad
+LD (IX+1),A
+LD (IX+0),L
+LD A,(0x42)
+LD C,A
+AND 0x7F
+EXX
+LD C,A
+EXX
+LD A,C
+ADD A,A
+JR NZ,bzv4c
+LD A,(IX+3)
+CP 0x80
+JR NZ,bzv4d
+bzv4c:
+LD L,(IX+2)
+LD H,(IX+3)
+LD A,(IX+5)
+XOR 0x80
+CALL bzmad
+LD (IX+3),A
+LD (IX+2),L
+bzv4d:
+LD L,(IX+4)
+LD H,(IX+5)
+CALL bzmad
+LD (IX+4),L
+LD (IX+5),A
+LD C,L
+LD B,0
+RET
+; bzmad = MAD: (A L) = Q*a + (S R), sign-magnitude.  In A = a, H = S, L = R, C = Q, C' = Q AND &7F.
+; Stores P, T, T1 as the 6502.  Clobbers B, IYL, shadow DE HL B.  D = 0 on exit.
+bzmad:
+LD B,A
+LD A,C
+AND 0x7F
+JR Z,bzmd2
+LD A,B
+XOR C
+AND 0x80
+LD D,A
+LD A,B
+AND 0x7F
+EXX
+{m8('LD IYL,A')}
+EXX
+OR D
+LD B,A
+XOR H
+JP M,bzmd8
+LD A,IYL
+ADD A,L
+LD L,A
+LD A,B
+ADC A,H
+OR D
+LD D,0
+RET
+bzmd8:
+LD A,L
+SUB IYL
+JR Z,bzmd8z
+LD D,A
+LD A,H
+SBC A,B
+JP P,bzmd8b
+bzmd8a:
+LD L,D
+LD D,A
+LD A,B
+AND 0x80
+XOR D
+LD D,0
+RET
+bzmd8z:
+LD D,A
+LD A,H
+SUB B
+CP 0x81
+JR NC,bzmd8a
+bzmd8b:
+LD A,B
+XOR 0x80
+LD D,A
+LD A,IYL
+SUB L
+LD L,A
+LD A,D
+SBC A,H
+LD D,A
+LD A,B
+AND 0x80
+XOR D
+LD D,0
+RET
+bzmd2:
+XOR A
+LD (12),A
+LD (6),A
+LD (124),A
+LD A,H
+OR A
+RET P
+AND 0x7F
+LD A,H
+RET NZ
+INC L
+DEC L
+RET NZ
+XOR A
+RET
+''' + _SCAN
+
+# MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
+O('B4',0xB83A,0xB901,'@J  bzmv40')
+# ---- MV40 (planet and sun move) redesigned: 24-bit x 7-bit products accumulated in DE from the symmetric
+# quarter-square table at HZ &DB00 (lo) / &DC00 (hi), H = its page throughout; m = |ALPHA| or |BETA| (<= 32) in B.
+# K (product) is K3:K2:K1 = D:E:C with its sign in IXH, K0 in IXL.  Only INWK and K2+1..3 (148-150, read back)
+# are stored; the 6502's P/Q/R/S/T/K leftovers are dead (overwritten before MLOOP).
+_TLB='HIGH(LHZ_DB00)'
+def _czmac(first):
+    # DE (+)= A*B, A <= 127, B <= 32; H = TL page in and out.  Uses L.
+    if first:
+        t='''ADD A,B
+LD L,A
+LD E,(HL)
+INC H
+LD D,(HL)
+'''
+    else:
+        t='''ADD A,B
+LD L,A
+LD A,E
+ADD A,(HL)
+LD E,A
+INC H
+LD A,D
+ADC A,(HL)
+LD D,A
+'''
+    return t+'''LD A,L
+SUB B
+SUB B
+LD L,A
+DEC H
+LD A,E
+SUB (HL)
+LD E,A
+INC H
+LD A,D
+SBC A,(HL)
+LD D,A
+DEC H
+'''
+_czn=[0]
+def _czl(s):
+    _czn[0]+=1; return f'cz{s}{_czn[0]}'
+def _cz8(src,first):
+    # DE (+)= (src)*B for a byte 0..255: a >= 128 is (a-128)*m + 128*m
+    b=_czl('b'); d=_czl('d')
+    return f'''LD A,({src})
+OR A
+JP M,{b}
+{_czmac(first)}JP {d}
+{b}:
+AND 0x7F
+{_czmac(first)}LD A,B
+RRCA
+LD L,A
+AND 0x80
+ADD A,E
+LD E,A
+LD A,L
+RES 7,A
+ADC A,D
+LD D,A
+{d}:
+'''
+def _czmul24(src,k0=False):
+    # (D:E:C:IXL) = |(src+2 src+1 src)| * B
+    return _cz8(src,True)+('LD A,E\nLD IXL,A\n' if k0 else '')+'''LD E,D
+LD D,0
+'''+_cz8(src+1,False)+'''LD C,E
+LD E,D
+LD D,0
+LD A,('''+str(src+2)+''')
+AND 0x7F
+'''+_czmac(False)
+def _czmvt3(c):
+    # (D:E:C) sign IXH  +=  coordinate at c (sign-magnitude, MVT3) -> D:E:C with sign in D
+    n=_czl('n'); g=_czl('g'); z=_czl('z')
+    return f'''LD A,({c+2})
+XOR IXH
+JP M,{n}
+LD L,A
+LD A,({c})
+ADD A,C
+LD C,A
+LD A,({c+1})
+ADC A,E
+LD E,A
+LD A,L
+ADC A,D
+AND 0x7F
+OR IXH
+LD D,A
+JP {z}
+{n}:
+AND 0x7F
+LD L,A
+LD A,({c})
+SUB C
+LD C,A
+LD A,({c+1})
+SBC A,E
+LD E,A
+LD A,L
+SBC A,D
+JR C,{g}
+OR IXH
+XOR 0x80
+LD D,A
+JP {z}
+{g}:
+LD D,A
+XOR A
+SUB C
+LD C,A
+LD A,0
+SBC A,E
+LD E,A
+LD A,0
+SBC A,D
+AND 0x7F
+OR IXH
+LD D,A
+{z}:
+'''
+def _czstep(rat,src,flip,coord,k0=False,a_src2=False):
+    # B = |rat|; K = |src| * B with sign IXH = ((src+2) ^ rat ^ flip) & 0x80, then (if coord) MVT3 with coord.
+    # rat = 0 gives K = 0, sign 0, so MVT3 returns the coordinate unchanged: load it instead.
+    # a_src2: A holds (src+2) on entry (saves its reload).
+    z=_czl('s'); d=_czl('e')
+    if coord is not None:
+        zc=f'LD A,({coord})\nLD C,A\nLD A,({coord+1})\nLD E,A\nLD A,({coord+2})\nLD D,A\n'+('XOR A\nLD IXL,A\n' if k0 else '')
+        tail=_czmvt3(coord)
+    else:
+        zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
+        tail=''
+    fl='XOR 0x80\n' if flip else ''
+    pre='LD C,A\n' if a_src2 else ''
+    s2='LD A,C\n' if a_src2 else f'LD A,({src+2})\nLD C,A\n'
+    # src 148 (bzmv40's second step) is entered just after C, E, D were stored to 148..150 and nothing
+    # between touches C, D, E: take (150) from D, (149) from E and keep (148) in C.
+    rg=src==148
+    if rg: s2='LD A,D\n'
+    ac='LD A,D' if rg else 'LD A,C'
+    bcl='LD B,E' if rg else f'LD BC,({src})'
+    # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
+    return f"""{pre}LD A,({rat})
+LD H,A
+AND 0x7F
+JP Z,{z}
+LD L,A
+{s2}XOR H
+{fl}AND 0x80
+LD IXH,A
+{ac}
+AND 0x7F
+LD IYL,A
+{bcl}
+LD A,L
+CALL dzm24
+LD C,H
+{'LD A,L' + chr(10) + 'LD IXL,A' + chr(10) if k0 else ''}{tail}JP {d}
+{z}:
+{zc}{d}:
+"""
+def _dzm24():
+    # dzm24: A = m (1..32) -> D:E:H:L = (IYL:B:C) * m, x < 2^23.  Uses A.
+    t='''dzm24:
+ADD A,A
+ADD A,LOW(dzm24t-2)
+LD L,A
+LD H,HIGH(dzm24t)
+LD A,(HL)
+INC L
+LD H,(HL)
+LD L,A
+JP (HL)
+ALIGN 64,0
+dzm24t:
+ASSERT HIGH(dzm24t)==HIGH(dzm24t+63)
+'''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
+    for m in range(1,33):
+        t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
+        bits=bin(m)[3:]; first=True
+        for b in bits:
+            t+='ADD HL,HL\nRL E\n'+('' if first else 'RL D\n')
+            if b=='1':
+                t+='ADD HL,BC\nLD A,E\nADC A,IYL\nLD E,A\nJR NC,$+3\nINC D\n'
+                first=False
+            # a shift alone keeps acc < 2^24 only while no add has happened yet and acc < 2^23 before it
+            elif first:
+                first=False
+        t+='RET\n'
+    return t
+# Steps 2 and 3 both use rat (0x42): if step 2 takes its zero path (A=0) so does step 3, and step 2's zero path
+# only reloads 0xA2..A4 into C,E,D and stores them back unchanged, so jump straight to step 3's zero path.  On the
+# nonzero path step 3's rat test always fails and its src bytes are already in C,E,D.  _czl call order is kept.
+_c1=_czstep(0x86,0x9C,True,0x9F)
+_c2=_czstep(0x42,148,False,0xA2)
+_c3z=_czl('s'); _c3e=_czl('e')
+_i=_c2.index('JP Z,')+5; _j=_c2.index('\n',_i)
+_c2=_c2[:_i]+_c3z+_c2[_j:_c2.rindex('JP ')]
+_MV40=f'''
+bzmv40:
+LD H,{_TLB}
+{_c1}LD A,C
+LD (148),A
+LD A,E
+LD (149),A
+LD A,D
+LD (150),A
+{_c2}LD L,C
+LD H,E
+LD (0xA2),HL
+LD A,D
+LD (0xA4),A
+LD A,(0x42)
+LD H,A
+AND 0x7F
+LD L,A
+LD A,D
+XOR H
+CPL
+AND 0x80
+LD IXH,A
+LD A,D
+AND 0x7F
+LD IYL,A
+LD B,E
+LD A,L
+CALL dzm24
+LD C,H
+LD A,L
+LD IXL,A
+{_c3e}:
+LD A,(150)
+XOR IXH
+JP M,czmv1
+LD A,(148)
+ADD A,C
+LD (0x9F),A
+LD A,(149)
+ADC A,E
+LD (0xA0),A
+LD A,(150)
+ADC A,D
+JP czmv2
+{_c3z}:
+LD IXH,A
+LD C,A
+LD D,A
+LD E,A
+LD IXL,A
+JP {_c3e}
+czmv1:
+LD A,(150)
+AND 0x7F
+LD IYL,A
+LD A,(148)
+LD L,A
+LD A,C
+SUB L
+LD C,A
+LD A,(149)
+LD L,A
+LD A,E
+SBC A,L
+LD E,A
+LD A,D
+SBC A,IYL
+JR NC,czmv3
+LD D,A
+XOR A
+SUB C
+LD C,A
+LD A,0
+SBC A,E
+LD E,A
+LD A,0
+SBC A,D
+OR 0x80
+czmv3:
+LD L,A
+LD A,C
+LD (0x9F),A
+LD A,E
+LD (0xA0),A
+LD A,L
+XOR IXH
+czmv2:
+LD (0xA1),A
+{(_czs:=_czstep(0x86,0x9F,False,0x9C,True))[:_czs.rindex("JP ")]}LD A,IXL
+LD L,A
+LD H,C
+LD (86),HL
+LD L,E
+LD H,D
+LD (88),HL
+LD (0x9D),HL
+LD A,C
+LD (0x9C),A
+LD B,0
+LD D,0
+JP LB4_B6BC
+{_czs[_czs.rindex("JP "):].split(chr(10))[1]}
+LD A,(0x9C)
+LD C,A
+LD (87),A
+LD A,(0x9D)
+LD E,A
+LD (88),A
+LD A,(0x9E)
+LD (89),A
+XOR A
+LD IXL,A
+LD (86),A
+LD B,A
+LD D,A
+JP LB4_B6BC'''
+
+_MVBODY+=_MV40+chr(10)+_dzm24()
+
+
+# czv4: MVS4 for the three orientation vectors (INWK+9, +15, +21), all alpha MADs then all beta MADs (the vectors
+# are independent).  MAD: DE (sign-magnitude target) += |a|*m with sign (a ^ ms), M's ADD rules (a tie takes the
+# product's sign); products from the symmetric QS table (H = its page; m = |ALPHA| <= 32 or |BETA| <= 8 in B,
+# ms in C).  m = 0: each MAD just turns -0 into +0.  P/T1/T/R/S/Q leftovers are dead.
+def _czmad():
+    d=_czl('d'); e=_czl('e'); g=_czl('g'); n=_czl('n'); t=_czl('t'); u=_czl('u'); v=_czl('v')
+    msub='ADD A,B\nLD L,A\nLD A,E\nSUB (HL)\nLD E,A\nINC H\nLD A,D\nSBC A,(HL)\nLD D,A\nLD A,L\nSUB B\nSUB B\nLD L,A\nDEC H\nLD A,E\nADD A,(HL)\nLD E,A\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\nDEC H\n'
+    return f"""LD L,A
+XOR D
+XOR C
+JP M,{d}
+LD A,L
+AND 0x7F
+{_czmac(False)}JP {e}
+{d}:
+LD A,L
+AND 0x7F
+BIT 7,D
+JR NZ,{g}
+{msub}LD A,D
+OR A
+JP M,{n}
+JR NZ,{e}
+OR E
+JR NZ,{e}
+LD D,0x80
+JP {e}
+{n}:
+XOR A
+SUB E
+LD E,A
+SBC A,A
+SUB D
+OR 0x80
+LD D,A
+JP {e}
+{g}:
+RES 7,D
+{msub}LD A,D
+OR A
+JP M,{t}
+JR NZ,{u}
+OR E
+JR Z,{e}
+{u}:
+SET 7,D
+JP {e}
+{t}:
+XOR A
+SUB E
+LD E,A
+SBC A,A
+SUB D
+LD D,A
+{e}:
+"""
+def _czv4():
+    t="""czv4:
+LD H,"""+_TLB+"""
+LD A,(0x86)
+AND 0x7F
+JP Z,czv4az
+LD B,A
+LD A,(0x86)
+AND 0x80
+LD C,A
+"""
+    for b in (0xA5,0xAB,0xB1):
+        t+=f'LD DE,({b+2})\nLD A,({b+1})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b})\n'+_czmad()+f'LD ({b}),DE\n'
+    t+='JP czv4b\nczv4az:\n'
+    for b in (0xA5,0xAB,0xB1):
+        z=_czl('z')
+        for o in (2,0):
+            z=_czl('z')
+            t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
+    t+="""czv4b:
+LD A,(0x42)
+AND 0x7F
+JP Z,czv4bz
+LD B,A
+LD A,(0x42)
+AND 0x80
+LD C,A
+"""
+    for b in (0xA5,0xAB,0xB1):
+        # the last MAD's target (INWK+25/26) before it is the leftover (S R): kept in IY for czv4l
+        sv='LD IYH,D\nLD IYL,E\n' if b==0xB1 else ''
+        t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+sv+_czmad()+f'LD ({b+4}),DE\n'
+    t+='JP czv4x\nczv4bz:\nLD IY,(0xB5)\n'
+    for b in (0xA5,0xAB,0xB1):
+        z=_czl('z')
+        for o in (2,4):
+            z=_czl('z')
+            t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
+    # In flight LL9 overwrites the MAD leftovers; in the charts and other views (QQ11 <> 0) MLOOP sees them, so there
+    # they are made as the 6502's last MAD (MVS4's mvs4d on INWK+21) leaves them: Q = BETA, (S R) = INWK+25/26 before
+    # it, and with m = |BETA| <> 0, T = sign(INWK+24 ^ BETA), (T1 P) = m * |INWK+24| with T1 |= T; m = 0: P = T1 = T = 0
+    t+='''czv4x:
+LD A,(0x81)
+OR A
+JR NZ,czv4l
+LD B,0
+LD D,0
+RET
+czv4l:
+LD A,(0x42)
+LD (0x79),A
+LD (0x7A),IY
+AND 0x7F
+LD HL,0
+JR Z,czv4l2
+LD B,A
+LD A,(0xB4)
+AND 0x7F
+LD E,A
+LD D,0
+czv4l1:
+ADD HL,DE
+DJNZ czv4l1
+LD A,(0x42)
+LD E,A
+LD A,(0xB4)
+XOR E
+AND 0x80
+czv4l2:
+LD (0x7C),A
+OR H
+LD (0x06),A
+LD A,L
+LD (0x0C),A
+LD B,0
+LD D,0
+RET
+'''
+    return t
+_MVBODY+='\n'+_czv4()
+
+
+# ---------------- leaf maths of the ship pipeline ----------------
+# TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
+O('B4',0xA715,0xA766,'''LD E,A
+AND 0x7F
+LD HL,121
+CP (HL)
+JR NC,bzti4
+LD H,(HL)
+''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
+CPL
+AND 0x3F
+LD (124),A
+LD B,A
+SRL A
+ADC A,B
+BIT 7,E
+LD B,0
+RET Z
+OR 0x80
+RET
+bzti4:
+LD A,E
+AND 0x80
+OR 0x60
+RET''')
+
+# LL5: Q = SQRT(R Q), bit-pair method on HL = (remainder : incoming bits), root in D.  Exit A = X = remainder,
+# Y = 0, T = S = 0 as the 6502.
+_sq='OR A\nSBC HL,DE\nJR NC,$+3\nADD HL,DE\nCCF\nRL D\nADD HL,HL\nADD HL,HL\n'
+O('B4',0xA7E1,0xA81B,'''LD HL,(121)
+LD C,L
+LD L,H
+LD H,0
+LD DE,0x0040
+'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+LD (121),A
+XOR A
+LD (123),A
+LD (124),A
+LD D,A
+LD E,A
+LD A,H
+LD C,A
+RET''')
+
+# NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
+# Only XX15 is made: the 6502's P, Q, R, S, T leftovers are dead (TIDY, the only caller, rewrites them first).
+_TIS='''LD E,A
+AND 0x7F
+CP D
+JR NC,bznti4
+LD H,D
+''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*5 + '''ADD A,A
+CP H
+LD A,B
+RLA
+CPL
+AND 0x3F
+LD (124),A
+LD B,A
+SRL A
+ADC A,B
+BIT 7,E
+LD B,0
+RET Z
+OR 0x80
+RET
+bznti4:
+LD A,E
+AND 0x80
+OR 0x60
+RET'''
+# NORM square root: E keeps the low byte of R Q; the normalisation is unrolled (dzqk<k> = k double shifts), each
+# depth with its own copy of the dzSQT guess + correction, so no shift counter; HL = 0 ends at dzqk7 with D = 0.
+def _dzlk(s):
+    return f'''LD B,H
+LD C,L
+ADD A,LOW(dzSQT-64)
+LD L,A
+ADC A,HIGH(dzSQT-64)
+SUB L
+LD H,A
+LD D,(HL)
+LD A,D
+INC A
+JR Z,dzqx{s}
+LD L,A
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+LD A,C
+SUB (HL)
+INC H
+INC H
+LD A,B
+SBC A,(HL)
+JR C,dzqx{s}
+INC D
+dzqx{s}:
+'''
+O('B4',0xA3F1,0xA43B,'''LD HL,(0x4A)
+LD A,L
+ADD A,A
+LD E,A
+LD A,H
+ADD A,A
+LD L,A
+LD H,HIGH(LM_7000)
+LD D,H
+LD A,(DE)
+ADD A,(HL)
+LD C,A
+INC H
+INC H
+LD A,(HL)
+LD L,E
+ADC A,(HL)
+LD B,A
+LD A,(0x4C)
+ADD A,A
+LD L,A
+LD E,A
+LD A,(DE)
+ADD A,C
+LD E,A
+LD A,(HL)
+ADC A,B
+LD L,E
+LD H,A
+CP 64
+JP C,dzqk1
+'''+_dzlk(0)+'''dzqr:
+LD A,D
+LD L,A
+LD H,HIGH(LM_7000)/2
+ADD HL,HL
+LD A,E
+SUB (HL)
+LD C,A
+XOR A
+LD B,A
+LD A,(0x4A)
+'''+_TIS.replace('JR NC,bznti4\n','JR C,bzntd0\nLD A,E\nAND 0x80\nOR 0x60\nJR bzntz0\nbzntd0:\n').replace('BIT 7,E\nLD B,0\nRET Z\nOR 0x80\nRET\nbznti4:\nLD A,E\nAND 0x80\nOR 0x60\nRET','XOR E\nAND 0x7F\nXOR E').replace('LD (124),A\n','')+'''
+bzntz0:
+LD (0x4A),A
+LD A,(0x4B)
+'''+_TIS.replace('JR NC,bznti4\n','JR C,bzntd1\nLD A,E\nAND 0x80\nOR 0x60\nJR bzntz1\nbzntd1:\n').replace('BIT 7,E\nLD B,0\nRET Z\nOR 0x80\nRET\nbznti4:\nLD A,E\nAND 0x80\nOR 0x60\nRET','XOR E\nAND 0x7F\nXOR E').replace('LD (124),A\n','')+'''
+bzntz1:
+LD (0x4B),A
+LD A,(0x4C)
+'''+_TIS.replace('bznti4','bznti42').replace('LD (124),A\n','').replace('RET Z','JR Z,bzntz2').replace('OR 0x80\nRET','OR 0x80\nJR bzntz2').replace('OR 0x60\nRET','OR 0x60\nLD B,0')+'''
+bzntz2:
+LD (0x4C),A
+LD D,0
+RET
+'''+''.join(f'dzqk{k}:\nADD HL,HL\nADD HL,HL\nLD A,H\nCP 64\nJR C,dzqk{k+1}\n'+_dzlk(k)+'SRL D\n'*k+'JP dzqr\n' for k in range(1,7))+'''dzqk7:
+LD D,0
+OR A
+JP Z,dzqr
+INC D
+JP dzqr
+dzSQT:
+'''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
+
+# LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
+O('B4',0xA81B,0xA845,'''LD HL,121
+CP (HL)
+JR NC,bzll2
+OR A
+JR Z,bzllfx
+LD D,A
+LD C,(HL)
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD L,C
+SUB (HL)
+DEC H
+LD L,D
+LD A,(HL)
+LD L,C
+SBC A,(HL)
+LD D,0
+JR NC,bzll2
+LD C,A
+LD L,A
+INC H
+INC H
+LD A,(HL)
+LD (122),A
+RET
+bzllfx:
+LD C,A
+LD (122),A
+RET
+bzll2:
+LD A,255
+LD (122),A
+RET''')
+
+# LL38: (S A) = (S R) + (A Q) sign-magnitude, carry = overflow.
+O('B4',0xA845,0xA865,'''LD HL,123
+XOR (HL)
+JP M,bzl39
+LD A,(121)
+LD HL,122
+ADD A,(HL)
+RET
+bzl39:
+LD A,(122)
+LD HL,121
+SUB (HL)
+RET NC
+NEG
+LD L,A
+LD A,(123)
+XOR 0x80
+LD (123),A
+LD A,L
+RET''')
+
+# LL51: XX12 = XX16 (3 rows) . XX15, by logs.  x,y logs in BC, DE; z logs in BC'.  R in IXL, S in IXH.
+def _fm(rh,rl):
+    z=_u('z'); d=_u('d')
+    return f'''OR A
+JR Z,{d}
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+ADD A,{rl}
+DEC H
+LD A,(HL)
+ADC A,{rh}
+JR NC,{z}
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR {d}
+{z}:
+XOR A
+{d}:
+'''
+def _lg(src,rh,rl):
+    s=_u('g')
+    return f'''LD A,({src})
+LD L,A
+LD H,HIGH(LB4_9200)
+LD {rl},(HL)
+DEC H
+LD {rh},(HL)
+OR A
+JR NZ,{s}
+LD {rh},A
+LD {rl},A
+{s}:
+'''
+_t=_lg(0x4A,'B','C')+_lg(0x4C,'D','E')+'EXX\n'+_lg(0x4E,'B','C')+'EXX\n'
+for _i in range(3):
+    _b=0x24+6*_i; n1=_u('n'); r1=_u('r'); s1=_u('s'); n2=_u('n'); o2=_u('o')
+    _t+=f'''LD A,({_b})
+{_fm('B','C')}LD IXL,A
+LD A,(0x4B)
+LD HL,{_b+1}
+XOR (HL)
+LD IXH,A
+LD A,({_b+2})
+{_fm('D','E')}LD IYL,A
+LD A,(0x4D)
+LD HL,{_b+3}
+XOR (HL)
+XOR IXH
+JP M,{n1}
+LD A,IYL
+ADD A,IXL
+LD IXL,A
+JR {s1}
+{n1}:
+LD A,IXL
+SUB IYL
+JR NC,{r1}
+NEG
+LD IXL,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+JR {s1}
+{r1}:
+LD IXL,A
+{s1}:
+LD A,({_b+4})
+EXX
+{_fm('B','C')}EXX
+LD IYL,A
+LD A,(0x4F)
+LD HL,{_b+5}
+XOR (HL)
+XOR IXH
+JP M,{n2}
+LD A,IYL
+ADD A,IXL
+JR {o2}
+{n2}:
+LD A,IXL
+SUB IYL
+JR NC,{o2}
+NEG
+LD L,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+LD A,L
+{o2}:
+LD ({0x50+2*_i}),A
+LD A,IXH
+LD ({0x51+2*_i}),A
+'''
+O('B4',0xA865,0xA8E6,_t+'''LD A,IXL
+LD (122),A
+LD A,IXH
+LD (123),A
+LD BC,0
+LD DE,0x79
+LD A,(0x4E)
+LD (121),A
+OR A
+RET''')
+O('B4',0xA8F8,0xA992,'RET')
+# (92fdf71) upstream's part 6 takes XX16 untransposed with logs patched by LL42M; the native LL48 (below) takes
+# LL51's (transposed) matrix and patches its own logs: LL42P's and LL48G's LL42M call become the old transpose
+# (XX16 2-3 <-> 6-7, 4-5 <-> 12-13, 10-11 <-> 14-15), and LL42M is dead
+_XX16T="LD HL,(38)\nLD DE,(42)\nLD (38),DE\nLD (42),HL\nLD HL,(40)\nLD DE,(48)\nLD (40),DE\nLD (48),HL\nLD HL,(46)\nLD DE,(50)\nLD (46),DE\nLD (50),HL\nLD D,0\n"
+O('B4',0xA992,0xA99A,_XX16T+'JP LB4_AEB0')
+O('B4',0xA99A,0xAA61,'RET')
+O('B4',0xAE96,0xAE99,_XX16T)
+
+# ---------------- LL48..LL50: vertex loop (explosions and the gun), LL61, LL62, LL70 ----------------
+# Per vertex: visibility, LL51 rotate, add the ship position (16-bit HL), z clamp, LL57S shift in registers,
+# two divisions, XX3 screen coordinates.  Zero-page temporaries that are dead after the loop (the shifted XX15
+# but for XX15+4, T, Q, R, S, widget) are not left as the 6502 leaves them.
+def _nib(hi):
+    return ('LD A,(HL)\nRRCA\nRRCA\nRRCA\nRRCA\nAND 0x0F\n' if hi else 'LD A,(HL)\nAND 0x0F\n')+'LD C,A\nADD A,0x14\nLD E,A\nLD A,(DE)\nOR A\nJR NZ,bzv48v\n'
+def _xy(sgn_src,pos,v,vs,dst,sgn_dst):
+    a=_u('a'); n=_u('n')
+    return f'''LD A,({sgn_src})
+LD ({sgn_dst}),A
+LD B,A
+LD HL,({pos})
+LD A,({v})
+LD E,A
+LD A,({vs})
+XOR B
+JP M,{n}
+ADD HL,DE
+JR {a}
+{n}:
+OR A
+SBC HL,DE
+JR NC,{a}
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+LD A,B
+XOR 0x80
+LD ({sgn_dst}),A
+{a}:
+LD ({dst}),HL
+'''
+O('B4',0xAEB0,0xB298,f'''; per ship (LL48 entry): the logs and sign bytes of the 9 XX16 entries are patched into czv51 (0 -> log 0, so its
+; products come out 0 as the 6502's BEQ makes them).
+LD H,HIGH(LB4_9200)
+LD A,(36)
+LD L,A
+OR A
+JR Z,czk0z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk0z:
+LD (czk0a+1),A
+LD A,L
+LD (czk0b+1),A
+LD A,(37)
+LD (czk0s+1),A
+LD A,(38)
+LD L,A
+OR A
+JR Z,czk1z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk1z:
+LD (czk1a+1),A
+LD A,L
+LD (czk1b+1),A
+LD A,(39)
+LD (czk1s+1),A
+LD A,(40)
+LD L,A
+OR A
+JR Z,czk2z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk2z:
+LD (czk2a+1),A
+LD A,L
+LD (czk2b+1),A
+LD A,(41)
+LD (czk2s+1),A
+LD A,(42)
+LD L,A
+OR A
+JR Z,czk3z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk3z:
+LD (czk3a+1),A
+LD A,L
+LD (czk3b+1),A
+LD A,(43)
+LD (czk3s+1),A
+LD A,(44)
+LD L,A
+OR A
+JR Z,czk4z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk4z:
+LD (czk4a+1),A
+LD A,L
+LD (czk4b+1),A
+LD A,(45)
+LD (czk4s+1),A
+LD A,(46)
+LD L,A
+OR A
+JR Z,czk5z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk5z:
+LD (czk5a+1),A
+LD A,L
+LD (czk5b+1),A
+LD A,(47)
+LD (czk5s+1),A
+LD A,(48)
+LD L,A
+OR A
+JR Z,czk6z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk6z:
+LD (czk6a+1),A
+LD A,L
+LD (czk6b+1),A
+LD A,(49)
+LD (czk6s+1),A
+LD A,(50)
+LD L,A
+OR A
+JR Z,czk7z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk7z:
+LD (czk7a+1),A
+LD A,L
+LD (czk7b+1),A
+LD A,(51)
+LD (czk7s+1),A
+LD A,(52)
+LD L,A
+OR A
+JR Z,czk8z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czk8z:
+LD (czk8a+1),A
+LD A,L
+LD (czk8b+1),A
+LD A,(53)
+LD (czk8s+1),A
+; loop invariants patched in (V, XX4, XX20); XX17 lives in IYH and CNT in IYL, stored at the exit
+LD HL,(0x3A)
+LD (dzv48a+1),HL
+INC HL
+INC HL
+INC HL
+LD (dzv48b+1),HL
+LD A,(0x8D)
+LD (dzv48c+1),A
+LD A,(0x8E)
+LD (dzv50a+1),A
+LD A,(0x8A)
+LD IYL,A
+bzv48:
+LD IYH,E
+dzv48b:
+LD HL,0
+ADD HL,DE
+LD A,(HL)
+LD (0x7C),A
+AND 0x1F
+dzv48c:
+CP 0
+JP C,bzv50
+INC HL
+LD A,(HL)
+AND 0x0F
+ADD A,0x14
+LD C,A
+LD A,(BC)
+OR A
+JR NZ,bzv48w
+LD A,(HL)
+RRCA
+RRCA
+RRCA
+RRCA
+AND 0x0F
+ADD A,0x14
+LD C,A
+LD A,(BC)
+OR A
+JR NZ,bzv48w
+INC HL
+LD A,(HL)
+AND 0x0F
+ADD A,0x14
+LD C,A
+LD A,(BC)
+OR A
+JR NZ,bzv48w
+{_nib(1)}JP bzv50
+bzv48v:
+LD E,IYH
+bzv48w:
+dzv48a:
+LD HL,0
+ADD HL,DE
+EX DE,HL
+czv51:
+; DE -> the vertex (x, y, z); XX15 is not stored (the caller overwrites all of it); Q = z as the 6502 leaves it.
+LD H,HIGH(LB4_9200)
+LD A,(DE)
+INC DE
+INC DE
+LD L,A
+OR A
+JR Z,czl4a
+LD C,(HL)
+DEC H
+LD B,(HL)
+INC H
+JR czm4a
+czl4a:
+LD C,A
+LD B,A
+czm4a:
+LD A,(DE)
+DEC DE
+LD L,A
+OR A
+JR Z,czl4z
+LD A,(HL)
+LD IXL,A
+DEC H
+LD A,(HL)
+LD IXH,A
+czl4e:
+LD A,(DE)
+LD L,A
+OR A
+JR Z,czl4c
+LD D,(HL)
+INC H
+LD E,(HL)
+INC H
+czm4c:
+EXX
+LD A,(0x7C)
+LD D,A
+ADD A,A
+LD E,A
+ADD A,A
+LD H,A
+EXX
+LD A,C
+czk0a:
+ADD A,0
+LD A,B
+czk0b:
+ADC A,0
+JR NC,czk0z0
+LD L,A
+LD A,(HL)
+czk0d:
+EXX
+LD B,A
+LD A,D
+czk0s:
+XOR 0
+LD C,A
+EXX
+LD A,E
+czk1a:
+ADD A,0
+LD A,D
+czk1b:
+ADC A,0
+JR NC,czk1z0
+LD L,A
+LD A,(HL)
+czk1d:
+EXX
+LD L,A
+LD A,E
+czk1s:
+XOR 0
+XOR C
+JP M,czr0n
+LD A,B
+ADD A,L
+LD B,A
+czr0d:
+EXX
+LD A,IXL
+czk2a:
+ADD A,0
+LD A,IXH
+czk2b:
+ADC A,0
+JR NC,czk2z0
+LD L,A
+LD A,(HL)
+czk2d:
+EXX
+LD L,A
+LD A,H
+czk2s:
+XOR 0
+XOR C
+JP M,czq0n
+LD A,B
+ADD A,L
+JR czq0d
+czk0z0:
+XOR A
+JR czk0d
+czk1z0:
+XOR A
+JR czk1d
+czk2z0:
+XOR A
+JR czk2d
+czl4z:
+LD IXL,A
+LD IXH,A
+DEC H
+JR czl4e
+czl4c:
+LD E,A
+LD D,A
+INC H
+INC H
+JR czm4c
+czr0n:
+LD A,B
+SUB L
+LD B,A
+JR NC,czr0d
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr0d
+czq0n:
+LD A,B
+SUB L
+JR NC,czq0d
+NEG
+LD L,A
+LD A,C
+XOR 0x80
+LD C,A
+LD A,L
+czq0d:
+LD (80),A
+LD A,C
+LD (81),A
+EXX
+LD A,C
+czk3a:
+ADD A,0
+LD A,B
+czk3b:
+ADC A,0
+JR NC,czk3z0
+LD L,A
+LD A,(HL)
+JR czk3d
+czk3z0:
+XOR A
+czk3d:
+EXX
+LD B,A
+LD A,D
+czk3s:
+XOR 0
+LD C,A
+EXX
+LD A,E
+czk4a:
+ADD A,0
+LD A,D
+czk4b:
+ADC A,0
+JR NC,czk4z0
+LD L,A
+LD A,(HL)
+czk4d:
+EXX
+LD L,A
+LD A,E
+czk4s:
+XOR 0
+XOR C
+JP P,czr1p
+LD A,B
+SUB L
+JR NC,czr1w
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr1d
+czk4z0:
+XOR A
+JR czk4d
+czr1p:
+LD A,B
+ADD A,L
+czr1w:
+LD B,A
+czr1d:
+EXX
+LD A,IXL
+czk5a:
+ADD A,0
+LD A,IXH
+czk5b:
+ADC A,0
+JR NC,czk5z0
+LD L,A
+LD A,(HL)
+JR czk5d
+czk5z0:
+XOR A
+czk5d:
+EXX
+LD L,A
+LD A,H
+czk5s:
+XOR 0
+XOR C
+JP M,czq1n
+LD A,B
+ADD A,L
+JR czq1d
+czq1n:
+LD A,B
+SUB L
+JR NC,czq1d
+NEG
+LD L,A
+LD A,C
+XOR 0x80
+LD C,A
+LD A,L
+czq1d:
+LD (82),A
+LD A,C
+LD (83),A
+EXX
+LD A,C
+czk6a:
+ADD A,0
+LD A,B
+czk6b:
+ADC A,0
+JR NC,czk6z0
+LD L,A
+LD A,(HL)
+JR czk6d
+czr2n:
+LD A,B
+SUB L
+JR NC,czr2w
+NEG
+LD B,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czr2d
+czk6z0:
+XOR A
+czk6d:
+EXX
+LD B,A
+LD A,D
+czk6s:
+XOR 0
+LD C,A
+EXX
+LD A,E
+czk7a:
+ADD A,0
+LD A,D
+czk7b:
+ADC A,0
+JR NC,czk7z0
+LD L,A
+LD A,(HL)
+JR czk7d
+czk7z0:
+XOR A
+czk7d:
+EXX
+LD L,A
+LD A,E
+czk7s:
+XOR 0
+XOR C
+JP M,czr2n
+LD A,B
+ADD A,L
+czr2w:
+LD B,A
+czr2d:
+EXX
+LD A,IXL
+czk8a:
+ADD A,0
+LD A,IXH
+czk8b:
+ADC A,0
+LD L,A
+SBC A,A
+AND (HL)
+czk8d:
+EXX
+LD L,A
+LD A,H
+czk8s:
+XOR 0
+XOR C
+JP M,czq2n
+LD A,B
+ADD A,L
+JR czq2d
+czq2n:
+LD A,B
+SUB L
+JR NC,czq2d
+NEG
+LD L,A
+LD A,C
+XOR 0x80
+LD C,A
+LD A,L
+czq2d:
+LD (84),A
+LD A,C
+LD (85),A
+EXX
+LD D,0
+{_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD B,H
+LD C,L
+LD HL,(0xA2)
+LD A,(0x54)
+LD E,A
+LD A,(0x55)
+OR A
+JP M,bzv56
+ADD HL,DE
+JR bzv57a
+bzv57s:
+CP 4
+JR C,czvq12
+CP 8
+JR NC,czvq4
+LD A,E
+AND 0xF8
+OR D
+RRCA
+RRCA
+RRCA
+LD E,A
+LD A,C
+AND 0xF8
+OR B
+RRCA
+RRCA
+RRCA
+LD C,A
+LD A,L
+AND 0xF8
+OR H
+RRCA
+RRCA
+RRCA
+LD L,A
+LD D,0
+LD B,D
+JR czsh9
+czvq4:
+LD A,E
+AND 0xF0
+OR D
+RRCA
+RRCA
+RRCA
+RRCA
+LD E,A
+LD A,C
+AND 0xF0
+OR B
+RRCA
+RRCA
+RRCA
+RRCA
+LD C,A
+LD A,L
+AND 0xF0
+OR H
+RRCA
+RRCA
+RRCA
+RRCA
+LD L,A
+LD D,0
+LD B,D
+JR czsh9
+czvq12:
+SRL D
+RR E
+SRL B
+RR C
+SRL H
+RR L
+SRL A
+JR NZ,czvq12
+JR czsh9
+bzv56:
+SBC HL,DE
+JR C,bzv140
+LD A,H
+OR A
+JR NZ,bzv57a
+LD A,L
+CP 4
+JR NC,bzv57a
+bzv140:
+LD HL,4
+bzv57a:
+LD DE,(0x4A)
+LD A,H
+OR D
+OR B
+JR Z,bzv60
+CP 16
+JR C,bzv57s
+CP 128
+JR NC,czsh0
+CP 64
+JR NC,czsh1
+CP 32
+JR NC,czsh2
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
+czsh2:
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
+czsh1:
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
+czsh0:
+LD L,H
+LD E,D
+LD C,B
+LD D,0
+LD B,D
+czsh9:
+LD A,B
+LD (0x4E),A
+bzv60:
+; H = 0 here (z fits a byte), L = Q, E = x, C = y.  log Q goes to IX for the two inline LL28s (LL61 when the
+; coordinate is >= Q).  U = 0 and XX15+4 (the shifted y_hi) are left as the 6502 leaves them: both are live at
+; MLOOP in the gate's last 111 iterations.
+LD A,L
+LD (121),A
+LD B,L
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD IXL,A
+DEC H
+LD A,(HL)
+LD IXH,A
+LD A,E
+CP B
+JR NC,czxge
+czx28:
+OR A
+JR Z,czx3
+LD L,A
+INC H
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czx255
+LD L,A
+INC H
+INC H
+LD A,(HL)
+czx3:
+LD E,A
+LD A,IYL
+LD L,A
+LD H,1
+LD A,(0x4C)
+RLA
+JR C,czx4
+LD A,E
+ADD A,128
+LD (HL),A
+INC L
+LD A,D
+ADC A,0
+LD (HL),A
+JR czx5
+czxge:
+XOR A
+LD (0x78),A
+LD A,E
+PUSH BC
+CALL bzll61
+POP BC
+LD A,(0x78)
+LD D,A
+LD A,(122)
+JR czx3
+czx255:
+LD A,255
+JR czx3
+; y >= Q (rare): LL61 path, D = (0x78) may be nonzero, so the general form
+czyge:
+CALL bzll61
+LD A,(0x78)
+LD D,A
+LD A,(122)
+LD E,A
+LD A,IYL
+ADD A,2
+LD L,A
+LD H,1
+LD A,(0x4F)
+OR A
+JP M,czyg4
+LD A,96
+SUB E
+LD (HL),A
+INC L
+LD A,0
+SBC A,D
+JR czyg5
+czyg4:
+LD A,E
+ADD A,96
+LD (HL),A
+INC L
+LD A,D
+ADC A,0
+czyg5:
+LD (HL),A
+LD B,0
+LD C,L
+LD D,B
+JP bzv50
+czy255:
+LD A,255
+JR czy2z
+; sign(0x4F) clear, D = 0
+czy4p:
+LD A,96
+SUB E
+LD (HL),A
+INC L
+SBC A,A
+LD (HL),A
+JR czy5
+czx4:
+LD A,128
+SUB E
+LD (HL),A
+INC L
+LD A,0
+SBC A,D
+LD (HL),A
+czx5:
+XOR A
+LD (0x78),A
+LD D,A
+LD A,C
+CP B
+JR NC,czyge
+czy28:
+OR A
+JR Z,czy2z
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czy255
+LD L,A
+INC H
+INC H
+LD A,(HL)
+czy2z:
+; D = 0 on every path into here
+LD E,A
+LD A,IYL
+ADD A,2
+LD L,A
+LD H,1
+LD A,(0x4F)
+RLA
+JR NC,czy4p
+LD A,E
+ADD A,96
+LD (HL),A
+INC L
+LD A,D
+ADC A,D
+LD (HL),A
+czy5:
+LD B,D
+LD C,L
+bzv50:
+LD A,IYL
+ADD A,4
+LD IYL,A
+LD A,IYH
+ADC A,6
+LD E,A
+JR C,bzv72
+dzv50a:
+CP 0
+JP C,bzv48
+SCF
+bzv72:
+LD A,IYL
+LD (0x8A),A
+LD A,IYH
+LD (0x7F),A
+LD A,E
+PUSH DE
+{_XX16T}POP DE
+@J  LB4_B298
+; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
+; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
+; bzll61 = LL61: R (and U) = 256*A/Q for A >= Q, by halving A until A < Q, LL28, and doubling back.
+bzll61:
+LD HL,121
+LD C,(HL)
+INC C
+DEC C
+JR Z,bzll84
+LD B,0
+bzl63:
+SRL A
+INC B
+CP C
+JR NC,bzl63
+LD HL,123
+LD (HL),B
+@C LB4_A81B
+LD HL,0x78
+bzl64:
+ADD A,A
+RL (HL)
+JP M,bzll84
+DJNZ bzl64
+LD (122),A
+RET
+bzll84:
+LD A,50
+LD (122),A
+LD (0x78),A
+LD B,0
+RET''')
+
+# ---------------- LL91..LL88: XX18 rotation and the face visibility loop ----------------
+def fml(q):
+    """FMLTU: A = A*q/256 by logs (0 if either is 0).  q a register other than C, D, H, L.  Uses C, D (D=0 after)."""
+    z=_u('z'); d=_u('d')
+    return f'''OR A
+JR Z,{d}
+LD L,A
+LD A,{q}
+OR A
+JR Z,{d}
+LD H,HIGH(LB4_9200)
+LD C,(HL)
+DEC H
+LD D,(HL)
+INC H
+LD L,A
+LD A,(HL)
+ADD A,C
+DEC H
+LD A,(HL)
+ADC A,D
+LD D,0
+JR NC,{z}
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR {d}
+{z}:
+XOR A
+{d}:
+'''
+def _l38(res):
+    """LL38 on registers: R = IXL, S = IXH, Q = B, sign in A (already XORed with S) -> A = result."""
+    n=_u('n'); s=_u('s')
+    return f'''JP M,{n}
+LD A,B
+ADD A,IXL
+JR {s}
+{n}:
+LD A,IXL
+SUB B
+JR NC,{s}
+NEG
+LD L,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+LD A,L
+{s}:
+'''
+def _cp(pairs): return ''.join(f'LD A,({s})\nLD ({d}),A\n' for d,s in pairs)
+def _ovl(rq,qa,sa,sq):
+    """one LL38 of LL94 on memory operands: R = reg rq, S = (sq), Q = (qa), sign (sa); overflow -> bzfov"""
+    n=_u('n'); s=_u('s')
+    return f'''LD A,({sq})
+LD IXH,A
+LD A,({qa})
+LD B,A
+LD A,({sa})
+XOR IXH
+JP M,{n}
+LD A,B
+ADD A,{rq}
+JP C,bzfov
+JR {s}
+{n}:
+LD A,{rq}
+SUB B
+JR NC,{s}
+NEG
+LD B,A
+LD A,IXH
+XOR 0x80
+LD IXH,A
+LD A,B
+{s}:
+'''
+O('B4',0xAC9E,0xAE93,f'''LD A,C
+LD (0x7F),A
+{_cp(((0x4F,0x6C),(0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A)))}@C LB4_A865
+{_cp(((0x64,0x50),(0x66,0x51),(0x67,0x52),(0x69,0x53),(0x6A,0x54),(0x6C,0x55)))}LD HL,(0x36)
+PUSH HL
+LD DE,4
+ADD HL,DE
+LD C,(HL)
+LD E,13
+ADD HL,DE
+LD B,(HL)
+POP HL
+ADD HL,BC
+LD (0x3A),HL
+LD BC,0
+LD E,B
+LD A,(0x7F)
+CP 4
+JP C,bzf86
+; ---- XX17 >= 4: XX15 is XX18 for every face, so its logs and signs are patched in once (czfa/czfb/czfs) and
+; each face costs three log products (face normal x |XX18|) and two LL38s.  BC walks the face table, H = logL
+; page, D = alogh page; the shadow set holds fb (B'), S (C'), R (D') and HL' = &XX2[face].  IY = the last
+; visible face (+1), 0 if none: XX15 = XX18 and the XX12 leftovers are rebuilt from it at the end.
+LD H,HIGH(LB4_9200)
+LD A,(100)
+LD L,A
+OR A
+JR Z,czfl00
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czfl00:
+LD (czfa0+1),A
+LD A,L
+LD (czfb0+1),A
+LD A,(102)
+LD (czfs0+1),A
+LD A,(103)
+LD L,A
+OR A
+JR Z,czfl01
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czfl01:
+LD (czfa1+1),A
+LD A,L
+LD (czfb1+1),A
+LD A,(105)
+LD (czfs1+1),A
+LD A,(106)
+LD L,A
+OR A
+JR Z,czfl02
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+czfl02:
+LD (czfa2+1),A
+LD A,L
+LD (czfb2+1),A
+LD A,(108)
+LD (czfs2+1),A
+LD A,(0x8D)
+LD (czfxx4+1),A
+LD A,(0x8E)
+ADD A,3
+RRCA
+RRCA
+AND 0x3F
+JR NZ,czfq1
+INC A
+czfq1:
+ADD A,0x14
+LD (czfend+1),A
+LD BC,(0x3A)
+LD D,HIGH(LB4_9300)
+EXX
+LD HL,0x14
+EXX
+czfl:
+LD A,(BC)
+INC BC
+EXX
+LD B,A
+AND 0x1F
+czfxx4:
+CP 0
+JP C,czfinv
+EXX
+LD A,(BC)
+INC BC
+OR A
+JR Z,czfd0
+LD L,A
+LD A,(HL)
+czfa0:
+ADD A,0
+DEC H
+LD A,(HL)
+INC H
+czfb0:
+ADC A,0
+JR NC,czfz0
+LD E,A
+LD A,(DE)
+JR czfd0
+czfz0:
+XOR A
+czfd0:
+EXX
+LD D,A
+LD A,B
+czfs0:
+XOR 0
+LD C,A
+EXX
+LD A,(BC)
+INC BC
+OR A
+JR Z,czfe1x
+LD L,A
+LD A,(HL)
+czfa1:
+ADD A,0
+DEC H
+LD A,(HL)
+INC H
+czfb1:
+ADC A,0
+JR NC,czfe1x
+LD E,A
+LD A,(DE)
+czfd1:
+EXX
+LD E,A
+LD A,B
+ADD A,A
+czfs1:
+XOR 0
+XOR C
+JP M,czfn1
+LD A,D
+ADD A,E
+LD D,A
+JR czfe1
+czfn1:
+LD A,D
+SUB E
+JR NC,czfw1
+NEG
+LD D,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czfe1
+czfw1:
+LD D,A
+czfe1:
+EXX
+czfe1x:
+LD A,(BC)
+INC BC
+OR A
+JR Z,czfd2
+LD L,A
+LD A,(HL)
+czfa2:
+ADD A,0
+DEC H
+LD A,(HL)
+INC H
+czfb2:
+ADC A,0
+JR NC,czfz2
+LD E,A
+LD A,(DE)
+czfd2:
+EXX
+LD E,A
+LD A,B
+ADD A,A
+ADD A,A
+czfs2:
+XOR 0
+XOR C
+JP M,czfn2
+LD A,D
+ADD A,E
+LD D,A
+czfe2:
+LD A,C
+czfe2a:
+ADD A,A
+SBC A,A
+AND D
+czfst:
+LD (HL),A
+czfnx:
+INC L
+LD A,L
+czfend:
+CP 0
+EXX
+JP C,czfl
+JP czfx
+czfz2:
+XOR A
+JR czfd2
+czfn2:
+LD A,D
+SUB E
+JR NC,czfw2
+NEG
+LD D,A
+LD A,C
+XOR 0x80
+LD C,A
+JR czfe2a
+czfw2:
+LD D,A
+JR czfe2
+czfinv:
+LD (HL),255
+LD A,255
+LD (0x1DD5),A
+EXX
+INC BC
+INC BC
+INC BC
+EXX
+JP czfnx
+czfx:
+DEC BC
+DEC BC
+DEC BC
+DEC BC
+LD A,(BC)
+LD (0x51),A
+LD HL,czfxx4+1
+AND 0x1F
+CP (HL)
+JR C,czfxs
+czfxf:
+LD A,(BC)
+ADD A,A
+LD (0x53),A
+ADD A,A
+LD (0x55),A
+INC BC
+LD A,(BC)
+LD (0x50),A
+INC BC
+LD A,(BC)
+LD (0x52),A
+INC BC
+LD A,(BC)
+LD (0x54),A
+LD A,(100)
+LD (74),A
+LD A,(102)
+LD (75),A
+LD A,(103)
+LD (76),A
+LD A,(105)
+LD (77),A
+LD A,(106)
+LD (78),A
+LD A,(108)
+LD (79),A
+czfx1:
+EXX
+LD A,L
+EXX
+SUB 0x14
+ADD A,A
+ADD A,A
+LD E,A
+LD BC,0
+LD D,B
+SCF
+JP LB4_AE93
+czfxs:
+EXX
+LD A,L
+EXX
+SUB 0x14
+LD D,A
+czfxs1:
+DEC D
+JR Z,czfx1
+DEC BC
+DEC BC
+DEC BC
+DEC BC
+LD A,(BC)
+AND 0x1F
+CP (HL)
+JR C,czfxs1
+JR czfxf
+bzf86:
+LD HL,(0x3A)
+ADD HL,DE
+LD A,(0x8D)
+LD C,A
+LD A,(HL)
+LD (0x51),A
+AND 0x1F
+CP C
+JR NC,bzf87
+LD A,E
+RRCA
+RRCA
+AND 0x3F
+LD C,A
+ADD A,0x14
+LD L,A
+LD H,0
+LD (HL),255
+LD A,255
+LD (0x1DD5),A
+LD A,E
+ADD A,4
+LD E,A
+JP bzf88
+bzf87:
+LD A,(0x51)
+ADD A,A
+LD (0x53),A
+ADD A,A
+LD (0x55),A
+INC HL
+LD A,(HL)
+LD (0x50),A
+INC HL
+LD A,(HL)
+LD (0x52),A
+INC HL
+LD A,(HL)
+LD (0x54),A
+INC E
+INC E
+INC E
+LD A,(0x7F)
+LD C,A
+CP 4
+JR C,bzf92
+{_cp(((0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A),(0x4F,0x6C)))}JP bzf89
+bzfov:
+LD HL,0x64
+SRL (HL)
+LD L,0x6A
+SRL (HL)
+LD L,0x67
+SRL (HL)
+LD C,1
+bzf92:
+LD A,(0x50)
+LD H,A
+LD A,(0x52)
+LD L,A
+LD A,(0x54)
+INC C
+bzf93:
+DEC C
+JR Z,bzf94
+SRL H
+SRL L
+SRL A
+JR bzf93
+bzf94:
+LD C,0xFF
+LD (122),A
+LD IYH,A
+LD A,H
+LD (0x4A),A
+LD A,L
+LD (0x4C),A
+{_ovl('IYH',0x6A,0x6C,0x55)}LD (0x4E),A
+LD A,IXH
+LD (0x4F),A
+LD A,(0x4A)
+LD IYH,A
+{_ovl('IYH',0x64,0x66,0x51)}LD (0x4A),A
+LD A,IXH
+LD (0x4B),A
+LD A,(0x4C)
+LD IYH,A
+{_ovl('IYH',0x67,0x69,0x53)}LD (0x4C),A
+LD A,IXH
+LD (0x4D),A
+LD A,B
+LD (121),A
+LD A,IYH
+LD (122),A
+LD A,IXH
+LD (123),A
+bzf89:
+LD A,C
+LD (12),A
+LD A,(0x50)
+LD B,A
+LD A,(0x4A)
+{fml('B')}LD IXL,A
+LD A,(0x51)
+LD HL,0x4B
+XOR (HL)
+LD IXH,A
+LD A,(0x52)
+LD B,A
+LD A,(0x4C)
+{fml('B')}LD B,A
+LD A,(0x53)
+LD HL,0x4D
+XOR (HL)
+XOR IXH
+{_l38(0)}LD IXL,A
+LD A,(0x54)
+LD B,A
+LD A,(0x4E)
+{fml('B')}LD B,A
+LD (121),A
+LD A,IXL
+LD (124),A
+LD (122),A
+LD A,(0x4F)
+LD HL,0x55
+XOR (HL)
+XOR IXH
+{_l38(0)}LD L,A
+LD A,IXH
+LD (123),A
+LD A,E
+RRCA
+RRCA
+AND 0x3F
+LD C,A
+ADD A,0x14
+LD H,0
+LD B,L
+LD L,A
+LD A,IXH
+OR A
+LD A,B
+JP M,bzf8a
+XOR A
+bzf8a:
+LD (HL),A
+LD B,0
+INC E
+bzf88:
+LD A,(0x8E)
+LD L,A
+LD A,E
+CP L
+JP C,bzf86
+SCF''')
+
+# ---------------- PIX1 / PIXEL2 (dust): MU8K inline; H_STAR / H_STAROFF record-mode paths inline ----------------
+# pxpat writes the pxr slot (LB4_8929): RET (201) in record mode, NOP (0) outside it.  In record mode H_STAR only
+# stores R_SY / R_SX / R_SS (low memory), so no far call is needed; outside it the far H_STAR / H_STAROFF run.
+# (PIX1/PIXEL2: the M stardust loop owns them now; 40_logic's overrides stand)
+_PIX=('''LB4_890B:
+LD (6),A
+LD B,A
+AND 0x80
+LD (124),A
+LD HL,123
+XOR (HL)
+JP M,bzpxk
+LD A,(122)
+LD HL,12
+ADD A,(HL)
+LD C,A
+LD A,(123)
+ADC A,B
+LD HL,124
+OR (HL)
+JR bzpxst
+bzpxk:
+LD A,(122)
+LD HL,12
+SUB (HL)
+LD C,A
+JR Z,bzpxkz
+LD A,(123)
+SBC A,B
+JP P,bzpxkb
+bzpxka:
+LD HL,124
+XOR (HL)
+JR bzpxst
+bzpxkz:
+LD A,(123)
+SUB B
+CP 0x81
+JR NC,bzpxka
+bzpxkb:
+LD A,B
+XOR 0x80
+LD B,A
+LD A,(12)
+LD HL,122
+SUB (HL)
+LD C,A
+LD A,B
+LD HL,123
+SBC A,(HL)
+LD HL,124
+XOR (HL)
+bzpxst:
+LD (63),A
+LD A,C
+LD HL,0x0BDF
+ADD HL,DE
+LD (HL),A
+LD B,0
+LD A,(LB4_8929)
+OR A
+LD A,C
+RET NZ
+JR bzpx2
+LB4_8929:
+DB 201
+LB4_892A:
+bzpx2:
+LD A,(74)
+OR A
+JP P,bzpx21
+XOR 127
+INC A
+bzpx21:
+XOR 128
+LD C,A
+LD A,(75)
+OR A
+JP P,bzpx23
+AND 127
+CP 96
+JR NC,bzpxoff
+CPL
+ADD A,1
+LD (124),A
+CPL
+ADC A,97
+JR bzpxs2
+bzpx23:
+CP 96
+JR NC,bzpxoff
+LD (124),A
+CPL
+ADD A,97
+bzpxs2:
+LD B,A
+LD A,(LB4_8929)
+OR A
+LD A,B
+LD B,0
+@J Z LM_2838
+LD H,0x11
+LD L,E
+LD (HL),A
+LD HL,0x0FE5
+ADD HL,DE
+LD (HL),C
+LD HL,0x0FD0
+ADD HL,DE
+LD A,(0x82)
+LD C,A
+CP 80
+LD A,2
+JR NC,bzpxs3
+INC A
+bzpxs3:
+LD (HL),A
+CCF
+RET
+bzpxoff:
+LD A,(LB4_8929)
+OR A
+@J Z LM_285F
+XOR A
+LD HL,0x0FD0
+ADD HL,DE
+LD (HL),A
+SCF
+RET
+''')
+
+# ---------------- seg0 pack: B4 leaves called mostly from M, placed with SCR1 (B4:8100) so they share M's segment
+# (no far call).  Their own 6502 ranges are skipped.  DORND, cntr, FAROF/FAROF2 and PIX1/PIXEL2.
+# (seg0 pack dropped: with the partitioner it bound the M stardust into one oversized unit)
+
+# ---------------- DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent ----------------
+# Numerator normalised into P+2 (64..127) with P+1 in B; denominator to 8 bits in H; quotient by restoring
+# division with the 254 sentinel kept inverted in D (the Z80 carry after CP/SUB is the inverted quotient bit).
+# DVID3B2: K(4) = (A P+1 P) / z (INWK+6..8), Y = E the binary exponent (0 on exit, as the 6502 leaves it).
+# Numerator normalised into 64..127 (A) with P+1 in B; denominator to 8 bits; the 8 quotient bits by an
+# unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; the
+# 6502's P+1/P+2/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
+O('B4',0x9487,0x953C,'''LB4_949F:
+LD E,A
+LD A,(0xA4)
+XOR E
+AND 0x80
+LD IYL,A
+LD A,E
+LD E,0xF9
+LD HL,(12)
+LD B,H
+AND 0x7F
+JR NZ,czCDv9
+OR H
+JP M,czCDv9b
+LD A,L
+OR 1
+LD B,A
+LD A,H
+LD E,1
+CP 64
+JR NC,czCDv14
+CP 16
+JR NC,dzdv2
+czCDvl:
+SLA B
+RLA
+SLA B
+RLA
+INC E
+INC E
+CP 16
+JR C,czCDvl
+dzdv2:
+CP 32
+JR NC,dzdv3
+SLA B
+RLA
+INC E
+dzdv3:
+SLA B
+RLA
+INC E
+czCDv14:
+LD IYH,A
+LD A,(0xA4)
+AND 0x7F
+JR NZ,czCDv6a
+LD A,(0xA3)
+OR A
+JP M,czCDv14z
+LD H,A
+LD A,(0xA2)
+OR 1
+LD L,A
+XOR A
+czCDv6:
+DEC E
+SLA L
+RL H
+RL A
+JR Z,czCDv6
+JR czCDv6b0
+czCDv14z:
+DEC E
+JR czCDv9q
+czCDv9b:
+RRA
+LD E,0
+JR czCDv14
+czCDv9:
+CP 64
+JR NC,czCDv14
+CP 16
+JR NC,dzdv2
+JR czCDvl
+czCDo1:
+SUB B
+SET 6,L
+JR czCDr1
+czCDo2:
+SUB B
+SET 5,L
+JR czCDr2
+czCDo3:
+SUB B
+SET 4,L
+JR czCDr3
+czCDo4:
+SUB B
+SET 3,L
+JR czCDr4
+czCDo5:
+SUB B
+SET 2,L
+JR czCDr5
+czCDo6:
+SUB B
+SET 1,L
+JR czCDr6
+czCDv6a:
+LD HL,(0xA2)
+czCDv6b0:
+SRL A
+JR Z,czCDv6c
+czCDv6b:
+RR H
+INC E
+SRL A
+JR NZ,czCDv6b
+czCDv6c:
+LD A,H
+RRA
+czCDv9q:
+LD B,A
+LD L,0
+LD A,IYH
+ADD A,A
+CP B
+JR C,czCDq0
+SUB B
+SET 7,L
+czCDq0:
+ADD A,A
+JR C,czCDo1
+CP B
+JR C,czCDq1
+SUB B
+SET 6,L
+czCDq1:
+czCDr1:
+ADD A,A
+JR C,czCDo2
+CP B
+JR C,czCDq2
+SUB B
+SET 5,L
+czCDq2:
+czCDr2:
+ADD A,A
+JR C,czCDo3
+CP B
+JR C,czCDq3
+SUB B
+SET 4,L
+czCDq3:
+czCDr3:
+ADD A,A
+JR C,czCDo4
+CP B
+JR C,czCDq4
+SUB B
+SET 3,L
+czCDq4:
+czCDr4:
+ADD A,A
+JR C,czCDo5
+CP B
+JR C,czCDq5
+SUB B
+SET 2,L
+czCDq5:
+czCDr5:
+ADD A,A
+JR C,czCDo6
+CP B
+JR C,czCDq6
+SUB B
+SET 1,L
+czCDq6:
+czCDr6:
+ADD A,A
+JR C,czCDo7
+CP B
+JR C,czCDc7
+czCDq7:
+czCDo7:
+INC L
+czCDc7:
+XOR A
+LD B,A
+LD (0x57),A
+LD (0x58),A
+BIT 7,E
+JP Z,czCDv12
+LD (0x59),A
+LD A,L
+LD H,B
+LD L,B
+LD D,B
+czCDvl8:
+ADD A,A
+RL L
+RL H
+RL D
+INC E
+JR NZ,czCDvl8
+LD (0x56),A
+LD (0x57),HL
+LD A,IYL
+OR D
+LD (0x59),A
+LD D,0
+RET
+czCDv12:
+LD A,E
+OR A
+LD A,L
+JR Z,czCDv13
+czCDvl10:
+SRL A
+DEC E
+JR NZ,czCDvl10
+czCDv13:
+LD (0x56),A
+LD A,IYL
+LD (0x59),A
+RET
+''')
+
+# LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
+# LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q left as the 6502 leaves them (widget is dead); X/Y dead.
+O('B4',0xAC32,0xAC61,'''LD HL,(0xB1)
+LD (0x24),HL
+LD HL,(0xB3)
+LD (0x26),HL
+LD HL,(0xB5)
+LD (0x28),HL
+LD HL,(0xAB)
+LD (0x2A),HL
+LD HL,(0xAD)
+LD (0x2C),HL
+LD HL,(0xAF)
+LD (0x2E),HL
+LD HL,(0xA5)
+LD (0x30),HL
+LD HL,(0xA7)
+LD (0x32),HL
+LD HL,(0xA9)
+LD (0x34),HL
+LD A,197
+LD (121),A
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD IXL,A
+DEC H
+LD A,(HL)
+LD IXH,A
+LD HL,(52)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt16f
+OR A
+JR Z,czt16d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt16f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt16d
+czt16f:
+LD A,255
+czt16d:
+LD (52),A
+LD HL,(50)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt14f
+OR A
+JR Z,czt14d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt14f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt14d
+czt14f:
+LD A,255
+czt14d:
+LD (50),A
+LD HL,(48)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt12f
+OR A
+JR Z,czt12d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt12f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt12d
+czt12f:
+LD A,255
+czt12d:
+LD (48),A
+LD HL,(46)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt10f
+OR A
+JR Z,czt10d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt10f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt10d
+czt10f:
+LD A,255
+czt10d:
+LD (46),A
+LD HL,(44)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt8f
+OR A
+JR Z,czt8d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt8f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt8d
+czt8f:
+LD A,255
+czt8d:
+LD (44),A
+LD HL,(42)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt6f
+OR A
+JR Z,czt6d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt6f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt6d
+czt6f:
+LD A,255
+czt6d:
+LD (42),A
+LD HL,(40)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt4f
+OR A
+JR Z,czt4d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt4f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt4d
+czt4f:
+LD A,255
+czt4d:
+LD (40),A
+LD HL,(38)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt2f
+OR A
+JR Z,czt2d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt2f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt2d
+czt2f:
+LD A,255
+czt2d:
+LD (38),A
+LD HL,(36)
+LD A,L
+RLA
+LD A,H
+RLA
+CP 197
+JR NC,czt0f
+OR A
+JR Z,czt0d
+LD L,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+SUB IXL
+DEC H
+LD A,(HL)
+SBC A,IXH
+JR NC,czt0f
+LD L,A
+INC H
+INC H
+LD A,(HL)
+JR czt0d
+czt0f:
+LD A,255
+czt0d:
+LD (36),A
+LD (122),A
+LD HL,(0x9C)
+LD (0x64),HL
+LD HL,(0x9E)
+LD (0x66),HL
+LD HL,(0xA0)
+LD (0x68),HL
+LD HL,(0xA2)
+LD (0x6A),HL
+LD A,(0xA4)
+LD (0x6C),A
+LD BC,0x00FF
+LD DE,0x00FE''')
+
+# PROJ (9B3F-9B77) with PLS6 inline as czpls6: K3 = 128 + x/z, K4 = 96 - y/z (DVID3B2 native).  Exits as the
+# 6502's: C set with A = (K+3 & &7F) | K+2 (off) or A = 0, X = K+1 (K+1 >= 4); C clear with A = K4+1, X = K+1.
+O('B4',0x9C56,0x9C8E,'''LD HL,(0x9C)
+LD (12),HL
+LD A,(0x9E)
+CALL LB4_949F
+LD HL,(0x58)
+LD A,H
+ADD A,A
+JR C,czpjn
+OR L
+JR NZ,czCPSk
+LD HL,(0x56)
+LD A,H
+LD C,A
+CP 4
+JR NC,czCPS4
+czpjp:
+LD DE,0x0080
+ADD HL,DE
+LD (0x14),HL
+LD E,D
+LD HL,(0x9F)
+LD (12),HL
+LD A,(0xA1)
+XOR 0x80
+CALL LB4_949F
+LD HL,(0x58)
+LD A,H
+ADD A,A
+JR C,czpjm
+OR L
+JR NZ,czCPSk
+LD HL,(0x56)
+LD A,H
+LD C,A
+CP 4
+JR NC,czCPS4
+LD DE,0x0060
+ADD HL,DE
+LD (0x22),HL
+LD E,D
+LD A,H
+OR A
+RET
+czpjn:
+OR L
+JR NZ,czCPSk
+LD HL,(0x56)
+LD A,H
+LD C,A
+CP 4
+JR NC,czCPS4
+XOR A
+SUB L
+LD L,A
+LD (0x56),A
+SBC A,A
+SUB H
+LD H,A
+LD C,A
+JR czpjp
+czpjm:
+OR L
+JR NZ,czCPSk
+LD HL,(0x56)
+LD A,H
+LD C,A
+CP 4
+JR NC,czCPS4
+XOR A
+SUB L
+LD L,A
+LD (0x56),A
+SBC A,A
+SUB H
+LD H,A
+LD C,A
+LD DE,0x0060
+ADD HL,DE
+LD (0x22),HL
+LD E,D
+LD A,H
+OR A
+RET
+czCPSk:
+LD A,H
+AND 0x7F
+OR L
+JR czCPS21
+czCPS4:
+XOR A
+czCPS21:
+LD HL,0x58
+SCF
+RET''')
+# MAL1's JSR PLUT (M:3223): PLUT does nothing but LDX VIEW when VIEW = 0 (the front view, nearly always in
+# flight), so test it here, in MAL1's segment, and make the far call only for the other views.  X = VIEW and
+# A = 0 (= QQ11, which MAL1 just tested) as the 6502 leaves them.
+O('M',0x3223,0x3226,'''LD A,(0x877)
+LD C,A
+OR A
+JR Z,g4s_plut0
+@C LB4_B901
+g4s_plut0:''')
