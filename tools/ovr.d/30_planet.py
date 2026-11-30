@@ -2816,10 +2816,28 @@ LD ({_h(0xB532)}),A
 LD IX,({_h(0xB523)})
 LD IY,({_h(0xB523)}+2)
 CALL LB7_AC45
+LD A,({_h(0xB54E)}+19)
+OR A
+JR NZ,zcr1
+OR D
+JR NZ,zcr2
+LD A,E
+zcr0:
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+CALL pz_zfuu
+JR zcr3
+zcr1:
+LD A,D
+LD L,H
+LD H,E
+JR zcr0
+zcr2:
 LD ({_h(0xB55A)}),HL
 LD ({_h(0xB55C)}),DE
 LD C,12
 CALL pz_zfdivr
+zcr3:
 LD A,D
 OR A
 JR Z,zc2
