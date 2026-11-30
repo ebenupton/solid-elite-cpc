@@ -11,15 +11,45 @@ refs['M'].add(0x35F6)
 _LDI37='LDI\n'*37
 # The destination is INF for every slot: MALC set it to UNIV(X) (= K% + malct(X) for slots 0-5) and nothing
 # between changes it (MAL3s, the 6502's own path for the other slots, stores through it too).
+# Planet and sun (TYPE < 0, INWK+31 AND &A0 = 0: MVEIT never clears those bits, so the test can wait for MALW):
+# between MALC and MALW only MVEIT runs (MAL2e's BOMB test skips them); it goes MV40 / MV45 and writes INWK+0..8,
+# TIDY's +9..26 (when MCNT EOR XSAV AND 15 = 0), and for the planet (TYPE bit 0 clear) MVS4/MVS5's +9..26, the
+# counters +29/+30 and +31 (SCAN returns at once for TYPE < 0). Only those bytes are copied back: the others
+# still equal the slot's.  The sun (TYPE bit 0 set, MV45 returns) without TIDY: +0..8 only.
+_LDI=lambda n:'LDI\n'*n
 O('M',0x345B,0x3523,f'''EX AF,AF'
 LD DE,(56)
+LD HL,133
+BIT 7,(HL)
+JR NZ,zmw_neg
+zmw_full:
 LD HL,156
-{_LDI37}LD A,(125)
+{_LDI37}zmw_done:
+LD A,(125)
 LD C,A
 LD B,0
 LD DE,255
 EX AF,AF'
-JP LM_316D''')
+JP LM_316D
+zmw_neg:
+LD A,(187)
+AND 0xA0
+JR NZ,zmw_full
+BIT 0,(HL)
+JR Z,zmw_pl
+LD A,(132)
+LD L,125
+XOR (HL)
+AND 15
+JR Z,zmw_pl
+LD L,156
+{_LDI(9)}JP zmw_done
+zmw_pl:
+LD L,156
+{_LDI(27)}INC DE
+INC DE
+LD L,185
+{_LDI(3)}JP zmw_done''')
 # Slots 0-5: INF = UNIV(X) = K% + 37 * X, the same address as the copy's source, so it is not looked up.
 O('M',0x3523,0x35F6,f'''EX AF,AF'
 LD HL,LM_35F6
