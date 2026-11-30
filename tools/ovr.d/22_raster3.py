@@ -1153,7 +1153,6 @@ LD A,H
 LD (szr_or),A
 LD A,D
 LD (szr_nl),A
-LD (szr_s),A
 LD A,E
 LD (szr_nr),A
 LD A,H
@@ -1184,11 +1183,15 @@ OR 3
 LD B,0x1D
 LD (BC),A
 szr_w9:
-{_SZBASE}BIT 0,C
-LD HL,(szcae)
-JR Z,$+5
-LD HL,(szcao)
-LD (szr_c),HL
+{_SZBASE}LD A,E
+EXX
+LD C,A
+EXX
+LD A,D
+EXX
+LD B,A
+LD D,A
+EXX
 LD H,0x18
 LD L,C
 LD A,(HL)
@@ -1204,58 +1207,68 @@ LD HL,0x1AC0
 ADD HL,BC
 LD A,(HL)
 LD (szr_b+3),A
+BIT 0,C
+LD HL,(szcae)
+JR Z,$+5
+LD HL,(szcao)
 LD A,(szr_nd)
-RLCA
-AND 1
-LD IYH,A
+RLA
+JR NC,$+5
+LD A,L
+LD L,H
+LD H,A
+LD D,L
+LD A,H
+LD IYL,A
 LD A,(szr_nd)
 AND 7
-LD IYL,A
+EXX
+LD E,A
 LD HL,szr_b
 szr_lp:
-LD A,IYL
+LD A,E
 OR A
-JR Z,szr_last
-DEC IYL
-LD B,(HL)
+JR Z,szr_lx
+DEC E
+LD A,(HL)
 INC HL
-LD A,(szr_nl)
 CP B
-JR NC,szr_fl
-LD A,(szr_nr)
-CP B
-JR C,szr_last
-LD A,(szr_s)
-CP B
-JR Z,szr_fl
-PUSH HL
+JR C,szr_fx
+JR Z,szr_fx
+CP C
+JR Z,szr_s2
+JR NC,szr_lx
+szr_s2:
+CP D
+JR Z,szr_fx
+EX AF,AF'
+LD A,D
+EXX
 LD C,A
-LD A,B
-LD (szr_s),A
+EX AF,AF'
+EXX
+LD D,A
+EXX
 DEC A
 LD E,A
-CALL szr_col
 CALL szw
-POP HL
-szr_fl:
-LD A,IYH
-XOR 1
-LD IYH,A
+EXX
+szr_fx:
+EXX
+LD A,D
+LD D,IYL
+LD IYL,A
+EXX
 JR szr_lp
-szr_col:
-LD A,IYH
-OR A
-LD A,(szr_c)
-JR Z,$+5
-LD A,(szr_c+1)
-LD D,A
-RET
-szr_last:
-LD A,(szr_s)
+szr_lx:
+LD A,D
+LD B,C
+EXX
 LD C,A
-LD A,(szr_nr)
+EXX
+LD A,B
+EXX
 LD E,A
-CALL szr_col
 CALL szw
 LD A,(szr_ol)
 LD C,A
@@ -1325,10 +1338,6 @@ szr_ol:
 DB 0
 szr_or:
 DB 0
-szr_s:
-DB 0
-szr_c:
-DB 0,0
 szr_b:
 DB 0,0,0,0
 '''
