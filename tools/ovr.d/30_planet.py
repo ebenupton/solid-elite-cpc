@@ -1661,9 +1661,6 @@ LD (0x18),HL
 LD A,(0x15)
 OR A
 JR NZ,zqm1
-LD A,C
-LD (0x1C),A
-LD (0x1E),A
 LD A,(0x11)
 OR A
 JR NZ,zqm0
@@ -1711,8 +1708,6 @@ LD B,H
 LD D,H
 RET
 zqm1:
-LD (0x1C),A
-LD (0x1E),A
 LD C,A
 LD A,(0x11)
 OR A
@@ -1849,9 +1844,6 @@ RET
 LB7_AD29:
 ASSERT (HIGH(LM_7000)&1)==0
 LD BC,(0x10)
-LD A,B
-LD (0x1C),A
-LD (0x1E),A
 LD A,C
 SUB B
 JR NC,zqp9

@@ -290,6 +290,8 @@ LD ({PC_S9}+2),A
 LD BC,{O_HY}
 LD DE,{O_R}
 CALL LB7_AC31
+LD A,({PCR})
+LD (0x1E),A
 LD HL,(0x18)
 LD DE,({PV_D})
 LD A,({PC_DN})
