@@ -118,6 +118,15 @@ for ui,u in enumerate(_units):
                 if addr_ and _item_of(m) is not None and _item_of(m).kind=='I': continue   # becomes F_ (any segment)
                 v=_l2u.get(m)
                 if v is not None and v!=ui: _bpar[_bf(v)]=_bf(ui); _why.append(('ref',ui,v,cl_,t))
+# hand-written return drops (POP HL for a PLA:PLA that the override knows drops a near return address) are wrong
+# behind a far frame: the caller and the dropper must share a segment.  Such pairs, (dropper, its only caller):
+# H_CIRC (60_frame.py) drops CIRCLE's return (B4 &9CF0 calls it), then the PLANET glue's (54_b4y.py binds CIRCLE
+# to it with a raw reference).  (Found by a relayout: H_CIRC in another segment returned into the wrong one.)
+_KZBINDL=[('LM_27F3','LB4_9CF0')]
+for _a,_b in _KZBINDL:
+    _ua,_ub=_l2u.get(_a),_l2u.get(_b)
+    if _ua is None or _ub is None: print('kzpart: bind label missing',_a,_b); continue
+    if _bf(_ua)!=_bf(_ub): _bpar[_bf(_ub)]=_bf(_ua); _why.append(('drop',_ua,_ub,_a,_b))
 # a far jump nests a frame until the target returns, so a loop must not cross segments: every control-flow
 # cycle of the 6502 code (JSR edges excluded) stays in one unit
 def _sccs():
