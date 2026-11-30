@@ -97,8 +97,9 @@ _SZBASE=_SZBASE.replace('LD H,HIGH zrl\nLD L,C\nLD A,(HL)\nINC H\n','LD H,HIGH s
 _SZWX_EXIT='LD A,IXL\nSUB 0xD4\nLD C,A\nINC IX\nJP szm_lp\n'
 _szwx_i=_SZW.index('szw:\n'); _szwx_j=_SZW.index('LD A,C\nOR 3\nSUB E\n')
 _szwx_k=_SZW.index('szw_r:\n')
-_SZWX=(_SZW[:_szwx_i]+'szw:\n'+_SZW[_szwx_j:_szwx_k]).replace('szw','szwx').replace('RET\n',_SZWX_EXIT)+'szwx_r:\nCALL szw_r\n'+_SZWX_EXIT
+_SZWX=(_SZW[:_szwx_i]+'szw:\n'+_SZW[_szwx_j:_szwx_k]).replace('szw','szwx').replace('RET\n',_SZWX_EXIT)+_SZW[_szwx_k:].replace('szw_','szwx_').replace('RET\n',_SZWX_EXIT)
 assert _SZWX.count(_SZWX_EXIT)==3
+# (Grind5) szwx_r: its own copy of szw_r's run (exit to the next row), no CALL / RET
 # A = the one-colour row C's colour (NDN bit 7: colour B; row parity: even / odd).  Clobbers B.  (Grind4) From
 # szcol: two pages, row -> R_DCE / R_DCO by parity (page 0) and R_DBE / R_DBO (page 1), remade by the r_dmb
 # set-up only when those four bytes change (planet <-> sun); a one-colour row's NDN is 0 or &80, so RLCA = page.
@@ -1841,7 +1842,7 @@ LD C,E
 {_SZKI}RET
 '''
 _szk_i=_SZK.index('szk:\n'); _szk_j=_SZK.index('LD A,C\nOR 3\nSUB E\n'); _szk_k=_SZK.index('szk_r:\n')
-_SZKX=(_SZK[:_szk_i]+'szk:\n'+_SZK[_szk_j:_szk_k]).replace('szk','szkx').replace('RET\n',_SZWX_EXIT)+'szkx_r:\nCALL szk_r\n'+_SZWX_EXIT
+_SZKX=(_SZK[:_szk_i]+'szk:\n'+_SZK[_szk_j:_szk_k]).replace('szk','szkx').replace('RET\n',_SZWX_EXIT)+_SZK[_szk_k:].replace('szk_','szkx_').replace('RET\n',_SZWX_EXIT)
 assert _SZKX.count(_SZWX_EXIT)==3
 # black sites: LD D,0 then a strip -> szk (D is not needed after any of them: audited; tzl's second black strip,
 # tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays.
@@ -1917,6 +1918,18 @@ assert 'szw_b' not in _tzt.replace('LD (szw_b+1),HL','').replace('LD (szw_b+1),A
 # (Grind5) szq1c / szq2c chain in two copies: A (nothing written yet: WL = the first strip's x0, LD H,A without the min
 # test; its end, reached with no strip, goes straight to szq_x) and B (after the first strip: WL fixed, no min test; its
 # end goes straight to szq_wr).  Every strip in A continues at B's matching n<j>; B starts at n0 (its j = 0 is dead).
+# (Grind5) szwx/szkx tails: the strip's first byte from szyp/zrh and the szqx page (B), not the real base OR x>>2
+_bx='LD H,HIGH zrl\nLD L,C\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\n'
+_ny='LD H,HIGH szyp\nLD L,C\nLD C,D\n'
+_nz='LD H,HIGH(zrl)+1\nLD H,(HL)\nLD A,(BC)\nLD L,A\n'
+for _o,_r,_c in ((_bx+'LD A,D\nRRCA\nRRCA\nAND 63\nLD C,D\nLD D,B\nOR L\nLD L,A\nJP szwx\n',_ny+'LD D,B\nLD B,(HL)\n'+_nz+'JP szwx\n',2),
+                 (_bx+'LD B,0x0E\nLD A,(BC)\nRLCA\nADD A,HIGH(szcol)\nLD B,A\nLD A,(BC)\ntzr_cx:\nLD C,D\nLD D,A\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n',
+                  'LD B,0x0E\nLD A,(BC)\nRLCA\nADD A,HIGH(szcol)\nLD B,A\nLD A,(BC)\n'+_ny+'LD D,A\nLD B,(HL)\n'+_nz+'JP szwx\n',1),
+                 (_bx+'LD B,0x0E\nLD A,(BC)\nRLCA\nADD A,HIGH(szcol)\nLD B,A\nLD A,(BC)\nLD C,D\nLD D,A\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n',
+                  'LD B,0x0E\nLD A,(BC)\nRLCA\nADD A,HIGH(szcol)\nLD B,A\nLD A,(BC)\n'+_ny+'LD D,A\nLD B,(HL)\n'+_nz+'JP szwx\n',1),
+                 (_bx+'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n',_ny+'LD B,(HL)\n'+_nz+'JP szkx\n',2)):
+    _n=_tzt.count(_o); assert _n==_c,(_n,_o); _tzt=_tzt.replace(_o,_r)
+assert 'tzr_cx' not in _tzt
 def _szqab(t,c):
     p=f'szq{c}c'; q=f'szq{c}cB'
     i=t.index(f'\n{p}_go:\n')+1; j=t.index(f'\nszq{c+1}c:\n',i)+1
