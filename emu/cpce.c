@@ -67,8 +67,10 @@ static int cq_step(uint32_t frame,int counts){
         else if(cphase<0&&cth!=ctt){ cphase=0; cleft=ctap[cth].down; want[(ctap[cth].code&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code&7)); if(ctap[cth].code2!=0xFF) want[(ctap[cth].code2&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code2&7)); } }
     for(int c=0;c<128;c++){ int w=(want[c>>3]>>(c&7))&1; if(w!=((cdown[c>>3]>>(c&7))&1)){ a_key(c,w); cdown[c>>3]^=(uint8_t)(1u<<(c&7)); } }
     return done; }
-static void a_hold(void*c,const uint8_t*k,int n){ cq_push(aio.frame,0,k,n,0,0); }
-static void a_tap(void*c,uint8_t k,int d,int u){ cq_push(aio.frame,1,&k,1,d,u); }
+/* (the queue keeps its own frame count, aqf: while the monkey's docked scripts run the player is parked, its frames stopped) */
+static uint32_t aqf; static int aparked;
+static void a_hold(void*c,const uint8_t*k,int n){ cq_push(aqf,0,k,n,0,0); }
+static void a_tap(void*c,uint8_t k,int d,int u){ cq_push(aqf,1,&k,1,d,u); }
 static void a_an(void*c,int ch,uint16_t v){ if(ch<4) aval[ch]=v; }
 static void a_log(void*c,int l,const char*s){ if(getenv("ALOG")&&l<=atoi(getenv("ALOG"))) fprintf(stderr,"[%d] %s\n",l,s); }
 static void a_note(void*c,const char*s){ if(aev) fprintf(aev,"# %s\n",s); }
@@ -136,22 +138,23 @@ static void a_env(void){
    reads as down at DKS5 while the monkey's H is down), and very rarely the escape pod (ESCAPE).
    Noted in events.txt ("monkey"). The BBC replays what the game read, as always */
 static uint32_t mrand(void){ amonkey^=amonkey<<13; amonkey^=amonkey>>17; amonkey^=amonkey<<5; return amonkey; }
-static void m_tap(uint8_t k,int up){ cq_monkey=1; cq_push(aio.frame,1,&k,1,3,up); cq_monkey=0; }
-static void m_tap2(uint8_t k,uint8_t k2,int up){ uint8_t c[2]={k,k2}; cq_monkey=1; cq_push(aio.frame,1,c,2,3,up); cq_monkey=0; }
+static void m_tap(uint8_t k,int up){ cq_monkey=1; cq_push(aqf,1,&k,1,3,up); cq_monkey=0; }
+static void m_tap2(uint8_t k,uint8_t k2,int up){ uint8_t c[2]={k,k2}; cq_monkey=1; cq_push(aqf,1,c,2,3,up); cq_monkey=0; }
 static void a_monkey(void){
     static int idle=0;
     if(!amonkey) return;
     if(cqh!=cqt||cth!=ctt){ idle=0; return; }
     idle++;
-    /* (MDISC, MEQUIP: their scripts twice a docking, 20 frames into a quiet Status screen, whatever the permille: the
-       player never leaves Status alone for the 2 s the other docked taps wait for) */
+    /* (MDISC, MEQUIP: their scripts twice a docking, on Status with nothing queued, whatever the permille: the player never
+       leaves Status alone for the 2 s the other docked taps wait for. The player is parked (no frames) until they're done,
+       so none of its waits runs out; they end on Status, where it was) */
     static int dsess=0;
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
     if(!q12) dsess=0;
-    int dfire=q12&&q11==8&&(amdisc||amequip)&&dsess<2&&idle>=20;
+    int dfire=q12&&q11==8&&(amdisc||amequip)&&dsess<2&&idle>=2;
     if(!dfire&&(int)(mrand()%1000)>=amonkp) return;
     if(q12){
-        if(dfire){ dsess++; idle=0; }
+        if(dfire){ dsess++; idle=0; aparked=1; }
         else if(q11!=8||idle<100) return;
         if(dfire&&amdisc&&(!amequip||mrand()%2==0)){                        /* MDISC=1: the disc menu's other paths */
             static const uint8_t ds[4][8]={{0x13,0x55},                     /* 5 N: default commander? no (YESNO) */
@@ -424,10 +427,11 @@ static void dbg(void *ud,uint64_t pins){
         memcpy(aview,cpc.ram[0],0x1F1E);
         for(int r=0;r<nreg;r++){ if(!strcmp(reg_name[r],"UP")) for(int i=0;i<reg_n[r];i++) aview[0x2E00+i]=zrd(reg_z[r]+i);
             if(!strcmp(reg_name[r],"NA%")) for(int i=0;i<reg_n[r];i++) aview[0x359A+i]=zrd(reg_z[r]+i); }
-        aio.ram=aview; player_frame(); a_monkey();
+        if(aparked){ int m=0; for(uint8_t i=cqh;i!=cqt;i=(i+1)&CQM) m|=cq[i].m; for(uint8_t i=cth;i!=ctt;i=(i+1)&CQM) m|=ctap[i].m; aparked=m; }
+        aio.ram=aview; if(!aparked){ player_frame(); a_monkey(); }
         { int polled=ardk!=ardk_seen; ardk_seen=ardk; anopoll=polled?0:anopoll+1;
-          aio.taps_done+=cq_step(aio.frame,!agate||polled||anopoll>=100); }
-        aio.frame++; }
+          aio.taps_done+=cq_step(aqf,!agate||polled||anopoll>=100); }
+        aqf++; if(!aparked) aio.frame++; }
 #endif
     if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
     if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
