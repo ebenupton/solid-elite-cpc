@@ -2146,17 +2146,11 @@ ADD HL,BC
 CP (HL)
 JR Z,$+4
 LD (HL),0xFF
-; Grind6: R_WR rows outside the blocks (R_PRWT AND &F8) .. (R_PRWB OR 7) are 0 (r_wclear's invariant): no block of
-; rows 76..116 inside them (or R_PRWB < R_PRWT: none) -> no R_WR test at all
-LD HL,LB5_99D6
+; Grind6: R_WR rows outside the blocks (R_PRWT AND &F8) .. (R_PRWB OR 7) are 0 (r_wclear's invariant): R_PRWB < 72
+; (none: R_PRWB = 0 too) -> no block of rows 76..116 inside, no R_WR test at all (R_PRWT >= 120 is too rare to test)
 LD A,(LB5_99D7)
 CP 72
 JP C,fzsg_r1
-CP (HL)
-JP C,fzsg_r1
-LD A,(HL)
-CP 120
-JP NC,fzsg_r1
 ; row SGY (96) from x SGX-SGOUT to SGX+SGOUT (f_wcov's test, inline; its fz_t/fz_u are dead too)
 LD A,(0x1D00+96)
 CP 108
