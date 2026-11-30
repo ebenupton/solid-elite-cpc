@@ -464,3 +464,10 @@ INC C
 @J LM_3113
 nzfar:
 @J LM_32C9''')
+
+# ---- MA26's JSR HITCH: HITCH starts CLC : LDA INWK+8 : BNE HI1 (RTS), so z_sign <> 0 (nearly every object) is
+# tested here: A = INWK+8, carry clear (OR A), straight to MA8's LL9 as the BCC would.
+O('M',0x3226,0x3229,'''LD A,(164)
+OR A
+@J NZ LM_328F
+@C LM_7A09''')
