@@ -1890,11 +1890,9 @@ def _divsteps():
     return '\n'.join(t)
 _MATH=f'''CALL LB7_AA8D
 zfclamp:
-LD HL,(0x1A)
-LD A,H
-OR L
+LD A,D
+OR E
 JR NZ,zfnz
-LD HL,(0x18)
 LD A,L
 LD C,H
 RET
@@ -1991,10 +1989,7 @@ ADD HL,HL
 ADC A,A
 ADD HL,HL
 ADC A,A
-LD (0x18),HL
-LD L,A
-LD H,B
-LD (0x1A),HL
+LD E,A
 LD D,B
 RET
 zfhi:
@@ -2041,32 +2036,24 @@ JR NZ,zf_s0
 LD A,H
 OR D
 JR NZ,zf_s0
-LD A,L
-LD (0x1B),A
-LD D,A
-LD HL,0
-LD (0x18),HL
-LD A,H
-LD (0x1A),A
-LD D,H
+LD D,L
+LD E,A
+LD H,A
+LD L,A
 RET
 zfb2:
 LD A,D
 OR A
 JR NZ,zf_s0
-LD (0x1A),HL
+LD D,H
+LD E,L
 LD H,A
 LD L,A
-LD (0x18),HL
 RET
 zfb1:
-LD A,L
-LD (0x19),HL
-LD A,D
-LD (0x1B),A
-XOR A
-LD (0x18),A
-LD D,A
+LD E,H
+LD H,L
+LD L,0
 RET
 zfr:
 NEG
@@ -2084,26 +2071,22 @@ RR L
 DEC A
 JR NZ,zfr1
 zfr2:
-LD (0x18),HL
-LD HL,0
-LD (0x1A),HL
+LD D,B
+LD E,B
 RET
 zf_0:
-LD D,0
-LD B,D
+LD B,0
 zf_00:
 LD HL,0
-LD (0x18),HL
-LD (0x1A),HL
+LD D,H
+LD E,H
 RET
 zf_s:
-LD D,0
-LD B,D
+LD B,0
 zf_s0:
-LD D,0
 LD HL,0xFFFF
-LD (0x18),HL
-LD (0x1A),HL
+LD D,H
+LD E,L
 RET
 zf16s:
 CALL zfdivs
@@ -2783,33 +2766,37 @@ LD A,C
 LD ({_h(0xB534)}),A
 LD C,12
 CALL pz_zfdivr
-LD A,(0x1B)
+LD A,D
 OR A
 JR Z,zc2
 LD HL,0xFFFF
-LD (0x18),HL
-LD H,0
-LD (0x1A),HL
+LD DE,0x00FF
 zc2:
+LD A,({_h(0xB54A)})
+LD C,A
 LD A,({_h(0xB549)})
-LD HL,{_h(0xB54A)}
-XOR (HL)
+XOR C
 JP M,zc3
-LD HL,0
-LD DE,(0x18)
-OR A
-SBC HL,DE
-LD (0x18),HL
-LD HL,0
-LD DE,(0x1A)
-SBC HL,DE
-LD (0x1A),HL
+XOR A
+SUB L
+LD L,A
+LD A,0
+SBC A,H
+LD H,A
+LD A,0
+SBC A,E
+LD E,A
+LD A,0
+SBC A,D
+LD D,A
 zc3:
-{_stp(0xB581)}LD C,4
+LD ({_h(0xB581)}),HL
+LD ({_h(0xB581)}+2),DE
+LD C,4
 CALL pz_zfdivr
-LD HL,(0x18)
 LD ({_h(0xB54C)}),HL
-LD IX,(0x1A)
+PUSH DE
+POP IX
 LD IY,({_h(0xB531)})
 CALL LB7_AC45
 LD BC,({_h(0xB531)})

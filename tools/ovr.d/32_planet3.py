@@ -206,10 +206,11 @@ LD A,({PM_Y2}+1)
 LD D,A
 LD E,0
 CALL pz_zfas
-LD HL,(0x19)
-LD A,(0x1B)
+LD A,D
 OR A
-LD A,(0x18)
+LD A,L
+LD L,H
+LD H,E
 JR Z,vzn1
 LD HL,0xFFFF
 LD A,L
@@ -243,13 +244,11 @@ XOR A
 LD DE,(pzv_vs)
 LD BC,(pzv_vs+2)
 CALL pz_zfuu
-LD HL,(0x1A)
-LD A,H
-OR L
+LD A,D
+OR E
 JR NZ,vzn3
+EX DE,HL
 LD HL,({PV_R2})
-LD DE,(0x18)
-OR A
 SBC HL,DE
 JR NC,vznm
 vzn3:
