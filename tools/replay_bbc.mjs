@@ -29,6 +29,13 @@ const res = await runElite({
     onInit: (cpu) => { cpuRef = cpu; F.install(cpu);
         // PCPEEK=map:addr[,map:addr] (map m, A or a bank) with PCPEEKIT=first iteration and PCPEEKMEM=addr:len,...: a line
         // per visit (registers and those bytes, as the CPU sees them), as cpca's PCDUMP/PCDMEM
+        // RWATCH=addr:from:to (zero page or main RAM): each CPU read and write of it in those iterations, with the PC
+        if (process.env.RWATCH) {
+            const [ad, fr, to] = process.env.RWATCH.split(":"), A = parseInt(ad, 16);
+            const on = () => curIter >= +fr && curIter <= +to;
+            cpu.debugRead.add((addr, v, off) => { if (addr === A && on()) console.log(`RW it=${curIter} R pc=${cpu.pc.toString(16)} romsel=${cpu.romsel.toString(16)} v=${(addr < 0x200 ? off : v).toString(16)}`); return false; });
+            cpu.debugWrite.add((addr, v) => { if (addr === A && on()) console.log(`RW it=${curIter} W pc=${cpu.pc.toString(16)} romsel=${cpu.romsel.toString(16)} v=${v.toString(16)}`); return false; });
+        }
         if (process.env.PCPEEK) {
             const at = process.env.PCPEEK.split(",").map(q => { const [mp, a] = q.split(":"); return [mp, parseInt(a, 16)]; });
             const from = +(process.env.PCPEEKIT || 0), mem = (process.env.PCPEEKMEM || "").split(",").filter(Boolean);

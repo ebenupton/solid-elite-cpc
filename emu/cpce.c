@@ -123,7 +123,8 @@ static void a_env(void){
    player has left alone for 2 s (so never inside one of its key sequences): a screen it seldom visits (f6 data on
    system, f9 inventory, f4/f5 the charts, with a cursor move, D or O there) and back to Status (f8). In flight: a
    side or rear view and back (f1-f3 ... f0), ECM, missile target/unarm, the docking computer (C), the in-system
-   jump (J), the energy bomb (TAB), a pause and unpause (COPY ... DELETE), and very rarely the escape pod (ESCAPE).
+   jump (J), the energy bomb (TAB), a pause and unpause (COPY ... DELETE), the galactic hyperdrive (CTRL-H: CTRL
+   reads as down at DKS5 while the monkey's H is down), and very rarely the escape pod (ESCAPE).
    Noted in events.txt ("monkey"). The BBC replays what the game read, as always */
 static uint32_t mrand(void){ amonkey^=amonkey<<13; amonkey^=amonkey>>17; amonkey^=amonkey<<5; return amonkey; }
 static void m_tap(uint8_t k,int up){ cq_monkey=1; cq_push(aio.frame,1,&k,1,3,up); cq_monkey=0; }
@@ -143,7 +144,7 @@ static void a_monkey(void){
         if(k==0x14||k==0x74){ k2=chart[mrand()%sizeof chart]; m_tap(k2,40); }
         m_tap(0x76,8);                                                      /* f8: Status again */
     } else if(q11==0){
-        static const uint8_t fly[]={0x71,0x72,0x73,0x22,0x23,0x35,0x52,0x45,0x60,0x69,0x71,0x72,0x73,0x22,0x23};
+        static const uint8_t fly[]={0x71,0x72,0x73,0x22,0x23,0x35,0x52,0x45,0x60,0x69,0x71,0x72,0x73,0x22,0x23,0x54};  /* 0x54: CTRL-H */
         k=fly[mrand()%sizeof fly]; if(mrand()%300==0) k=0x70;
         if(k>=0x71&&k<=0x73){ m_tap(k,60); m_tap(0x20,4); }                  /* a view, then the front view */
         else if(k==0x69){ m_tap(k,50); m_tap(0x59,4); }                      /* pause, unpause */
@@ -285,6 +286,7 @@ static void hook(int id){
     case H_DKS5:{
 #ifdef AGENT
         if(amode){ int k=z->a; int d=akey[k&127];
+            if(k==1&&cth!=ctt&&ctap[cth].m&&ctap[cth].code==0x54&&cphase==0) d=1;     /* the monkey's CTRL-H */
             if(arep){ const char*q=a_next('D'); unsigned kk=0,dd=0; if(q) sscanf(q,"%x %u",&kk,&dd);
                 if(q&&kk!=(unsigned)k){ fprintf(stderr,"REPLAY: DKS5 key %x want %x at iter %d\n",k,kk,iter); stopped=true; } d=dd; } fprintf(aev,"D %x %d\n",k,d?1:0); z->c=d?(k|0x80):k; break; }
 #endif

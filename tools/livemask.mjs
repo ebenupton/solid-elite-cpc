@@ -82,7 +82,20 @@ const res = await runElite({
             if (pc === sy.getzp_C) { gzIn = true; gzN++; }
             else if (pc === gzRts && gzIn) gzIn = false;
             return false; });
-        const gz = ph => (gzIn || (gzN & 1)) && ph >= 0x90 && ph < 0xf0;
+        // The frame (F_FRAME in bank 6, from ff1 to the end of its restore) keeps the zero page the rasteriser uses
+        // (&06-&27) and its own (&D2-&E1 but LSX, which it does not put back) in f_zsv, draws with them as scratch,
+        // and puts them back: copies and the renderer's own bytes, not the game's uses. Ignored likewise, from ff1
+        // to the instruction after the restore's last STA &27 (found in bank 6 after ff_stars9)
+        let frEnd = -1, frIn = false;
+        if (sy.ff1 !== undefined && sy.ff_stars9 !== undefined) for (let a = sy.ff_stars9; a < sy.ff_stars9 + 400; a++)
+            if (physRead(cpu, 6, a) === 0x85 && physRead(cpu, 6, a + 1) === 0x27) { frEnd = a + 2; break; }
+        if (frEnd >= 0) cpu.debugInstruction.add(pc => {
+            if ((cpu.romsel & 15) !== 6 || pc < 0x8000 || pc >= 0xc000) return false;
+            if (pc === sy.ff1) frIn = true; else if (pc === frEnd) frIn = false;
+            return false; });
+        const lsx = sy.LSX ?? 0xd4;
+        const gz = ph => ((gzIn || (gzN & 1)) && ph >= 0x90 && ph < 0xf0) ||
+            (frIn && ((ph >= 0x06 && ph <= 0x27) || (ph >= 0xd2 && ph <= 0xe1 && ph !== lsx)));
         cpu.debugRead.add((addr, v, off) => {
             // readmem passes (addr, value, memLook offset); readmemZpStack passes (addr, 0, value): pages 0-1 are never
             // remapped, so their physical address is addr
