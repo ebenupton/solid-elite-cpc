@@ -35,16 +35,39 @@ JP bzta1''')
 
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,
 # carry = DVID4's.  SPS4 copies the station's coordinates to K3 and jumps to TAS2.
-refs['B4'].add(0x9407)
+# DVID4 (Q = 20) by a table made here from the 6502's code and log tables: dzs2t[|A| & 127] = P; the carry is always 0 for Q = 20 (asserted); R is dead.
+def _dzb4(a):
+    it=cover['B4'][a]; return it.bytes[a-it.addr]
+def _dzdv4(a,q=20):
+    p=0; c=0
+    if a>=q:
+        c=a>>7; p=(a<<1)&255; a=(c)&255; c=0
+        for k in range(8):
+            c=1 if a>=q else 0
+            if c: a-=q
+            nc=p>>7; p=((p<<1)|c)&255; c=nc
+            if k<7: nc=a>>7; a=((a<<1)|c)&255; c=nc
+    else: c=0
+    if a==0: return p,c
+    lg=lambda x:_dzb4(0x9100+x); ll=lambda x:_dzb4(0x9200+x)
+    c=1 if ll(a)>=ll(q) else 0
+    r=lg(a)-lg(q)-(1-c)
+    c=1 if r>=0 else 0
+    return p,c
+assert all(_dzdv4(2*i)[1]==0 for i in range(128))
+_dzs2t='dzs2t:\n'+''.join('DB '+','.join(str(_dzdv4(2*i)[0]) for i in range(j,j+16))+'\n' for j in range(0,128,16))
 O('B4',0x9A32,0x9A84,'''ADD A,A
 LD E,0
 RR E
+RRCA
+LD HL,dzs2t
 LD C,A
+ADD HL,BC
 LD A,20
 LD (121),A
-LD A,C
-@C LB4_9407
-LD A,(12)
+LD A,(HL)
+OR A
+LD (12),A
 LD C,A
 BIT 7,E
 JR Z,dzsp1
@@ -64,7 +87,7 @@ LDIR
 LD C,0xFF
 LD D,B
 @J  LB4_A3B9
-LB4_9A5D:
+'''+_dzs2t+'''LB4_9A5D:
 LD HL,0x425
 LD DE,0x14
 LD BC,9
