@@ -37,7 +37,7 @@ static void a_key(int code,int down){ akey[code&255]=down; }
 #define CQN 64
 #define CQM (CQN-1)
 static struct { uint32_t due; uint8_t kind,n,down,up,m,c[16]; } cq[CQN];
-static struct { uint8_t code,down,up,m; } ctap[CQN];
+static struct { uint8_t code,down,up,m,code2; } ctap[CQN];   /* (code2: a second key down with it, 0xFF none: the monkey's SHIFT) */
 static uint8_t cqh,cqt,cth,ctt,chold[16],cnhold,cdown[16]; static int cphase=-1,cleft;
 static int agate=1; static long ardk=0, ardk_seen=0; static int anopoll=0;
 static uint8_t cq_monkey;    /* (set while the monkey queues its taps: theirs don't count in the player's taps_done) */
@@ -52,7 +52,7 @@ static int cq_step(uint32_t frame,int counts){
     int done=0;
     while(cqh!=cqt&&(int32_t)(cq[cqh].due-frame)<=0){
         if(cq[cqh].kind==0){ cnhold=cq[cqh].n; memcpy(chold,cq[cqh].c,cnhold); }
-        else if(((ctt+1)&CQM)!=cth){ ctap[ctt].code=cq[cqh].c[0]; ctap[ctt].down=cq[cqh].down; ctap[ctt].up=cq[cqh].up; ctap[ctt].m=cq[cqh].m; ctt=(ctt+1)&CQM; }
+        else if(((ctt+1)&CQM)!=cth){ ctap[ctt].code=cq[cqh].c[0]; ctap[ctt].down=cq[cqh].down; ctap[ctt].up=cq[cqh].up; ctap[ctt].m=cq[cqh].m; ctap[ctt].code2=cq[cqh].n>1?cq[cqh].c[1]:0xFF; ctt=(ctt+1)&CQM; }
         cqh=(cqh+1)&CQM; }
     uint8_t want[16]={0};
     for(int i=0;i<cnhold;i++) want[(chold[i]&127)>>3]|=(uint8_t)(1u<<(chold[i]&7));
@@ -61,8 +61,8 @@ static int cq_step(uint32_t frame,int counts){
         if(counts&&--cleft<=0){
             if(cphase==0){ cphase=1; cleft=ctap[cth].up<1?1:ctap[cth].up; }
             else { if(!ctap[cth].m) done++; cth=(cth+1)&CQM; cphase=-1; } }
-        if(cphase==0) want[(ctap[cth].code&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code&7));
-        else if(cphase<0&&cth!=ctt){ cphase=0; cleft=ctap[cth].down; want[(ctap[cth].code&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code&7)); } }
+        if(cphase==0){ want[(ctap[cth].code&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code&7)); if(ctap[cth].code2!=0xFF) want[(ctap[cth].code2&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code2&7)); }
+        else if(cphase<0&&cth!=ctt){ cphase=0; cleft=ctap[cth].down; want[(ctap[cth].code&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code&7)); if(ctap[cth].code2!=0xFF) want[(ctap[cth].code2&127)>>3]|=(uint8_t)(1u<<(ctap[cth].code2&7)); } }
     for(int c=0;c<128;c++){ int w=(want[c>>3]>>(c&7))&1; if(w!=((cdown[c>>3]>>(c&7))&1)){ a_key(c,w); cdown[c>>3]^=(uint8_t)(1u<<(c&7)); } }
     return done; }
 static void a_hold(void*c,const uint8_t*k,int n){ cq_push(aio.frame,0,k,n,0,0); }
@@ -94,7 +94,8 @@ static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]==
    Whatever the player does, the BBC replays exactly what the game read (events.txt) */
 extern int g_curious, g_fair, g_no_missions, g_no_pod, g_save, g_joystick, g_show, g_shop_order[]; extern char g_name[8], g_load_name[8];
 extern void curious_env(void); extern int combat_set_param(const char *name, double v);
-static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4;
+extern int g_sunview, g_sv_look, g_dockcomp;     /* (emu/agent.patch) */
+static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4, amdisc=0, amkeys=0;
 static void a_env(void){
     const char *e;
     if((e=getenv("CURIOUS"))) g_curious=atoi(e);
@@ -107,6 +108,9 @@ static void a_env(void){
     if((e=getenv("SHOW"))) g_show=atoi(e);
     if((e=getenv("NAME"))) snprintf(g_name,8,"%s",e);
     if((e=getenv("LOAD"))) strncpy(g_load_name,e,7);
+    if((e=getenv("SUNVIEW"))) g_sunview=atoi(e);
+    if((e=getenv("SVLOOK"))) g_sv_look=atoi(e);
+    if((e=getenv("DOCKCOMP"))) g_dockcomp=atoi(e);
     curious_env();
     if((e=getenv("SHOPORDER"))){ int order[16],n=0,used[16]={0};
         for(const char*q=e;*q&&n<10;){ order[n]=atoi(q); if(order[n]>=0&&order[n]<10) used[order[n]]=1; n++; while(*q&&*q!=',') q++; if(*q) q++; }
@@ -115,6 +119,8 @@ static void a_env(void){
     if((e=getenv("CP"))){ char *cp=strdup(e),*tok,*sv; for(tok=strtok_r(cp,",",&sv);tok;tok=strtok_r(NULL,",",&sv)){ char*eq=strchr(tok,'='); if(!eq) continue; *eq=0; if(!combat_set_param(tok,atof(eq+1))) fprintf(stderr,"CP: unknown %s\n",tok); } }
     if((e=getenv("SKEW"))) askew=atol(e);
     if((e=getenv("AJIT"))) ajit=(uint32_t)atol(e)*2654435761u|1;
+    if((e=getenv("MDISC"))) amdisc=atoi(e);
+    if((e=getenv("MKEYS"))) amkeys=atoi(e);
     if((e=getenv("MONKEY"))){ amonkey=(uint32_t)atol(e)*2246822519u|1; const char*c=strchr(e,':'); if(c) amonkp=atoi(c+1); }
     fprintf(stderr,"agent: curious %d fair %d nomission %d nopod %d save %d joystick %d name %s load %s skew %ld ajit %u\n",g_curious,g_fair,g_no_missions,g_no_pod,g_save,g_joystick,g_name,g_load_name,askew,ajit);
 }
@@ -128,6 +134,7 @@ static void a_env(void){
    Noted in events.txt ("monkey"). The BBC replays what the game read, as always */
 static uint32_t mrand(void){ amonkey^=amonkey<<13; amonkey^=amonkey>>17; amonkey^=amonkey<<5; return amonkey; }
 static void m_tap(uint8_t k,int up){ cq_monkey=1; cq_push(aio.frame,1,&k,1,3,up); cq_monkey=0; }
+static void m_tap2(uint8_t k,uint8_t k2,int up){ uint8_t c[2]={k,k2}; cq_monkey=1; cq_push(aio.frame,1,c,2,3,up); cq_monkey=0; }
 static void a_monkey(void){
     static int idle=0;
     if(!amonkey) return;
@@ -137,17 +144,31 @@ static void a_monkey(void){
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
     if(q12){
         if(q11!=8||idle<100) return;
+        if(amdisc&&mrand()%2==0){                                           /* MDISC=1: the disc menu's other paths */
+            static const uint8_t ds[4][8]={{0x13,0x55},                     /* 5 N: default commander? no (YESNO) */
+                {0x11,0x24,0x62,0x34},                                      /* 3, drive 7 (none), a key, 6: out */
+                {0x12,0x26,0x34},                                           /* 4, drive 9 (none), 6 */
+                {0x30,0x61,0x61,0x49,0x27,0x62,0x34}};                     /* 1 ZZ RETURN 0: File not found, a key, 6 */
+            int j=mrand()%4; k=0x47; m_tap(k,40);                           /* @ */
+            for(int i=0;i<8&&ds[j][i];i++) m_tap(ds[j][i],i==0?16:20);
+            m_tap(0x76,8);
+            if(aev) fprintf(aev,"# {\"monkey\": \"disc%d\", \"view\": %d, \"docked\": %d}\n",j,q11,q12);
+            return; }
         static const uint8_t dock[]={0x75,0x77,0x14,0x74,0x75,0x77};        /* f6 f9 f4 f5 */
         static const uint8_t chart[]={0x19,0x79,0x39,0x29,0x32,0x36};      /* cursor, D, O */
         k=dock[mrand()%sizeof dock];
         m_tap(k,40);
-        if(k==0x14||k==0x74){ k2=chart[mrand()%sizeof chart]; m_tap(k2,40); }
+        if(k==0x14||k==0x74){ k2=chart[mrand()%sizeof chart];
+            if(amkeys&&k2!=0x32&&k2!=0x36&&mrand()%2){ m_tap2(k2,0x00,20); k2|=0x80; } else m_tap(k2,40); }   /* MKEYS: SHIFT-cursor (TT17's speedup) */
         m_tap(0x76,8);                                                      /* f8: Status again */
     } else if(q11==0){
         static const uint8_t fly[]={0x71,0x72,0x73,0x22,0x23,0x35,0x52,0x45,0x60,0x69,0x71,0x72,0x73,0x22,0x23,0x54};  /* 0x54: CTRL-H */
         k=fly[mrand()%sizeof fly]; if(mrand()%300==0) k=0x70;
         if(k>=0x71&&k<=0x73){ m_tap(k,60); m_tap(0x20,4); }                  /* a view, then the front view */
-        else if(k==0x69){ m_tap(k,50); m_tap(0x59,4); }                      /* pause, unpause */
+        else if(k==0x69){ m_tap(k,50);                                       /* pause, unpause */
+            if(amkeys){ static const uint8_t pp[4][2]={{0x10,0x51},{0x67,0x66},{0x66,0x67},{0x64,0x64}};   /* MKEYS: in the pause, Q S (sound off, on), */
+                int n=1+mrand()%3; for(int i=0;i<n;i++){ int j=mrand()%4; m_tap(pp[j][0],20); m_tap(pp[j][1],20); } }   /* . , or , . (volume), B B (Bitstik) */
+            m_tap(0x59,4); }
         else m_tap(k,4);
     } else return;
     if(aev) fprintf(aev,"# {\"monkey\": \"%02x\", \"view\": %d, \"docked\": %d}\n",k,q11,q12);

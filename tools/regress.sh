@@ -31,7 +31,7 @@ trap 'rm -f "$G/regress.pid"; exit 0' INT TERM
 for d in "$S"/s*; do [ -d "$d" ] && [ ! -f "$d/result" ] && { echo "removing unfinished $d"; rm -rf "$d"; }; done
 freeze() {
     bid=$(shasum "${R}build/out/elite.sym" | cut -c1-12)
-    F=$G/run/$bid-$(cat "${R}emu/cpce.c" "${R}emu/buildagent.sh" | shasum | cut -c1-6)    # (the harness too)
+    F=$G/run/$bid-$(cat "${R}emu/cpce.c" "${R}emu/buildagent.sh" "${R}emu/agent.patch" 2>/dev/null | shasum | cut -c1-6)    # (the harness too)
     if [ ! -x "$F/cpca" ]; then
         rm -rf "$F"; mkdir -p "$F/build" "$F/src" || return 1
         cp -R "${R}build/out" "$F/build/" && cp "${R}src/rt.asm" "$F/src/" || { rm -rf "$F"; return 1; }

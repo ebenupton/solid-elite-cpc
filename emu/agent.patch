@@ -1,0 +1,91 @@
+diff -ru orig/pilot.c cplayer/pilot.c
+--- orig/pilot.c	2026-11-30 16:28:12
++++ cplayer/pilot.c	2026-11-30 16:32:47
+@@ -599,6 +599,51 @@
+ #else
+ extern double g_dk_clear;
+ #endif
++// SUNVIEW=1 (the CPC port's regression harness, cpca: coverage of the renderer's second disc, both the sun and the
++// planet on screen): on the way in after each arrival, before the run to the station, fly out to the planet's far
++// side from the sun (round it: first beside it, W1, then behind it, W2, a little off the sun's line, by OFF units,
++// varied each time), then look back at a point between the planet and the sun for g_sv_look seconds, closing
++// slowly, so that the sun shows beside or partly behind the planet. Then the run in as usual. Not in the station's
++// safe zone (no sun there) nor in witchspace
++int g_sunview;
++int g_sv_look = 45;
++int g_dockcomp, g_auto_addr = 0x0871;     // (DOCKCOMP=1: dock() below; auto, the docking computer flag)
++static struct { int leg, k; uint32_t last, t0; } s_sv;
++static int jump_allowed(const ship_t *sh, int n);
++static vec_t vcross(vec_t a, vec_t b) { return (vec_t){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
++static int sunview_step(const ship_t *sh, int n, keyset_t *keys) {
++    if (now() - s_sv.last > 50 * 20) { s_sv.leg = 0; s_sv.t0 = now(); s_sv.k++; }     // (a new run in)
++    s_sv.last = now();
++    if (s_sv.leg > 2 || witchspace() || R(A_SSPR)) return 0;
++    const ship_t *pl = find_planet(sh, n), *sun = NULL;
++    for (int i = 0; i < n; i++) if (sh[i].slot == 1 && sh[i].type == 129) sun = &sh[i];
++    if (!pl || !sun || now() - s_sv.t0 > 50 * 300) { s_sv.leg = 3; return 0; }
++    const double U = 65536;
++    static const double OFF[] = {0.5, 0.9, 0.3, 1.4, 0.7, 2.0, 0.4, 1.1};
++    double off = OFF[s_sv.k & 7] * U;
++    vec_t P = pos_of(pl), S = pos_of(sun);
++    vec_t u = vnorm(vadd(P, S, -1));                 // sun -> planet
++    vec_t D = vneg(P);                               // us, from the planet
++    vec_t nn = vadd(D, u, -vdot(D, u));              // our side of the sun's line
++    if (vlen(nn) < 0.05 * U) nn = vcross(u, (vec_t){0, 1, 0});
++    nn = vnorm(nn);
++    vec_t W = s_sv.leg == 0 ? vadd(P, nn, 3.5 * U) : vadd(vadd(P, u, 3 * U), nn, off);
++    int want = 40;
++    if (s_sv.leg < 2) {
++        double d = vlen(W);
++        if (d < 0.6 * U) { s_sv.leg++; if (s_sv.leg == 2) s_sv.t0 = now(); logf_("sunview: leg %d", s_sv.leg); note("{\"event\": \"sunview\", \"leg\": %d}", s_sv.leg); return 1; }
++        double a = steer(W, jstx(), jsty(), 3, 3, keys);
++        if (d < 1.5 * U) want = 20;
++        if (a < 10 && d > 1.6 * U && jump_allowed(sh, n)) ks_add(keys, K_JUMP);
++    } else {
++        if (now() - s_sv.t0 > 50 * g_sv_look) { s_sv.leg = 3; logf_("sunview: done"); return 0; }
++        vec_t A = vadd(vnorm(P), vnorm(S), 1);
++        steer(A, jstx(), jsty(), 3, 3, keys);
++        want = 4;
++    }
++    speed_keys(speed(), want, keys);
++    return 1;
++}
+ // (a frame of the run in, out of to_station's own stack frame: its locals were 816 bytes under every fight and log
+ // line it calls, and the plugin ran off the bottom of the firmware's stack)
+ static __attribute__((noinline)) void to_station_step(void)
+@@ -609,6 +654,7 @@
+             const ship_t *pl = find_planet(sh, n);
+             keyset_t keys = {{0}, 0};
+             if (chase_blocker(sh, n, &keys)) ;
++            else if (g_sunview && sunview_step(sh, n, &keys)) ;
+             else if (pl) {
+                 vec_t P = pos_of(pl);
+                 double off;
+@@ -712,7 +758,7 @@
+ #define DKP
+ #endif
+ static struct {
+-    CO; uint32_t end, last_log, f0; int final, fought, have_spin, spin_mc, commit, xhold, lroll, vf, evade, arcaim, arcon, ff0; double spin, spin_psi; int spin_jx; int32_t left;
++    CO; uint32_t end, last_log, f0, dcpress; int final, fought, have_spin, spin_mc, commit, xhold, lroll, vf, evade, arcaim, arcon, ff0; double spin, spin_psi; int spin_jx; int32_t left;
+ } c_dk;
+ int pilot_dock_final(void) { return c_dk.final; }      // (the web page's adaptive speed: real time for the docking's final)
+ int g_dock_log;              // (DOCKLOG: the approach, frame by frame)
+@@ -1256,6 +1302,18 @@
+                 c_dk.final = 0;
+                 goto need_station;
+             }
++        }
++        // DOCKCOMP=1 (the CPC port's regression harness: coverage of DOCKIT): with the station in reach, the
++        // docking computer (C) flies us in, our hands off. Only with the keyboard: DOKEY's joystick branch (DK15)
++        // overwrites the computer's pitch and roll with the stick's
++        if (g_dockcomp && has_dock_computer() && !R(A_JSTK)) {
++            { keyset_t k = {{0}, 0}; g_flight = k; hold(&k); }
++            if (!R(g_auto_addr) && expired(c_dk.dcpress)) {
++                c_dk.dcpress = deadline(3);
++                note("{\"event\": \"dockcomp\"}");
++                CO_CALL(c_dk, press(K_C, 3, 4));
++            }
++            continue;
+         }
+         if (dock_step()) {      // (damping on first)
+             CO_CALL(c_dk, set_damping(1));
