@@ -802,32 +802,19 @@ LD HL,(zah+1)
 LD A,H
 AND L
 INC A
-LD A,0xDA
-JR Z,zr7
+LD A,0xD2
+LD DE,zkCvd
+JR Z,zr8
 LD A,H
 OR L
-LD A,0xD2
-JR Z,zr7
+LD A,0xDA
+LD DE,zkCvi
+JR Z,zr8
 LD A,0xC3
-LD HL,zkCg
-JR zr8
-zr7:
-LD (zfp+1),A
-LD HL,0x2B23
-CP 0xD2
-JR Z,zr7a
-LD HL,0x232B
-zr7a:
-LD A,L
-LD (zkCo1),A
-LD A,H
-LD (zkCo2),A
-LD HL,zkCe
-LD (zfq+1),HL
-JR zr9
+LD DE,zkCg
 zr8:
 LD (zfp+1),A
-LD (zfq+1),HL
+LD (zfq+1),DE
 zr9:
 LD HL,(zal+1)
 LD A,L
@@ -1063,15 +1050,6 @@ ADD IY,DE
 LD D,A
 zCj:
 JP zkCg
-zkCid:
-LD HL,(zChi+1)
-zkCo1:
-INC HL
-LD (zChi+1),HL
-LD HL,(zcu+1)
-zkCo2:
-DEC HL
-LD (zcu+1),HL
 zkCe:
 INC C
 DEC B
@@ -1270,6 +1248,41 @@ SBC HL,DE
 LD (zcu+1),HL
 LD D,A
 JP zkCe
+; |a| < 1: the centres step by one pixel (zfp/zfq: JP C,zkCvi for a >= 0, JP NC,zkCvd for a < 0)
+zkCvi:
+LD HL,zChi+1
+INC (HL)
+JR Z,zkCvic
+zkCvir:
+LD L,LOW(zcu+1)
+LD A,(HL)
+DEC (HL)
+OR A
+JP NZ,zkCe
+INC L
+DEC (HL)
+JP zkCe
+zkCvic:
+INC L
+INC (HL)
+JR zkCvir
+zkCvd:
+LD HL,zChi+1
+LD A,(HL)
+DEC (HL)
+OR A
+JR Z,zkCvdc
+zkCvdr:
+LD L,LOW(zcu+1)
+INC (HL)
+JP NZ,zkCe
+INC L
+INC (HL)
+JP zkCe
+zkCvdc:
+INC L
+DEC (HL)
+JR zkCvdr
 zdrop:
 EXX
 LD A,B
@@ -1856,7 +1869,7 @@ LD A,(0x0B)
 CP C
 RET
 {_ROWCODE}
-ASSERT HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
+ASSERT HIGH(zChi+1)==HIGH(zcu+2) && HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re
