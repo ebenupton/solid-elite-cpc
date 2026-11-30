@@ -115,3 +115,41 @@ JR NZ,tt51z_lp
 INC C
 SLA B
 DEC C''')
+
+# MU8K (9054-907C; the compiled RTS at 907C stays: no item starts at 907D): (A X) = (S R) - (T1 P) sign-magnitude, sign flipped by T (the stardust's subtract path).
+# Flags are dead at both callers (live.py: A X Y out), so the 6502's CLC and final N/Z/C are not made.
+O('B4',0x9054,0x907C,'''LD A,(0x7A)
+LD HL,0x0C
+SUB (HL)
+LD C,A
+JR Z,dzmk_z
+LD A,(0x7B)
+LD L,6
+SBC A,(HL)
+JP P,dzmk_b
+dzmk_a:
+LD HL,0x7C
+XOR (HL)
+RET
+dzmk_z:
+LD A,(0x7B)
+LD L,6
+SBC A,(HL)
+CP 0x81
+JR NC,dzmk_a
+dzmk_b:
+LD A,(6)
+XOR 0x80
+LD L,A
+LD A,(0x7A)
+LD H,A
+LD A,(0x0C)
+SUB H
+LD C,A
+LD A,(0x7B)
+LD H,A
+LD A,L
+SBC A,H
+LD HL,0x7C
+XOR (HL)
+RET''')
