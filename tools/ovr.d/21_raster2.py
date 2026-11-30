@@ -1326,14 +1326,12 @@ SUB 0
 rzsp_cb:
 CP 0
 JR NC,rzsp_sl
-LD H,{_LM}
-LD L,E
-LD A,(HL)
-INC H
 BIT 0,D
-JR NZ,rzsp_t13
-INC L
-AND (HL)
+JR NZ,rzsp_t1x
+LD L,E
+LD H,HIGH zsm2
+LD A,(HL)
+OR A
 JR Z,rzsp_s2
 LD D,A
 rzsp_2:
@@ -1376,7 +1374,7 @@ LD A,C
 rzsp_n:
 CP 0
 JP C,rzsp_l
-JR rzsp_x
+JP rzsp_x
 rzsp_s2:
 LD D,0
 JP rzsp_ps
@@ -1385,6 +1383,11 @@ AND (HL)
 LD D,A
 JP rzsp_2
 ; types 1 and 3 (A = the left mask of x, H = the right masks' page, L = x, D = type)
+rzsp_t1x:
+LD H,{_LM}
+LD L,E
+LD A,(HL)
+INC H
 rzsp_t13:
 DEC D
 JR Z,rzsp_1
@@ -1546,7 +1549,19 @@ INC B
 JR rzsp_ps
 '''
 # star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 2-byte records): INC L inside a record
-O('B5',0xB800,0xBABB,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
+# stsp: zsrec0 at page offset &40 so that zsrec0 (&40-&FF) and zsrec1 (the next page's &00-&BF) each sit in one page:
+# every record pointer step (erase, plot, zstrow) is INC L
+_stx=_STAR[:_i0]+_RZSP+_STAR[_i1:]
+assert _stx.count('\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
+# zsm2: a 2-pixel star's mask at x (r_lm[x] AND r_rm[x+1 AND 255]; 0 = split across bytes), page aligned, ahead of the
+# records (zsp_r..zsw_z then sit in the pad before zsrec0)
+_zsm2=[snapbyte('B5',0x9E00+_x)&snapbyte('B5',0x9F00+((_x+1)&255)) for _x in range(256)]
+_zsd='\nzsp_r:\nDW 0\nzsp_k:\nDB 0\nzsw_x:\nDB 0\nzsw_y:\nDB 0\nzsw_z:\nDB 0\n'
+assert _stx.count(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
+_stx=_stx.replace(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n','\nALIGN 256,0\nzsm2:\n'+''.join('DB '+','.join(str(v) for v in _zsm2[i:i+32])+'\n' for i in range(0,256,32))+_zsd+'DS (0x40-LOW($))&255,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n ASSERT LOW(zsrec0)==0x40\n')
+print('INC HL count',_stx.count('\nINC HL\n'))
+_stx=_stx.replace('\nINC HL\n','\nINC L\n')
+O('B5',0xB800,0xBABB,_stx)
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
 _OV=0xABC0
