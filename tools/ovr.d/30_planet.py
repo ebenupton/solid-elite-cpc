@@ -1412,10 +1412,6 @@ LD DE,(LB7_BB0E)
 OR A
 SBC HL,DE
 JP NZ,zcmiss
-LD HL,(LB6_80BB)
-CALL ztcen
-JP C,zcmiss
-LD HL,(zck4+1)
 CALL ztcen
 JP C,zcmiss
 LD A,(LB6_80BF)
@@ -1811,32 +1807,43 @@ LD C,A
 LD A,(LB7_BB10)
 LD B,A
 RET
-; centre x HL inside the window (CL <= x <= CR): NC
+; dx's high byte (D) 0 or -1: NC.  (The centres need not be inside the window, nor on the screen: when the disc
+; crosses the window's side the slow path clips each moved row again, and a row empty in the new frame (R = 0,
+; L = 255) flips every crossing, as the full rows do; one empty in last call's frame stays empty, as the disc
+; moves away from the window then.  A moved crossing is x + dx with its carry (dx -256..255): exact)
 ztcen:
+LD A,D
+INC A
+CP 2
+CCF
+RET
+; the disc (centre x HL, 16-bit signed, radius B) clear of CL (ztlc: x - r >= CL) or of CR (ztrc: x + r <= CR): NC
+ztlc:
+LD A,L
+SUB B
+LD L,A
 LD A,H
+SBC A,0
 OR A
-SCF
+JP M,ztlc1
 RET NZ
-LD A,(0x0B)
-CP L
-RET C
 LD A,L
 LD HL,0x0A
 CP (HL)
 RET
-; the disc (centre x HL, 0 <= x <= 255, radius B) clear of CL (ztlc) or of CR (ztrc): NC
-ztlc:
-LD A,L
-SUB B
-RET C
-LD HL,0x0A
-CP (HL)
+ztlc1:
+SCF
 RET
 ztrc:
 LD A,L
 ADD A,B
-RET C
 LD C,A
+LD A,H
+ADC A,0
+OR A
+RET M
+SCF
+RET NZ
 LD A,(0x0B)
 CP C
 RET
