@@ -4261,3 +4261,12 @@ czCPS21:
 LD HL,0x58
 SCF
 RET''')
+# MAL1's JSR PLUT (M:3223): PLUT does nothing but LDX VIEW when VIEW = 0 (the front view, nearly always in
+# flight), so test it here, in MAL1's segment, and make the far call only for the other views.  X = VIEW and
+# A = 0 (= QQ11, which MAL1 just tested) as the 6502 leaves them.
+O('M',0x3223,0x3226,'''LD A,(0x877)
+LD C,A
+OR A
+JR Z,g4s_plut0
+@C LB4_B901
+g4s_plut0:''')
