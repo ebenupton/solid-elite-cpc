@@ -109,11 +109,13 @@ LD L,185
 # 6502 leaves carry clear after MALC (TXA : ASL A) and MVEIT's planet/sun path does not read it; the ships go
 # through MAL2e's ASL A. Exits as MALC: X kept, Y = &FF (or 2*TYPE at MAL2e's XX0 lookup, which sets it).
 # The copy: POP HL / LD (nn),HL from INF with interrupts off (8 NOPs for 2 bytes; the last POP reads one byte
-# past the slot). TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the LDIs (none of them writes S) to the JP M.
+# past the slot). TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the POPs (none of them writes S) to the JP M.
+# zm1_c: MA27's entry (XSAV already incremented there, A = X, F in AF').
 _MALCPOP=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(18))
 O('M',0x3113,0x3122,f'''EX AF,AF'
 LD A,C
 LD (125),A
+zm1_c:
 ADD A,0x41
 LD L,A
 LD H,8

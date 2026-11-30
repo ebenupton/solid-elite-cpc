@@ -427,9 +427,11 @@ nz15t:
 LD (IX+31),A
 LD E,31
 LD L,125
+INC (HL)
 LD C,(HL)
-INC C
-@J LM_3113
+EX AF,AF'
+LD A,C
+@J zm1_c
 nz15f:
 @J LM_32C9
 nz15r:
