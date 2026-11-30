@@ -50,6 +50,7 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
 # Main set in the symmetric loop: DE = &HW[k], H = &11, B = &35+cy-k, C = &35+cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
+# (Grind6 rows) fzfast / fzslow publish RWS_FAST (&18FF, 22_raster3.py): 1 = the rows are inside CL..CR
 _DS=f'''XOR A
 LD (LB6_B804),A
 LD (gzdc_pl),A
@@ -158,6 +159,8 @@ CP (HL)
 JR Z,fzfast
 JR NC,fzslow
 fzfast:
+LD A,1
+LD (0x18FF),A
 LD A,(fzv_cx)
 LD (fzfs_c1+1),A
 LD (fzfs_c3+1),A
@@ -180,6 +183,8 @@ XOR A
 LD (0x1134),A
 JP gzdc_end
 fzslow:
+XOR A
+LD (0x18FF),A
 fzsl1:
 LD HL,(fzv_cx)
 LD A,H
