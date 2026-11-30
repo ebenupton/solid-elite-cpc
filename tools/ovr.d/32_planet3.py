@@ -55,7 +55,6 @@ OR E
 LD E,A
 """
 _t+=f'''LD A,E
-LD ({PC_T}),A
 OR A
 RET Z
 CALL pz_pmscore
@@ -162,7 +161,6 @@ LD L,A
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (LB7_B566),A
 SUB C
 LD E,A
 INC H
@@ -191,7 +189,6 @@ LD L,A
 LD H,HIGH(LM_7000)/2
 ADD HL,HL
 LD A,(HL)
-LD (LB7_B566),A
 INC H
 INC H
 LD H,(HL)
@@ -291,10 +288,6 @@ JP P,vzm1
 OR A
 SBC HL,DE
 JR NC,vzmQ
-XOR A
-LD ({PC_TB}),A
-INC A
-LD ({PC_T}),A
 LD A,3
 LD ({R_F}),A
 LD ({PC_ST}),A
@@ -313,8 +306,6 @@ OR A
 SBC HL,DE
 JR C,vzmQ
 XOR A
-LD ({PC_TB}),A
-LD ({PC_T}),A
 LD ({R_F}),A
 LD ({PC_ST}),A
 LD A,({PC_DNZ})
@@ -327,16 +318,12 @@ ADD A,2
 LD ({R_M1}),A
 JR vzm9
 vzmQ:
-LD A,1
-LD ({PC_TB}),A
 LD A,({PM_SY})
 ADD A,A
 SBC A,A
 AND 3
 LD ({R_F}),A
 LD ({PC_ST}),A
-AND 1
-LD ({PC_T}),A
 vzm7:
 LD A,({PM_SX})
 LD HL,{PM_SY}
