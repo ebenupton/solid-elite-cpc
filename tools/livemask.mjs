@@ -16,7 +16,7 @@
 // Each snapshot is checked against the reference snapshots (ref/gate/snaps.bin or DIR/bbc.snaps): the masks belong to
 // that exact run or the tool fails.
 import { readFileSync, writeFileSync, statSync } from "fs";
-const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/";
+const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, regionsFor, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");

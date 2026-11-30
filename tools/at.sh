@@ -3,7 +3,7 @@
 I=$1; N=${2:-1500000}
 R=$(cd "$(dirname "$0")/.." && pwd)/
 export ELITE_ROOT=$R
-S=${ELITE_SHARED:-/Users/ebenupton/elite_cpc/}
+S=${ELITE_SHARED:-/Users/ebenupton/elite_cpc_up/}
 export ELITE_SHARED=$S
 [ -f $S/build/trace_$I.bin ] || node $R/tools/reftrace2.mjs $S/build/trace_$I.bin $N $I > $R/build/rt_$I.log 2>&1
 cd "$R/emu"; TRC=$S/build/trace_$I.bin CMPFROM=$I WTOL=1 MAXS=${MAXS:-3500} ./cmp.sh > $R/build/c.txt

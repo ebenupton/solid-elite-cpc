@@ -428,7 +428,7 @@ static void *slurp(const char *p,size_t *n){FILE *f=fopen(p,"rb"); if(!f){fprint
 static void loadto(int blk,int off,const char *path){size_t n;uint8_t*d=slurp(path,&n); if(off+n>0x4000){fprintf(stderr,"overflow %s\n",path);exit(1);} memcpy(&cpc.ram[blk][off],d,n);free(d);}
 int main(int argc,char**argv){
     { static char ob[600]; snprintf(ob,sizeof ob,"%sbuild/out/",getenv("ELITE_ROOT")?getenv("ELITE_ROOT"):"/Users/ebenupton/elite_cpc/"); OUT=argc>1?argv[1]:ob; }
-    { static char rb[600]; snprintf(rb,sizeof rb,"%sref/gate/",getenv("ELITE_SHARED")?getenv("ELITE_SHARED"):"/Users/ebenupton/elite_cpc/"); REF=argc>2?argv[2]:rb; }
+    { static char rb[600]; snprintf(rb,sizeof rb,"%sref/gate/",getenv("ELITE_SHARED")?getenv("ELITE_SHARED"):"/Users/ebenupton/elite_cpc_up/"); REF=argc>2?argv[2]:rb; }
     if(argc>3) maxit=atoi(argv[3]);
     A_ZXL=symval(OUT,"zxl");
     { char q[700]; snprintf(q,sizeof q,"%sspok.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nspok<16&&fscanf(f,"%x %x",&spok_lo[nspok],&spok_hi[nspok])==2) nspok++; fclose(f); } }

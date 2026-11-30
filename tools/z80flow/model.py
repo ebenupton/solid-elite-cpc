@@ -25,7 +25,7 @@ import os, re, bisect, collections, sys
 import z80
 
 ROOT = os.environ.get('ELITE_ROOT') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')) + '/'
-SHARED = __import__('os').environ.get('ELITE_SHARED', '/Users/ebenupton/elite_cpc/')
+SHARED = __import__('os').environ.get('ELITE_SHARED', '/Users/ebenupton/elite_cpc_up/')
 
 MNEMONICS = set('''LD PUSH POP EX EXX LDI LDIR LDD LDDR CPI CPIR CPD CPDR ADD ADC SUB SBC AND OR XOR CP INC
 DEC DAA CPL NEG CCF SCF NOP HALT DI EI IM RLCA RLA RRCA RRA RLC RL RRC RR SLA SRA SLL SL1 SRL RLD RRD BIT SET

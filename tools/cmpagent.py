@@ -4,7 +4,7 @@ LIVE=file (env): liveness masks of the BBC replay (tools/livemask.mjs session): 
 import sys,json,os
 D=sys.argv[1]
 import os
-R=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc/')+'ref/gate/'
+R=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc_up/')+'ref/gate/'
 reg=json.load(open(R+'regions.json')); ex=set(json.load(open(R+'excl.json')))
 n=sum(r[1] for r in reg)
 offs=[]

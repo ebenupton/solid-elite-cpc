@@ -1,5 +1,5 @@
 import { writeFileSync } from "fs";
-const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc/";
+const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");

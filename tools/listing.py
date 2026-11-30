@@ -1,7 +1,7 @@
 """Parse BeebAsm -v listing into sections with banks. Returns list of items."""
 import re
 import os
-R=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc/')+'solid-elite-bbc-master/'
+R=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc_up/')+'solid-elite-bbc-master/'
 ins=re.compile(r'^\s+([0-9A-F]{4})\s+((?:[0-9A-F]{2} ?)+?)\s*(?:\s([A-Z]{3})\b(.*))?$')
 lab=re.compile(r'^\.(\S+)')
 def regions():

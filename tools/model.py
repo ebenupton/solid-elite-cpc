@@ -2,7 +2,7 @@
 import re,collections,json
 import os
 ROOT=os.environ.get('ELITE_ROOT','/Users/ebenupton/elite_cpc/')
-SHARED=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc/')
+SHARED=os.environ.get('ELITE_SHARED','/Users/ebenupton/elite_cpc_up/')
 LST=SHARED+'build/listing.txt'
 SYM=SHARED+'solid-elite-bbc-master/3-assembled-output/symbols.txt'
 insre=re.compile(r'^\s+([0-9A-F]{4})\s+((?:[0-9A-F]{2} ?)+?)\s*(?:\s([A-Z]{3})\b\s*(.*))?$')

@@ -39,3 +39,10 @@ Branch `banked-128k-wip` holds the attempt at a stock 6128 layout. Findings:
 
 Not done: bootable .dsk with loader, real-ROM boot, MAME timing cross-check.
 Profile: about 16% far-call, bank and pointer-translation overhead; the rest is a flat tail.
+
+## Status, 30 November 2026
+
+Rebased onto upstream ac16ec3 (tools/rebase*.py, build/rebase_notes.md in the rebase worktree) and brought back to speed with
+six rounds of parallel native rewrites. The gate (POISON=0) runs at 60,290 NOPs/iter (16.587 it/s) against the BBC Master's
+60,300 (16.58 it/s): target met. live+POISON also passes. Still needs the emulated 512K expansion (8 code segments); not done:
+bootable .dsk with loader, real-ROM boot, real-hardware/MAME timing check, agent-session replays on the new reference.

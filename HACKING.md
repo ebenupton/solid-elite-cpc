@@ -1,7 +1,10 @@
 # Solid Elite for the CPC 6128: how the port works, for anyone optimising it
 
-Goal: every flight iteration as fast as the BBC Master build: 79,300 NOPs/iter or better (BBC 12.61 it/s), with game
-state AND both framebuffers bit-identical to the BBC at every one of the gate's 10,000 iterations.
+Goal: every flight iteration as fast as the BBC Master build it is checked against (upstream ac16ec3: 120,599 cycles/iter =
+60,300 NOPs/iter, BBC 16.58 it/s), with game state AND both framebuffers bit-identical to the BBC at every one of the gate's
+10,000 iterations. Speed is measured with POISON=0 (poisoning defeats caches; the BBC is never poisoned); correctness with the
+default live+POISON gate. Both must pass. The reference root (listing, ref/gate, masks, BBC source) is ELITE_SHARED, default
+/Users/ebenupton/elite_cpc_up/ (the old reference 8f903c4 is /Users/ebenupton/elite_cpc/, tag old-ref-8f903c4).
 
     ./gate.sh     build and run the gate (about 3.5 minutes): prints NOPs/iter and GATE PASS or GATE FAIL.
 
