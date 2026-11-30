@@ -42,11 +42,6 @@ LD (HL),A
 LD HL,gzwc_dr+2
 LD (HL),D
 LD D,B
-LD A,(LM_22CB)
-OR A
-RET P
-XOR A
-LD (LB6_B804),A
 RET''')
 
 # ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
@@ -388,6 +383,8 @@ EX DE,HL
 INC HL
 INC DE
 DJNZ gzdd3
+LD A,1
+LD (zddf),A
 LD D,B
 LD E,0xFF
 SCF
@@ -414,8 +411,6 @@ LD A,0xFA
 LD (7),A
 @C LB6_8915
 gzd22:
-XOR A
-LD (LB6_B804),A
 LD A,(LB6_8000)
 LD C,A
 LD HL,0x1117
@@ -489,7 +484,7 @@ JP gzd22''')
 _gzO('B6',0x878C,0x878E,'LD A,64')
 
 # R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
-_gzpi='XOR A\nLD (LB6_B804),A\n'
+_gzpi=''
 _gzO('B6',0x920A,0x920D,_gzpi+'@C LM_23A7')
 _gzO('B6',0xACA5,0xACA8,_gzpi+'@C LM_23A7')
 _gzO('B6',0xACDB,0xACDE,_gzpi+'@J  LM_23A7')

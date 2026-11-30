@@ -51,10 +51,7 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # Main set in the symmetric loop: DE = &HW[k], H = HIGH(R_NDISCR) (Grind6: page-aligned), B = cy-k, C = cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
 # (Grind6 rows) fzfast / fzslow publish RWS_FAST (&18FF, 22_raster3.py): 1 = the rows are inside CL..CR
-_DS=f'''XOR A
-LD (LB6_B804),A
-LD (gzdc_pl),A
-LD HL,(7647)
+_DS=f'''LD HL,(7647)
 LD DE,(7649)
 LD A,(LM_22C4)
 LD BC,LB6_8D6B
@@ -85,10 +82,6 @@ LD HL,(fzv_cy)
 LD A,(fzv_r)
 JR fzds_1b
 LB6_895B:
-CALL gzdc_chk
-RET Z
-LD A,1
-LD (gzdc_pl),A
 LD HL,(LB6_80BB)
 LD (fzv_cx),HL
 LD DE,(LB6_80BD)
@@ -103,6 +96,20 @@ JR NZ,fz38_c
 LD H,D
 LD L,E
 fzds_1b:
+; f_discspans' choice (the BBC's fdk_*: F_DROK &1BBA, fdk_chk below): the rows kept, as they are now -> return
+PUSH HL
+PUSH AF
+CALL fdk_chk
+JR NZ,fzds_bd
+POP AF
+POP HL
+LD A,(fdk_b)
+LD B,0
+LD D,B
+RET
+fzds_bd:
+POP AF
+POP HL
 ; Grind5: the 6502's leftovers in fz_p/fz_q/fz_t/fz_n (&D2-&E1) are not stored: F_FRAME restores that zero
 ; page and nothing reads them before (the kept-rows path leaves them unwritten too)
 LD C,A
@@ -254,96 +261,114 @@ LD HL,gzt_go
 LD (fzk_tail+1),HL
 CALL fzrun
 JP gzdc_end
-; ---- the planet's rows are kept while nothing else writes the row tables (the sun, f_disc2's emptying,
-; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB (the
-; zero page the computation leaves, fz_p .. fz_u, is not read before F_FRAME restores it)
-gzdc_chk:
-LD A,(LB6_B804)
+; ---- f_discspans' key, exactly as the BBC's (gfx-frame.asm): cy, cx (low bytes) and r as at the last build,
+; else noted (no rows kept: F_DROK clear); then, with F_DROK bit 7 set, cy and cx high, the half-width table and
+; the window as noted -> the rows are kept as R_NDISCL/R hold them NOW (R_DISCROWS' and f_disc2's empty-row fills
+; may have overwritten them since: the BBC reuses them all the same, and so must we), R_NDT/R_NDB put back; else
+; built and, when not moved, noted (fdk_nt) by gzdc_end with F_DROK = &80.  R_POLY clears F_DROK (_PA, gzsh_dr).
+; Z: kept.  NZ: build.
+fdk_chk:
+LD HL,fdk_y
+LD A,(fzv_cy)
+CP (HL)
+JR NZ,fdk_mv
+INC HL
+LD A,(fzv_cx)
+CP (HL)
+JR NZ,fdk_mv
+INC HL
+LD A,(fzv_r)
+CP (HL)
+JR NZ,fdk_mv
+LD A,(0x1BBA)
 OR A
-JR Z,gzdc_m
-LD HL,LB6_80BB
-LD DE,fzv_cx
-LD A,(DE)
+JP P,fdk_new
+INC HL
+LD A,(fzv_cy+1)
 CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
+JR NZ,fdk_new
+INC HL
+LD A,(fzv_cx+1)
 CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
+JR NZ,fdk_new
+INC HL
+LD A,(fzv_tab+1)
 CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
+JR NZ,fdk_new
+INC HL
+LD A,(0x0A)
 CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
+JR NZ,fdk_new
+INC HL
+LD A,(0x0B)
 CP (HL)
-JR NZ,gzdc_mm
-INC DE
-LD HL,0x0A
-LD A,(DE)
+JR NZ,fdk_new
+INC HL
+LD A,(0x0C)
 CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
+JR NZ,fdk_new
+INC HL
+LD A,(0x0D)
 CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
-CP (HL)
-JR NZ,gzdc_mm
-INC L
-INC DE
-LD A,(DE)
-CP (HL)
-JR NZ,gzdc_mm
-INC DE
-LD HL,(gzdc_o)
+JR NZ,fdk_new
+LD HL,(fdk_t)
 LD (0x1133),HL
-XOR A
-LD B,A
-LD D,A
 RET
-gzdc_m:
-OR 1
-gzdc_mm:
-LD B,0
-LD D,B
+fdk_mv:
+LD A,(fzv_cy)
+LD (fdk_y),A
+LD A,(fzv_cx)
+LD (fdk_x),A
+LD A,(fzv_r)
+LD (fdk_r),A
+XOR A
+LD (0x1BBA),A
+LD (fdk_nt),A
+INC A
+RET
+fdk_new:
+LD A,1
+LD (fdk_nt),A
+OR A
 RET
 gzdc_end:
-LD A,(gzdc_pl)
+LD A,(fdk_nt)
 OR A
 JR Z,gzdc_e9
 XOR A
-LD (gzdc_pl),A
-LD A,(LM_22CB)
-OR A
-JP M,gzdc_e9
-LD A,1
-LD (LB6_B804),A
+LD (fdk_nt),A
+LD A,(fzv_cy+1)
+LD (fdk_k),A
+LD A,(fzv_cx+1)
+LD (fdk_k+1),A
+LD A,(fzv_tab+1)
+LD (fdk_k+2),A
 LD HL,(0x0A)
-LD (gzdc_key),HL
+LD (fdk_k+3),HL
 LD HL,(0x0C)
-LD (gzdc_key+2),HL
+LD (fdk_k+5),HL
 LD HL,(0x1133)
-LD (gzdc_o),HL
+LD (fdk_t),HL
+LD A,0x80
+LD (0x1BBA),A
 gzdc_e9:
 LD B,0
 LD D,B
 RET
-gzdc_pl:
+fdk_y:
 DB 0
-gzdc_o:
-DS 2
+fdk_x:
+DB 0
+fdk_r:
+DB 0
+fdk_k:
+DS 7
+fdk_t:
+DB 0
+fdk_b:
+DB 0
+fdk_nt:
+DB 0
 fzsl_all:
 LD A,(0x1133)
 LD C,A
@@ -988,16 +1013,13 @@ gzv_dir:
 DB 0
 gzv_lcr:
 DB 0,0
-; Grind5: the planet's key is fzv_cx, fzv_cy, fzv_r (copied from F_PLX/F_PLY/F_PLR when its rows are made;
-; the sun's rows overwrite them but clear the keep flag) and then the clip window in gzdc_key
+; the disc's centre, radius and half-width table (f_cx/f_cxh, f_cy, f_r, fpr_ld2+2: fdk_chk's key)
 fzv_cx:
 DW 0
 fzv_cy:
 DW 0
 fzv_r:
 DB 0
-gzdc_key:
-DS 4
 fzv_tab:
 DW 0
 ; (layout: never executed; these references keep this build's segment partition, which matters only because
@@ -3306,7 +3328,7 @@ CALL LB6_97B8
 JR NC,gzsh_pop
 gzsh_dr:
 XOR A
-LD (LB6_B804),A
+LD (0x1BBA),A
 LD A,(gzsh_hi)
 OR A
 JR NZ,gzsh_d16

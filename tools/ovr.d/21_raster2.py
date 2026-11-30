@@ -364,9 +364,21 @@ rzm_ixh:
 LD A,{_RZSR[0]>>8}
 ADC A,0
 LD IXH,A
+; zddf (rt.asm): set by f_discdirty (61_frame2's gz_dd), which folds the old disc into DIRTY on rows outside
+; R_PRDYT..R_PRDYB: then every row is looked at as the 6502's r_dmb does (rzm1), not only R_PRDYA..R_PRDYZ
+LD A,(zddf)
+OR A
+JR Z,rzm_nd
+XOR A
+LD (zddf),A
+LD D,A
+LD A,191
+JR rzm_nd2
+rzm_nd:
 LD A,(LB5_99DE)
 LD D,A
 LD A,(LB5_99DF)
+rzm_nd2:
 CP D
 JR C,rzm_all
 INC A
