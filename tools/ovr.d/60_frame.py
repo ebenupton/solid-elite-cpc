@@ -2173,6 +2173,7 @@ _fzO('B6',0xAA8F,0xAC04,_LREC)
 # f_sgs (frame_cold) comes back to fsg8 (Y = pair) or fsg3.
 for _a in (0x8000,0x95BC,0x80C6): refs['B6'].add(_a)
 for _a in (0x22BF,0x2331): refs['M'].add(_a)
+for _a in (0x99CA,0x99CC,0x99D6,0x99D7): refs['B5'].add(_a)
 def _varm():
     t=''
     for y in list(range(76,86))+list(range(107,117)):
@@ -2189,6 +2190,17 @@ ADD HL,BC
 LD A,(HL)
 OR A
 JP Z,LB6_9652
+; Grind6: R_WR rows outside the blocks (R_PRWT AND &F8) .. (R_PRWB OR 7) are 0 (r_wclear's invariant): no block of
+; rows 76..116 inside them (or R_PRWB < R_PRWT: none) -> no R_WR test at all
+LD HL,LB5_99D6
+LD A,(LB5_99D7)
+CP 72
+JP C,fzsg_r1
+CP (HL)
+JP C,fzsg_r1
+LD A,(HL)
+CP 120
+JP NC,fzsg_r1
 ; row SGY (96) from x SGX-SGOUT to SGX+SGOUT (f_wcov's test, inline; its fz_t/fz_u are dead too)
 LD A,(0x1D00+96)
 CP 108
@@ -2280,7 +2292,23 @@ LD A,(0x1000+116)
 CP 0x81
 JP C,LB6_9652
 fzsg_r1:
+; Grind6: this buffer's dirty extents are empty outside R_PRDYT..R_PRDYB (R_DISCROWS empties the rows it takes
+; and starts the range afresh; every later mark widens it): none of rows 76..116 inside -> no R_DIRTYR test
 LD A,(LB6_8000)
+LD C,A
+LD HL,LB5_99CC
+ADD HL,BC
+LD A,(HL)
+CP 76
+JP C,fzsg_end
+DEC HL
+DEC HL
+CP (HL)
+JP C,fzsg_end
+LD A,(HL)
+CP 117
+JP NC,fzsg_end
+LD A,C
 OR A
 JP NZ,fzsg_b1
 LD A,(4885)
