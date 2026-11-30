@@ -19,7 +19,8 @@ _LDI37='LDI\n'*37
 _LDI=lambda n:'LDI\n'*n
 # MA21 + MALW + MAL3e's first test + MA26's NEWB and QQ11 tests as one unit (MALW's only entry is MA21's JMP;
 # MAL3e and MA26 keep their own copies for the other entries). F rides in AF' from MVEIT's return to the
-# PLUT test at M:3223, whose OR A ends the carry's life.
+# PLUT test (M:3223, a copy of 50_b4's override: VIEW = 0 needs no call), whose OR A ends the carry's life;
+# then HITCH's z_sign exit (as the M:3226 override) and LL9.
 O('M',0x345B,0x3523,'RET')       # MALW: in line in MA21 below
 O('M',0x315D,0x3163,f'''@C LB4_B59D
 EX AF,AF'
@@ -50,8 +51,23 @@ LD L,129
 LD A,(HL)
 OR A
 JR NZ,zmw_15
-EX AF,AF'
-JP LM_3223
+LD A,(0x877)
+LD C,A
+OR A
+JR NZ,zmw_plut
+zmw_hit:
+LD A,(164)
+OR A
+JR NZ,zmw_ll9
+@C LM_7A09
+@J NC LM_328F
+@J LM_322B
+zmw_ll9:
+@C LB4_AB77
+@J LM_3292
+zmw_plut:
+@C LB4_B901
+JR zmw_hit
 zmw_3e:
 EX AF,AF'
 JP LM_3179
