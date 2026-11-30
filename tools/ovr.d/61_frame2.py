@@ -324,6 +324,11 @@ INC A
 DEC A
 RET
 gzds9:
+LD A,(zrwst)
+OR A
+JR NZ,gzds9a
+@C rwsarm
+gzds9a:
 LD A,1
 LD (0x1133),A
 XOR A
@@ -475,6 +480,11 @@ ADD HL,BC
 LD A,(HL)
 INC A
 RET Z
+LD A,(zrwst)
+OR A
+JR NZ,gzd29a
+@C rwsarm
+gzd29a:
 LD A,0xFF
 LD (0x1133),A
 XOR A

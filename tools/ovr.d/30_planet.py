@@ -1883,6 +1883,59 @@ rwsrd:
 @C LB7_AEF2
 OR A
 @J  LB5d_8019'''
+# ---- PC_ROWS' cache (the plain hit, and ztr's moved rows) assumes the spans of the call it reuses were the disc's
+# as fdk_build makes them.  f_discspans keeps R_NDISCL/R as they are when its key matches, as the BBC does, even after
+# f_discs with no disc (gzds9: R_DISCROWS empties all the old rows) or f_disc2 (gzd29: the old second disc's rows)
+# have emptied some of them; the BBC's PC_ROWS then makes the rows from those spans (empty rows: every crossing flips
+# the colour), and so must we, and a later ztr must not move them (s00030 iter 1403: in-system jump, rows kept empty
+# for three frames, then moved by 7: the port drew the planet's colour B on ten wrong rows).  Those two call rwsarm
+# (once: zrwst), which points PC_ROWS' entry at rwsstub: every call makes its rows in full until one whose spans are
+# whole: F_DROK clear (f_discspans built them this frame: fdk_mv), or no row of NDT..NDB empty (L > R), then the
+# entry is put back.  Nothing on the usual path.
+_ROWS+=f'''
+rwsarm:
+LD A,1
+LD (zrwst),A
+LD HL,LB7_AEF2
+LD (HL),0xC3
+INC HL
+LD (HL),LOW(rwsstub)
+INC HL
+LD (HL),HIGH(rwsstub)
+RET
+rwsstub:
+LD A,(0x1BBA)
+OR A
+JR Z,rwss_ok
+LD A,(0x1133)
+LD E,A
+LD A,(0x1134)
+SUB E
+JR C,rwss_ok
+INC A
+LD B,A
+LD L,E
+rwss1:
+LD H,HIGH({_NDR})
+LD A,(HL)
+LD H,0x0F
+CP (HL)
+JR C,rwss9
+INC L
+DJNZ rwss1
+rwss_ok:
+XOR A
+LD (zrwst),A
+LD HL,LB7_AEF2
+LD (HL),0x3A
+INC HL
+LD (HL),LOW(zcver)
+INC HL
+LD (HL),HIGH(zcver)
+rwss9:
+LD B,0
+LD D,B
+JP zcmiss'''
 O('B7',0xAEF2,0xB522,_pfx(_ROWS))
 
 # ---- pm_fdiv16, pm_fdiv, pm_mul16, pm_sq16, pm_mul8: exact, register arithmetic; same results in pm_p / A / pm_m8

@@ -272,6 +272,9 @@ zirqm: DB 0
 ; zddf: f_discdirty (61_frame2's gz_dd) folded the old disc into DIRTY outside R_PRDYT..R_PRDYB; the next r_dmb
 ; (21_raster2's rzm) checks every row's dirty extent, as the 6502's does, and clears it
 zddf: DB 0
+; zrwst: PC_ROWS' cache is suspended (30_planet's rwsarm patched its entry to rwsstub): f_discs with no disc (gzds9) or
+; f_disc2 emptying the old second disc's rows (gzd29) may have emptied rows that f_discspans then keeps
+zrwst: DB 0
 ; ---- ACCCON.  The gate array RAM byte in force is (zsid) | (zxs), zxs = 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF

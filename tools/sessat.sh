@@ -7,7 +7,7 @@ R=${ELITE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)/}
 case $R in */) ;; *) R=$R/;; esac
 mkdir -p "$O" || exit 1
 [ -f "$O/trace_$I.bin" ] || node "${R}tools/sesstrace.mjs" "$S" "$O/trace_$I.bin" $N $I > "$O/trace_$I.log" 2>&1
-python3 "${R}tools/mkdsk.py" "$O/disc.dsk" || exit 1
+if [ -f "$S/disc.dsk" ]; then cp "$S/disc.dsk" "$O/disc.dsk"; else python3 "${R}tools/mkdsk.py" "$O/disc.dsk" || exit 1; fi   # (the session's own data disc: its commanders)
 Z=$(cut -d' ' -f1 ${R}build/out/zirq.txt); Y=$(cut -d' ' -f2 ${R}build/out/zirq.txt)
 Y2=$(python3 -c "print(hex(int('$Y',16)-2)[2:])")
 cd "${R}emu" && ELITE_ROOT=$R REPLAY=$S/events.txt AGENT=$((I+3)) AOUT=$O MAXS=${MAXS:-40000} DISK=$O/disc.dsk \
