@@ -96,4 +96,4 @@ joystick hooks, found from DK15), cpca's player options and MONKEY (emu/cpce.c a
 Debugging a divergence: tools/replay.sh SESSION OUT [ITERS] (CPC replay on this build), replay_bbc.mjs probes (PEEK=it:map:addr:len,
 PCPEEK=map:addr + PCPEEKIT + PCPEEKMEM, RWATCH=addr:from:to, ADUMP=it) against cpca's (PCDUMP/PCDCFG/PCDIT/PCDMEM, WLOG, ADUMP),
 tools/snapat.py DIR ITER LABEL[:LEN] (both snapshots side by side), cmpagent.py ALL=1. Liveness masks (livemask.mjs) ignore the copies
-that getzp (disc commands) and F_FRAME (the renderer's zero page) make, and cmpagent skips the last TAILSKIP iterations' state.
+that getzp (disc commands) and F_FRAME (the renderer's zero page) make, and a byte never accessed again before the BBC run stops is dead (TAILSKIP, cmpagent's skip of the last iterations' state, is no longer needed).

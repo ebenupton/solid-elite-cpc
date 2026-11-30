@@ -6,7 +6,7 @@
 // For each compared byte (the regions of build/out/regions.txt, in snapshot order: ZP, K%, WP, UP, NA%, SOUND) at each
 // MLOOP snapshot: DEAD if the next access to that byte after the snapshot, by any code (main loop, IRQ, NMI, MOS), is
 // a write; live if it is a read (any read the 65C12 core makes: operand, indexed, indirect, RMW, stack pull, the
-// dummy reads of page crossings and RMW, opcode/operand fetches), and live if it is never accessed again before the run
+// dummy reads of page crossings and RMW, opcode/operand fetches), and dead if it is never accessed again before the run
 // stops. Writes and reads that the harness makes itself through ramRomOs (key logger injection, NOISE's SOPR, LL5's Q,
 // the commander patch, the pilot's observations) are not CPU accesses and are ignored: ignoring a write can only turn
 // "dead" into "live" (the next CPU access decides), and the harness reads only what it wrote itself.
@@ -129,8 +129,11 @@ const res = await runElite({
     },
 });
 if (JSON.stringify(res.regions) !== JSON.stringify(regions)) { console.log("REGIONS DIFFER", JSON.stringify(res.regions)); process.exit(1); }
-// whatever is still pending was never accessed again: live
+// whatever is still pending was never accessed again before the run stopped: dead (nothing the session
+// observes reads it; such bytes made sessions that end docked, or in another mode, fail for thousands of
+// iterations on scratch the BBC never touches again: LSX &D4, XX &3C-&3F, widget &97. TAILSKIP is no longer needed)
 const n = Math.min(ITERS, nsnap);
+for (let o = 0; o < N; o++) if (pend[o] >= 0) { const b = o >> 3, m = 1 << (o & 7); for (let k = pend[o]; k < nsnap; k++) dead[k * STRIDE + b] |= m; }
 writeFileSync(OUT, dead.subarray(0, n * STRIDE));
 let tot = 0; for (let k = 0; k < n * STRIDE; k++) { let x = dead[k]; while (x) { tot += x & 1; x >>= 1; } }
 console.log(`masks ${n} x ${N} bytes -> ${OUT}; dead per iter ${(tot / n).toFixed(1)}; snapshot mismatches ${mism} (first ${firstMism}); ` +

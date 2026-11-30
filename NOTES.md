@@ -54,14 +54,20 @@ Port bugs found by sessions and fixed (gate 60290 POISON=0, live+POISON pass, ea
 - disc (11_disc.py): zload / zsave's re-save took the slot from A after LD A,H : OR L; a commander saved once never loaded.
 - LL48G (50_b4.py): Y lost in the XX16 transpose; ships firing at us drew no beam (screen diff, session r2 iter 4054).
 - f_enter (61_frame2.py): ended the planet-rows keep, which the BBC's F_DROK keeps; first frame after a view change differed.
-Open (recorded, not fixed):
-- Front-view stardust STL1 (40_logic.py O('M',0x392C,0x3B69)): session t_monkey (CMDR=rich MONKEY=5:10, replayable with
-  tools/replay.sh), iteration 3845: DELTA 27 > z_hi 20 for particle 3 (the 6502's stl_dvs DVID4 path), ALPHA &88, BETA &80 (-0);
-  the BBC respawns particles 3 and 12 (KILL1, 6 more DORNDs from &3C3B), the port does not (particle 3's z_hi becomes &94), so
-  RAND and the stardust diverge. Lead: the port's lz_vd path (DELTA >= z_hi) and what it leaves for the z subtraction (the 6502's
-  SBC DELT4 uses the carry from the division path) and for the KILL1 tests.
-- First front-view frame after a rear view (sights?): regression session s00006 (sessions/regress/s00006, kept whole; CMDR=brief3 MONKEY=435474034:5:
-  military front laser, rear beam bought), iteration 228, the first front-view frame after the rear view (f1 ... f0): buffer 0
-  differs in a box round the centre only (y 71-136, x 96-159, 162 bytes, a pixel or two per byte: the sights are y 76-116), state identical throughout (screen differs at 972 of
-  12000 iterations, each such view return). Also on the build before the f_enter fix, so not caused by it. Lead: the sights'
-  per-buffer state across direct mode (f_sight1/f_sight2, GSIGHT, F_DIRECT/f_enter: 61_frame2.py's f_sight1 override).
+- LL9 head (54_b4y.py): OR A for the TYPE/NEWB sign tests and ADD HL for shpcol cleared the carry that EE51's RTS hands to
+  EE55's first DORND (a ship turning into an explosion), so RAND, then the stardust respawns, diverged (t_monkey iter 3845:
+  first recorded as a front-view stardust STL1 divergence; STL1 was right). BIT 7 and EX AF,AF' around the ADD now.
+- R_DISCROWS' r_dmb (21_raster2 rzm): the native split visits only R_PRDYA..R_PRDYZ as rows that may be dirty, but
+  f_discdirty (a change of disc colour) folds the old disc into DIRTY outside them; a sun drawn over the last planet's
+  rows was half painted (s00006 iter 228, the "sights" box). gz_dd sets zddf (rt.asm): the next r_dmb checks every row.
+- f_discspans (60_frame fdk_chk/gzdc_end): the port kept only the planet's rows, with its own key and end rules (LB6_B804,
+  gone). It now follows the BBC's fdk_*/F_DROK (&1BBA) exactly, so it reuses R_NDISCL/R as they are when the key matches,
+  even after R_DISCROWS' or f_disc2's empty-row fills have emptied them, as the BBC does (s00006 iter 447: the BBC draws
+  no sun on the first front frame after a side view, and the port drew one). R_POLY clears F_DROK (_PA; gzsh_dr, which
+  enters past it). s00006 is identical through 12000 iterations, s00011's screen difference (iter 7365) is gone too.
+- Masks (tools/livemask.mjs): a byte never accessed again before the run stops is now dead (was live). Sessions that end
+  docked failed for thousands of iterations on scratch the BBC never touches again: LSX &D4 (F_FRAME's scratch, not put
+  back; the game no longer reads it), XX &3C-&3F, widget &97 (s00008, s00009, s00010, s00011, t_monkey after 4606;
+  checked with RWATCH: no access at all after the first difference). TAILSKIP is no longer needed. The sessions' kept
+  live.dead files were made by the old rule: regenerate (node tools/livemask.mjs session DIR OUT) before comparing.
+Open: none known (gate 60259 POISON=0, live+POISON pass).
