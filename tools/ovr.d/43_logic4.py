@@ -395,6 +395,8 @@ _nztk(0x237F,0x239A,5,'LM_2468','LB5_B2C0')
 
 # ---- MA8 tail (after LL9): INWK+35 -> (INF),35, then NEWB bit 7 -> KS1S, INWK+31 bit 7 clear -> MAC1.
 # IX = INF (no ADD, so the 6502 carry survives without the AF' swaps); BIT 7,(HL) for the NEWB test.
+# INWK+31 bit 7 clear (always but for the kill bookkeeping at M:32A0): MAC1 + MA27 follow in line (a copy of the
+# M:32CC override below, which stays for M:32A2's entry), A = INWK+31 kept for MA27 on the TYPE < 0 path.
 O('M',0x3292,0x32A0,'''LD IX,(56)
 LD HL,191
 LD A,(HL)
@@ -404,9 +406,34 @@ BIT 7,(HL)
 @J NZ LM_32C9
 LD L,187
 LD A,(HL)
-INC A
-DEC A
-@J P LM_32CC''')
+BIT 7,A
+JR NZ,nz15r
+LD L,133
+BIT 7,(HL)
+JR NZ,nz15t
+LD A,224
+LD L,157
+CP (HL)
+JR C,nz15f
+LD L,160
+CP (HL)
+JR C,nz15f
+LD L,163
+CP (HL)
+CCF
+@J NC LM_32C9
+LD A,(187)
+nz15t:
+LD (IX+31),A
+LD E,31
+LD L,125
+LD C,(HL)
+INC C
+@J LM_3113
+nz15f:
+@J LM_32C9
+nz15r:
+@J LM_32A0''')
 
 # ---- MA8 TYPE/FAROF test + INWK+31 -> (INF),31 + XSAV+1 -> MAL1.  Entered only from the override above
 # (JP P / LM_32A2 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX) and H = 0
