@@ -395,10 +395,6 @@ JP C,szm_nx
 {_ndx(2)}{_bdx(2,'CP (HL)')}JP Z,szm_nx
 szm_chb:
 LD B,0
-LD A,D
-CP 4
-JP C,szq1s
-JP Z,szq2s
 JP szq3s
 szm_spc:
 LD A,D
@@ -483,7 +479,8 @@ LD (szc0),HL
     if c==3: t+='LD A,(szwl3)\nLD H,A\n'
     t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
     return t
-_SZQ=_szq(1,True)+_szq(1,False)+_szq(2,True)+_szq(2,False)+_szq(3,True)+_szq(3,False)+"""szo3:
+# (szq1s / szq2s: dead, tz1s / tz2s took their rows; szm_chb is reached with count 3 only)
+_SZQ=_szq(1,True)+_szq(2,True)+_szq(3,True)+_szq(3,False)+"""szo3:
 DB 0
 szwl3:
 DB 0
@@ -986,7 +983,7 @@ _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 # szq colour cache: szw keeps D, so D (szw set) = szc0 from the set-up / szg on lets the szc0 strips that can come
 # before any other colour (j=0's right-hand strip, j=1's left-hand strip) skip the reload; j=0's colour-0 strip
 # restores it.  (D is dead at szq_x: szm_nx's paths write it before reading, or RET to szm_go where it is dead.)
-assert _SZQ.count('LD (szc0),HL\n')==6 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
+assert _SZQ.count('LD (szc0),HL\n')==4 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
 _SZQ=_SZQ.replace('LD (szc0),HL\n','LD (szc0),HL\nLD D,L\n')
 _SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n')
 # szg3: szg's rows whose edge lists, made alike, have three boundaries (a count of 3, or a virtual boundary making
@@ -1119,7 +1116,7 @@ LD L,0
 JP szq3c_go
 '''
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
-_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==6
+_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==4
 _SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3
 # szq2c j=2: old<new (C) is the common case; test C first and move the w2/f2/k2 chunk out of line (after w3's JP szq_x)
 _q2h='szq2c_n1:\nLD A,IYL\nCP D\nJR Z,szq2c_n2\nJR NC,szq2c_l2\n'
