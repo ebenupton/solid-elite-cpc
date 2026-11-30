@@ -257,7 +257,9 @@ LD ({rat}),A
 """
         for x,y in pairs[:-1]: t+=_cv5(0x9C+x,0x9C+y,False,True)
         x,y=pairs[-1]
-        return t+_cv5(0x9C+x,0x9C+y,True,True)+'LD B,0\nLD D,0\n'
+        # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
+        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5(0x9C+x,0x9C+y,False,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True,True)+f'g4s_pw{rat}:\n'
+        return t+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
 JR NZ,bzNZ{rat}
@@ -994,12 +996,30 @@ LD HL,(0x9C)
 LD (13),HL
 LD D,0
 LB4_B6BC:
+; MV45: z -= DELTA (MVT1 with sign &80) inline; the rare carries into the middle byte go to bzmt1's tails
 LD A,(117)
 LD D,A
+LD HL,0xA4
+BIT 7,(HL)
+LD L,0xA2
+JR Z,g4s_45s
+LD A,(HL)
+ADD A,D
+LD (HL),A
+JR NC,g4s_45d
 LD B,0x80
-LD HL,0xA2
-CALL bzmt1
+CALL g4s_mt1c
 LD B,0
+JR g4s_45d
+g4s_45s:
+LD A,(HL)
+SUB D
+LD (HL),A
+JR NC,g4s_45d
+LD B,0x80
+CALL g4s_mtnc
+LD B,0
+g4s_45d:
 LD D,0
 LD A,(133)
 AND 0x81
@@ -1067,6 +1087,7 @@ LD A,(HL)
 ADD A,D
 LD (HL),A
 RET NC
+g4s_mt1c:
 INC L
 INC (HL)
 RET NZ
@@ -1083,6 +1104,7 @@ LD A,(HL)
 SUB D
 LD (HL),A
 RET NC
+g4s_mtnc:
 INC L
 LD A,(HL)
 SUB 1
@@ -1671,8 +1693,6 @@ LD D,A
 """
 def _czv4():
     t="""czv4:
-LD HL,(0xB5)
-LD (czv4rs),HL
 LD H,"""+_TLB+"""
 LD A,(0x86)
 AND 0x7F
@@ -1700,8 +1720,10 @@ AND 0x80
 LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
-        t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+_czmad()+f'LD ({b+4}),DE\n'
-    t+='JP czv4x\nczv4bz:\n'
+        # the last MAD's target (INWK+25/26) before it is the leftover (S R): kept in IY for czv4l
+        sv='LD IYH,D\nLD IYL,E\n' if b==0xB1 else ''
+        t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+sv+_czmad()+f'LD ({b+4}),DE\n'
+    t+='JP czv4x\nczv4bz:\nLD IY,(0xB5)\n'
     for b in (0xA5,0xAB,0xB1):
         z=_czl('z')
         for o in (2,4):
@@ -1720,8 +1742,7 @@ RET
 czv4l:
 LD A,(0x42)
 LD (0x79),A
-LD HL,(czv4rs)
-LD (0x7A),HL
+LD (0x7A),IY
 AND 0x7F
 LD HL,0
 JR Z,czv4l2
@@ -1747,8 +1768,6 @@ LD (0x0C),A
 LD B,0
 LD D,0
 RET
-czv4rs:
-DW 0
 '''
     return t
 _MVBODY+='\n'+_czv4()
@@ -4261,3 +4280,12 @@ czCPS21:
 LD HL,0x58
 SCF
 RET''')
+# MAL1's JSR PLUT (M:3223): PLUT does nothing but LDX VIEW when VIEW = 0 (the front view, nearly always in
+# flight), so test it here, in MAL1's segment, and make the far call only for the other views.  X = VIEW and
+# A = 0 (= QQ11, which MAL1 just tested) as the 6502 leaves them.
+O('M',0x3223,0x3226,'''LD A,(0x877)
+LD C,A
+OR A
+JR Z,g4s_plut0
+@C LB4_B901
+g4s_plut0:''')
