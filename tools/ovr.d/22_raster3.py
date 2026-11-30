@@ -533,9 +533,12 @@ DB 0
 # are made alike (raster_strips.asm: a virtual boundary at the left end of the list with fewer if the colours there
 # differ, then padding with the end) into szgO / szgN, then szq's chain for k = 1, 2.  Anything else: rzp.
 _SZG=f'''szg:
-LD A,D
-CP 0x40
-JP Z,szr
+LD H,HIGH(szpt)
+LD L,D
+LD A,(HL)
+LD L,E
+OR (HL)
+JP NZ,szg_x
 LD A,(IX+0x60)
 INC A
 JP Z,tzoe
@@ -544,20 +547,10 @@ LD A,(BC)
 LD B,0
 INC A
 JR Z,szg_rz
-LD A,E
-AND 7
-CP 3
-JP NC,szg_n3
-LD L,A
-LD A,D
-AND 3
-CP 3
-JP NC,szg_o3
-LD H,A
 LD A,D
 XOR E
 RLA
-JR C,szg_nk
+JP C,szg_nk2
 szg_v:
 LD L,C
 {_bdn()}LD (HL),E
@@ -989,6 +982,43 @@ _SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n
 # szg3: szg's rows whose edge lists, made alike, have three boundaries (a count of 3, or a virtual boundary making
 # 3): the lists built for szq3c's chain (N0..N4 in B'..H', old boundaries IYH / IYL / szo3, WL in szwl3, WR in L')
 # instead of rzp's general path.  n = 4, or a virtual boundary making 4: rzp (rs_ov: a repaint).
+# szg's head tests szpt[BDN] OR szpt[NDN] (non-zero: BDN = &40, or a count of 3 or more) before the old checks; the rows
+# it flags take the full sequence (szg_x), the cd rows get szg_nk's H = old count, L = new count (szg_nk2).
+_SZG+=f'''szg_x:
+LD A,D
+CP 0x40
+JP Z,szr
+LD A,(IX+0x60)
+INC A
+JP Z,tzoe
+LD B,0x0F
+LD A,(BC)
+INC A
+JP Z,szg_rz
+LD A,E
+AND 7
+CP 3
+JR NC,szg_n3
+LD L,A
+LD A,D
+AND 3
+CP 3
+JR NC,szg_o3
+LD H,A
+LD A,D
+XOR E
+RLA
+JP C,szg_nk
+JP szg_v
+szg_nk2:
+LD A,E
+AND 7
+LD L,A
+LD A,D
+AND 3
+LD H,A
+JP szg_nk
+'''
 _SZG+=f'''szg_n3:
 JP NZ,szr
 LD A,D
@@ -1792,7 +1822,7 @@ _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2',
 # x>>2 through a table (szqx, page-aligned in this block: same segment as its users) where B is free:
 # LD B,HIGH(szqx) / LD A,(BC) (4) for LD A,C / RRCA / RRCA / AND 63 (5).  (DS (-$)&255: link.py sizes a DS as 255)
 assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==5,_tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
