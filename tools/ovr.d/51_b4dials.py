@@ -795,6 +795,29 @@ LD L,A
 LD H,B
 LD B,0
 RET'''
+# Grind4: an unchanged bar is found by its length alone.  DILC = f(DILQ, flash colour E) holds after every DIALS
+# for each bar, so when the length equals DILQ and E is the one of the last pass the colour test cannot fail: a
+# length compare comes first (JR Z to the next bar).  When E changes (flashing), g4s_dfix zeroes those JR offsets
+# for one full pass (the colour tests as before) and restores them on the next call with the same E.
+# g4s_dle = E (fast), E|&80 (a full pass was just made with this E), &FF at start (the first pass is a full one).
+import re as _re
+_g4dj=[]
+_g4pat=_re.compile(r'(czCQk\d+:\n)LD D,A\n((?:[^\n]*\n){0,6}?LD HL,LB4_8F92\+(\d+)\nCP \(HL\)\nJR NZ,czCQc\d+\n'
+                   r'LD A,\(LB4_8F82\+\3\)\nCP D\nJR Z,(czCQn\d+)\n)')
+def _g4bar(m):
+    i=int(m.group(3)); body=m.group(2); nxt=m.group(4)
+    if 'LD A,E' in body:
+        _g4dj.append((i,nxt)); jr=f'g4s_dj{i}:\nJR Z,{nxt}\n'
+    else: jr=f'JR Z,{nxt}\n'
+    return f'{m.group(1)}LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{jr}{body}'
+_DIALS,_g4n=_g4pat.subn(_g4bar,_DIALS)
+assert _g4n==11 and len(_g4dj)==9, (_g4n,_g4dj)
+_g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
+assert _DIALS.count(_g4o)==1
+_DIALS=_DIALS.replace(_g4o,_g4o+'LD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
+_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nXOR A\n'
+         +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
+         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\n')
 O('B4',0x8D0C,0x8F82,_DIALS)
 O('B4',0x8FA2,0x9054,'RET')
 
