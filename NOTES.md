@@ -133,7 +133,10 @@ iter 3051 (RAND and the stardust SX..SZL, remade mask), then buffer 0 from 3134 
   Fix: lz_dl holds DELTA (LD A,DELTA : CP L : JP NC,lz_dvs, the 6502's CMP Q : BCS); lz_lg's patch reads z from C
   (LD L,C: 0x2669). Same bytes, same NOPs: kzpart's layout is unchanged (60259). Gate 60259 POISON=0, live+POISON pass.
   The old session's CPC replay on the fixed build is identical to its BBC replay through 6526 (where the BBC died
-  on inputs the buggy CPC had chosen).
+  on inputs the buggy CPC had chosen). The session run again with its config on the fixed build (6a69f939e4cb; the
+  agent's events are the same as the old run's through event 48407, past the death at 3051) PASSes: BBC replay 16000
+  iterations with no bad event, remade mask, identical through 16000 iterations (state and both framebuffers). Kept
+  as /Users/ebenupton/elite_cpc_up/sessions/cov/s36f (events gzipped).
 - Harness: bbcsess.mjs throws EventMismatch on any event mismatch (kind, DKS5 key, joystick channel; LENIENT=1 for the
   old print-and-go-on), so a key wait the events can no longer feed does not spin to maxSecs. replay_bbc.mjs catches it
   and ends with "replayed N bad events 1 first bad E ... err EVENT MISMATCH want K got M ... at event E (iter I)",
