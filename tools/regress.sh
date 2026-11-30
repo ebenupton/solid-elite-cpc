@@ -52,7 +52,7 @@ gate_profile() {
         (cd "$R" && node tools/covgate.mjs "$G/gate.pct" > "$G/gate.pct.log" 2>&1) && python3 "${R}tools/coverage.py" add-bbc "$G/gate.pct" gate > /dev/null
     fi
 }
-n=$(ls -d "$S"/s* 2>/dev/null | sed 's/.*\/s//' | sort -n | tail -1); n=$(( ${n:-0} + 0 ))
+n=$(ls -d "$S"/s[0-9]*/ 2>/dev/null | sed 's/.*\/s0*\([0-9][0-9]*\)\/$/\1/' | sort -n | tail -1); n=$(( 10#${n:-0} ))
 while :; do
     freeze || { sleep 60; continue; }
     gate_profile
