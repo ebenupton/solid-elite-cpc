@@ -175,6 +175,8 @@ for it in items:
     if it.kind=='I' and it.op=='JSR' and it.val==[a for m,a,_ in P.labels['LL5']][0] and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
         alt=f'L{it.map}_{it.addr:04X}'
 H=[hk('RDK','LB4_BB77'),hk('DKS5','LB4_BB5F'),hk('NOISE','LM_29C3'),hk('LL5',alt),hk('JOY0','LB4_A4FD'),hk('JOY1','LB4_A507'),hk('MLOOP','LB4_A1B3'),hk('TT100','LB4_A079'),hk('QU5','LB7c_948B'),hk('BAY','LB7c_94C0'),hk('MT26','LB7c_95F4'),hk('SOPR','LM_2A86'),hk('IKNS','LB4_BAC4'),f'ENTRY {sym["zstart"]:x} -1',f'XX21 {sym["LHZ_C000"]:x} -1']
+_g=[a for m,a,_ in P.labels.get('GSTASH',[])]
+if _g: H.append(f'GSTASH {(_g[0] if _g[0]<LOWTOP else sym[f"LM_{_g[0]:04X}"]):x} -1')   # (cpca: buffer 0 stashed)
 open(OUT+'hooks.txt','w').write('\n'.join(H)+'\n')
 R=[]
 for a,n,nm in rg:

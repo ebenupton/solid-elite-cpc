@@ -7,3 +7,4 @@ emu/cpce
 *.pyc
 __pycache__/
 .claude/
+emu/cpca

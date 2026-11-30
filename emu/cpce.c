@@ -118,7 +118,7 @@ static int snaplen;
 static uint8_t *symdump;
 static uint64_t lastTT=0; static int lastTTiter=-1; static uint64_t flightTicks=0; static int flightIters=0;
 static uint64_t itTick[2];
-static uint16_t A_XX0hook;
+static uint16_t A_XX0hook; static uint16_t A_GSTASH_H;
 static int verbose=0;
 static uint64_t cyc_hook_last=0;
 /* memory read as CPU */
@@ -464,6 +464,7 @@ int main(int argc,char**argv){
         else if(!strcmp(nm,"SOPR")){A_SOPR=ad;continue;} else if(!strcmp(nm,"ALTRET")){ALT_RET=ad;continue;}
         else if(!strcmp(nm,"ENTRY")){ent=ad;continue;}
         else if(!strcmp(nm,"XX21")){A_XX21=ad;continue;}
+        else if(!strcmp(nm,"GSTASH")){A_GSTASH_H=ad;continue;}
         else if(!strcmp(nm,"IKNS")){ A_IKNS=ad; if(pg<0){for(int i=0;i<64;i++)IKNS[i]=zrd(ad+i);} else {for(int i=0;i<64;i++)IKNS[i]=cpc.ram[4+4*pg+3][ad-0xC000+i];} continue;}
         else {fprintf(stderr,"hook? %s\n",nm);continue;}
         if(ad>=0xC000) hookseg[pg][ad-0xC000]=id; else hookfix[ad]=id;
@@ -511,7 +512,7 @@ int main(int argc,char**argv){
         if(getenv("REPLAY")){ arep=fopen(getenv("REPLAY"),"r"); if(!arep){ fprintf(stderr,"no %s\n",getenv("REPLAY")); exit(1); } }
         else player_init(&aio);
         evf=0; snf=0; scf=0;
-        A_GSTASH=symval(OUT,"LM_2299"); if(getenv("AGATE")) agate=atoi(getenv("AGATE"));
+        A_GSTASH=A_GSTASH_H; if(!A_GSTASH) fprintf(stderr,"(no GSTASH in hooks.txt: buffer 0 always compared)\n"); if(getenv("AGATE")) agate=atoi(getenv("AGATE"));
         A_ZMOTOFF=symval(OUT,"zmotoff"); A_ZIRQJ=symval(OUT,"zirqj"); A_KZIRQC=symval(OUT,"kzirqc");
         discfix=getenv("DISCFIX")&&atoi(getenv("DISCFIX")) && A_ZMOTOFF && A_ZIRQJ && A_KZIRQC;
         if(getenv("DISCFIX")&&atoi(getenv("DISCFIX"))&&!discfix) fprintf(stderr,"(no disc fix: zmotoff %x zirqj %x kzirqc %x)\n",A_ZMOTOFF,A_ZIRQJ,A_KZIRQC); }

@@ -16,9 +16,10 @@
 // Each snapshot is checked against the reference snapshots (ref/gate/snaps.bin or DIR/bbc.snaps): the masks belong to
 // that exact run or the tool fails.
 import { readFileSync, writeFileSync, statSync } from "fs";
+import { sessionFeeder, sessionDisc } from "./bbcsess.mjs";
 const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
-const { runElite, regionsFor, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
+const { runElite, regionsFor, loadSyms, physRead, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const MODE = process.argv[2];
 if (MODE !== "gate" && MODE !== "session") { console.log("usage: livemask.mjs gate OUT [ITERS] | session DIR OUT"); process.exit(1); }
@@ -44,18 +45,13 @@ const ITERS = MODE === "gate" ? +(process.argv[4] || 10000) : NREF;
 // run a couple of iterations past the last mask so that the last ones see what follows them
 const RUN = ITERS + 2;
 
-// event replay (session mode), as replay_bbc.mjs
-let ev = [], p = 0, bad = 0;
-const next = want => { const l = ev[p]; if (!l || l[0] !== want) { if (bad++ < 5 && p < ev.length) console.log("EVENT MISMATCH want", want, "got", l, "at", p); return null; } p++; return l; };
-let pilot, patch;
+// event replay (session mode), as replay_bbc.mjs (tools/bbcsess.mjs)
+let pilot, patch, F = null;
 if (MODE === "session") {
     sy.MT26_C = sy.MT26 = -1;
-    ev = readFileSync(`${D}/events.txt`, "latin1").split("\n").filter(l => l && l[0] !== "#");
-    pilot = {
-        keys() { const l = next("K"); return l ? l.split(" ").slice(1).filter(Boolean).map(x => parseInt(x, 16)) : []; },
-        dks() { const l = next("D"); return l ? l.split(" ")[2] === "1" : false; },
-    };
+    F = sessionFeeder(D, physRead, sy); pilot = F.pilot;
 } else { pilot = makePilot(); patch = patchCommander; }
+const next = w => F ? F.next(w) : null;
 
 // physical address -> snapshot offset
 const idx = new Int32Array(0x10000).fill(-1);
@@ -71,7 +67,7 @@ const resolve = (o, isWrite) => {
 };
 let cpuRef = null;
 const res = await runElite({
-    disc: CAND_DISC, syms: sy, pilot, iters: RUN, maxSecs: 100000, seedBoot, patch,
+    disc: MODE === "session" ? sessionDisc(D, CAND_DISC) : CAND_DISC, syms: sy, pilot, iters: RUN, maxSecs: 100000, seedBoot, patch,
     onInit: (cpu) => {
         cpuRef = cpu;
         cpu.debugRead.add((addr, v, off) => {
@@ -92,17 +88,7 @@ const res = await runElite({
             if (o >= 0 && pend[o] >= 0) { nwrites++; resolve(o, true); }
             return false;
         });
-        if (MODE === "session") {
-            const joy = pc => {
-                if ((pc === 0xA544 || pc === 0xA54E) && (cpu.romsel & 15) === 4) {
-                    const l = next("J");
-                    if (l) { const [, c, v] = l.split(" "); cpu.ramRomOs[0xCA7 + (+c)] = parseInt(v, 16); }
-                }
-                return false; };
-            cpu.debugInstruction.add(joy);
-            const ex = cpu.execute.bind(cpu);
-            cpu.execute = n => { joy(cpu.pc); return ex(n); };
-        }
+        if (MODE === "session") F.install(cpu);
     },
     onIter: (i, s, r) => {
         if (MODE === "session") next("M");
@@ -122,6 +108,6 @@ const n = Math.min(ITERS, nsnap);
 writeFileSync(OUT, dead.subarray(0, n * STRIDE));
 let tot = 0; for (let k = 0; k < n * STRIDE; k++) { let x = dead[k]; while (x) { tot += x & 1; x >>= 1; } }
 console.log(`masks ${n} x ${N} bytes -> ${OUT}; dead per iter ${(tot / n).toFixed(1)}; snapshot mismatches ${mism} (first ${firstMism}); ` +
-    `ran ${res.iters} err ${res.error}; bad events ${bad}`);
+    `ran ${res.iters} err ${res.error}; bad events ${F ? F.st.bad : 0}`);
 if (mism || n < ITERS) { console.log("LIVEMASK FAIL"); process.exit(1); }
 console.log("LIVEMASK OK");

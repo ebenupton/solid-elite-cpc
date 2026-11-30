@@ -2,9 +2,10 @@
 // As reftrace2.mjs (OUT.bin + OUT.bin.w for cpce/cpca CMP=, from iteration START), with the inputs of replay_bbc.mjs.
 // CPC side: tools/sessat.sh (cpca REPLAY + CMP from START)
 import { openSync, writeSync, closeSync, readFileSync } from "fs";
+import { sessionFeeder, sessionDisc } from "./bbcsess.mjs";
 const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
-const { runElite, loadSyms, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
+const { runElite, loadSyms, physRead, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
 const { makePilot, patchCommander } = await import(H + "mpilot.mjs");
 const D = process.argv[2], OUT = process.argv[3], MAX = +process.argv[4], START = +process.argv[5];
 const sy = loadSyms(CAND_SYMS), rsy = loadSyms(REF_SYMS);
@@ -19,31 +20,17 @@ const seedBoot = (cregions, written, rb) => {
     }
     return out;
 };
-const ev = readFileSync(`${D}/events.txt`, "latin1").split("\n").filter(l => l && l[0] !== "#");
-let p = 0, bad = 0;
-const next = want => { const l = ev[p]; if (!l || l[0] !== want) { if (bad++ < 5) console.log("EVENT MISMATCH want", want, "got", l, "at", p); return null; } p++; return l; };
-const pilot = {
-    keys() { const l = next("K"); return l ? l.split(" ").slice(1).filter(Boolean).map(x => parseInt(x, 16)) : []; },
-    dks(ctx) { const l = next("D"); return l ? l.split(" ")[2] === "1" : false; },
-};
+const F = sessionFeeder(D, physRead, sy), next = F.next, pilot = F.pilot;
 const fd = openSync(OUT, "w");
 const BUF = 1 << 22; const buf = new Uint8Array(BUF); let bp = 0, n = 0, inirq = false, on = false, done = false, iter = 0;
 const flush = () => { writeSync(fd, buf, 0, bp); bp = 0; };
 const fw = openSync(OUT + ".w", "w"); const wb = new Uint8Array(1 << 22); let wp = 0;
 const wflush = () => { writeSync(fw, wb, 0, wp); wp = 0; };
 const res = await runElite({
-    disc: CAND_DISC, syms: sy, pilot, iters: 1000000, maxSecs: 100000, seedBoot,
+    disc: sessionDisc(D, CAND_DISC), syms: sy, pilot, iters: 1000000, maxSecs: 100000, seedBoot,
     onIter: (i, s, r) => { next("M"); r.snaps.length = 0; r.iterTimes.length = 0; iter = i; if (i === START) on = true; if (done) throw new Error("done"); },
     onInit: (cpu) => {
-        const joy = pc => {
-            if ((pc === 0xA544 || pc === 0xA54E) && (cpu.romsel & 15) === 4) {
-                const l = next("J");
-                if (l) { const [, c, v] = l.split(" "); cpu.ramRomOs[0xCA7 + (+c)] = parseInt(v, 16); }
-            }
-            return false; };
-        cpu.debugInstruction.add(joy);
-        const ex = cpu.execute.bind(cpu);
-        cpu.execute = n => { joy(cpu.pc); return ex(n); };
+        F.install(cpu);
         cpu.debugWrite.add((a, v) => {
             if (inirq || !on || done) return false;
             if (a >= 0x4000 ? (a >= 0x8000 || (a >= 0x7000 && !(cpu.acccon & 4))) : a >= 0x1f13) return false;
