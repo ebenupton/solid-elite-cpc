@@ -119,22 +119,25 @@ dzsp2:
 LD (0x2F00),A''')
 
 # LL9 head (A9DC-A9F7) and EE28/LL14/EE51/LL10/LL13 (AA22-AA97).  The explosion set-up between them (A9F7-AA22)
-# stays compiled.  Carry is kept where the 6502 keeps it (BIT/RES/INC/DEC only); X = C and Y = E as the 6502.
+# stays compiled.  Carry is kept where the 6502 keeps it (BIT/RES/INC/DEC only: the sign tests
+# too, as EE51's RTS hands LL9's entry carry to EE55's first DORND); X = C and Y = E as the 6502.
 refs['M'].add(0x37C0)
 O('B4',0xAB77,0xAB92,'''LD A,(0x85)
 LD C,A
-OR A
-@J M LB4_AB74
+BIT 7,A
+@J NZ LB4_AB74
+EX AF,AF'
 LD HL,LM_37C0
 ADD HL,BC
+EX AF,AF'
 LD A,(HL)
 LD (0x11),A
 LD A,31
 LD (0x8D),A
 LD E,0
 LD A,(0xC0)
-OR A
-@J M LB4_ABD0
+BIT 7,A
+@J NZ LB4_ABD0
 LD A,(0xBB)
 BIT 5,A
 @J NZ LB4_ABBD
