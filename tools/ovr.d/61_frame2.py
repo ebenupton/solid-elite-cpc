@@ -287,7 +287,25 @@ JR Z,gzds6
 LD HL,0x5A05
 LD (0x0E),HL
 @C LB6_895B
-@C LB6_96BF
+; Grind5: f_bounds inline (was a far call to the compiled one); A is dead at R_DISCROWS
+XOR A
+LD (0x17F5),A
+LD A,(0x1133)
+LD HL,0x1134
+CP (HL)
+JR Z,gzdb1
+JR NC,gzdb9
+gzdb1:
+LD HL,LM_22C9
+BIT 7,(HL)
+JR Z,gzdb9
+LD A,1
+LD (0x17F5),A
+LD HL,0xAF5F
+LD (0x17F6),HL
+LD A,H
+@C LB7_AEF2
+gzdb9:
 OR A
 @C LB5d_8019
 INC A
@@ -299,8 +317,8 @@ LD (0x0E),A
 LD A,0xFA
 LD (0x0F),A
 @C LB6_8915
-@C LB6_96BB
-OR A
+XOR A
+LD (0x17F5),A
 @C LB5d_8019
 INC A
 DEC A
