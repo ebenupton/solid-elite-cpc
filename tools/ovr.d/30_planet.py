@@ -1360,6 +1360,7 @@ def _divsteps():
     t+=['zvn11:','ADD HL,DE','zvf:','RLA']
     return '\n'.join(t)
 _MATH=f'''CALL LB7_AA8D
+zfclamp:
 LD HL,(0x1A)
 LD A,H
 OR L
@@ -1416,12 +1417,13 @@ LD L,(HL)
 LD H,A
 zfa:
 LD A,C
-CALL zfnorm
+CALL zfnormv
 EX DE,HL
 LD E,D
 LD D,A
 LD A,B
 LD B,C
+zfuu:
 CALL zfnorm
 zfrn:
 LD L,H
@@ -1574,16 +1576,116 @@ LD HL,0xFFFF
 LD (0x18),HL
 LD (0x1A),HL
 RET
+zf16s:
+CALL zfdivs
+JP zfclamp
+zfdivs:
+LD A,C
+ADD A,LOW(LB7_B54E+3)
+LD L,A
+LD A,E
+ADD A,LOW(LB7_B54E+3)
+LD E,A
+LD H,HIGH(LB7_B54E+3)
+LD D,H
+LD A,(DE)
+OR (HL)
+JR NZ,zfsbig
+LD A,E
+DEC L
+LD B,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD E,(HL)
+LD L,A
+DEC L
+LD C,(HL)
+DEC L
+LD A,(HL)
+DEC L
+LD L,(HL)
+LD H,A
+zfas:
+LD A,C
+CALL zfnormv
+EX DE,HL
+LD E,D
+LD D,A
+LD (pzv_vs),DE
+LD A,C
+LD (pzv_vs+3),A
+LD A,B
+LD B,C
+JP zfuu
+zfsbig:
+LD A,E
+LD B,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD E,(HL)
+LD L,A
+LD C,(HL)
+DEC L
+LD A,(HL)
+DEC L
+LD L,(HL)
+LD H,A
+JR zfas
+zfdivr:
+LD A,C
+ADD A,LOW(LB7_B54E+3)
+LD L,A
+LD H,HIGH(LB7_B54E+3)
+LD A,(LB7_B54E+19)
+OR A
+JR NZ,zfrb
+OR (HL)
+JR NZ,zfrg
+DEC L
+LD A,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD L,(HL)
+LD H,D
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+JP zfuu
+zfrb:
+LD A,(HL)
+DEC L
+LD D,(HL)
+DEC L
+LD L,(HL)
+LD H,D
+LD DE,(pzv_vs)
+LD BC,(pzv_vs+2)
+JP zfuu
+zfrg:
+LD E,16
+JP LB7_AA8D
 zfdz:
 POP HL
-LD A,L
-CP LOW(zfrn)
-JR Z,zf_0
-LD A,B
-OR D
-OR E
-JR Z,zf_0
-JR zf_s
+JP zf_0
+zfnormv:
+LD C,0
+OR A
+JR NZ,zfn2
+LD A,H
+LD H,L
+LD L,0
+LD C,8
+OR A
+JR NZ,zfn2
+LD A,H
+LD H,0
+LD C,16
+OR A
+JR NZ,zfn2
+LD C,64
+RET
 zfnorm:
 LD C,0
 OR A
@@ -1923,7 +2025,7 @@ LD L,B
 LD B,0
 LD D,B
 RET'''
-O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32:\nDS 8\npzv_tw:\nDS 4\npzv_zs:\nDS 23')
+O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32:\nDS 8\npzv_tw:\nDS 4\npzv_vs:\nDS 4\npzv_zs:\nDS 23')
 
 # ---- the loops of pc_circ and pms_core
 for _a in (0xB1AD,0xB581,0xB589,0xB575,0xB578,0xB579,0xB57A,0xB57B,0xB57E,0xB580,0xB54E,0xB550,0xB552,0xB554,0xB556,0xB558,0xB55E,0xB560,0xB562,0xB564,
@@ -2188,7 +2290,7 @@ LD C,L
 CALL pc_aafdq
 {_stp(0xB55A)}LD DE,16
 LD C,8
-CALL pz_fdiv16
+CALL pz_zf16s
 LD ({_h(0xB531)}),A
 LD A,C
 LD ({_h(0xB532)}),A
@@ -2198,9 +2300,8 @@ CALL pz_fdiv16
 LD ({_h(0xB533)}),A
 LD A,C
 LD ({_h(0xB534)}),A
-LD DE,16
 LD C,12
-CALL LB7_AA8D
+CALL pz_zfdivr
 LD A,(0x1B)
 OR A
 JR Z,zc2
@@ -2223,9 +2324,8 @@ LD DE,(0x1A)
 SBC HL,DE
 LD (0x1A),HL
 zc3:
-{_stp(0xB581)}LD DE,16
-LD C,4
-CALL LB7_AA8D
+{_stp(0xB581)}LD C,4
+CALL pz_zfdivr
 LD HL,(0x18)
 LD ({_h(0xB54C)}),HL
 LD HL,(0x1A)
