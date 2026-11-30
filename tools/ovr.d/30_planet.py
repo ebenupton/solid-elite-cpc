@@ -516,9 +516,9 @@ LD (zxm5+1),A
 XOR L
 LD L,A
 LD A,(IX+19)
-LD (zbd),A
+LD (zbdv+1),A
 XOR L
-LD (zbu),A
+LD (zbuv+1),A
 LD A,(IX+20)
 CALL zkd
 LD (tk),A
@@ -636,9 +636,9 @@ LD (zxm5+1),A
 XOR H
 LD H,A
 LD A,(IX+19)
-LD (zbd),A
+LD (zbdv+1),A
 XOR H
-LD (zbu),A
+LD (zbuv+1),A
 LD A,(IX+20)
 SUB E
 JR NC,zrq1
@@ -850,8 +850,8 @@ CP (HL)
 JP NC,zrec
 zg1:
 INC E
-LD L,zbd
-LD D,(HL)
+zbdv:
+LD D,0
 LD L,tk
 LD A,(HL)
 LD C,A
@@ -925,8 +925,8 @@ LD C,A
 zxn3:
 INC L
 LD B,D
-LD A,(zbu)
-LD D,A
+zbuv:
+LD D,0
 LD A,(HL)
 CP E
 JR NC,zxc4
