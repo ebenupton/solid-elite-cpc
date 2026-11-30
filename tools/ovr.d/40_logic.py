@@ -50,37 +50,60 @@ LD L,156
 INC DE
 LD L,185
 {_LDI(3)}JP zmw_done''')
-# Slots 0-5: INF = UNIV(X) = K% + 37 * X, the same address as the copy's source, so it is not looked up.
-O('M',0x3523,0x35F6,f'''EX AF,AF'
+# ---- MAL1 + MALC as one unit: XSAV = X, TYPE = FRIN(X) (empty -> SUNSC with the entry carry, which reaches
+# DORND), INF = UNIV(X) (= K% + malct(X) for slots 0-5, the UNIV table for the rest), INWK = (INF) by LDI. The
+# 6502 leaves carry clear after MALC (TXA : ASL A) and MVEIT's planet/sun path does not read it; the ships go
+# through MAL2e's ASL A. Exits as MALC: X kept, Y = &FF (or 2*TYPE at MAL2e's XX0 lookup, which sets it).
+# TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the LDIs (none of them writes S) to the JP M.
+O('M',0x3113,0x3122,f'''EX AF,AF'
+LD A,C
+LD (125),A
+ADD A,0x41
+LD L,A
+LD H,8
+LD A,(HL)
+OR A
+JR Z,zm1_sun
+LD (133),A
 LD HL,LM_35F6
 ADD HL,BC
 LD A,(HL)
-OR A
-JP M,zmalc1
+RLCA
+JR C,zm1_far
+RRCA
 LD L,A
 LD H,4
+zm1_inf:
 LD (56),HL
-zmalc2:
 LD DE,156
 LD A,C
 {_LDI37}LD C,A
 LD B,0
-LD DE,255
-EX AF,AF'
-JP M,LM_315D
+JP M,zm1_neg
+LD A,(133)
+LD D,B
 JP LM_3130
-zmalc1:
+zm1_neg:
+LD DE,255
+JP LM_315D
+zm1_sun:
+EX AF,AF'
+@J LM_32E1
+zm1_far:
 LD A,C
 ADD A,A
 LD E,A
+LD D,0
 LD HL,LM_3808
 ADD HL,DE
 LD A,(HL)
 INC HL
 LD H,(HL)
 LD L,A
-LD (56),HL
-JP zmalc2''')
+LD A,(133)
+OR A
+JP zm1_inf''')
+O('M',0x3523,0x35F6,'RET')        # MALC: in line in MAL1 above (its only caller)
 
 # ---- MAL1g/MAL2: INWK = (INF) 37 bytes (slots 6+ and the parked sun's extra pass) as one LDIR. Exit as the
 # 6502 loop: Y = &FF, X kept, carry kept (F rides in AF'); A is reloaded at MAL2e.
