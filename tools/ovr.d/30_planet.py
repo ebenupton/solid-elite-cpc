@@ -5,7 +5,7 @@ _PRIV={0xB1AD:'pzv_a32',0xB1AF:'pzv_a32+2',0xB1B1:'pzv_a32+4',0xB1B3:'pzv_a32+6'
 # The row loop's state differs from the 6502's: instead of D and H it steps E = D - H - 1/8 (24 bits),
 # so s only needs looking at when E goes negative.  H is never kept: H(s) = s(s-1)/2 is exactly the sum of
 # the steps still to come, so if s runs out before E is positive then E + H < 0 is the "past the ellipse" test.
-for _a in (0xB5A0,0xB5A1,0xB5BD):
+for _a in (0xB5A0,0xB5A1,0xB5BD,0xBB0E,0xBB10):
     if _a not in _PRIV: refs['B7'].add(_a)
 _PC_N,_PC_INV,_PCB='LB7_B5A0','LB7_B5A1','LB7_B5BD'
 OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
@@ -268,6 +268,9 @@ INC A
 zcm:
 CP 0
 JR NZ,zcmiss
+LD A,(zmvf)
+OR A
+JP NZ,ztr
 LD HL,(0x1133)
 zck1:
 LD DE,0
@@ -306,7 +309,11 @@ LD B,A
 RET
 zcver:
 DB 0
+zmvf:
+DB 0
 zcmiss:
+XOR A
+LD (zmvf),A
 LD A,(zcver)
 LD (zcv+1),A
 LD A,(0x84)
@@ -1336,6 +1343,238 @@ zcl:
 ADD A,A
 SBC A,A
 CPL
+RET
+; ---- the records are last call's moved by (dx, dy) (PF_HOOK's pf_hold): when the disc's rows moved with them
+; (same radius and window, the disc inside the window horizontally in both frames, NDT and NDB moved by dy), last
+; call's rows moved are this call's: R_NDN[r + dy] = R_NDN[r], R_NDXi[r + dy] = R_NDXi[r] + dx
+ztr:
+XOR A
+LD (zmvf),A
+LD HL,(0x0A)
+LD DE,(zck2+1)
+SBC HL,DE
+JP NZ,zcmiss
+LD HL,(0x0C)
+LD DE,(zck3+1)
+SBC HL,DE
+JP NZ,zcmiss
+LD A,(zck6+1)
+LD B,A
+LD A,(LB6_80BF)
+CP B
+JP NZ,zcmiss
+LD HL,(LB6_80BD)
+LD DE,(zck5+1)
+SBC HL,DE
+LD DE,(LB7_BB10)
+OR A
+SBC HL,DE
+JP NZ,zcmiss
+LD A,E
+ADD A,64
+CP 128
+JP NC,zcmiss
+LD A,E
+RLA
+SBC A,A
+CP D
+JP NZ,zcmiss
+LD HL,(zck1+1)
+LD A,L
+ADD A,E
+LD L,A
+LD A,H
+ADD A,E
+LD H,A
+LD BC,(0x1133)
+OR A
+SBC HL,BC
+JP NZ,zcmiss
+LD HL,(LB6_80BB)
+LD DE,(zck4+1)
+SBC HL,DE
+LD DE,(LB7_BB0E)
+OR A
+SBC HL,DE
+JP NZ,zcmiss
+LD A,(LB6_80BF)
+LD B,A
+LD HL,(LB6_80BB)
+CALL ztfast
+JP C,zcmiss
+LD HL,(zck4+1)
+CALL ztfast
+JP C,zcmiss
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD HL,(LB6_80BB)
+LD (zck4+1),HL
+LD HL,(LB6_80BD)
+LD (zck5+1),HL
+LD A,(0x84)
+LD (zcm+1),A
+LD A,(LB7_BB0E)
+LD C,A
+LD A,(LB7_BB10)
+LD B,A
+OR A
+JP M,ztup
+LD A,(0x1133)
+DEC A
+LD (ztde+1),A
+LD A,(0x1134)
+LD E,A
+SUB B
+LD L,A
+ztd1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+JR Z,ztnd
+LD B,A
+LD H,0x18
+LD D,H
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DJNZ ztbd
+ztnd:
+DEC E
+DEC L
+LD A,E
+ztde:
+CP 0
+JR NZ,ztd1
+XOR A
+LD D,A
+LD B,A
+RET
+ztbd:
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnd
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnd
+PUSH HL
+PUSH DE
+LD A,L
+ADD A,0xC0
+LD L,A
+LD A,0x1A
+ADC A,0
+LD H,A
+LD A,E
+ADD A,0xC0
+LD E,A
+LD A,0x1A
+ADC A,0
+LD D,A
+LD A,(HL)
+ADD A,C
+LD (DE),A
+POP DE
+POP HL
+LD B,0
+JR ztnd
+ztup:
+LD A,(0x1134)
+INC A
+LD (ztue+1),A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+ztu1:
+LD H,0x0E
+LD D,H
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+JR Z,ztnu
+LD B,A
+LD H,0x18
+LD D,H
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DJNZ ztbu
+ztnu:
+INC E
+INC L
+LD A,E
+ztue:
+CP 0
+JR NZ,ztu1
+XOR A
+LD D,A
+LD B,A
+RET
+ztbu:
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnu
+INC H
+INC D
+LD A,(HL)
+ADD A,C
+LD (DE),A
+DEC B
+JR Z,ztnu
+PUSH HL
+PUSH DE
+LD A,L
+ADD A,0xC0
+LD L,A
+LD A,0x1A
+ADC A,0
+LD H,A
+LD A,E
+ADD A,0xC0
+LD E,A
+LD A,0x1A
+ADC A,0
+LD D,A
+LD A,(HL)
+ADD A,C
+LD (DE),A
+POP DE
+POP HL
+LD B,0
+JR ztnu
+; the disc (centre x HL, radius B) within the window horizontally (f_discspans' fast path): NC
+ztfast:
+LD A,H
+OR A
+SCF
+RET NZ
+LD A,L
+SUB B
+RET C
+LD HL,0x0A
+CP (HL)
+RET C
+ADD A,B
+ADD A,B
+RET C
+LD C,A
+INC L
+LD A,(HL)
+CP C
 RET
 {_ROWCODE}
 zrp:

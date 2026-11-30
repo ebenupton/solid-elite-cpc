@@ -153,14 +153,14 @@ OR A
 SBC HL,DE
 LD ({_q(0xBB10)}),HL
 EX DE,HL
-LD A,D
-OR E
-JR NZ,qzv1
-LD A,IYH
-OR IYL
-JR NZ,qzv1
 LD HL,pz_zcver
 DEC (HL)
+LD A,D
+OR E
+OR IYH
+OR IYL
+JR Z,qzv1
+LD (pz_zmvf),A
 qzv1:
 LD A,({_q(0xBB0C)})
 OR A
