@@ -9,7 +9,7 @@ import re,array,sys,os,collections
 ROOT=os.environ.get('ELITE_ROOT','/Users/ebenupton/elite_cpc/')
 a=array.array('I'); a.frombytes(open(sys.argv[1],'rb').read())
 OUTF=sys.argv[2] if len(sys.argv)>2 else ROOT+'tools/callw.txt'
-NIT=9887
+NIT=9937
 LAB=re.compile(r'^[LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4}$')
 seg=-1; last=None; prevhl=None
 E=collections.Counter()
