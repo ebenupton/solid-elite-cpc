@@ -1454,52 +1454,57 @@ LD A,B
 OR A
 JP M,ztup
 LD A,(0x1133)
-DEC A
-LD (ztde+1),A
+LD H,A
 LD A,(0x1134)
 LD E,A
 SUB B
 LD L,A
+LD A,E
+SUB H
+INC A
+LD B,A
 ztd1:
 LD H,0x0E
 LD D,H
 LD A,(HL)
 LD (DE),A
 AND 0x7F
-JR Z,ztnd
-LD B,A
-LD H,0x18
-LD D,H
-LD A,(HL)
-ADD A,C
-LD (DE),A
-DJNZ ztbd
-ztnd:
+JR NZ,ztdb
+ztdn:
 DEC E
 DEC L
-LD A,E
-ztde:
-CP 0
-JR NZ,ztd1
+DJNZ ztd1
 XOR A
 LD D,A
-LD B,A
 RET
-ztbd:
+ztdb:
+LD H,0x18
+LD D,H
+EX AF,AF'
+LD A,(HL)
+ADD A,C
+LD (DE),A
+EX AF,AF'
+DEC A
+JR Z,ztdn
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnd
+EX AF,AF'
+DEC A
+JR Z,ztdn
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnd
+EX AF,AF'
+DEC A
+JR Z,ztdn
 PUSH HL
 PUSH DE
 LD A,L
@@ -1519,56 +1524,60 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-LD B,0
-JR ztnd
+JR ztdn
 ztup:
 LD A,(0x1134)
-INC A
-LD (ztue+1),A
+LD H,A
 LD A,(0x1133)
 LD E,A
 SUB B
 LD L,A
+LD A,H
+SUB E
+INC A
+LD B,A
 ztu1:
 LD H,0x0E
 LD D,H
 LD A,(HL)
 LD (DE),A
 AND 0x7F
-JR Z,ztnu
-LD B,A
-LD H,0x18
-LD D,H
-LD A,(HL)
-ADD A,C
-LD (DE),A
-DJNZ ztbu
-ztnu:
+JR NZ,ztub
+ztun:
 INC E
 INC L
-LD A,E
-ztue:
-CP 0
-JR NZ,ztu1
+DJNZ ztu1
 XOR A
 LD D,A
-LD B,A
 RET
-ztbu:
+ztub:
+LD H,0x18
+LD D,H
+EX AF,AF'
+LD A,(HL)
+ADD A,C
+LD (DE),A
+EX AF,AF'
+DEC A
+JR Z,ztun
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnu
+EX AF,AF'
+DEC A
+JR Z,ztun
+EX AF,AF'
 INC H
 INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
-DEC B
-JR Z,ztnu
+EX AF,AF'
+DEC A
+JR Z,ztun
 PUSH HL
 PUSH DE
 LD A,L
@@ -1588,8 +1597,7 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-LD B,0
-JR ztnu
+JR ztun
 ztslow:
 LD A,D
 OR E
