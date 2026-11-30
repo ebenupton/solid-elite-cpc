@@ -1359,46 +1359,27 @@ AND (HL)
 LD (HL),A
 LD D,0
 RET NZ
-; no row changed for either buffer: the rows looked at become those with characters (none: &FF, 0)
+; no row changed for either buffer: the rows looked at become those with characters (none: &FF, 0);
+; f_thn (the first row found) was noted on the way
 LD A,(0xDE)
 LD (LB6_80F4),A
 OR A
 LD A,0
 JP M,fzt2n9
-LD A,(LB6_80F5)
-LD L,A
-LD H,HIGH(LB6_B5D5)
-ASSERT HIGH(LB6_B5D5)==HIGH(LB6_B5D5+23)
-LD A,LOW(LB6_B5D5)
-ADD A,L
-LD L,A
-fzt2n2:
-LD A,(HL)
-OR A
-JR NZ,fzt2n3
-DEC L
-JR fzt2n2
-fzt2n3:
-LD A,L
-SUB LOW(LB6_B5D5)
-LD (LB6_80F6),A
+LD A,(LB6_80F6)
 fzt2n9:
 LD (LB6_80F5),A
 RET
+; row C (B = 0): fz_i = C (the first row found is f_thn)
 fzt_row2:
+LD A,(0xDE)
+OR A
+JP P,fzt2r1
+LD A,C
+LD (LB6_80F6),A
+fzt2r1:
 LD A,C
 LD (0xDE),A
-RRCA
-RRCA
-RRCA
-LD H,A
-AND 0xE0
-LD L,A
-XOR H
-LD H,A
-LD DE,LB6_B8EA
-ADD HL,DE
-LD (fzv_rp),HL
 LD HL,LB6_8001
 ADD HL,BC
 LD A,(LB6_80F1)
@@ -1406,164 +1387,129 @@ AND (HL)
 JR Z,fzt2w
 XOR (HL)
 LD (HL),A
-XOR A
-LD (fzv_wl),A
-LD E,31
+LD DE,31
 JP fzt27
+; R_WR and this buffer's R_DIRTYR over the row's 8 lines: HL = R_WR + 8r, DE = R_DIRTYR + 8r
 fzt2w:
+LD A,(LB6_8000)
+OR A
+LD A,0x12
+JR Z,$+4
+LD A,0x15
+LD D,A
 LD A,C
 ADD A,A
 ADD A,A
 ADD A,A
 LD L,A
+ADD A,0xB5
+LD E,A
+JR NC,$+3
+INC D
+LD H,0x1D
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+LD IXH,A
+EX DE,HL
+ASSERT LOW(0x12B5)==LOW(0x15B5)
+LD A,C
+CP 9
+JP Z,fzt2d9
+LD A,(HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+INC L
+OR (HL)
+fzt2d8:
+LD IXL,A
+OR IXH
+JP Z,fzt2x
+; something written in the row: the columns from the lowest left to the highest right edge (D = max, E = min)
+LD A,C
+ADD A,A
+ADD A,A
+ADD A,A
 LD C,A
-LD IX,0x11F5+96
+LD DE,0x00FF
+LD A,IXH
+OR A
+JR Z,fzt2v
+LD L,C
+LD H,0x1D
+LD B,8
+fzt2u:
+LD A,(HL)
+OR A
+JR Z,fzt2u1
+CP D
+JR C,$+3
+LD D,A
+LD H,0x10
+LD A,(HL)
+LD H,0x1D
+CP E
+JR NC,$+3
+LD E,A
+fzt2u1:
+INC L
+DJNZ fzt2u
+fzt2v:
+LD A,IXL
+OR A
+JR Z,fzt2k
+; dirty: R_DIRTYL = R_DIRTYR - &C0
 LD A,(LB6_8000)
 OR A
-JR Z,fzt2a
-LD IX,0x14F5+96
-fzt2a:
-ADD IX,BC
-LD H,0x1D
-; nothing written in the row's 8 lines (R_WR and R_DIRTYR all 0, the usual case): no glyph to redraw
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-LD L,C
-JR NZ,fzt2q
-OR (IX+96)
-OR (IX+97)
-OR (IX+98)
-OR (IX+99)
-OR (IX+100)
-OR (IX+101)
-OR (IX+102)
-OR (IX+103)
-JP Z,fzt2x
-fzt2q:
-LD DE,0x00FF
-fzt2l:
+LD HL,0x12B5
+JR Z,$+5
+LD HL,0x15B5
+ADD HL,BC
+LD B,8
+fzt2v1:
 LD A,(HL)
 OR A
-JR Z,fzt23_0
+JR Z,fzt2v2
 CP D
 JR C,$+3
 LD D,A
-LD H,0x10
+PUSH BC
+LD BC,0xFF40
+ADD HL,BC
 LD A,(HL)
-LD H,0x1D
+LD BC,0x00C0
+ADD HL,BC
+POP BC
 CP E
-JR NC,fzt23_0
+JR NC,$+3
 LD E,A
-fzt23_0:
-LD A,(IX+96)
-OR A
-JR Z,fzt24_0
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-96)
-CP E
-JR NC,fzt24_0
-LD E,A
-fzt24_0:
-INC L
-LD A,(HL)
-OR A
-JR Z,fzt23_1
-CP D
-JR C,$+3
-LD D,A
-LD H,0x10
-LD A,(HL)
-LD H,0x1D
-CP E
-JR NC,fzt23_1
-LD E,A
-fzt23_1:
-LD A,(IX+97)
-OR A
-JR Z,fzt24_1
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-95)
-CP E
-JR NC,fzt24_1
-LD E,A
-fzt24_1:
-INC L
-LD A,(HL)
-OR A
-JR Z,fzt23_2
-CP D
-JR C,$+3
-LD D,A
-LD H,0x10
-LD A,(HL)
-LD H,0x1D
-CP E
-JR NC,fzt23_2
-LD E,A
-fzt23_2:
-LD A,(IX+98)
-OR A
-JR Z,fzt24_2
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-94)
-CP E
-JR NC,fzt24_2
-LD E,A
-fzt24_2:
-INC L
-LD A,(HL)
-OR A
-JR Z,fzt23_3
-CP D
-JR C,$+3
-LD D,A
-LD H,0x10
-LD A,(HL)
-LD H,0x1D
-CP E
-JR NC,fzt23_3
-LD E,A
-fzt23_3:
-LD A,(IX+99)
-OR A
-JR Z,fzt24_3
-CP D
-JR C,$+3
-LD D,A
-LD A,(IX-93)
-CP E
-JR NC,fzt24_3
-LD E,A
-fzt24_3:
-INC L
-BIT 2,L
-JR Z,fzt24_7
-LD C,4
-ADD IX,BC
-JP fzt2l
-fzt24_7:
-LD A,D
-OR A
-JR Z,fzt2x
+fzt2v2:
+INC HL
+DJNZ fzt2v1
+fzt2k:
+LD B,0
 LD A,D
 RRCA
 RRCA
@@ -1575,12 +1521,25 @@ RRCA
 RRCA
 RRCA
 AND 31
+LD D,A
 LD E,L
 fzt27:
-LD HL,(fzv_rp)
+; columns E down to D: (F_TM + 32r) + E, E wrapping as the 6502's Y does
+LD A,(0xDE)
+RRCA
+RRCA
+RRCA
+LD H,A
+AND 0xE0
+LD L,A
+XOR H
+LD H,A
+PUSH DE
 LD D,0
 ADD HL,DE
-LD D,A
+LD DE,LB6_B8EA
+ADD HL,DE
+POP DE
 JR fzt27b
 fzt28:
 LD A,D
@@ -1600,12 +1559,35 @@ CALL fzt_glyph
 POP DE
 POP HL
 JR fzt28
+fzt2d9:
+LD A,(HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+INC HL
+OR (HL)
+JP fzt2d8
 fzt2x:
 LD A,(0xDE)
 LD C,A
 LD B,0
 LD D,B
 RET
+fzt_padc:
+NOP
+NOP
+NOP
+NOP
+NOP
 fzgk_x:
 LD A,E
 OR A
@@ -1792,8 +1774,6 @@ JR NZ,fzgl
 LD B,0
 LD D,B
 RET
-gzgu_8:
-LD IXL,8
 fzgm:
 gzgu:
 LD A,(DE)
@@ -1825,6 +1805,224 @@ ADD A,8
 LD H,A
 DEC IXL
 JR NZ,fzgm
+LD B,0
+LD D,B
+RET
+; Grind4: the usual 8 lines unrolled
+gzgu_8:
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_0
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_0:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_1
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_1:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_2
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_2:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_3
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_3:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_4
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_4:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_5
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_5:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_6
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_6:
+LD A,H
+ADD A,8
+LD H,A
+LD A,(DE)
+INC E
+OR A
+JR Z,gzg8_7
+LD C,A
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
+OR (HL)
+LD (HL),A
+INC L
+LD A,B
+XOR C
+AND 0xF0
+XOR C
+OR (HL)
+LD (HL),A
+DEC L
+gzg8_7:
 LD B,0
 LD D,B
 RET
@@ -2035,255 +2233,449 @@ ADD HL,BC
 LD A,(HL)
 OR A
 JP Z,LB6_9652
-LD E,96
-LD A,108
-LD C,148
-CALL LB6_95F2
+; row SGY (96) from x SGX-SGOUT to SGX+SGOUT (f_wcov's test, inline; its fz_t/fz_u are dead too)
+LD A,(0x1D00+96)
+CP 108
+JR C,fzsg_h0
+LD A,(0x1000+96)
+CP 149
 JP C,LB6_9652
+fzsg_h0:
 ; rows SGY-SGOUT..SGY+SGOUT (76..116): one covers x = SGX (f_wcov with A = X = SGX: R_WR >= &80 and R_WL <= &80,
 ; or this buffer's R_DIRTYR >= &80 and R_DIRTYL <= &80) -> redraw (fsg3).  The 6502's pair walk and f_sgs reach
-; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.  HL = R_WR + y, DE = R_DIRTYR + y (one page each).
+; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.
+; Grind4: rows 76..115 read two at a time (LD HL,(nn)), eight rows ORed per test; a group with a bit 7 is looked
+; at row by row (fzsg_wh/fzsg_dh, back through IY).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
+ASSERT LOW(0x12B5+116)<0x40 && HIGH(0x12B5+76)==HIGH(0x12B5+116) && HIGH(0x15B5+76)==HIGH(0x15B5+116)
+LD HL,(7500)
+LD A,L
+OR H
+LD HL,(7502)
+OR L
+OR H
+LD HL,(7504)
+OR L
+OR H
+LD HL,(7506)
+OR L
+OR H
+JP M,fzsw0
+fzswr0:
+LD HL,(7508)
+LD A,L
+OR H
+LD HL,(7510)
+OR L
+OR H
+LD HL,(7512)
+OR L
+OR H
+LD HL,(7514)
+OR L
+OR H
+JP M,fzsw1
+fzswr1:
+LD HL,(7516)
+LD A,L
+OR H
+LD HL,(7518)
+OR L
+OR H
+LD HL,(7520)
+OR L
+OR H
+LD HL,(7522)
+OR L
+OR H
+JP M,fzsw2
+fzswr2:
+LD HL,(7524)
+LD A,L
+OR H
+LD HL,(7526)
+OR L
+OR H
+LD HL,(7528)
+OR L
+OR H
+LD HL,(7530)
+OR L
+OR H
+JP M,fzsw3
+fzswr3:
+LD HL,(7532)
+LD A,L
+OR H
+LD HL,(7534)
+OR L
+OR H
+LD HL,(7536)
+OR L
+OR H
+LD HL,(7538)
+OR L
+OR H
+JP M,fzsw4
+fzswr4:
+LD A,(0x1D00+116)
+ADD A,A
+JR NC,fzsg_r1
+LD A,(0x1000+116)
+CP 0x81
+JP C,LB6_9652
+fzsg_r1:
 LD A,(LB6_8000)
 OR A
-LD DE,0x12B5+76
-JR Z,$+5
-LD DE,0x15B5+76
-ASSERT HIGH(0x12B5+76)==HIGH(0x12B5+116) && HIGH(0x15B5+76)==HIGH(0x15B5+116)
-LD HL,0x1D00+76
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
-INC L
-INC E
-LD A,(DE)
-OR (HL)
-CALL M,fzsg_hit
+JP NZ,fzsg_b1
+LD A,(4885)
+CP 108
+JR C,fzsx_h0
+LD A,(4693)
+CP 149
+JP C,LB6_9652
+fzsx_h0:
+LD HL,(4865)
+LD A,L
+OR H
+LD HL,(4867)
+OR L
+OR H
+LD HL,(4869)
+OR L
+OR H
+LD HL,(4871)
+OR L
+OR H
+JP M,fzsx0
+fzsxr0:
+LD HL,(4873)
+LD A,L
+OR H
+LD HL,(4875)
+OR L
+OR H
+LD HL,(4877)
+OR L
+OR H
+LD HL,(4879)
+OR L
+OR H
+JP M,fzsx1
+fzsxr1:
+LD HL,(4881)
+LD A,L
+OR H
+LD HL,(4883)
+OR L
+OR H
+LD HL,(4885)
+OR L
+OR H
+LD HL,(4887)
+OR L
+OR H
+JP M,fzsx2
+fzsxr2:
+LD HL,(4889)
+LD A,L
+OR H
+LD HL,(4891)
+OR L
+OR H
+LD HL,(4893)
+OR L
+OR H
+LD HL,(4895)
+OR L
+OR H
+JP M,fzsx3
+fzsxr3:
+LD HL,(4897)
+LD A,L
+OR H
+LD HL,(4899)
+OR L
+OR H
+LD HL,(4901)
+OR L
+OR H
+LD HL,(4903)
+OR L
+OR H
+JP M,fzsx4
+fzsxr4:
+LD A,(0x12B5+116)
+ADD A,A
+JP NC,fzsg_end
+LD A,(0x12B5+116-0xC0)
+CP 0x81
+JP C,LB6_9652
+JP fzsg_end
+fzsg_b1:
+LD A,(5653)
+CP 108
+JR C,fzsy_h0
+LD A,(5461)
+CP 149
+JP C,LB6_9652
+fzsy_h0:
+LD HL,(5633)
+LD A,L
+OR H
+LD HL,(5635)
+OR L
+OR H
+LD HL,(5637)
+OR L
+OR H
+LD HL,(5639)
+OR L
+OR H
+JP M,fzsy0
+fzsyr0:
+LD HL,(5641)
+LD A,L
+OR H
+LD HL,(5643)
+OR L
+OR H
+LD HL,(5645)
+OR L
+OR H
+LD HL,(5647)
+OR L
+OR H
+JP M,fzsy1
+fzsyr1:
+LD HL,(5649)
+LD A,L
+OR H
+LD HL,(5651)
+OR L
+OR H
+LD HL,(5653)
+OR L
+OR H
+LD HL,(5655)
+OR L
+OR H
+JP M,fzsy2
+fzsyr2:
+LD HL,(5657)
+LD A,L
+OR H
+LD HL,(5659)
+OR L
+OR H
+LD HL,(5661)
+OR L
+OR H
+LD HL,(5663)
+OR L
+OR H
+JP M,fzsy3
+fzsyr3:
+LD HL,(5665)
+LD A,L
+OR H
+LD HL,(5667)
+OR L
+OR H
+LD HL,(5669)
+OR L
+OR H
+LD HL,(5671)
+OR L
+OR H
+JP M,fzsy4
+fzsyr4:
+LD A,(0x15B5+116)
+ADD A,A
+JR NC,fzsg_end
+LD A,(0x15B5+116-0xC0)
+CP 0x81
+JP C,LB6_9652
+fzsg_end:
 LD D,0
 XOR A
 RET
-; row L: R_WR or R_DIRTYR has bit 7: covered?
-fzsg_hit:
-BIT 7,(HL)
-JR Z,fzsg_h2
+fzsw0:
+LD HL,7500
+LD IY,fzswr0
+JP fzsg_wh
+fzsw1:
+LD HL,7508
+LD IY,fzswr1
+JP fzsg_wh
+fzsw2:
+LD HL,7516
+LD IY,fzswr2
+JP fzsg_wh
+fzsw3:
+LD HL,7524
+LD IY,fzswr3
+JP fzsg_wh
+fzsw4:
+LD HL,7532
+LD IY,fzswr4
+JP fzsg_wh
+fzsx0:
+LD HL,4865
+LD IY,fzsxr0
+JP fzsg_dh
+fzsx1:
+LD HL,4873
+LD IY,fzsxr1
+JP fzsg_dh
+fzsx2:
+LD HL,4881
+LD IY,fzsxr2
+JP fzsg_dh
+fzsx3:
+LD HL,4889
+LD IY,fzsxr3
+JP fzsg_dh
+fzsx4:
+LD HL,4897
+LD IY,fzsxr4
+JP fzsg_dh
+fzsy0:
+LD HL,5633
+LD IY,fzsyr0
+JP fzsg_dh
+fzsy1:
+LD HL,5641
+LD IY,fzsyr1
+JP fzsg_dh
+fzsy2:
+LD HL,5649
+LD IY,fzsyr2
+JP fzsg_dh
+fzsy3:
+LD HL,5657
+LD IY,fzsyr3
+JP fzsg_dh
+fzsy4:
+LD HL,5665
+LD IY,fzsyr4
+JP fzsg_dh
+; R_WL first (a group with a bit 7 is mostly rows right of the sight: R_WL > &80), then R_WR
+fzsg_wh:
 LD H,0x10
-LD A,0x80
-CP (HL)
-LD H,0x1D
-JR NC,fzsg_cov
-fzsg_h2:
-LD A,(DE)
-OR A
-RET P
-LD A,E
-ADD A,0x40
-LD E,A
-DEC D
-LD A,(DE)
-LD C,A
-INC D
-LD A,E
-SUB 0x40
-LD E,A
-LD A,C
+LD A,(HL)
 CP 0x81
-RET NC
-fzsg_cov:
-POP HL
+JR C,fzsg_wc0
+fzsg_wb0:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc1
+fzsg_wb1:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc2
+fzsg_wb2:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc3
+fzsg_wb3:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc4
+fzsg_wb4:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc5
+fzsg_wb5:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc6
+fzsg_wb6:
+INC L
+LD A,(HL)
+CP 0x81
+JR C,fzsg_wc7
+fzsg_wb7:
+JP (IY)
+fzsg_wc0:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb0
+fzsg_wc1:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb1
+fzsg_wc2:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb2
+fzsg_wc3:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb3
+fzsg_wc4:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb4
+fzsg_wc5:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb5
+fzsg_wc6:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb6
+fzsg_wc7:
+LD H,0x1D
+LD A,(HL)
+LD H,0x10
+OR A
+JP M,LB6_9652
+JR fzsg_wb7
+fzsg_dh:
+LD C,8
+fzsg_dh1:
+LD A,(HL)
+ADD A,A
+JR NC,fzsg_dh2
+DEC H
+SET 6,L
+LD A,(HL)
+RES 6,L
+INC H
+CP 0x81
+JP C,LB6_9652
+fzsg_dh2:
+INC L
+DEC C
+JR NZ,fzsg_dh1
+JP (IY)
 LB6_9652:
 LD A,(LB6_8000)
 LD C,A
