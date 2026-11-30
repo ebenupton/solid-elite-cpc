@@ -1635,12 +1635,15 @@ LD A,B
 OR A
 JP M,zqup
 LD A,(0x1133)
-DEC A
-LD (zqde+1),A
+LD H,A
 LD A,(0x1134)
 LD E,A
 SUB B
 LD L,A
+LD A,E
+SUB H
+INC A
+LD B,A
 zqd1:
 LD H,0x0E
 LD D,H
@@ -1650,7 +1653,7 @@ JR Z,zqcpd
 CP 4
 JP NC,zqab
 LD IXH,A
-LD B,L
+LD D,L
 LD A,E
 ADD A,0x35
 LD L,A
@@ -1661,12 +1664,11 @@ LD H,0x0F
 LD L,E
 LD A,(HL)
 LD IYH,A
-LD L,B
+LD L,D
 LD H,0x0E
 LD A,(HL)
 AND 0x80
 LD IYL,A
-LD B,0
 LD H,0x18
 LD D,H
 zqfd:
@@ -1701,13 +1703,12 @@ JR NC,zqdnd
 zqkkd:
 LD (DE),A
 INC D
-INC B
+INC IYL
 INC H
 DEC IXH
 JR NZ,zqkd
 zqdnd:
 LD A,IYL
-OR B
 LD H,0x0E
 LD D,H
 LD (DE),A
@@ -1718,22 +1719,21 @@ LD (DE),A
 zqnxd:
 DEC E
 DEC L
-LD A,E
-zqde:
-CP 0
-JP NZ,zqd1
+DJNZ zqd1
 XOR A
 LD D,A
-LD B,A
 RET
 zqup:
 LD A,(0x1134)
-INC A
-LD (zque+1),A
+LD H,A
 LD A,(0x1133)
 LD E,A
 SUB B
 LD L,A
+LD A,H
+SUB E
+INC A
+LD B,A
 zqu1:
 LD H,0x0E
 LD D,H
@@ -1743,7 +1743,7 @@ JR Z,zqcpu
 CP 4
 JP NC,zqab
 LD IXH,A
-LD B,L
+LD D,L
 LD A,E
 ADD A,0x35
 LD L,A
@@ -1754,12 +1754,11 @@ LD H,0x0F
 LD L,E
 LD A,(HL)
 LD IYH,A
-LD L,B
+LD L,D
 LD H,0x0E
 LD A,(HL)
 AND 0x80
 LD IYL,A
-LD B,0
 LD H,0x18
 LD D,H
 zqfu:
@@ -1794,13 +1793,12 @@ JR NC,zqdnu
 zqkku:
 LD (DE),A
 INC D
-INC B
+INC IYL
 INC H
 DEC IXH
 JR NZ,zqku
 zqdnu:
 LD A,IYL
-OR B
 LD H,0x0E
 LD D,H
 LD (DE),A
@@ -1811,13 +1809,9 @@ LD (DE),A
 zqnxu:
 INC E
 INC L
-LD A,E
-zque:
-CP 0
-JP NZ,zqu1
+DJNZ zqu1
 XOR A
 LD D,A
-LD B,A
 RET
 zqab:
 JP zcmiss
