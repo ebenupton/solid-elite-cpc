@@ -1890,8 +1890,9 @@ OR A
 # the colour), and so must we, and a later ztr must not move them (s00030 iter 1403: in-system jump, rows kept empty
 # for three frames, then moved by 7: the port drew the planet's colour B on ten wrong rows).  Those two call rwsarm
 # (once: zrwst), which points PC_ROWS' entry at rwsstub: every call makes its rows in full until one whose spans are
-# whole: F_DROK clear (f_discspans built them this frame: fdk_mv), or no row of NDT..NDB empty (L > R), then the
-# entry is put back.  Nothing on the usual path.
+# whole for certain: F_DROK clear (f_discspans built them this frame: fdk_mv); then the entry is put back.  Nothing on
+# the usual path.  (A scan of NDT..NDB for empty rows, to end it at a kept frame too, cost nothing at run time but
+# its 40 bytes moved kzpart's layout: +58 NOPs/iter.)
 _ROWS+=f'''
 rwsarm:
 LD A,1
@@ -1906,23 +1907,7 @@ RET
 rwsstub:
 LD A,(0x1BBA)
 OR A
-JR Z,rwss_ok
-LD A,(0x1133)
-LD E,A
-LD A,(0x1134)
-SUB E
-JR C,rwss_ok
-INC A
-LD B,A
-LD L,E
-rwss1:
-LD H,HIGH({_NDR})
-LD A,(HL)
-LD H,0x0F
-CP (HL)
-JR C,rwss9
-INC L
-DJNZ rwss1
+JR NZ,rwss9
 rwss_ok:
 XOR A
 LD (zrwst),A
@@ -1933,8 +1918,6 @@ LD (HL),LOW(zcver)
 INC HL
 LD (HL),HIGH(zcver)
 rwss9:
-LD B,0
-LD D,B
 JP zcmiss'''
 O('B7',0xAEF2,0xB522,_pfx(_ROWS))
 

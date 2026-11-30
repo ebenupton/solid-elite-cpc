@@ -99,6 +99,25 @@ Port bug found (MDISC script 3, session dm6: BBC replay EVENT MISMATCH, one RDKE
   segment>, and the stub's return ran C040 of the wrong segment: on into the title loop (TL1's RDKEY). Now @JX LM_1F5C
   (11_disc.py; link.py @JX: a far jump that pushes nothing, LD HL,t : JP zfN<seg>). The player's own failed loads ("not
   found") took the same path. Gate 60259 POISON=0, live+POISON pass; the session now identical (dm7, 9 File-not-found errors).
+Port bug found (s00030, gal2 optimal, CMDR=gal2 with the monkey: SCREEN differs at iter 1403, framebuffer 1 only; reproduced on
+4724ffa with a remade mask, state identical throughout):
+- PC_ROWS' cache (30_planet: a port invention; the BBC makes the rows on every call). Its moved-rows path ztr (records held
+  by pf_hold and moved by (dx, dy), the disc moved with them) sets R_NDN/R_NDXi[r+dy] from last call's row r. That assumes
+  last call's spans were the disc's as fdk_build makes them. But f_discspans keeps R_NDISCL/R as they are when its key
+  matches, even after rows have been emptied (as the BBC does, see s00006 above). Rows are emptied by a frame with no disc
+  (f_discs' fds9: R_DISCROWS empties all the old rows, F_DROK untouched) or by f_disc2 emptying the old second disc's rows
+  (fd29). Here the monkey's in-system jump (J, iter 1401) left frames 1400-1402 keeping all-empty rows (NDISCL 255 on
+  4B..75). On empty rows every crossing flips the colour, so R_NDN was &80 on 51..5A. At 1403 the disc moved by dy = 7 and
+  was built again, and the BBC made new rows from the real spans. The port moved the empty-row results instead: colour B
+  (the beach ball's second colour) on rows 58..61 where the BBC has it on row 54 (PCPEEK at R_DISCROWS: R_NDN, R_NDX0-2).
+  Fix: gzds9 and gzd29 (61_frame2) call rwsarm once (zrwst, rt.asm). rwsarm points PC_ROWS' entry (LD A,(zcver)) at
+  rwsstub, so every call makes its rows in full, with neither the plain hit nor ztr. The entry is put back at the first
+  call whose spans are whole for certain: F_DROK clear (built this frame by fdk_mv). Nothing changes on the usual path
+  (gate: 12 arms in 10000 iterations, the same 5697 full makes). A first version also scanned NDT..NDB for empty rows, to
+  end it at a kept frame. It cost nothing at run time, but its 40 more bytes moved kzpart's layout (cut 22.8 against
+  20.6): 60317 NOPs/iter. Without the scan the layout is the old one.
+  The session is now identical to the BBC for all 8000 iterations. GATE_NUMBERS
+- tools/sessat.sh used a blank data disc; it now uses the session's own (disc.dsk), as replay.sh does (CMDR sessions).
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
   sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
