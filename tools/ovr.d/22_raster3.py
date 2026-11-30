@@ -100,26 +100,18 @@ _szwx_i=_SZW.index('szw:\n'); _szwx_j=_SZW.index('LD A,C\nOR 3\nSUB E\n')
 _szwx_k=_SZW.index('szw_r:\n')
 _SZWX=(_SZW[:_szwx_i]+'szw:\n'+_SZW[_szwx_j:_szwx_k]).replace('szw','szwx').replace('RET\n',_SZWX_EXIT)+'szwx_r:\nCALL szw_r\n'+_SZWX_EXIT
 assert _SZWX.count(_SZWX_EXIT)==3
-# A = the one-colour row C's colour (NDN bit 7: colour B; row parity: even / odd).  Clobbers B.
+# A = the one-colour row C's colour (NDN bit 7: colour B; row parity: even / odd).  Clobbers B.  (Grind4) From
+# szcol: two pages, row -> R_DCE / R_DCO by parity (page 0) and R_DBE / R_DBO (page 1), remade by the r_dmb
+# set-up only when those four bytes change (planet <-> sun); a one-colour row's NDN is 0 or &80, so RLCA = page.
 _szcn=[0]
 def _szcol():
     _szcn[0]+=1; p=f'szc{_szcn[0]}'
     return f'''LD B,0x0E
 LD A,(BC)
-RLA
-JR NC,{p}n
-{p}b:
-BIT 0,C
-LD A,(0x17F6)
-JR Z,{p}x
-LD A,(0x17F7)
-JR {p}x
-{p}n:
-BIT 0,C
-LD A,(14)
-JR Z,{p}x
-LD A,(15)
-{p}x:
+RLCA
+ADD A,HIGH(szcol)
+LD B,A
+LD A,(BC)
 '''
 
 # ---- the loop over rows without a dirty extent: C = row, B = 0, IX = R_DISCR(buf) + &60 + row.
@@ -1494,12 +1486,10 @@ LD B,0x10
 LD (BC),A
 {_SZBASEX}LD B,0x0E
 LD A,(BC)
-RLA
-JR C,tzr_cb
-BIT 0,C
-LD A,(14)
-JR Z,tzr_cx
-LD A,(15)
+RLCA
+ADD A,HIGH(szcol)
+LD B,A
+LD A,(BC)
 tzr_cx:
 LD C,D
 LD D,A
@@ -1510,12 +1500,6 @@ AND 63
 OR L
 LD L,A
 JP szwx
-tzr_cb:
-BIT 0,C
-LD A,(0x17F6)
-JR Z,tzr_cx
-LD A,(0x17F7)
-JR tzr_cx
 tzr_b:
 LD A,H
 OR 3
@@ -1603,13 +1587,9 @@ SUB 0xD5
 LD L,A
 LD H,0x0E
 LD A,(HL)
-RLA
-LD A,L
-RLA
-AND 3
-ADD A,LOW(szcae)
-LD L,A
-LD H,HIGH(szcae)
+RLCA
+ADD A,HIGH(szcol)
+LD H,A
 LD A,(HL)
 LD C,D
 LD D,A
@@ -1815,8 +1795,8 @@ _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_go').replace
 _SZMT=_SZMT.replace('LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\nLD (sz_cl+1),A\nLD (sz_cl2+1),A\n')
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\nLD (sz_cr+1),A\n')
 assert 'sz_cl2+1' in _SZMT and 'sz_cr+1' in _SZMT
-_SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(14)\nLD (szcae),A\nLD A,(0x17F6)\nLD (szcae+1),A\nLD A,(15)\nLD (szcao),A\nLD A,(0x17F7)\nLD (szcao+1),A\nLD A,(11)\nLD (rz2_cr+1),A\n',1)
-assert 'szcao+1' in _SZMT
+_SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD HL,(14)\nLD DE,(szck0)\nOR A\nSBC HL,DE\nJR NZ,szcol_go\nLD HL,(0x17F6)\nLD DE,(szck1)\nSBC HL,DE\nszcol_go:\nCALL NZ,szcol_rb\nLD A,(11)\nLD (rz2_cr+1),A\n',1)
+assert 'szcol_rb' in _SZMT
 _SZMT=_SZMT.replace('LD A,C\nLD (rzm_st+1),A\n','LD A,(10)\nLD (tzl_cl+1),A\nLD A,(11)\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\nLD A,C\nLD (rzm_st+1),A\n',1)
 assert 'tzr_cr+1' in _SZMT
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
@@ -1827,7 +1807,7 @@ assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==5,_tzt.count('LD A,C\nRRCA\nR
 def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
 def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szm1t:\n'+''.join('DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16))+'\n' for k in range(4) for r in range(16))+'szilm:\n'+''.join('DB '+','.join(str(255^_szlm(x)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szirm:\n'+''.join('DB '+','.join(str(255^_szrm(x)) for x in range(16*r,16*r+16))+'\n' for r in range(16))
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str((16*r+i)>>2) for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szm1t:\n'+''.join('DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16))+'\n' for k in range(4) for r in range(16))+'szcol:\nDS 512,0\n'+'szilm:\n'+''.join('DB '+','.join(str(255^_szlm(x)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szirm:\n'+''.join('DB '+','.join(str(255^_szrm(x)) for x in range(16*r,16*r+16))+'\n' for r in range(16))
 # ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
 # read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
 # row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
@@ -1906,6 +1886,43 @@ _tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
 _szth='LD B,HIGH(szqx)\nLD A,(BC)\nLD HL,(szw_b+1)\nOR L\nLD L,A\n'
 assert _tzt.count('\nszwx:\n')==1 and _tzt.count('\nszkx:\n')==1
 _tzt=_tzt.replace('\nszwx:\n','\nszwt:\n'+_szth+'szwx:\n').replace('\nszkx:\n','\nszkt:\n'+_szth+'szkx:\n')
+# szcol's remake (cold: planet <-> sun): keys, szcae / szcao, the two pages (rows 0..255, even / odd)
+_tzt+='''szcol_rb:
+PUSH BC
+LD HL,(14)
+LD (szck0),HL
+LD A,L
+LD (szcae),A
+LD A,H
+LD (szcao),A
+EX DE,HL
+LD HL,szcol
+CALL szcol_f
+LD HL,(0x17F6)
+LD (szck1),HL
+LD A,L
+LD (szcae+1),A
+LD A,H
+LD (szcao+1),A
+EX DE,HL
+LD HL,szcol+256
+CALL szcol_f
+POP BC
+RET
+szcol_f:
+LD B,128
+szcol_l:
+LD (HL),E
+INC L
+LD (HL),D
+INC L
+DJNZ szcol_l
+RET
+szck0:
+DW 0
+szck1:
+DW 0
+'''
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
