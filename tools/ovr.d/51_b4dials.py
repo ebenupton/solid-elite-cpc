@@ -8,9 +8,8 @@ def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
 # DIALS: each dial's index into the DILQ/DILC caches is fixed by its position (SC), so the per-dial check of
 # an unchanged dial is a colour select and two compares.  The 6502's leftovers (SC, K, T1, R, S, T, and ADDK's
 # Q and XX15) are dead (COMPAS, TT17 and M% write them before reading) and are not made.
-_DIALS='''LD A,4
-CALL zacc_tsb
-LD C,0x3F
+# (Grind4: ACCCON's X is set only when a segment is drawn: bzqdseg sets it if clear; the exit clears it if set)
+_DIALS='''LD C,0x3F
 LD A,(0x84)
 AND 8
 LD HL,LM_2F19
@@ -475,8 +474,10 @@ POP DE
 czCQn45:
 LD BC,5
 LD D,B
+LD A,(zaccv)
+AND 4
+CALL NZ,zacc_trb
 LD A,4
-CALL zacc_trb
 @J  LB4_9A15
 bzqdxi:
 LD HL,(0x0A)
@@ -632,6 +633,9 @@ LD D,0
 SCF
 RET
 bzqdseg:
+LD A,(zaccv)
+AND 4
+CALL Z,g4s_dtsb
 LD A,E
 LD (0x0CBC),A
 LD D,0
@@ -814,10 +818,11 @@ _DIALS,_g4n=_g4pat.subn(_g4bar,_DIALS)
 assert _g4n==11 and len(_g4dj)==9, (_g4n,_g4dj)
 _g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
 assert _DIALS.count(_g4o)==1
-_DIALS=_DIALS.replace(_g4o,_g4o+'LD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
-_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nXOR A\n'
+# (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
+_DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
+_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nXOR A\n'
          +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
-         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\n')
+         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\nLD A,4\nJP zacc_tsb\n')
 O('B4',0x8D0C,0x8F82,_DIALS)
 O('B4',0x8FA2,0x9054,'RET')
 
