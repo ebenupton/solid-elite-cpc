@@ -23,6 +23,7 @@ RET
 szw:
 szw_b:
 LD HL,0
+szw_h:
 LD B,L
 LD A,(BC)
 LD L,A
@@ -1560,51 +1561,43 @@ LD B,0x10
 LD (BC),A
 LD A,L
 LD IYL,A
-LD B,HIGH zrl
-LD A,(BC)
-LD (szw_b+1),A
-INC B
-LD A,(BC)
-LD (szw_b+2),A
 LD A,E
 INC A
-LD C,A
 LD E,H
-LD D,0
-CALL szw
+LD H,HIGH szyp
+LD L,C
+LD C,A
+LD A,(HL)
+LD H,HIGH(zrl)+1
+LD H,(HL)
+LD L,A
+PUSH HL
+CALL szk_h
 LD A,D
 CP IYL
 JR NC,tzb_lb2
 LD A,IXL
 SUB 0xD5
-LD L,A
-LD H,0x0E
-LD A,(HL)
+LD C,A
+LD B,0x0E
+LD A,(BC)
 RLCA
 ADD A,HIGH(szcol)
-LD H,A
-LD A,(HL)
+LD B,A
+LD A,(BC)
 LD C,D
 LD D,A
 LD A,IYL
 DEC A
 LD E,A
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
+POP HL
+JP szwt_h
 tzb_lb2:
 DEC A
 LD E,A
 LD C,IYL
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
+POP HL
+JP szkt_h
 tzh_ge:
 OR 3
 LD B,0x1D
@@ -1618,17 +1611,19 @@ LD B,0x10
 LD (BC),A
 LD A,L
 LD IYL,A
-LD B,HIGH zrl
-LD A,(BC)
-LD (szw_b+1),A
-INC B
-LD A,(BC)
-LD (szw_b+2),A
-{_szcol()}LD C,H
-INC C
-LD IYH,D
+{_szcol()}LD IYH,D
 LD D,A
-CALL szw
+LD A,H
+INC A
+LD H,HIGH szyp
+LD L,C
+LD C,A
+LD A,(HL)
+LD H,HIGH(zrl)+1
+LD H,(HL)
+LD L,A
+PUSH HL
+CALL szw_h
 LD A,IYH
 CP IYL
 JR NC,tzb_lb
@@ -1636,24 +1631,15 @@ LD C,A
 LD A,IYL
 DEC A
 LD E,A
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
+POP HL
+JP szwt_h
 tzb_lb:
 DEC A
 LD E,A
 LD A,IYL
 LD C,A
-LD D,0
-CALL szw
-LD A,IXL
-SUB 0xD4
-LD C,A
-INC IX
-JP szm_lp
+POP HL
+JP szkt_h
 tzl_1:
 LD L,B
 CP D
@@ -1824,6 +1810,7 @@ LD B,A
 {_SZKM}RET
 szk:
 LD HL,(szw_b+1)
+szk_h:
 LD B,L
 LD A,(BC)
 LD L,A
@@ -1859,11 +1846,9 @@ assert _SZKX.count(_SZWX_EXIT)==3
 # black sites: LD D,0 then a strip -> szk (D is not needed after any of them: audited; tzl's second black strip,
 # tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays.
 # tzl's right-end strip (nr+1 .. or, black) keeps D = nl through szk: the left end's test reads D, not IYH
-_n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==14,_n
+_n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==12,_n
 _tzt=_tzt.replace('LD D,0\nCALL szw\n','CALL szk\n')
 assert _tzt.count('LD D,0\nJP szw\n')==1; _tzt=_tzt.replace('LD D,0\nJP szw\n','JP szk\n')
-assert _tzt.count('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n')==1
-_tzt=_tzt.replace('tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szw\n','tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nCALL szk\n')
 _a='LD C,D\nLD D,0\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n'
 assert _tzt.count(_a)==2,_tzt.count(_a)
 _tzt=_tzt.replace(_a,'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n')
@@ -1874,14 +1859,14 @@ _tzt=_tzt.replace('CALL szk\nLD A,(szc0)\nLD D,A\n','CALL szk\n')
 # operand, falling into szwx / szkx: no CALL / RET, and the sz1 paths' JR szm_rl exit (C = IYL = row) goes too
 _szxe=_SZWX_EXIT
 _n=[_tzt.count(x) for x in ('CALL szw\n'+_szxe,'CALL szk\n'+_szxe,'CALL szw\nJR szm_rl\n','CALL szk\nJR szm_rl\n')]
-assert _n==[2,2,2,1],_n
+assert _n==[0,0,2,1],_n
 _tzt=_tzt.replace('CALL szw\n'+_szxe,'JP szwt\n').replace('CALL szk\n'+_szxe,'JP szkt\n')
 _tzt=_tzt.replace('CALL szw\nJR szm_rl\n','JP szwt\n').replace('CALL szk\nJR szm_rl\n','JP szkt\n')
 _i=_tzt.index('DS (-$)&255,0\nszqx:')
 _tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
 _szth='LD HL,(szw_b+1)\nLD B,L\nLD A,(BC)\nLD L,A\n'
 assert _tzt.count('\nszwx:\n')==1 and _tzt.count('\nszkx:\n')==1
-_tzt=_tzt.replace('\nszwx:\n','\nszwt:\n'+_szth+'szwx:\n').replace('\nszkx:\n','\nszkt:\n'+_szth+'szkx:\n')
+_tzt=_tzt.replace('\nszwx:\n','\nszwt:\n'+_szth.replace('LD B,L','szwt_h:\nLD B,L')+'szwx:\n').replace('\nszkx:\n','\nszkt:\n'+_szth.replace('LD B,L','szkt_h:\nLD B,L')+'szkx:\n')
 # szcol's remake (cold: planet <-> sun): keys, szcae / szcao, the two pages (rows 0..255, even / odd)
 _tzt+='''szcol_rb:
 PUSH BC
@@ -1923,7 +1908,7 @@ _a='LD H,HIGH zrl\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\nLD (szw_b+1),HL\n'
 _n=_tzt.count(_a); assert _n==3,_n
 _tzt=_tzt.replace(_a,'LD H,HIGH szyp\nLD A,(HL)\nLD H,HIGH(zrl)+1\nLD H,(HL)\nLD L,A\nLD (szw_b+1),HL\n')
 _a='LD B,HIGH zrl\nLD A,(BC)\nLD (szw_b+1),A\nINC B\nLD A,(BC)\nLD (szw_b+2),A\n'
-_n=_tzt.count(_a); assert _n==2,_n
+_n=_tzt.count(_a); assert _n==0,_n
 _tzt=_tzt.replace(_a,'LD B,HIGH szyp\nLD A,(BC)\nLD (szw_b+1),A\nLD B,HIGH(zrl)+1\nLD A,(BC)\nLD (szw_b+2),A\n')
 assert 'szw_b' not in _tzt.replace('LD (szw_b+1),HL','').replace('LD (szw_b+1),A','').replace('LD (szw_b+2),A','').replace('LD HL,(szw_b+1)','').replace('szw_b:','')
 # (Grind5) szw's row base operand holds H = the row's high byte, L = the page of szqx for its low byte: szqx is four pages
