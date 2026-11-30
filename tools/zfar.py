@@ -9,7 +9,7 @@ import re,array,sys,os,collections
 ROOT=os.environ.get('ELITE_ROOT','/Users/ebenupton/elite_cpc/')
 a=array.array('I'); a.frombytes(open(sys.argv[1],'rb').read())
 OUTF=sys.argv[2] if len(sys.argv)>2 else ROOT+'tools/callw.txt'
-NIT=9887
+NIT=9937
 LAB=re.compile(r'^[LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4}$')
 seg=-1; last=None; prevhl=None
 E=collections.Counter()
@@ -39,7 +39,7 @@ for l in open(ROOT+'build/out/elite.lst',errors='replace'):
         continue
     if not t: continue
     op,cond,tg=mm[1],mm[2],mm[3]
-    if tg=='zfw' and prevhl:
+    if (tg=='zfw' or re.match(r'zw\d+_\d+$',tg)) and prevhl:
         mz=re.search(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b',prevhl)
         tg=mz[1] if mz else prevhl
     if tg.startswith('F_'): tg=tg[2:]

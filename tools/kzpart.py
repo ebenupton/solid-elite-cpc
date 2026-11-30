@@ -5,7 +5,7 @@
 # low RAM) no larger than with the greedy placement.
 import collections as _kc, random
 _KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
-KZLIM=int(os.environ.get('KZLIM','15200'))
+KZLIM=int(os.environ.get('KZLIM','15600'))
 def _kz_uncond(p):
     for l in reversed(p.lines):
         t=l.strip()
@@ -343,6 +343,8 @@ KZLAM=float(os.environ.get('KZLAM','0.1'))   # calls/iter that one byte of fixed
 def _kz_pen(fx): return KZLAM*max(0,fx-_FXCAP)
 _kzst=[0]; _KZSTEPS=int(os.environ.get("KZSTEPS","100000"))
 def _nm(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(":")),"?")
+# KZTH: moves must also keep every segment's code + private data + far-thunk estimate inside its 16K window
+KZTH=int(os.environ.get('KZTH','1'))
 def _kz_try(moves,gcut=None):
     """moves: list of (unit,newseg). Applies and returns the total gain (cut + fixed-data penalty) if positive."""
     old=[(u,_useg[u]) for u,_ in moves]
@@ -351,7 +353,7 @@ def _kz_try(moves,gcut=None):
     code,priv,fx=_kz_state()
     g=c0-_kz_cut()+_kz_pen(fx0)-_kz_pen(fx)
     if gcut is not None and gcut>=1e5: g=1e6
-    if g>0.05 and all(code[s]<=KZLIM for s in range(_NS)) and _kzst[0]<_KZSTEPS:
+    if g>0.05 and all(code[s]<=KZLIM for s in range(_NS)) and _kzst[0]<_KZSTEPS and (not KZTH or max(_kz_full())<=16384-64):
         _kzst[0]+=1
         if _kzst[0]==_KZSTEPS: print("kzpart: last move",[(_nm(u),s) for u,s in moves][:6])
         return g
@@ -565,6 +567,13 @@ print('segs',fill)
 def _nm(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')
 _ce=sorted(((w,a_,b_) for (a_,b_),w in _W.items() if a_<b_ and _useg[a_]!=_useg[b_]),reverse=True)[:int(os.environ.get('KZDBG','0'))]
 for w,a_,b_ in _ce: print('  cut %.1f'%w,_nm(a_),_useg[a_],_usz[a_],_nm(b_),_useg[b_],_usz[b_])
+if os.environ.get('KZPIECES'):
+    # the pieces of one unit: size, first label, origin marker
+    _u=_lab2u.get(os.environ['KZPIECES'])
+    if _u is not None:
+        for _p in _units[_u]:
+            _o=next((l for l in _p.lines if l.startswith('; @')),'')
+            print('  piece',_p.size,next((l[:-1] for l in _p.lines if l.endswith(':')),'?'),_o[:70])
 if os.environ.get('KZUNIT'):
     for _l in os.environ['KZUNIT'].split(','):
         _u=_lab2u.get(_l)

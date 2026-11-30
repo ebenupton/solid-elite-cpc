@@ -52,6 +52,17 @@ LD L,A
 LD (56),HL
 JP zmalc2''')
 
+# ---- MAL1g/MAL2: INWK = (INF) 37 bytes (slots 6+ and the parked sun's extra pass) as one LDIR. Exit as the
+# 6502 loop: Y = &FF, X kept, carry kept (F rides in AF'); A is reloaded at MAL2e.
+O('M',0x3122,0x312C,'''EX AF,AF'
+LD A,C
+LD HL,(56)
+LD DE,156
+LD BC,37
+LDIR
+LD C,A
+LD DE,255
+EX AF,AF\'''')
 # ---- M:312F-3140: XX0 = XX21[2*TYPE-2] as one 16-bit store, no EX AF,AF' wrapping (carry is 0 throughout:
 # ADD A,A of TYPE 0..127, ADD HL,DE cannot overflow). BOMB's INC/DEC give the same S,Z,H,V,N,C as before.
 refs['HZ'].add(0xC000)
