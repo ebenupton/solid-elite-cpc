@@ -305,8 +305,8 @@ LD (0xE0),A
 fzsle9:
 JP gzdc_end
 ; ---- the planet's rows are kept while nothing else writes the row tables (the sun, f_disc2's emptying,
-; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB and the
-; zero page the computation leaves (fz_p, fz_q, fz_n, fz_t, fz_u)
+; f_enter): same F_PLX/F_PLY/F_PLR and clip window -> the tables still hold them; restore R_NDT/R_NDB (the
+; zero page the computation leaves, fz_p .. fz_u, is not read before F_FRAME restores it)
 gzdc_chk:
 LD A,(LB6_B804)
 OR A
@@ -359,14 +359,6 @@ JR NZ,gzdc_mm
 INC DE
 LD HL,(gzdc_o)
 LD (0x1133),HL
-LD HL,(gzdc_o+2)
-LD (0xD2),HL
-LD HL,(gzdc_o+4)
-LD (0xD4),HL
-LD A,(gzdc_o+6)
-LD (0xDF),A
-LD HL,(gzdc_o+7)
-LD (0xE0),HL
 XOR A
 LD B,A
 LD D,A
@@ -402,14 +394,6 @@ LDI
 LDI
 LD HL,(0x1133)
 LD (gzdc_o),HL
-LD HL,(0xD2)
-LD (gzdc_o+2),HL
-LD HL,(0xD4)
-LD (gzdc_o+4),HL
-LD A,(0xDF)
-LD (gzdc_o+6),A
-LD HL,(0xE0)
-LD (gzdc_o+7),HL
 gzdc_e9:
 LD B,0
 LD D,B
@@ -419,7 +403,7 @@ DB 0
 gzdc_key:
 DS 9
 gzdc_o:
-DS 9
+DS 2
 fzsl_all:
 LD A,(0x1133)
 LD C,A
@@ -1141,15 +1125,6 @@ RET''')
 # The screen is written in CPC layout directly: line l of text row r, column c = &4000 + l*&800 + r*64 + 2c.
 for _a in (0x8000,0x8001,0x81E3,0xB5D5,0xB8EA,0x825B,0x825D,0x80F1,0x80F2,0x8198): refs['B6'].add(_a)
 refs['M'].add(0x22CB); refs['M'].add(0x2C00); refs['M'].add(0x22D3)
-def _or24(base):
-    t=f'LD HL,({base})\nLD A,L\nOR H\n'
-    for i in range(2,24,2): t+=f'LD HL,({base}+{i})\nOR L\nOR H\n'
-    return t
-def _scanp(k): return f'LD HL,(LB6_B5D5+{2*k})\nLD A,L\nOR H\nCALL NZ,fzt_p{k}\n'
-_scan2=(_scanp(11)+_scanp(10)+'ASSERT HIGH(LB6_B5D5+2)==HIGH(LB6_B5D5+19)\nLD HL,LB6_B5D5+2\nLD A,(HL)\n'
-  +'INC L\nOR (HL)\n'*17+'JR NZ,fzt_sl\nfzt_s0:\n'+_scanp(0))
-_stubs=('fzt_sl:\n'+''.join(_scanp(k) for k in range(9,0,-1))+'JP fzt_s0\n'
-  +''.join(f'fzt_p{k}:\nLD BC,{2*k+1}\nJP fzt_pair\n' for k in range(12)))
 _TX=f'''LB6_9368:
 LD A,(LB6_8000)
 LD C,A
@@ -1323,7 +1298,36 @@ LD (0xDE),A
 LD A,(LB6_80F4)
 OR A
 RET M
-{_scan2}LD A,(LB6_80F2)
+; rows f_thi..f_tlo with characters (F_TMR <> 0), top down
+ASSERT HIGH(LB6_B5D5)==HIGH(LB6_B5D5+23)
+ADD A,LOW(LB6_B5D5)
+LD E,A
+LD A,(LB6_80F5)
+ADD A,LOW(LB6_B5D5)
+LD L,A
+LD H,HIGH(LB6_B5D5)
+fzt2s:
+LD A,(HL)
+OR A
+JR NZ,fzt2r
+fzt2t:
+LD A,L
+CP E
+JR Z,fzt2e
+DEC L
+JR fzt2s
+fzt2r:
+PUSH HL
+PUSH DE
+LD A,L
+SUB LOW(LB6_B5D5)
+LD C,A
+CALL fzt_row2
+POP DE
+POP HL
+JR fzt2t
+fzt2e:
+LD A,(LB6_80F2)
 LD HL,LB6_80F3
 AND (HL)
 LD (HL),A
@@ -1355,16 +1359,6 @@ LD (LB6_80F6),A
 fzt2n9:
 LD (LB6_80F5),A
 RET
-{_stubs}fzt_pair:
-PUSH HL
-LD A,H
-OR A
-CALL NZ,fzt_row2
-POP HL
-DEC C
-LD A,L
-OR A
-RET Z
 fzt_row2:
 LD A,C
 LD (0xDE),A
