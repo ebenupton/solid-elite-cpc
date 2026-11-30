@@ -1777,41 +1777,30 @@ SUB H
 OR E
 LD H,A
 {t}d:'''
-def _mvsbase():
-    return '''LD A,H
-AND 127
-RRA
+def _mvsbase(pl=False):
+    # (H L) -= |H| >> 1 (planet, TYPE bit 7: >> 3), never borrowing through the sign
+    sh='AND 0x78\nRRCA\nRRCA\nRRCA' if pl else 'AND 127\nRRA'
+    return f'''LD A,H
+{sh}
 LD B,A
 LD A,L
 SUB B
 LD L,A
 JR NC,$+3
 DEC H'''
-O('M',0x3E2E,0x3F6E,f'''LM_3E62:
-LD IX,0
-LD IY,0
-LD A,C
-LD (121),A
-ADD A,156
-LD IYL,A
-LD A,E
-ADD A,156
-LD IXL,A
-LD H,(IY+1)
+def _mvsbody(pl):
+    # terms |v|/16 (planet |v|/32: upstream's half steps, b4c11a0/deb6a50)
+    t='p' if pl else ''
+    sl='ADD HL,HL\nADD HL,HL\nADD HL,HL' if pl else 'ADD HL,HL\nADD HL,HL\nADD HL,HL\nADD HL,HL'
+    sh='RLCA\nRLCA\nRLCA\nAND 3' if pl else 'RRCA\nRRCA\nRRCA\nRRCA\nAND 7'
+    return f'''LD H,(IY+1)
 LD L,(IY+0)
 LD B,H
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
+{sl}
 LD A,H
 LD (12),A
 LD A,B
-RRCA
-RRCA
-RRCA
-RRCA
-AND 7
+{sh}
 LD C,A
 LD A,(146)
 XOR B
@@ -1822,17 +1811,10 @@ LD (6),A
 LD H,(IX+1)
 LD L,(IX+0)
 LD B,H
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
+{sl}
 LD E,H
 LD A,B
-RRCA
-RRCA
-RRCA
-RRCA
-AND 7
+{sh}
 LD D,A
 LD A,(146)
 XOR B
@@ -1840,15 +1822,15 @@ AND 128
 LD C,A
 LD H,(IY+1)
 LD L,(IY+0)
-{_mvsbase()}
+{_mvsbase(pl)}
 LD A,C
-{_mvsadd('lzv1')}
+{_mvsadd('lzv1'+t)}
 LD (IY+0),L
 LD (IY+1),H
 LD (86),HL
 LD H,(IX+1)
 LD L,(IX+0)
-{_mvsbase()}
+{_mvsbase(pl)}
 LD (122),HL
 LD A,(12)
 LD E,A
@@ -1857,7 +1839,7 @@ LD C,A
 AND 127
 LD D,A
 LD A,C
-{_mvsadd('lzv2')}
+{_mvsadd('lzv2'+t)}
 LD (IX+0),L
 LD (IX+1),H
 LD A,(121)
@@ -1867,7 +1849,23 @@ SUB 156
 LD E,A
 LD B,0
 LD D,B
-RET''')
+RET'''
+O('M',0x3E2E,0x3F6E,f'''LM_3E62:
+LD IX,0
+LD IY,0
+LD A,C
+LD (121),A
+ADD A,156
+LD IYL,A
+LD A,E
+ADD A,156
+LD IXL,A
+LD A,(0x85)
+OR A
+JP M,lzvpl
+{_mvsbody(False)}
+lzvpl:
+{_mvsbody(True)}''')
 
 O('M',0x3B8B,0x3C3B)
 O('M',0x3A62,0x3A7A,'LM_3A99:')
