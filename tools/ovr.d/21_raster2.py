@@ -1245,21 +1245,17 @@ JP zspan
 ''')
 O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_RZQ+_RZP)
 
-# ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest
+# ---- R_STARPLOT: fast path native here (HL' = record pointer, the count from it); 20's zstrow for the rest.
+# stqb (D = type 1..3, E = x, B = y; keeps C) plots one star and returns.  With R_SN = NOST+1 (the frame's only
+# value: 21, ff_stars) the stars are unrolled (stqu<i>: absolute loads, clip window in IXH IXL IYH IYL, colour
+# in C, types 1/3, splits and clips through stqb's entries); any other count loops over stqb.
 _i0=_STAR.index('LB5_B866:'); _i1=_STAR.index('zstrow:')
-_RZSP=f'''rzsp_z:
-INC C
-INC L
-LD A,C
-rzsp_nz:
-CP 0
-LD A,L
-JP C,rzsp_ld
-JP rzsp_x
-LB5_B866:
+_NU=21
+_RZSP=f'''LB5_B866:
 LD A,(10)
 LD (rzsp_cl+1),A
 LD (zsw_cl+1),A
+LD IXH,A
 LD L,A
 LD A,(11)
 SUB L
@@ -1267,8 +1263,10 @@ JR NC,rzsp_w0
 XOR A
 rzsp_w0:
 LD (rzsp_cr+1),A
+LD IXL,A
 LD A,(12)
 LD (rzsp_ct+1),A
+LD IYH,A
 LD L,A
 LD A,(13)
 LD (rzsp_c3+1),A
@@ -1278,9 +1276,16 @@ JR NC,rzsp_w1
 XOR A
 rzsp_w1:
 LD (rzsp_cb+1),A
+LD IYL,A
 LD A,({_SCOL})
 LD (rzsp_col+1),A
 LD (rzsp_ic+1),A
+LD C,A
+AND 0x11
+LD (stq_c11+1),A
+LD A,C
+AND 0x88
+LD (stq_c88+1),A
 LD A,(LB5_99C9)
 OR A
 LD HL,zsrec0
@@ -1293,51 +1298,63 @@ EXX
 POP HL
 EXX
 LD A,({_SN})
+CP {_NU}
+JP Z,stq_go
 OR A
 JP Z,rzsp_x
 LD (rzsp_n+1),A
-LD (rzsp_nz+1),A
 XOR A
 LD C,A
 rzsp_l:
 ADD A,{_SS&255}
 LD L,A
 LD H,{_SS>>8}
-rzsp_ld:
-LD D,(HL)
-INC D
-DEC D
-JR Z,rzsp_z
+LD A,(HL)
+OR A
+JR Z,rzsp_nx
+LD D,A
+LD A,L
 ADD A,{_SX-_SS}
 LD L,A
 LD E,(HL)
-LD A,E
-rzsp_cl:
-SUB 0
-rzsp_cr:
-CP 0
-JR NC,rzsp_sl
 LD H,{_SY>>8}
 LD L,C
-LD A,(HL)
-LD B,A
-rzsp_ct:
-SUB 0
-rzsp_cb:
+LD B,(HL)
+CALL stqb
+rzsp_nx:
+INC C
+LD A,C
+rzsp_n:
 CP 0
-JR NC,rzsp_sl
-LD H,{_LM}
-LD L,E
-LD A,(HL)
-INC H
-BIT 0,D
-JR NZ,rzsp_t13
-INC L
-AND (HL)
-JR Z,rzsp_s2
+JR C,rzsp_l
+JP rzsp_x
+'''
+for _k in range(_NU):
+    _RZSP+=f'''stqu{_k}:
+LD A,({_SS+_k})
+OR A
+JR Z,stqu{_k+1}
 LD D,A
-rzsp_2:
-; inline copy of rzsp_pr (falls into rzsp_nx)
+LD A,({_SX+_k})
+LD E,A
+stqcx{_k}:
+SUB IXH
+CP IXL
+JP NC,stqy{_k}
+LD A,({_SY+_k})
+LD B,A
+stqcy{_k}:
+SUB IYH
+CP IYL
+JP NC,stqv{_k}
+BIT 0,D
+JP NZ,stqw{_k}
+LD L,E
+LD H,HIGH zsm2
+LD A,(HL)
+OR A
+JP Z,stqx{_k}
+LD D,A
 LD L,B
 LD H,HIGH zrl
 LD A,E
@@ -1350,7 +1367,137 @@ LD H,(HL)
 LD L,A
 LD A,(HL)
 OR A
-JR NZ,rzsp_nx
+JR NZ,stqu{_k+1}
+LD A,C
+AND D
+LD (HL),A
+LD A,L
+EXX
+LD (HL),A
+INC L
+EXX
+LD A,H
+EXX
+LD (HL),A
+INC L
+EXX
+'''
+_RZSP+=f'stqu{_NU}:\nJP rzsp_x\n'
+# no-clip mode: the flag at &1100 (40_logic: the native stardust's x and y bytes all in 2..252 / 1..191) and a window
+# that holds them (CL <= 2, CR >= 253, CT <= 1, CB >= 191): each star's two clip tests become JR +5 (patched only
+# when the mode changes: stqp with HL, DE = &0518 (JR +5) or the SUB IXH / SUB IYH opcodes)
+_RZSP+=f'''stq_go:
+LD HL,0x1100
+LD A,(HL)
+LD (HL),0
+LD B,0
+OR A
+JR Z,stq_m0
+LD A,(10)
+CP 3
+JR NC,stq_m0
+LD A,(11)
+CP 253
+JR C,stq_m0
+LD A,(12)
+CP 2
+JR NC,stq_m0
+LD A,(13)
+CP 191
+JR C,stq_m0
+INC B
+stq_m0:
+LD A,B
+stq_md:
+CP 0
+JP Z,stqu0
+LD (stq_md+1),A
+LD HL,0x0518
+LD D,H
+LD E,L
+OR A
+JR NZ,stq_m1
+LD HL,0x94DD
+LD DE,0x94FD
+stq_m1:
+PUSH DE
+LD B,H
+LD C,L
+LD HL,stq_ptx
+CALL stq_pl
+POP BC
+LD HL,stq_pty
+CALL stq_pl
+LD A,({_SCOL})
+LD C,A
+LD D,0
+JP stqu0
+stq_pl:
+LD A,{_NU}
+stq_m2:
+LD E,(HL)
+INC HL
+LD D,(HL)
+INC HL
+EX DE,HL
+LD (HL),C
+INC HL
+LD (HL),B
+EX DE,HL
+DEC A
+JR NZ,stq_m2
+RET
+'''+'stq_ptx:\nDW '+','.join(f'stqcx{_k}' for _k in range(_NU))+'\nstq_pty:\nDW '+','.join(f'stqcy{_k}' for _k in range(_NU))+'\n'
+for _k in range(_NU):
+    _RZSP+=f'''stqy{_k}:
+LD A,({_SY+_k})
+LD B,A
+stqv{_k}:
+CALL rzsp_sl
+JP stqu{_k+1}
+stqw{_k}:
+CALL rzsp_t1x
+JP stqu{_k+1}
+stqx{_k}:
+CALL rzsp_s2
+JP stqu{_k+1}
+'''
+_RZSP+=f'''stqb:
+LD A,E
+rzsp_cl:
+SUB 0
+rzsp_cr:
+CP 0
+JP NC,rzsp_sl
+LD A,B
+rzsp_ct:
+SUB 0
+rzsp_cb:
+CP 0
+JP NC,rzsp_sl
+BIT 0,D
+JR NZ,rzsp_t1x
+LD L,E
+LD H,HIGH zsm2
+LD A,(HL)
+OR A
+JR Z,rzsp_s2
+LD D,A
+rzsp_2:
+LD L,B
+LD H,HIGH zrl
+LD A,E
+RRCA
+RRCA
+AND 63
+OR (HL)
+INC H
+LD H,(HL)
+LD L,A
+stq_r2:
+LD A,(HL)
+OR A
+RET NZ
 rzsp_ic:
 LD A,0
 AND D
@@ -1363,39 +1510,40 @@ EXX
 LD A,H
 EXX
 LD (HL),A
-INC HL
+INC L
 EXX
-'''
-# star records: 2 bytes (the address of a byte that was black and holds only the star's pixels: erased by a store of 0);
-# zsrec0/zsrec1 are 4-aligned (192 = 96*2) and HL' only ever moves by whole 2-byte records
-# (rzsp_*, zstrow), so a record never crosses a page: INC L inside it, INC HL only after its last byte
-_STAR=_STAR.replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n')
-_RZSP+=f'''rzsp_nx:
-INC C
-LD A,C
-rzsp_n:
-CP 0
-JP C,rzsp_l
-JR rzsp_x
+RET
 rzsp_s2:
 LD D,0
 JP rzsp_ps
+; R_SS = &83 (40_logic: a respawned star with x outside 2..252): type 2 through the clipping body
+stq_fl:
+LD D,2
+JP stqb
 rzsp_1:
+LD H,{_LM}
+LD L,E
+LD A,(HL)
+INC H
 AND (HL)
 LD D,A
 JP rzsp_2
-; types 1 and 3 (A = the left mask of x, H = the right masks' page, L = x, D = type)
-rzsp_t13:
+; types 1 and 3 (type 3: two rows, the second at +&800 unless the first is a character row's last)
+rzsp_t1x:
+BIT 7,D
+JR NZ,stq_fl
 DEC D
 JR Z,rzsp_1
-INC L
-AND (HL)
+LD L,E
+LD H,HIGH zsm2
+LD A,(HL)
+OR A
 JP Z,rzsp_split
 LD D,A
 LD A,B
 rzsp_c3:
 CP 0
-JP NC,rzsp_sl
+JP NC,rzsp_sl3
 ; 3-row case, first row: inline copy of the one-row paint (rzsp_col = the patched colour, read by rzsp_split)
 LD L,B
 LD H,HIGH zrl
@@ -1422,33 +1570,31 @@ EXX
 LD A,H
 EXX
 LD (HL),A
-INC HL
+INC L
 EXX
 rzsp_3n:
 INC B
-JP rzsp_2
+LD A,H
+ADD A,8
+JP M,rzsp_2
+LD H,A
+JP stq_r2
+; the general path (20's zstrow) for the star in D (type) E (x) B (y); keeps BC
+rzsp_sl3:
+LD D,3
 rzsp_sl:
 PUSH BC
+LD A,D
+LD (zsw_z),A
+LD A,E
+LD (zsw_x),A
+LD A,B
+LD (zsw_y),A
 CALL uzsp_k
 LD (zsp_k),A
 EXX
 LD (zsp_r),HL
 EXX
-LD A,C
-ADD A,{_SS&255}
-LD L,A
-LD H,{_SS>>8}
-LD A,(HL)
-LD (zsw_z),A
-LD A,L
-ADD A,{_SX-_SS}
-LD L,A
-LD A,(HL)
-LD (zsw_x),A
-LD H,{_SY>>8}
-LD L,C
-LD A,(HL)
-LD (zsw_y),A
 CALL zstrow
 LD A,(zsw_z)
 CP 3
@@ -1462,7 +1608,7 @@ POP BC
 EXX
 LD HL,(zsp_r)
 EXX
-JP rzsp_nx
+RET
 rzsp_x:
 CALL uzsp_k
 LD B,A
@@ -1475,7 +1621,7 @@ LD (HL),B
 LD A,B
 LD B,D
 RET
-; A = the record count: (HL' - base) / 4 (clobbers DE')
+; A = the record count: (HL' - base) / 2 (clobbers DE')
 uzsp_k:
 EXX
 uzsp_b:
@@ -1492,7 +1638,7 @@ rzsp_split:
 LD A,B
 LD HL,rzsp_c3+1
 CP (HL)
-JP NC,rzsp_sl
+JP NC,rzsp_sl3
 LD D,1
 rzsp_ps:
 LD L,B
@@ -1508,8 +1654,8 @@ LD L,A
 LD A,(HL)
 OR A
 JR NZ,rzsp_pn
-LD A,(rzsp_col+1)
-AND 0x11
+stq_c11:
+LD A,0
 LD (HL),A
 LD A,L
 EXX
@@ -1519,15 +1665,15 @@ EXX
 LD A,H
 EXX
 LD (HL),A
-INC HL
+INC L
 EXX
 rzsp_pn:
 INC L
 LD A,(HL)
 OR A
 JR NZ,rzsp_pz
-LD A,(rzsp_col+1)
-AND 0x88
+stq_c88:
+LD A,0
 LD (HL),A
 LD A,L
 EXX
@@ -1537,16 +1683,29 @@ EXX
 LD A,H
 EXX
 LD (HL),A
-INC HL
+INC L
 EXX
 rzsp_pz:
 DEC D
-JP M,rzsp_nx
+RET M
 INC B
 JR rzsp_ps
 '''
+_STAR=_STAR.replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n')
 # star records 4-aligned (zsrec1 = zsrec0+192, HL' moves by whole 2-byte records): INC L inside a record
-O('B5',0xB800,0xBABB,_STAR[:_i0]+_RZSP+_STAR[_i1:].replace('\nzsrec0:\n','\nALIGN 4,0\nzsrec0:\n'))
+# stsp: zsrec0 at page offset &40 so that zsrec0 (&40-&FF) and zsrec1 (the next page's &00-&BF) each sit in one page:
+# every record pointer step (erase, plot, zstrow) is INC L
+_stx=_STAR[:_i0]+_RZSP+_STAR[_i1:]
+assert _stx.count('\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
+# zsm2: a 2-pixel star's mask at x (r_lm[x] AND r_rm[x+1 AND 255]; 0 = split across bytes), page aligned, ahead of the
+# records (zsp_r..zsw_z then sit in the pad before zsrec0)
+_zsm2=[snapbyte('B5',0x9E00+_x)&snapbyte('B5',0x9F00+((_x+1)&255)) for _x in range(256)]
+_zsd='\nzsp_r:\nDW 0\nzsp_k:\nDB 0\nzsw_x:\nDB 0\nzsw_y:\nDB 0\nzsw_z:\nDB 0\n'
+assert _stx.count(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
+_stx=_stx.replace(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n','\nALIGN 256,0\nzsm2:\n'+''.join('DB '+','.join(str(v) for v in _zsm2[i:i+32])+'\n' for i in range(0,256,32))+_zsd+'DS (0x40-LOW($))&255,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n ASSERT LOW(zsrec0)==0x40\n')
+print('INC HL count',_stx.count('\nINC HL\n'))
+_stx=_stx.replace('\nINC HL\n','\nINC L\n')
+O('B5',0xB800,0xBABB,_stx)
 
 # ---- r_drg: general disc row (repaint), E = row.  r_ov variables kept in memory (r_segw, compiled, shares them).
 _OV=0xABC0
