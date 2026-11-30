@@ -156,7 +156,8 @@ LD H,HIGH({_NDR})
 LD E,(HL)
 LD A,(BC)
 LD D,A
-CP (IX+0x60)
+LD B,(IX+0x60)
+CP B
 JR NZ,sz1_c
 LD A,(IX-0x60)
 CP E
@@ -164,7 +165,6 @@ JR Z,szm_nx
 LD H,A
 JP tzr
 sz1_c:
-LD B,(IX+0x60)
 JP tzl
 sz1_d:
 LD A,D
@@ -1699,12 +1699,12 @@ LD A,H
 CP L
 JP C,sz1_d
 '''
-assert _TZ1.count(_tzh_old)==1 and _SZM.count('LD B,(IX+0x60)\nJP tzl\nsz1_d:\n')==1
+assert _TZ1.count(_tzh_old)==1 and _SZM.count('sz1_c:\nJP tzl\nsz1_d:\n')==1
 _TZ1=_TZ1.replace(_tzh_old,'tzl:\n')
 # (Grind4) no 'old empty' test (or < ol) before tzl: an empty old span (ol = 255, or = 0) fails tzl's disjoint tests
 # (or < nl, nr < ol) unless nl = 0 and nr = 255, where tzl's two strips write exactly sz1_on's span and WL/WR.
 # The three bytes it took are NOPs after the JP (szcae's alignment).
-_SZM=_SZM.replace('LD B,(IX+0x60)\nJP tzl\nsz1_d:\n','''LD B,(IX+0x60)
+_SZM=_SZM.replace('sz1_c:\nJP tzl\nsz1_d:\n','''sz1_c:
 tzl_cl:
 CP 0
 JR C,sz1_d
@@ -1763,11 +1763,10 @@ _SZM=_szt
 # points szm_lp's JR NZ,sz1_c at sz1_cf (sz1_c without them) and its JP tzr at tzrf (after tzr's test), and
 # makes sz1_d's first two bytes (LD A,D : CP) a JR over its clamps to sz1_f (LD A,D : CP put back otherwise).
 RWS_FAST=0x18FF     # fixed RAM (free low RAM after R_NDX0): 1 = the disc rows are inside CL..CR (60_frame fzfast)
-assert _SZM.count('CP (IX+0x60)\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
-_SZM=_SZM.replace('CP (IX+0x60)\nJR NZ,sz1_c\n','CP (IX+0x60)\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
+assert _SZM.count('CP B\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
+_SZM=_SZM.replace('CP B\nJR NZ,sz1_c\n','CP B\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
 _SZM=_SZM.replace('JP tzl_1\nsz1_dt:\n','''JP tzl_1
 sz1_cf:
-LD B,(IX+0x60)
 LD H,(IX-0x60)
 LD A,E
 CP H
