@@ -1889,8 +1889,18 @@ _tzt=_tzt.replace(_a,'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\
 # szq's j = 0 black strip: D = szc0 at every szq*_go entry (the heads and szg set D = L), and szk keeps D: no reload
 assert _tzt.count('CALL szk\nLD A,(szc0)\nLD D,A\n')==3
 _tzt=_tzt.replace('CALL szk\nLD A,(szc0)\nLD D,A\n','CALL szk\n')
+# szwt / szkt: szw / szk as a row's last strip (a strip then the next row: szwx's exit), the row base from szw_b's
+# operand, falling into szwx / szkx: no CALL / RET, and the sz1 paths' JR szm_rl exit (C = IYL = row) goes too
+_szxe=_SZWX_EXIT
+_n=[_tzt.count(x) for x in ('CALL szw\n'+_szxe,'CALL szk\n'+_szxe,'CALL szw\nJR szm_rl\n','CALL szk\nJR szm_rl\n')]
+assert _n==[2,2,2,1],_n
+_tzt=_tzt.replace('CALL szw\n'+_szxe,'JP szwt\n').replace('CALL szk\n'+_szxe,'JP szkt\n')
+_tzt=_tzt.replace('CALL szw\nJR szm_rl\n','JP szwt\n').replace('CALL szk\nJR szm_rl\n','JP szkt\n')
 _i=_tzt.index('DS (-$)&255,0\nszqx:')
 _tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
+_szth='LD B,HIGH(szqx)\nLD A,(BC)\nLD HL,(szw_b+1)\nOR L\nLD L,A\n'
+assert _tzt.count('\nszwx:\n')==1 and _tzt.count('\nszkx:\n')==1
+_tzt=_tzt.replace('\nszwx:\n','\nszwt:\n'+_szth+'szwx:\n').replace('\nszkx:\n','\nszkt:\n'+_szth+'szkx:\n')
 O('B5d',0x8242,0x8411,_tzt)
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
