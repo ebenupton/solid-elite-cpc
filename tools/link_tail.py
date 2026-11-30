@@ -167,6 +167,7 @@ sym={}
 for ln in open(OUT+'elite.sym'):
     p=ln.split()
     if len(p)>=3: sym[p[0].rstrip(':')]=int(p[2].replace('$','0x').replace('0x','').strip(),16)
+if 'zrtend' in sym: print('runtime end %#x limit %#x (%d bytes free)'%(sym['zrtend'],RTLIM,RTLIM-sym['zrtend'])+('' if sym['zrtend']<=RTLIM else '  NO ROOM runtime'))
 def hk(nm,l):
     o=owner_of[l]; return f'{nm} {sym[l]:x} {o.seg if o.seg is not None else -1}'
 alt=None
