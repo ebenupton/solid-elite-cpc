@@ -16,7 +16,7 @@
 // Each snapshot is checked against the reference snapshots (ref/gate/snaps.bin or DIR/bbc.snaps): the masks belong to
 // that exact run or the tool fails.
 import { readFileSync, writeFileSync, statSync } from "fs";
-import { sessionFeeder, sessionDisc } from "./bbcsess.mjs";
+import { sessionFeeder, sessionDisc, EventMismatch } from "./bbcsess.mjs";
 const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, regionsFor, loadSyms, physRead, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
@@ -67,8 +67,10 @@ const resolve = (o, isWrite) => {
     if (LMDBG === o) console.log(`LMDBG ${isWrite ? "W" : "R"} snaps ${f}..${nsnap - 1} pc ${cpuRef.pc.toString(16)} romsel ${cpuRef.romsel.toString(16)}`);   // LMDBG=offset: how that byte's snapshots resolve
     if (isWrite) { const b = o >> 3, m = 1 << (o & 7); for (let k = f; k < nsnap; k++) dead[k * STRIDE + b] |= m; }
 };
-let cpuRef = null;
-const res = await runElite({
+let cpuRef = null, res;
+// (an event mismatch stops the run: the masks up to there are written, and LIVEMASK FAIL)
+try {
+res = await runElite({
     disc: MODE === "session" ? sessionDisc(D, CAND_DISC) : CAND_DISC, syms: sy, pilot, iters: RUN, maxSecs: 100000, seedBoot, patch,
     onInit: (cpu) => {
         cpuRef = cpu;
@@ -136,6 +138,10 @@ const res = await runElite({
         if (i % 1000 === 0) console.log("iter", i, "reads", nreads, "writes", nwrites);
     },
 });
+} catch (e) {
+    if (!(e instanceof EventMismatch)) throw e;
+    res = { iters: nsnap, error: e.message, regions };
+}
 if (JSON.stringify(res.regions) !== JSON.stringify(regions)) { console.log("REGIONS DIFFER", JSON.stringify(res.regions)); process.exit(1); }
 // whatever is still pending was never accessed again before the run stopped: dead (nothing the session
 // observes reads it; such bytes made sessions that end docked, or in another mode, fail for thousands of
@@ -146,5 +152,5 @@ writeFileSync(OUT, dead.subarray(0, n * STRIDE));
 let tot = 0; for (let k = 0; k < n * STRIDE; k++) { let x = dead[k]; while (x) { tot += x & 1; x >>= 1; } }
 console.log(`masks ${n} x ${N} bytes -> ${OUT}; dead per iter ${(tot / n).toFixed(1)}; snapshot mismatches ${mism} (first ${firstMism}); ` +
     `ran ${res.iters} err ${res.error}; bad events ${F ? F.st.bad : 0}`);
-if (mism || n < ITERS) { console.log("LIVEMASK FAIL"); process.exit(1); }
+if (mism || n < ITERS || (F && F.st.bad)) { console.log("LIVEMASK FAIL"); process.exit(1); }
 console.log("LIVEMASK OK");

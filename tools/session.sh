@@ -46,7 +46,8 @@ bad=$(grep -E "^(WILD|NOPS|ROW31WRITE|CODEWRITE|ZXLHI|STOP)" "$D/agent.log" | he
 # 3. the BBC replay
 ( cd "$R" && PCTRACE=$D/bbc.pct node tools/replay_bbc.mjs "$D" $IT > "$D/bbc.log" 2>&1 )
 t2=$(date +%s)
-grep -q "^replayed $IT bad events 0 " "$D/bbc.log" || fail "BBC replay: $(grep -E 'EVENT|MISMATCH|replayed' "$D/bbc.log" | head -2 | tr '\n' ' ')" $IT
+#    (an event mismatch stops it: "EVENT MISMATCH want K got M ... at event E (iter I)", the first divergence)
+grep -q "^replayed $IT bad events 0 " "$D/bbc.log" || fail "BBC replay: $( (grep -m1 'MISMATCH' "$D/bbc.log" || grep -m1 -E '^replayed|Error' "$D/bbc.log" || tail -1 "$D/bbc.log") | cut -c1-200)" $IT
 # 4. liveness masks of the BBC replay, 5. the compare
 ( cd "$R" && node tools/livemask.mjs session "$D" "$D/live.dead" > "$D/live.log" 2>&1 )
 t3=$(date +%s)

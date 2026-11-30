@@ -6,7 +6,7 @@
 // The data disc: DIR/bbcdisc.ssd if there is one (a session that starts from a saved commander), else the game disc.
 import { createHash } from "crypto";
 import { writeFileSync, openSync, writeSync, closeSync, unlinkSync } from "fs";
-import { sessionFeeder, sessionDisc, refSeed } from "./bbcsess.mjs";
+import { sessionFeeder, sessionDisc, refSeed, EventMismatch } from "./bbcsess.mjs";
 const SH = process.env.ELITE_SHARED || "/Users/ebenupton/elite_cpc_up/";
 const H = SH + "solid-elite-bbc-master/6-harness/";
 const { runElite, loadSyms, physRead, mapAt, CAND_DISC, CAND_SYMS, REF_DISC, REF_SYMS } = await import(H + "mlib.mjs");
@@ -19,12 +19,18 @@ const sy = loadSyms(CAND_SYMS), rsy = loadSyms(REF_SYMS);
 sy.MT26_C = sy.MT26 = -1;
 const seedBoot = await refSeed(runElite, REF_DISC, rsy, makePilot, patchCommander);
 const F = sessionFeeder(D, physRead, sy);
+// KTRACE=iter: a line per RDKEY from that iteration on (its caller, as runElite names it), as cpca's KCALLER
+if (process.env.KTRACE) { const k0 = F.pilot.keys, from = +process.env.KTRACE;
+    F.pilot.keys = ctx => { if (curIter >= from) console.log(`KT it=${curIter} site=${ctx.site}${ctx.waitFor ? "<" + ctx.waitFor : ""} call=${(ctx.callSite || 0).toString(16)} ev=${F.st.p} s=${cpuRef.s.toString(16)}`); return k0(ctx); }; }
 // (unlinked first: tools/replay.sh's output directories hold symlinks to the session's own)
 for (const f of ["bbc.snaps", "bbc.screens"]) try { unlinkSync(`${D}/${f}`); } catch (e) { }
 const sn = openSync(`${D}/bbc.snaps`, "w"), hs = openSync(`${D}/bbc.screens`, "w");
 const PCT = process.env.PCTRACE; const cov = PCT ? new Uint8Array(18 * 65536) : null;
-let cpuRef = null, curIter = 0;
-const res = await runElite({
+let cpuRef = null, curIter = 0, res;
+// An event mismatch throws out of runElite (bbcsess.mjs): the replay stops there with a "replayed" line that names it
+// (bad events 1, err EVENT MISMATCH ...) and exit status 1; tools/session.sh logs it as the first divergence
+try {
+res = await runElite({
     disc: sessionDisc(D, CAND_DISC), syms: sy, pilot: F.pilot, iters: ITERS, maxSecs: 100000, seedBoot,
     onInit: (cpu) => { cpuRef = cpu; F.install(cpu);
         // PCPEEK=map:addr[,map:addr] (map m, A or a bank) with PCPEEKIT=first iteration and PCPEEKMEM=addr:len,...: a line
@@ -74,7 +80,12 @@ const res = await runElite({
             writeFileSync(`${D}/bbc.buf.${i}`, Buffer.concat([m.subarray(0x4000, 0x7000), m.subarray(0xc000, 0xfe00)]));
     },
 });
+} catch (e) {
+    if (!(e instanceof EventMismatch)) throw e;
+    res = { iters: curIter, error: e.message, iterTimes: [] };
+}
 closeSync(sn); closeSync(hs);
 if (cov) writeFileSync(PCT, cov);
 console.log("replayed", res.iters, "bad events", F.st.bad, "first bad", F.st.firstBad, "events left", F.st.ev.length - F.st.p, "err", res.error);
+if (F.st.bad) process.exitCode = 1;
 if (process.env.ITIMES) writeFileSync(`${D}/bbc.itimes`, res.iterTimes.map((t, i) => `${i} ${t.toFixed(3)}`).join("\n") + "\n");

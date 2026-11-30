@@ -1541,6 +1541,11 @@ DS 256,0
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
 _z8=_rare[_rare.index('lz_o8t:'):_rare.index('mzthr:')]
+# lz_qm (a mzqc miss) takes stlx's DVID4 path when DELTA >= z, as the 6502's CMP Q : BCS stl_dvs: lz_dl holds DELTA
+# itself (LD A,DELTA : CP L : JP NC). It held DELTA+1 for a CP, which wraps at DELTA = 255: the speed DEC (KY1 held
+# at DELTA 0, as in the death loop, where DEATH zeroes DELTA) wraps the same way on the BBC, which then always divides
+# (stlk's BRA), while the port took the log path (session s00036 iter 3051: one star killed too many). lz_lg reads z
+# from C (LD L,C, patched in as 0x2669).
 _z8=_z8.replace('lz_o8t:','lz_z8:\nLD A,D').replace('lz_ksto','lz_kstz').replace('lz_yro','lz_yrz').replace('lz_kcto','lz_kctz')
 O('M',0x392C,0x3B69,f'''LM_393D:
 CALL LM_2FA4
@@ -1558,8 +1563,8 @@ LD (HL),C
 ADD HL,DE
 DJNZ lz_dcl
 LD C,A
-INC A
 LD (lz_dl+1),A
+INC A
 LD (lz_tw+1),A
 LD A,C
 OR A
@@ -1571,7 +1576,7 @@ LD (lz_lh+1),A
 LD H,HIGH(LB4_9200)
 LD A,(HL)
 LD (lz_ll+1),A
-LD HL,0x266F
+LD HL,0x2669
 JR lz_z1
 lz_z0:
 LD HL,0x18+256*((lz_r0-lz_lg-2)&255)
@@ -1757,12 +1762,12 @@ EXX
 JP lz_body
 lz_qm:
 LD C,L
-LD A,L
 lz_dl:
-CP 1
-JP C,lz_dvs
+LD A,0
+CP L
+JP NC,lz_dvs
 lz_lg:
-LD L,A
+LD L,C
 LD H,HIGH(LB4_9200)
 lz_ll:
 LD A,0

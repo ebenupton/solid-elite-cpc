@@ -15,25 +15,34 @@ export function joyHooks(sy, cpu, physRead) {
 }
 
 // events: lines of events.txt (no comments). Returns { pilot, next, install(cpu), stats }
+// A mismatch (the BBC asks for an event of another kind than the CPC recorded next, a DKS5 key or a joystick channel
+// that differs) throws EventMismatch out of the emulator, so runElite rejects: the replay has diverged and cannot come
+// back (a key wait fed nothing would spin until maxSecs: s00036 ran for 47 minutes). opts.lenient or LENIENT=1: the old way (print
+// the first five, go on). The message names the iteration (count of M events consumed) and the event index.
+export class EventMismatch extends Error { }
 export function sessionFeeder(D, physRead, sy, opts = {}) {
     const ev = readFileSync(`${D}/events.txt`, "latin1").split("\n").filter(l => l && l[0] !== "#");
-    const st = { p: 0, bad: 0, firstBad: -1, over: 0, ev };
+    const st = { p: 0, bad: 0, firstBad: -1, over: 0, ev, iter: 0, msg: null };
+    const mismatch = m => {
+        if (st.firstBad < 0) st.firstBad = st.p;
+        const msg = `${m} at event ${st.p} (iter ${st.iter})`;
+        if (!st.msg) st.msg = msg;
+        if (st.bad++ < 5) console.log(msg);
+        if (!(opts.lenient ?? process.env.LENIENT)) throw new EventMismatch(msg);
+    };
     const next = want => {
         const l = ev[st.p];
         if (!l) { st.over++; return null; }      // (past the end: a run that goes on a little after the session)
-        if (l[0] !== want) {
-            if (st.firstBad < 0 && st.p < ev.length) st.firstBad = st.p;
-            if (st.bad++ < 5 && st.p < ev.length) console.log("EVENT MISMATCH want", want, "got", l, "at", st.p);
-            return null;
-        }
-        st.p++; return l;
+        if (l[0] !== want) { mismatch(`EVENT MISMATCH want ${want} got ${l}`); return null; }
+        st.p++; if (want === "M") st.iter++;
+        return l;
     };
     const pilot = {
         keys() { const l = next("K"); return l ? l.split(" ").slice(1).filter(Boolean).map(x => parseInt(x, 16)) : []; },
         dks(ctx) {
             const l = next("D"); if (!l) return false;
             const [, k, d] = l.split(" ");
-            if (ctx && parseInt(k, 16) !== ctx.key) { if (st.bad++ < 5) console.log("DKS5 KEY MISMATCH want", k, "got", ctx.key.toString(16), "at", st.p - 1); }
+            if (ctx && parseInt(k, 16) !== ctx.key) { st.p--; mismatch(`DKS5 KEY MISMATCH want ${k} got ${ctx.key.toString(16)}`); st.p++; }
             return d === "1";
         },
     };
@@ -44,7 +53,7 @@ export function sessionFeeder(D, physRead, sy, opts = {}) {
                 const l = next("J");
                 if (l) {
                     const [, c, v] = l.split(" ");
-                    if (+c !== (pc === j1 ? 1 : 0) && st.bad++ < 5) console.log("JOY CHANNEL MISMATCH at", st.p - 1);
+                    if (+c !== (pc === j1 ? 1 : 0)) { st.p--; mismatch(`JOY CHANNEL MISMATCH want ${c}`); st.p++; }
                     cpu.ramRomOs[sy.JOPOS + (+c)] = parseInt(v, 16);
                 }
             }
