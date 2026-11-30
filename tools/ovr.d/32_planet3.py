@@ -218,25 +218,25 @@ ADD A,A
 ADC HL,HL
 LD A,0
 ADC A,A
-LD ({PC_A9}+2),A
-LD ({PC_A9}),HL
+LD E,A
+LD A,({PM_SY})
+LD C,A
 LD A,({PC_DN})
-LD HL,{PM_SY}
-XOR (HL)
-JP P,vzn2
-LD HL,({PC_A9})
+XOR C
+JP P,vzn4
 XOR A
 SUB L
 LD L,A
 LD A,0
 SBC A,H
 LD H,A
-LD ({PC_A9}),HL
-LD A,({PC_A9}+2)
-LD E,A
 LD A,0
 SBC A,E
+LD E,A
+vzn4:
+LD A,E
 LD ({PC_A9}+2),A
+LD ({PC_A9}),HL
 vzn2:
 LD HL,({PV_DD})
 XOR A

@@ -63,18 +63,6 @@ JR qzh3
 qzh2:
 CALL LB7_B9B1
 qzh3:
-LD HL,0x1D
-LD A,(HL)
-CP HIGH(LM_7000)
-JR NZ,qzq1
-LD (HL),0x70
-qzq1:
-LD L,0x1F
-LD A,(HL)
-CP HIGH(LM_7000)+2
-JR NZ,qzq2
-LD (HL),0x72
-qzq2:
 LD A,0x80
 LD ({_q(0xBB03)}),A
 LD A,({_q(0xBB02)})
