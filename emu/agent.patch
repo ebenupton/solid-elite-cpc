@@ -1,7 +1,7 @@
 diff -ru orig/pilot.c cplayer/pilot.c
 --- orig/pilot.c	2026-12-01 00:13:02
-+++ cplayer/pilot.c	2026-12-01 00:33:35
-@@ -599,6 +599,203 @@
++++ cplayer/pilot.c	2026-12-01 01:33:34
+@@ -599,6 +599,216 @@
  #else
  extern double g_dk_clear;
  #endif
@@ -54,14 +54,14 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +// flying for a while after an arrival, then hands back to the run in as usual. Out of the safe zone (to_station_step):
 +//   CRASH=mask: on every CRASHN'th arrival (default 2) die on purpose, the targets taken in turn: 1 the planet (in the
 +//     safe zone: dock_harness), 2 the sun (heat, or the altitude test), 4 the station at full speed, 8 the station
-+//     slowly (DELTA < 5: the bump, MA67), until something else kills us or 60 s pass
++//     slowly (DELTA < 5: the bump, MA67), until something else kills us or 300 s (the planet; the station 240 s) pass
 +//   SUNSCOOP=1: to the sun until the cabin is at 224 or more (scooping with fuel scoops), along its face for a while,
 +//     then away until it cools
 +//   MINE=1: shoot the boulders, asteroids and splinters about (a mining laser makes splinters), 150 s at most
 +//   CARGOSCOOP=1: scoop the canisters, alloys and escape pods about (scoops fitted, room in the hold); with none,
 +//     shoot a trader that isn't hostile (its cargo, then); 150 s at most
 +// In the safe zone (dock_harness, from dock()): CRASH's planet and station, and
-+//   STATIONHIDE=1: round the planet to its far side from the station, then look back at the station for 30 s: the
++//   STATIONHIDE=1: round the planet to its far side from the station (three legs), then look back at the station for 30 s: the
 +//     station inside the planet's disc (the renderer's behind-the-disc paths)
 +int g_crash, g_crashn = 2, g_sunscoop, g_stationhide, g_mine, g_cargoscoop;
 +static struct { uint32_t last, t0, tsc; int k, crash, leg, done_sc, done_hide, done_mine; uint32_t hide_t0, crash_t0, last_dk; int hide_leg; } s_hx;
@@ -126,7 +126,11 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +            if (!ship_in_space(q) || ship_dead(q) || q->type < 6 || q->type > 8) continue;
 +            if (vlen(pos_of(q)) < 9000 && (!b || vlen(pos_of(q)) < vlen(pos_of(b)))) b = q;
 +        }
-+        if (b && !s_hx.done_mine) return hx_attack(b, keys);
++        if (b && !s_hx.done_mine) {
++            static int last = -1;
++            if (b->slot != last) { last = b->slot; note("{\"event\": \"mine\", \"type\": %d}", b->type); }
++            return hx_attack(b, keys);
++        }
 +    }
 +    if (g_cargoscoop && now() - s_hx.t0 < 50 * 150) {
 +        const ship_t *c = NULL, *tr = NULL;
@@ -138,6 +142,9 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +                (!c || d < vlen(pos_of(c)))) c = q;
 +            if (q->type >= 9 && q->type != 15 && !(q->newb & (NEWB_HOSTILE | NEWB_COP)) && d < 9000 && (!tr || d < vlen(pos_of(tr)))) tr = q;
 +        }
++        { static int lc = -1, lt = -1;
++          if (c && c->slot != lc) { lc = c->slot; note("{\"event\": \"cargoscoop\", \"type\": %d}", c->type); }
++          if (!c && tr && tr->slot != lt) { lt = tr->slot; note("{\"event\": \"cargoattack\", \"type\": %d}", tr->type); } }
 +        if (c) {     // (as hunt's scooping: in below our centre, slowly)
 +            double d = vlen(pos_of(c));
 +            if (d > 1500 || c->z < 200 || fabs((double) c->x) > 40) steer((vec_t){c->x, c->y + 30, c->z}, jstx(), jsty(), 3, 3, keys);
@@ -163,7 +170,8 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +    { uint32_t gap = now() - s_hx.last_dk; if (s_hx.last_dk && gap > 25) { if (s_hx.crash_t0) s_hx.crash_t0 += gap; if (s_hx.hide_t0) s_hx.hide_t0 += gap; } s_hx.last_dk = now(); }
 +    if (s_hx.crash & 13) {
 +        if (!s_hx.crash_t0) s_hx.crash_t0 = now();
-+        if (now() - s_hx.crash_t0 > 50 * 60) { s_hx.crash = 0; logf_("crash: gave up"); return 0; }
++        if (now() - s_hx.crash_t0 > 50 * (s_hx.crash == 1 ? 300 : 240)) { s_hx.crash = 0; logf_("crash: gave up"); return 0; }
++        { static uint32_t lg; if (now() - lg > 100) { lg = now(); logf_("crash %d: planet %.0f alt %d station %.0f spd %d", s_hx.crash, vlen(P), altitude(), vlen(S), speed()); } }
 +        if (s_hx.crash == 1) { steer(P, jstx(), jsty(), 3, 3, &keys); speed_keys(speed(), 40, &keys); }
 +        else {
 +            double d = vlen(S);
@@ -175,7 +183,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +    }
 +    // STATIONHIDE
 +    if (!s_hx.hide_t0) s_hx.hide_t0 = now();
-+    if (now() - s_hx.hide_t0 > 50 * 300) { s_hx.done_hide = 1; logf_("stationhide: timed out"); return 0; }
++    if (now() - s_hx.hide_t0 > 50 * 400) { s_hx.done_hide = 1; logf_("stationhide: timed out"); return 0; }
 +    vec_t a = vadd(S, P, -1);
 +    double r = vlen(a);
 +    a = vnorm(a);                                    // planet -> station
@@ -184,10 +192,13 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +    if (vlen(nn) < 1000) nn = vcross(a, (vec_t){0, 1, 0});
 +    nn = vnorm(nn);
 +    int want = 30;
-+    if (s_hx.hide_leg < 2) {
-+        vec_t W = s_hx.hide_leg == 0 ? vadd(vadd(P, nn, r * 1.1), a, -0.2 * r) : vadd(vadd(P, a, -r), nn, 0.15 * r);
++    if (s_hx.hide_leg < 3) {           // (round the planet on our side of the station's line, 1.3 r out: 90 deg, 150 deg, then
++                                       // behind it, r out and 0.15 r to the side: the planet stop never turns us back)
++        static const double CA[3] = {0, -0.866, -1}, SA[3] = {1, 0.5, 0.15}, RR[3] = {1.3, 1.3, 1};
++        vec_t W = vadd(vadd(P, a, CA[s_hx.hide_leg] * RR[s_hx.hide_leg] * r), nn, SA[s_hx.hide_leg] * RR[s_hx.hide_leg] * r);
 +        double d = vlen(W);
-+        if (d < 0.08 * r) { s_hx.hide_leg++; s_hx.hide_t0 = now(); logf_("stationhide: leg %d", s_hx.hide_leg); note("{\"event\": \"stationhide\", \"leg\": %d}", s_hx.hide_leg); return 1; }
++        { static uint32_t lg; if (now() - lg > 250) { lg = now(); logf_("stationhide %d: to W %.0f (r %.0f) planet %.0f station %.0f alt %d", s_hx.hide_leg, d, r, vlen(P), vlen(S), altitude()); } }
++        if (d < 0.25 * r) { s_hx.hide_leg++; s_hx.hide_t0 = now(); logf_("stationhide: leg %d", s_hx.hide_leg); note("{\"event\": \"stationhide\", \"leg\": %d}", s_hx.hide_leg); return 1; }
 +        steer(W, jstx(), jsty(), 3, 3, &keys);
 +        if (d < 0.3 * r) want = 12;
 +        speed_keys(speed(), want, &keys);
@@ -202,10 +213,12 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +    g_flight = keys; hold(&g_flight);     // (the planet stop off: it would turn us away from the planet behind the station)
 +    return 1;
 +}
++// (dock() skips its fights while these fly: a fight in the safe zone took us anywhere, and STATIONHIDE's legs never ended)
++static int harness_busy(void) { return R(A_SSPR) && ((s_hx.crash & 13) || (g_stationhide && !s_hx.done_hide)); }
  // (a frame of the run in, out of to_station's own stack frame: its locals were 816 bytes under every fight and log
  // line it calls, and the plugin ran off the bottom of the firmware's stack)
  static __attribute__((noinline)) void to_station_step(void)
-@@ -609,6 +806,8 @@
+@@ -609,6 +819,8 @@
              const ship_t *pl = find_planet(sh, n);
              keyset_t keys = {{0}, 0};
              if (chase_blocker(sh, n, &keys)) ;
@@ -214,7 +227,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
              else if (pl) {
                  vec_t P = pos_of(pl);
                  double off;
-@@ -712,7 +911,7 @@
+@@ -712,7 +924,7 @@
  #define DKP
  #endif
  static struct {
@@ -223,7 +236,16 @@ diff -ru orig/pilot.c cplayer/pilot.c
  } c_dk;
  int pilot_dock_final(void) { return c_dk.final; }      // (the web page's adaptive speed: real time for the docking's final)
  int g_dock_log;              // (DOCKLOG: the approach, frame by frame)
-@@ -1256,6 +1455,19 @@
+@@ -1243,7 +1455,7 @@
+             CO_EXIT(c_dk);
+         }
+         if (expired(c_dk.end)) CO_FAIL(c_dk, "dock");
+-        if (!c_dk.final) {
++        if (!c_dk.final && !harness_busy()) {
+             c_dk.f0 = now();
+             CO_CALL(c_dk, fight_if_needed(&c_dk.fought));
+             if (c_dk.fought && g_curious) c_dk.end += now() - c_dk.f0;      // (curious: as to_station)
+@@ -1256,6 +1468,19 @@
                  c_dk.final = 0;
                  goto need_station;
              }
