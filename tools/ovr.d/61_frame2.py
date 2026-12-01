@@ -7,6 +7,12 @@ def _gzO(mp,a,b,t=''):
 for _a in (0x801A,0x80BB,0x80BD,0x80C0,0x847B,0x84A3,0xA7AE,0xA7D0,0xB479,0x8000,0x8019,0x8062,0x8064,0x8095,0x80BA,0x80BF,0x81CF,0x8865,0x88D2,0x88F6,0x9A5B,0xB416,0xB836):
     refs['B6'].add(_a)
 for _a in (0x22C0,0x22C3,0x22C4): refs['M'].add(_a)
+# F_SR (B6 &B836) holds F_SRN (180) bytes of ship records, but its SKIP is &22: on the BBC the rest overlays F_INIT
+# (&B858, run once before the first frame). The port compiles F_INIT elsewhere, so the data chunk ending at &B858
+# reserves the rest: link.py packed other data there (LB6_8865, f_wcov's dirty pages, once the relayout of 8a5ec61
+# put it at A460), and a frame with many faces recorded wrote over it.
+_fsr=P.cval('F_SRN',10**9); assert _fsr and 0xB858-0xB836<_fsr<=256, _fsr
+DATAPAD[('B6',0xB858)]=_fsr-(0xB858-0xB836)
 
 # ---- f_lists (B6 &8744-&8769): empty the frame's lists; exits Y = f_ysav, A = HI(F_SR)
 _gzO('B6',0x8767,0x878C,'''XOR A

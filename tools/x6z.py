@@ -369,6 +369,9 @@ def stack_audit():
             for y in succ[x]: work.append((y,nd))
 # ---------- code generation
 OV={}          # (map,addr) -> (endaddr, text)
+# (map,addr) -> n: a 6502 buffer that runs on over the code after it (the BBC's F_SR overlays F_INIT, run once):
+# the data that ends at addr gets n zero bytes more, so link.py packs nothing there (see emit_gap)
+DATAPAD={}
 BITN=set()     # (map,addr) of BIT abs/zp items whose Z and V the overrides declare dead (x6z then tests N only, no zbit)
 ACCINL=set()   # (map,addr) of LDA #m : TSB/TRB &FE34 TSB/TRB items to compile in line (link.py @ACC), hot sites only
 HWOPS=[]
@@ -854,6 +857,13 @@ def emit_map(mp):
             flush(); prev_end=it.end; k+=1; continue
         ov=OV.get((mp,it.addr))
         if ov is not None:
+            # data in a gap before an override is emitted as before a compiled item (it was dropped: TGINT_C's
+            # keys, B7c 805F-8066, went when S% at 8067 became an empty override, and DKS3 toggled the wrong options)
+            if prev_end is not None and it.addr>prev_end and not (mp=='M' and prev_end<0x4000 and it.addr>=0x7000):
+                gap=[x for x in range(prev_end,it.addr) if x in refs[mp]]
+                if gap or it.addr-prev_end>=256 or prevk=='D':
+                    start('data',prev_end); emit_gap(g,mp,prev_end,it.addr)
+                    for x in range(prev_end,it.addr): emitted.add(x)
             endaddr,text=ov
             start('code',it.addr)
             g.lab(f'L{mp}_{it.addr:04X}')
@@ -911,14 +921,19 @@ def emit_gap(g,mp,a,b):
         nonlocal run
         if run: g.E('DB '+','.join(map(str,run))); run=[]
     wasc=False
+    def pad(x):
+        if (mp,x) in DATAPAD and x>a and x-1 not in cover[mp]:
+            fl()
+            for k in range(0,DATAPAD[(mp,x)],32): g.E('DB '+','.join(['0']*min(32,DATAPAD[(mp,x)]-k)))
     for x in range(a,b):
+        pad(x)
         if x in cover[mp]: fl(); wasc=True; continue
         if wasc: wasc=False; g.o.append(f' DS ({x}-$)&255,0')
         if (x in refs[mp] or x==a) and (mp,x) not in deflab:
             fl(); deflab.add((mp,x)); g.lab(f'L{mp}_{x:04X}')
         run.append(snapbyte(mp,x))
         if len(run)>=32: fl()
-    fl()
+    fl(); pad(b)
 PTRDATA={('B4',0xA37D):'LHZ_C143'}
 def split_args(t):
     out=[];d=0;c=''

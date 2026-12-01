@@ -306,3 +306,18 @@ compiled ranges, hand-written dead bodies deleted where defined). Gate 60259 -> 
   and zesg took ~110 of the gain), fixed-data holes 783 -> 730 (the relayout shares a little more data).
 - Not done: DVIDT's first steps, the DIALS clamps, NORM dzqk4-6, lzvpl (MVS5's planet path), zstrow, the stardust
   lz_off/lz_next, the szw/szk unrolls zreach flags (entered at computed offsets: not dead), fzgl (patched JR).
+- Regression from the dead-code commits (found 1 December 2026: 46 of 52 kept sessions desynced on replay, "want M got
+  J", and the fresh fail_s00116 failed its BBC replay). Cause: TGINT_C's eight key bytes (B7c 805F-8066, "AXFYJKUT", a
+  gap after the one-byte item at 805E) vanished when S% at 8067 became an empty override. x6z emit_map emitted a data
+  gap only before a compiled item, never before an override, so DKS3 compared the pause keys with whatever followed and
+  toggled the wrong options (K left JSTK off: no joystick reads). Fix: emit_map emits the gap before an override under
+  the same rule as before a compiled item. The only data that comes back is LB7c_805F.
+- Second cause, cov/pl1 (ROW31WRITE at iter 2878; it already fails on 8a5ec61). F_SR (B6 &B836, the ships' face
+  levels) is F_SRN = 180 bytes, but its SKIP is only &22: on the BBC the rest overlays F_INIT (&B858, run once). The
+  port compiles F_INIT elsewhere, so link.py packed other data into the 146 bytes after F_SR. 8a5ec61's relayout put
+  LB6_8865 (f_bufpatch's dirty-page table) there. A frame that recorded many faces overwrote it, f_wcov's operands
+  became 0x85/0x00, R_FLARE's dirty-extent writes went into zero page (QQ10, NOSTM...), and the game left the
+  session's path. Fix: x6z DATAPAD (61_frame2 sets ('B6',&B858) to F_SRN - &22): emit_gap pads the data that ends there.
+- With both fixes, all 37 cov sessions replay in step (36 with screens as the BBC; s36f keeps no BBC screens). A
+  fresh fail_s00116 config (teorge, MDOCK=1, 16000 iterations) PASSes through session.sh, BBC replay included. Gate
+  60139 NOPs/iter POISON=0 (was 60188), live+POISON pass.
