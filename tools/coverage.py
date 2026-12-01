@@ -261,7 +261,8 @@ def _events(d):
 
 
 def reseed_list():
-    """the sessions a reseed may replay: every sessions/cov one, then sessions/regress ones (finished: a result file),
+    """the sessions a reseed may replay: every sessions/cov one, then sessions/regress ones (finished: result and
+    build files; regress.sh writes build once session.sh is done),
     newest first (regress_pick aims the recent ones at what is uncovered; ordering by the gain each added when it ran
     would favour whichever ran first after a union restarted)"""
     out = []
@@ -272,7 +273,7 @@ def reseed_list():
             continue
         for n in ns:
             d = SESS + base + '/' + n
-            if os.path.isdir(d) and os.path.exists(d + '/result') and (
+            if os.path.isdir(d) and os.path.exists(d + '/result') and (base == 'cov' or os.path.exists(d + '/build')) and (
                     os.path.exists(d + '/events.txt') or os.path.exists(d + '/events.txt.gz')):
                 out.append(base + '/' + n)
     return out

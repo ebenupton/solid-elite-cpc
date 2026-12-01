@@ -86,10 +86,17 @@ Agent sessions on the CPC, replayed on the BBC reference, compared with per-sess
     nohup tools/regress.sh > build/regress/regress.out 2>&1 &     # for ever; kill $(cat build/regress/regress.pid) to stop
     build/regress/log.tsv       one line a session: config, iterations, PASS/FAIL, coverage gain, first divergence, wall time
     build/regress/coverage.md   CPC (Z80, by origin and 6502 routine) and BBC (6502, by routine) coverage, uncovered by feature
+    tools/coverage.py reseed [SESSION ...]   replay kept sessions on the build and add their CPC profiles (see below)
     tools/session.sh DIR ITERS [VAR=v ...]   one session by hand (CMDR=preset, CMDRFROM=dir, MONKEY=seed:permille, CURIOUS=1, FAIR=1, SKEW, AJIT ...)
 
 Sessions live in /Users/ebenupton/elite_cpc_up/sessions/regress/ (failing ones whole). The driver freezes the build it runs
 (build/regress/run/<build>-<harness>/), so gate.sh and rebuilding meanwhile are safe; a new build is picked up at the next session.
+The CPC coverage union belongs to one build. On a new build the driver starts it from the gate's profile, then reseeds it
+(coverage.py reseed): every sessions/cov session and the newest sessions/regress ones (RESEED_ITERS, default 120000
+iterations) are replayed on the frozen build (cpca REPLAY + PROFCNT, JOBS=4 at once). A replay counts only if the build reads
+exactly the session's events (else a desync: logged, not counted). cov/cpc.sources lists what fed the union, cov/reseed.log
+every replay; coverage.md has a "What fed the CPC union" section. REGRESS_DIR=dir points coverage.py (and regress.sh) at
+another regression directory, e.g. a scratch copy of build/regress for testing.
 Pieces: tools/regress_pick.py (next config, aimed at uncovered features), tools/cmdr.py (commander files: presets for missions,
 equipment, galaxies, fugitives...; CPC and BBC data discs), tools/coverage.py, tools/bbcsess.mjs (the BBC event feeder and the
 joystick hooks, found from DK15), cpca's player options and MONKEY (emu/cpce.c a_env, a_monkey).
