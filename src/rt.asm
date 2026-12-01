@@ -509,5 +509,65 @@ zxl9:
     RET
 
 
+; dkitq: DOCKIT's Q after TA2 (tools/ovr.d/56_dockit.py): A = Q = floor(SQRT(x^2+y^2+z^2)) of TA2's vector from K3, as
+; the BBC's NORM leaves Q (the native NORM keeps its root in D). B = D = 0 on return
+dkitq:
+    LD A,(0x15)
+    SRL A
+    LD HL,0x16
+    OR (HL)
+    ADD A,A
+    LD E,A
+    LD A,(0x18)
+    SRL A
+    LD L,0x19
+    OR (HL)
+    ADD A,A
+    LD L,A
+    LD H,HIGH(LM_7000)
+    LD D,H
+    LD A,(DE)
+    ADD A,(HL)
+    LD C,A
+    INC H
+    INC H
+    LD A,(HL)
+    LD L,E
+    ADC A,(HL)
+    LD B,A
+    LD A,(0x1B)
+    SRL A
+    LD HL,0x1C
+    OR (HL)
+    ADD A,A
+    LD L,A
+    LD H,HIGH(LM_7000)
+    LD E,A
+    LD A,(DE)
+    ADD A,C
+    LD E,A
+    INC H
+    INC H
+    LD A,(HL)
+    ADC A,B
+    LD H,A
+    LD L,E
+    LD DE,1
+    LD C,D
+dkitq1:
+    OR A
+    SBC HL,DE
+    JR C,dkitq2
+    INC C
+    INC DE
+    INC DE
+    JR dkitq1
+dkitq2:
+    LD A,C
+    LD (0x79),A
+    LD B,0
+    LD D,B
+    RET
+
 zbadcall:
     JR zbadcall
