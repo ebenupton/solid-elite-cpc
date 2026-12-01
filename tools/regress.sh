@@ -57,7 +57,7 @@ gate_profile() {
     # iterations; desyncs are logged in cov/reseed.log and not counted). Once a build (cov/reseed.builds).
     if ! grep -qx "$bid" "$G/cov/reseed.builds" 2>/dev/null; then
         echo "$(date '+%F %T') reseed for build $bid"
-        RESEED_ITERS=${RESEED_ITERS:-120000} python3 "${R}tools/coverage.py" reseed > "$G/reseed.out" 2>&1
+        RESEED_ITERS=${RESEED_ITERS:-200000} python3 "${R}tools/coverage.py" reseed > "$G/reseed.out" 2>&1
         tail -1 "$G/reseed.out"
         echo "$bid" >> "$G/cov/reseed.builds"
         python3 "${R}tools/coverage.py" report > "$G/report.out" 2>&1

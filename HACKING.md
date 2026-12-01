@@ -92,7 +92,7 @@ Agent sessions on the CPC, replayed on the BBC reference, compared with per-sess
 Sessions live in /Users/ebenupton/elite_cpc_up/sessions/regress/ (failing ones whole). The driver freezes the build it runs
 (build/regress/run/<build>-<harness>/), so gate.sh and rebuilding meanwhile are safe; a new build is picked up at the next session.
 The CPC coverage union belongs to one build. On a new build the driver starts it from the gate's profile, then reseeds it
-(coverage.py reseed): every sessions/cov session and the newest sessions/regress ones (RESEED_ITERS, default 120000
+(coverage.py reseed): every sessions/cov session and the newest sessions/regress ones (RESEED_ITERS, default 200000
 iterations) are replayed on the frozen build (cpca REPLAY + PROFCNT, JOBS=4 at once). A replay counts only if the build reads
 exactly the session's events (else a desync: logged, not counted). cov/cpc.sources lists what fed the union, cov/reseed.log
 every replay; coverage.md has a "What fed the CPC union" section. REGRESS_DIR=dir points coverage.py (and regress.sh) at

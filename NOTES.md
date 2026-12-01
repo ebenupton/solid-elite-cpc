@@ -172,3 +172,28 @@ joystick fire button (a VIA read), the loader and one-off init; the Bitstik togg
 is down: not repeatable). Catalogue and delete with a real drive would differ by design: the BBC's *CAT lists the game disc's
 DFS catalogue, the port's zcat lists its commander directory (11_disc.py); delete shows the catalogue first. Left alone.
 Likely unreachable on Solid (hooked to the renderer): LASLI2's direct lines, WPLS2, CIRCLE, ARCTAN (PLS4), HLOIN.
+
+## CPC coverage carried across builds, 1 December 2026
+The CPC union restarted with every build (coverage.py cpc_union), the BBC one never did, and the sessions/cov sessions were never
+in any union: after each merge the CPC % fell and CPC gaps looked like port divergences that were bookkeeping.
+- tools/coverage.py reseed [SESSION ...]: replays kept sessions on the build (cpca REPLAY=events, PROFCNT; CPCA/CPCAOUT pick
+  regress.sh's frozen copy; JOBS=4 at once) and adds the profiles to the union as rp:<session>. Default: every sessions/cov
+  session, then sessions/regress ones (finished: result and build files) newest first within RESEED_ITERS iterations (0 all).
+  Once a session a build (cov/reseed.log; FORCE=1 again); the driver's own sessions run on the build are skipped.
+- Desync: a replay counts only if the build reads exactly the session's events (the replay's events.txt equal to the session's,
+  comments aside: every K/D/J/M in order, DKS5 keys and joystick channels; cpca REPLAY stops at the first mismatch) and runs all
+  its iterations, with no WILD/NOPS/STOP etc. Else logged as desync (its replay kept in cov/rp/) and not counted. Where the
+  session kept bbc.screens the replay's screen hashes are compared with the BBC's too (reported, "screens as the BBC").
+- cov/cpc.sources: what fed the current union (rotated with it to cpc.<build>.sources; made from adds.log for a union begun
+  before it). coverage.md has "What fed the CPC union": the gate, the sessions run on the build, the replays and the desyncs.
+- regress.sh: after gate_profile, a new build is reseeded once (cov/reseed.builds; RESEED_ITERS default 200000, reseed.out).
+  REGRESS_DIR=dir moves the regression directory for coverage.py and regress.sh (regress_pick.py still reads build/regress).
+- add() takes cov/lock (a reseed by hand and the driver may overlap).
+Measured on build 6a69f939e4cb (a scratch copy of the driver's cov/ at s00067; the machine was shared with ~9 other cpca runs):
+  before                                   52654/57513 91.6%
+  + sessions/cov (11, 106000 it, 620 s)    52907       92.0%   (+253: s36f 69, sv1 63, kc2 56, sv2 23, eq2 12 ...)
+  + sessions/regress (41, 455000 it, 2327 s) 53143     92.4%   (+236: s00029 43, s00022 39, s00035 32, s00033 20 ...)
+  About 200 iterations/s with JOBS=4 under that load (8 ms/iteration for one replay on an idle core): the whole set is about
+  50 minutes a build, so the driver's default is the cov set plus the newest 200000 regress iterations (about 25 minutes).
+  Only s00036 desynced (iter 6526: the death the cc923fa fix changed, as expected). s00006/08/09/10/11/17/30/37, failures on
+  older builds, replay in step and their screens are now the BBC's at every iteration. Gate 60259 POISON=0, PASS.
