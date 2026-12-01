@@ -216,7 +216,6 @@ Measured on build 6a69f939e4cb (a scratch copy of the driver's cov/ at s00067; t
   50 minutes a build, so the driver's default is the cov set plus the newest 200000 regress iterations (about 25 minutes).
   Only s00036 desynced (iter 6526: the death the cc923fa fix changed, as expected). s00006/08/09/10/11/17/30/37, failures on
   older builds, replay in step and their screens are now the BBC's at every iteration. Gate 60259 POISON=0, PASS.
-=======
 (HLOIN is reached after all: the charts in flight, mf1/px3 below.)
 
 Coverage candidates, 1 December (the uncovered-code synthesis' sections 2 and 3). Two port bugs found:
