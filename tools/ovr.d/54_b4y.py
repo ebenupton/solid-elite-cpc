@@ -34,7 +34,7 @@ JP bzta1''')
 
 
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,
-# carry = DVID4's.  SPS4 copies the station's coordinates to K3 and jumps to TAS2.
+# carry = DVID4's.  SPS4 (copy the station's coordinates to K3, then TAS2) has no caller in the port: dropped.
 # DVID4 (Q = 20) by a table made here from the 6502's code and log tables: dzs2t[|A| & 127] = P; the carry is always 0 for Q = 20 (asserted); R is dead.
 def _dzb4(a):
     it=cover['B4'][a]; return it.bytes[a-it.addr]
@@ -79,14 +79,6 @@ RET
 dzsp1:
 LD E,0
 RET
-LB4_9A50:
-LD HL,0x425
-LD DE,0x14
-LD BC,9
-LDIR
-LD C,0xFF
-LD D,B
-@J  LB4_A3B9
 '''+_dzs2t+'''LB4_9A5D:
 LD HL,0x425
 LD DE,0x14

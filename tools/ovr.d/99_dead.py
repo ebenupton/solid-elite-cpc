@@ -29,5 +29,12 @@ for _m,_a,_b in (
         ('B4',0xA2DE,0xA2E0),   # FAROF's head
         ('M',0x2F9F,0x2FA0),    # orange (RTS)
         ('B7',0xA4FF,0xA500),   # pcc9 (RTS)
+        # dead once the ranges above went (their only callers were there):
+        ('M',0x3F6E,0x3FA6),    # fkdet
+        ('M',0x2993,0x29B3),    # SOFLUSH
+        ('B4',0xA37F,0xA3AA),   # BEGIN
+        ('B4',0x9CEC,0x9CEF),   # PLFL2's RTS stubs
+        ('B7c',0x8029,0x8040),  # setzp_C
+        ('B5',0x9620,0x9639),   # r_dw
         ):
     O(_m,_a,_b)

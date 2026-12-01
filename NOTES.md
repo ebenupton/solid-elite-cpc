@@ -288,3 +288,21 @@ the driver's BBC union at s00072 plus the eleven older cov sessions (25846 of 27
   ran on) and on master are identical to the BBC for all 6000 iterations. Not found what the live run reads that the
   events don't carry; pn2 (other events) passes. Kept as /Users/ebenupton/elite_cpc_up/sessions/cov/pn1; mn2, pt3, ps1
   (the R_POLY bug) are kept as they failed too.
+Dead code removed (1 December 2026, three commits; tools/zreach.py finds the candidates, tools/ovr.d/99_dead.py drops
+compiled ranges, hand-written dead bodies deleted where defined). Gate 60259 -> 60188 NOPs/iter POISON=0, live+POISON pass.
+- Free wins: rs_put (also wrong: it compared/stored r_wmax where the 6502 updates r_wmin); R_STARPLOT's unroll starts
+  at slot 1 (R_SS+0 is never a star); R_SN is only 0 or NOST+1 (generic count loop gone); polygons unrolled for n <= 8
+  and hue ramps 0-8 only, asserted on the BBC's face data by 60_frame's _fc_check (the face tool is in the reference
+  repo, so the check sits in the port's build).
+- tools/farw.txt and callw.txt regenerated (fresh zfar.py profile): on the same code farw alone 60248 -> 60233, the
+  relayout (callw) a further 60233 -> 60148. Layout stays fragile: a later batch moved the cut 12.0 -> 12.8 (60197);
+  a relayout then did not help (60238), so callw is left as of the first commit.
+- x6z emit_map: an override now skips to the first item at or past its end (an override ending before a gap or data
+  used to swallow the rest of its map: B4 lost 27K when 907C-907D was dropped).
+- Removing a range can make code dead that only it called (BEGIN, setzp_C, fkdet, r_dw, SOFLUSH... after S%,
+  COLD_C, G_INIT, r_dpb): run zreach again after each batch. F_INIT and LL21I are dead too but left: dropping them made
+  link.py's leftover-refs gap fill emit &B37B-&B858 as data (+246 bytes); not looked into.
+- Segment code 112029 -> 109631 bytes (merged with master's DOCKIT/zesg work), runtime free 385 -> 417 (master's dkitq
+  and zesg took ~110 of the gain), fixed-data holes 783 -> 730 (the relayout shares a little more data).
+- Not done: DVIDT's first steps, the DIALS clamps, NORM dzqk4-6, lzvpl (MVS5's planet path), zstrow, the stardust
+  lz_off/lz_next, the szw/szk unrolls zreach flags (entered at computed offsets: not dead), fzgl (patched JR).

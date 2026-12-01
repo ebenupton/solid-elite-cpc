@@ -20,29 +20,9 @@ _RZS=_RZS.replace('SUB 2\nLD (rzs_j+1),A\n','LD (rzs_j+1),A\n').replace('rzs_j:\
 
 # ---- r_dp2: one-colour disc row.  Only the difference of old and new spans is written.
 # rz2: C = row, IX set, IYH = colour; (23) = row.  Returns C = row, B = D = 0.
-rzslot('rz2_ixh+1',_RZSR[0]>>8,_RZSR[1]>>8)
-_RZ2=f'''LD A,C
-LD (23),A
-LB5d_88B4:
-LD A,C
-ADD A,{_RZSR[0]&255}
-LD IXL,A
-rz2_ixh:
-LD A,{_RZSR[0]>>8}
-ADC A,0
-LD IXH,A
-LD A,C
-RRCA
-LD A,(14)
-JR NC,rz2_c
-LD A,(15)
-rz2_c:
-LD IYH,A
-LD A,(10)
-LD (rz2_cl+1),A
-LD A,(11)
-LD (rz2_cr+1),A
-rz2:
+# (r_dp2's own entry, B5d &88B2/&88B4: row in X, IX and the colour set up from it, has no caller in the port: the
+# native callers enter at rz2)
+_RZ2=f'''rz2:
 LD IYL,C
 rz2_cl:
 LD D,0

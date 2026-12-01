@@ -31,6 +31,9 @@ HZ data. Every 6502 instruction at map:addr has the Z80 label L<map>_<ADDR> (hex
 override is emitted for you; define any other entry points inside your text (e.g. LB5d_8436:). If a label you reference
 is a data address add it first: refs['B5'].add(0x9E00). An SMC operand slot of instruction at a is lab(map,a+1) (O label).
 Z80 local labels in overrides must be globally unique: prefix them with your routine.
+Dead code: tools/zreach.py dump lists statically unreachable runs in build/out/elite.asm (check each by eye: computed
+entries, patched JRs, padding). Compiled 6502 ranges with no caller go in tools/ovr.d/99_dead.py (empty overrides, run
+last); hand-written dead bodies are deleted where they are defined. Then relink: a still-needed label fails the link.
 
 ## Register and flag conventions at any 6502 instruction boundary
 A=A, X=C with B=0, Y=E with D=0, HL scratch (never live between instructions). Z80 carry = 6502 carry (normal polarity) at
