@@ -569,5 +569,28 @@ dkitq2:
     LD D,B
     RET
 
+; zesg: for 60_frame's gzp_e8c (an 8-bit polygon's edge that starts above the window: Y = i0 in E, RZ_T7 &27 = i1),
+; before its r7_esgen (LA_8843), which does 16-bit maths: the vertices' high bytes R_PXH (&ED0) and R_PYH (&EF0) must be 0,
+; as the BBC has them for an 8-bit polygon, but the native vertex set-up writes only the low bytes. Returns A = i1 (the
+; LD A,(&27) it stands for). Here, not in the A window's unit: its size moves kzpart's layout
+zesg:
+    LD H,0x0E
+    LD A,E
+    ADD A,0xD0
+    LD L,A
+    LD (HL),0
+    ADD A,0x20
+    LD L,A
+    LD (HL),0
+    LD A,(0x27)
+    ADD A,0xD0
+    LD L,A
+    LD (HL),0
+    ADD A,0x20
+    LD L,A
+    LD (HL),0
+    LD A,(0x27)
+    RET
+
 zbadcall:
     JR zbadcall
