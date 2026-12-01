@@ -1864,66 +1864,13 @@ SBC A,(HL)
 LD D,A
 LD E,C'''
 
-# ---- MU5 + MULT3: K(3 2 1 0) = (|A| P+1 P) * |Q| with sign (A EOR Q) in K+3; R = A, T = |Q|. Three
-# inline quarter-square products with T in B. Exit as the 6502: X = low(P+T), Y kept, A = K+3, carry =
-# the carry out of K+1 (the BBC's last add). zm3h (HL = A*B, any A+B) stays for the stardust's rare path.
+# ---- MU5 (K(0 1) = K(2 3) = 0; the compiled code before it falls in) and zm3h (HL = A*B, any A+B; the stardust's rare
+# path). MULT3 (7CC2) has no caller in the port: its native body (three inline quarter-square products) is gone.
 O('M',0x7CB2,0x7D88,f'''XOR A
 LD L,A
 LD H,A
 LD (86),HL
 LD (88),HL
-RET
-LM_7CC2:
-LD (122),A
-LD L,A
-LD A,(121)
-AND 127
-JR Z,LM_7CB2
-LD (124),A
-LD B,A
-LD A,E
-LD (zm3y+1),A
-LD A,(12)
-ADD A,B
-LD (zm3x+1),A
-LD A,L
-AND 127
-{_mul('lzt1','B')}
-PUSH DE
-LD A,(13)
-{_mulw('lzt2')}
-PUSH DE
-LD A,(12)
-{_mulw('lzt3')}
-LD A,E
-LD (86),A
-POP HL
-LD C,D
-LD A,D
-ADD A,L
-LD (87),A
-LD A,H
-POP DE
-ADC A,E
-LD (88),A
-LD A,D
-ADC A,0
-LD D,A
-LD A,(122)
-LD HL,121
-XOR (HL)
-AND 128
-OR D
-LD (89),A
-LD A,(87)
-CP C
-LD A,(89)
-zm3x:
-LD C,0
-zm3y:
-LD E,0
-LD B,0
-LD D,B
 RET
 zm3h:
 LD D,A
@@ -2427,47 +2374,8 @@ RET''')
 
 # ---- MLTU2: (A P+1 P) = (A ~P) * Q (entry -2 sets Q = X first). Leaves X = Q-P-1 and Y = |255-P-Q|,
 # the 6502's last TAX/TAY, and the carry of the final ADC #0.
-O('M',0x7E8E,0x7F10,f'''LD L,A
-LD A,C
-LD (121),A
-LD A,L
-LM_7E90:
-LD (13),A
-LD A,(121)
-LD B,A
-LD A,(12)
-LD L,A
-ADD A,B
-JR C,zm2a
-CPL
-JR zm2b
-zm2a:
-INC A
-zm2b:
-LD IXL,A
-LD A,B
-SUB L
-DEC A
-LD IXH,A
-LD A,(13)
-{_mulw('lzu1')}
-PUSH DE
-LD A,(12)
-CPL
-{_mulw('lzu2')}
-LD A,E
-LD (12),A
-POP HL
-LD A,L
-ADD A,D
-LD (13),A
-LD A,H
-ADC A,0
-LD E,IXL
-LD C,IXH
-LD B,0
-LD D,B
-RET''')
+# (no caller in the port: dropped)
+O('M',0x7E8E,0x7F10)
 
 # ---- SQUA / SQUA2: (A P) = A^2 = QS(2A), T = A-1, X = 0, C clear; A = 0 gives 0 as MU1.
 O('M',0x7DD7,0x7DFC,'''AND 127
@@ -2570,42 +2478,8 @@ RET''')
 # ---- H_VSYNC (each vsync interrupt): the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0
 # (zaccv only: the X bit, the one that pages memory, does not change, so zacc_go would not OUT).
 for _a in range(0x22B6,0x22BB): refs['M'].add(_a)
-O('M',0x2647,0x267B,'''LD A,(LM_22B8)
-OR A
-JR NZ,zhvf
-zhv3:
-LD (LM_22BA),A
-zhv0:
-LD A,(LM_22B6)
-OR A
-JP M,zhv1
-LD A,1
-LD (LM_22B7),A
-LD HL,zaccv
-SET 0,(HL)
-RET
-zhvf:
-LD A,(LM_22BA)
-OR A
-LD A,0
-JR NZ,zhv3
-LD A,(LM_22B9)
-LD (LM_22B7),A
-XOR A
-LD (LM_22B8),A
-DEC A
-LD (LM_22BA),A
-JR zhv0
-zhv1:
-LD HL,zaccv
-LD A,(LM_22B7)
-RRA
-JR NC,zhv2
-SET 0,(HL)
-RET
-zhv2:
-RES 0,(HL)
-RET''')
+# (dead: rt.asm's kzhv runs H_VSYNC in the interrupt)
+O('M',0x2647,0x267B)
 
 # ---- MAL3e's first test: INWK+31 AND &A0 OR INWK+1 OR INWK+4 OR INWK+7, non-zero -> MA65 (JMP MA26).
 # The 6502 AND/ORA keep the carry: F rides in AF' (both exits restore it; LDA follows each).

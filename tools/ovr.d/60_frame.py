@@ -2825,8 +2825,6 @@ RET
 LB6_922F:
 OR A
 JP M,LB6_921E
-CP 9
-JP NC,gzcol_s
 LD H,A
 LD A,C
 ADD A,A
@@ -2852,23 +2850,6 @@ LD D,B
 RET
 gzct:
 {_gzct()}
-gzcol_s:
-LD L,A
-LD H,0
-LD DE,LB6_A7F2
-ADD HL,DE
-LD E,(HL)
-LD A,L
-ADD A,9
-LD L,A
-ADC A,H
-SUB L
-LD H,A
-LD D,(HL)
-LD (OB6_9252),DE
-LD HL,32
-ADD HL,DE
-LD (OB6_9249),HL
 LB6_9249:
 LD HL,(OB6_9249)
 ADD HL,BC
@@ -2954,27 +2935,6 @@ LD A,(LB6_8FC2)
 LD (LB6_8FC3),A
 LD D,0
 JP LB6_90AC
-; colour index >= 9 (never seen in the gate): the generic LB6_922F call
-gzsh_cs:
-LD A,C
-AND 31
-LD C,A
-LD B,0
-LD A,(HL)
-RRCA
-RRCA
-RRCA
-RRCA
-AND 15
-CALL LB6_922F
-POP HL
-PUSH HL
-INC HL
-INC HL
-INC HL
-INC HL
-EX DE,HL
-JP gzsh_cr
 gzsh_f:
 LD (0xE0),A
 LD C,A
@@ -2989,8 +2949,6 @@ PUSH DE
 PUSH HL
 ; LB6_922F inlined for index v>>4 < 9: HL = gzct + (v>>4)*128 + (C&31)*4
 LD A,(HL)
-CP 0x90
-JR NC,gzsh_cs
 INC HL
 INC HL
 INC HL
@@ -3164,150 +3122,6 @@ LD C,A
 INC L
 LD A,(HL)
 LD (3815),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3784),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3816),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3785),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3817),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3786),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3818),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3787),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3819),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3788),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3820),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3789),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3821),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3790),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3822),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3791),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3823),A
 INC L
 LD A,C
 OR (HL)
@@ -3604,14 +3418,33 @@ POP BC
 LD IYH,C
 JP hzp_dn{k}
 '''
+# The polygon code is unrolled for at most 8 vertices (f_ship's gather gzsh_cr, R_POLY's scan hzsc_<k>) and lights
+# hue ramps 0-8 only (gzsh_f's inline f_col, LB6_922F): R_PN's writers are f_ship (a face's n), f_itemv (a detail's
+# or fin's n, 3 for a fin) and the hangar's fh_rect (4), and f_col's are f_ship (a face's ramp) and f_itemv (a
+# detail's colour byte).  Checked here against the BBC's face data (FC_S<t>_F, FC_S<t>_D, from faces.py): a face or
+# detail with more vertices, or another ramp, fails the build.
+def _fc_check():
+    def b(a):
+        it=cover['B6'][a]; return it.bytes[a-it.addr]
+    def la(n): return [a for m,a,_ in P.labels[n] if m=='B6'][0]
+    for t in range(1,34):
+        a,d=la(f'FC_S{t}_F'),la(f'FC_S{t}_D')
+        while a<d:
+            assert b(a)&15<=8 and b(a)>>4<=8,f'FC_S{t}_F face at {a:#x}: n {b(a)&15} ramp {b(a)>>4} (the port handles n <= 8, ramps 0-8)'
+            a+=4+(b(a)&15)
+        assert a==d,f'FC_S{t}_F: faces end at {a:#x}, not at FC_S{t}_D'
+        for _ in range(2):          # fins, then details
+            k=b(d); d+=1
+            for _ in range(k):
+                c,n=b(d+2),b(d+3)
+                assert n<=8 and (c<=8 or c>=0x80),f'FC_S{t}_D item at {d:#x}: n {n} colour {c:#x} (the port handles n <= 8, ramps 0-8)'
+                d+=4+n
+_fc_check()
 _PA=f'''XOR A
 LD (0x1BBA),A
 LD A,(0x0FC8)
 OR A
 RET Z
-CP 17
-JR C,$+4
-LD A,16
 LD (LB5_AAC2),A
 LD B,A
 LD C,A
@@ -3682,118 +3515,6 @@ DW hzsc_4+14
 DW hzsc_5+14
 DW hzsc_6+14
 DW hzsc_7+14
-DW hzsc_8+14
-DW hzsc_9+14
-DW hzsc_10+14
-DW hzsc_11+14
-DW hzsc_12+14
-DW hzsc_13+14
-DW hzsc_14+14
-DW hzsc_15+14
-hzsc_15:
-LD A,(3823)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,239
-CP E
-JR C,$+3
-LD E,A
-LD A,(3791)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_14:
-LD A,(3822)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,238
-CP E
-JR C,$+3
-LD E,A
-LD A,(3790)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_13:
-LD A,(3821)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,237
-CP E
-JR C,$+3
-LD E,A
-LD A,(3789)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_12:
-LD A,(3820)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,236
-CP E
-JR C,$+3
-LD E,A
-LD A,(3788)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_11:
-LD A,(3819)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,235
-CP E
-JR C,$+3
-LD E,A
-LD A,(3787)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_10:
-LD A,(3818)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,234
-CP E
-JR C,$+3
-LD E,A
-LD A,(3786)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_9:
-LD A,(3817)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,233
-CP E
-JR C,$+3
-LD E,A
-LD A,(3785)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_8:
-LD A,(3816)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,232
-CP E
-JR C,$+3
-LD E,A
-LD A,(3784)
-SUB B
-CP C
-CALL NC,hzsc_xo
 hzsc_7:
 LD A,(3815)
 CP D

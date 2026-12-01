@@ -2144,8 +2144,10 @@ LD H,HIGH(LB5_9000)
 LD (HL),0x40
 RET
 ''')
-# ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0
-O('B5d',0x880F,0x8846,'LD A,(LB5_99D7)\nLD HL,LB5_99D6\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET')
+# ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0.  Only r_disc's head (below) uses it, in line: the routine
+# itself (B5d &880F) has no caller and is dropped
+_wcl='LD A,(LB5_99D7)\nLD HL,LB5_99D6\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET'
+O('B5d',0x880F,0x8846)
 # ---- r_dstars (B5d:8137): r_cwb5 (B5 &B7D1) in line: R_PRWB = max(R_PRWB, R_PRCWB), the 6502 carry of its CMP
 O('B5d',0x814D,0x8150,'''LD A,(LB5_99E0)
 LD HL,LB5_99D7
@@ -2156,7 +2158,6 @@ LD (HL),A
 RET''')
 # ---- r_disc head (B5d:8000-8070): r_wclear inlined (no far-call thunk), PRNT/PRNB kept in C/D, R_PR* tables walked with L
 for _a in (0x99C9,0x99BB,0x99D7,0x99DA,0x99DB,0x99DC,0x99C2,0x99C3,0x99DF,0x99C5): refs['B5'].add(_a)
-_wcl=OV[('B5d',0x880F)][1]
 assert _wcl.endswith('\nRET') and _wcl.count('\nRET C\n')==1
 _wcl=_wcl[:-4].replace('zwc_','zwd_').replace('\nRET C\n','\nJR C,zwd_x\n')
 assert 'RET' not in _wcl

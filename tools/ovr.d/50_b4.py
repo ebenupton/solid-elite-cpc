@@ -843,11 +843,7 @@ bzMV3c:
 LD HL,(0x84)
 JR bzMV3
 LB4_B749:
-@J  bzmtx1
-LB4_B731:
-@J  bzMV5
-LB4_B79E:
-@J  bzmvs4''')
+@J  bzmtx1''')
 # MVEIT's body lives with the lighting code (52_b4light.py appends it there): the entry above stays a small
 # unit the partitioner may bind to TACTICS (which drops its caller's frame) without dragging the body along.
 _MVBODY=f'''bzMV30:
@@ -1165,147 +1161,6 @@ SUB H
 LD H,A
 LD (13),HL
 LD A,C
-RET
-; bzmvs4 = MVS4 (Y = E): rotate the orientation pair by ALPHA then BETA.  Exit A = hi, X = lo as the 6502.
-;
-bzmvs4:
-LD IX,0x9C
-ADD IX,DE
-LD A,(0x86)
-LD C,A
-AND 0x7F
-EXX
-LD C,A
-EXX
-LD A,C
-ADD A,A
-JR NZ,bzv4a
-LD A,(IX+3)
-CP 0x80
-JR NZ,bzv4b
-bzv4a:
-LD L,(IX+2)
-LD H,(IX+3)
-LD A,(IX+1)
-XOR 0x80
-CALL bzmad
-LD (IX+3),A
-LD (IX+2),L
-bzv4b:
-LD L,(IX+0)
-LD H,(IX+1)
-CALL bzmad
-LD (IX+1),A
-LD (IX+0),L
-LD A,(0x42)
-LD C,A
-AND 0x7F
-EXX
-LD C,A
-EXX
-LD A,C
-ADD A,A
-JR NZ,bzv4c
-LD A,(IX+3)
-CP 0x80
-JR NZ,bzv4d
-bzv4c:
-LD L,(IX+2)
-LD H,(IX+3)
-LD A,(IX+5)
-XOR 0x80
-CALL bzmad
-LD (IX+3),A
-LD (IX+2),L
-bzv4d:
-LD L,(IX+4)
-LD H,(IX+5)
-CALL bzmad
-LD (IX+4),L
-LD (IX+5),A
-LD C,L
-LD B,0
-RET
-; bzmad = MAD: (A L) = Q*a + (S R), sign-magnitude.  In A = a, H = S, L = R, C = Q, C' = Q AND &7F.
-; Stores P, T, T1 as the 6502.  Clobbers B, IYL, shadow DE HL B.  D = 0 on exit.
-bzmad:
-LD B,A
-LD A,C
-AND 0x7F
-JR Z,bzmd2
-LD A,B
-XOR C
-AND 0x80
-LD D,A
-LD A,B
-AND 0x7F
-EXX
-{m8('LD IYL,A')}
-EXX
-OR D
-LD B,A
-XOR H
-JP M,bzmd8
-LD A,IYL
-ADD A,L
-LD L,A
-LD A,B
-ADC A,H
-OR D
-LD D,0
-RET
-bzmd8:
-LD A,L
-SUB IYL
-JR Z,bzmd8z
-LD D,A
-LD A,H
-SBC A,B
-JP P,bzmd8b
-bzmd8a:
-LD L,D
-LD D,A
-LD A,B
-AND 0x80
-XOR D
-LD D,0
-RET
-bzmd8z:
-LD D,A
-LD A,H
-SUB B
-CP 0x81
-JR NC,bzmd8a
-bzmd8b:
-LD A,B
-XOR 0x80
-LD D,A
-LD A,IYL
-SUB L
-LD L,A
-LD A,D
-SBC A,H
-LD D,A
-LD A,B
-AND 0x80
-XOR D
-LD D,0
-RET
-bzmd2:
-XOR A
-LD (12),A
-LD (6),A
-LD (124),A
-LD A,H
-OR A
-RET P
-AND 0x7F
-LD A,H
-RET NZ
-INC L
-DEC L
-RET NZ
-XOR A
 RET
 ''' + _SCAN
 
@@ -1772,29 +1627,8 @@ _MVBODY+='\n'+_czv4()
 
 # ---------------- leaf maths of the ship pipeline ----------------
 # TIS2: A = 96*|A|/Q (6-bit restoring division, then *1.5), sign from Y = A.  Keeps X.
-O('B4',0xA715,0xA766,'''LD E,A
-AND 0x7F
-LD HL,121
-CP (HL)
-JR NC,bzti4
-LD H,(HL)
-''' + 'ADD A,A\nCP H\nJR C,$+3\nSUB H\nRL B\n'*6 + '''LD A,B
-CPL
-AND 0x3F
-LD (124),A
-LD B,A
-SRL A
-ADC A,B
-BIT 7,E
-LD B,0
-RET Z
-OR 0x80
-RET
-bzti4:
-LD A,E
-AND 0x80
-OR 0x60
-RET''')
+# (no caller in the port: dropped)
+O('B4',0xA715,0xA766)
 
 # LL5: Q = SQRT(R Q), bit-pair method on HL = (remainder : incoming bits), root in D.  Exit A = X = remainder,
 # Y = 0, T = S = 0 as the 6502.

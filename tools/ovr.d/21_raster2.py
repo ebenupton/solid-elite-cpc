@@ -1226,18 +1226,9 @@ DS 5
 _RZOLD=['OB5d_8253','OB5d_825B','OB5d_8263','OB5d_8298','OB5d_82A4','OB5d_82B0','OB5d_82B5','OB5d_8321','OB5d_836A','OB5d_83BD',
         'OB5d_850C','OB5d_8529','OB5d_8543','OB5d_8558','OB5d_8759','OB5d_8761','OB5d_8767','OB5d_876D','OB5d_8597','OB5d_859C','OB5d_85A1']
 O('B5d',0x8242,0x8411,'; zrl via zspan\n'+_RZM+_dum(*_RZOLD))
-# rs_put (r_wmin/r_wmax, then r_sw) and r_sw (A = colour, X..Y on the row set up)
-refs['B5'].add(0xABCC); refs['B5'].add(0xABCD)
-O('B5d',0x8411,0x84EC,'''PUSH AF
-LD A,C
-LD HL,LB5_ABCD
-CP (HL)
-JR NC,$+3
-LD (HL),C
-LD A,E
-LD (LB5_ABCD),A
-POP AF
-LB5d_8491:
+# r_sw (A = colour, X..Y on the row set up).  rs_put (8411: r_wmin/r_wmax, then r_sw) and cross have no caller
+# in the port (the native rasteriser never calls them): dropped
+O('B5d',0x8411,0x84EC,'''LB5d_8491:
 LD (22),A
 LB5d_8493:
 LD A,(22)
@@ -1327,7 +1318,10 @@ JP rzsp_x
 # through stqo<k> (R_SS <> 2, or every star in clip mode: stqcp<k>'s operand is then &FF, patched by stq_go) to
 # stqoc_j, which plots through stqb (clip mode) or rzsp_t1x (no-clip: types 1, 3 and &83); a split star through
 # stqx<k> (L = y, E = x).
-for _k in range(_NU):
+# slot 0 is never a star (stars are 1..NOST: H_STAR/H_STAROFF and STARS1's record path index R_SS by the star
+# number Y, and every star loop runs Y = NOSTM down to 1; F_INIT/f_direct0 clear R_SS, f_slot's box only clears
+# and puts back): R_SS+0 is always 0, so the unroll starts at slot 1
+for _k in range(1,_NU):
     _RZSP+=f"""stqu{_k}:
 LD A,({_SS+_k})
 stqcp{_k}:
@@ -1387,7 +1381,7 @@ stq_m9:
 LD A,({_SCOL})
 LD C,A
 LD D,HIGH zsm2
-JP stqu0
+JP stqu1
 stqoc_j:
 JP stqb
 stq_mp:
@@ -1400,12 +1394,12 @@ LD HL,stqb
 LD A,0xFF
 stq_m1:
 LD (stqoc_j+1),HL
-"""+''.join(f'LD (stqcp{_k}+1),A\n' for _k in range(_NU))+'CP 0xFF\nJR Z,stq_m3\nINC A\nstq_m3:\n'+''.join(f'LD (stqt{_k}+1),A\n' for _k in range(_NU))+"""
+"""+''.join(f'LD (stqcp{_k}+1),A\n' for _k in range(1,_NU))+'CP 0xFF\nJR Z,stq_m3\nINC A\nstq_m3:\n'+''.join(f'LD (stqt{_k}+1),A\n' for _k in range(1,_NU))+"""
 JP stq_m9
 """
 # stqt<k> (CP 3, &FF in clip mode): a type-3 star through stq3 (L = y, E = x); stqx<k>: a split type-2 star
 # through stqs2 (H = HIGH zrl, L = y, E = x).  Both keep C and D.
-for _k in range(_NU):
+for _k in range(1,_NU):
     _RZSP+=f"""stqo{_k}:
 stqt{_k}:
 CP 0xFF
