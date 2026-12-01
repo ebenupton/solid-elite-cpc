@@ -7,10 +7,21 @@
                                       union; prints how many 6502 instructions it adds
   coverage.py gain-cpc FILE | gain-bbc FILE   (as add, without adding)
   coverage.py report                  write build/regress/coverage.md (and coverage.json)
+  coverage.py reseed [SESSION ...]    replay kept sessions on this build (cpca REPLAY with PROFCNT) and add the CPC
+                                      profiles of those still in step to the union, as rp:<session>. Default: every
+                                      sessions/cov session, then sessions/regress ones newest first (RESEED_ITERS=n:
+                                      while their iterations total at most n; 0, the default, all). JOBS=4 replays at
+                                      once. Each session once a build (cov/reseed.log; FORCE=1 again).
 
-The unions live in build/regress/cov/ (cpc.bin, bbc.bin: a byte per point). The CPC union belongs to one build
-(build/out/elite.sym's hash, cov/cpc.build): a new build starts a new CPC union (the old one is kept as
-cpc.<hash>.bin). ELITE_ROOT picks the tree, ELITE_SHARED the reference (listing).
+The unions live in build/regress/cov/ (cpc.bin, bbc.bin: a byte per point; REGRESS_DIR=dir for another regression
+directory). The CPC union belongs to one build (build/out/elite.sym's hash, cov/cpc.build): a new build starts a new
+CPC union (the old one is kept as cpc.<hash>.bin, with its cpc.<hash>.sources), and tools/regress.sh reseeds it from
+the kept sessions. cov/cpc.sources lists what fed the current union (time, tag, profile, new); cov/reseed.log every
+replay (time, build, session, ok|desync|error, iterations, new, detail, wall s). A replay is in step when the build
+reads exactly the session's events (cpca REPLAY stops at the first that differs); one that is not (a desync: the
+build behaves differently, so the events drive it somewhere the session never went) is logged and not counted.
+CPCA and CPCAOUT (or Z80ROOT) pick the cpca and build replayed on (regress.sh: its frozen copy).
+ELITE_ROOT picks the tree, ELITE_SHARED the reference (listing, sessions).
 
 Mapping. CPC: every Z80 instruction of the build (tools/z80flow/model.py: elite.lst + images, and each instruction's
 origin): compiled from a 6502 instruction (x6z: map:addr), hand-written override text (tools/ovr.d: the 6502 range
@@ -23,7 +34,9 @@ Routines are the source's "Name:" headers (with their Category), else the neares
 import sys, os, re, json, hashlib, collections, struct, time
 ROOT = os.environ.get('ELITE_ROOT') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..')) + '/'
 SHARED = os.environ.get('ELITE_SHARED', '/Users/ebenupton/elite_cpc_up/')
-COV = ROOT + 'build/regress/cov/'
+RG = os.environ.get('REGRESS_DIR') or ROOT + 'build/regress'   # the regression's directory (tools/regress.sh sets it)
+if not RG.endswith('/'): RG += '/'
+COV = RG + 'cov/'
 ZROOT = os.environ.get('Z80ROOT') or ROOT     # the build the CPC profiles belong to (tools/regress.sh: a frozen copy)
 if not ZROOT.endswith('/'): ZROOT += '/'
 NCPC = 8 * 65536
@@ -60,9 +73,48 @@ def cpc_union():
     if old != bid:
         if old and os.path.exists(COV + 'cpc.bin'):
             os.replace(COV + 'cpc.bin', COV + f'cpc.{old}.bin')
+        if old and os.path.exists(COV + 'cpc.sources'):
+            os.replace(COV + 'cpc.sources', COV + f'cpc.{old}.sources')
         open(COV + 'cpc.build', 'w').write(bid + '\n')
         open(COV + 'cpc.bin', 'wb').write(bytes(NCPC))
+        open(COV + 'cpc.sources', 'w').close()
     return rd(COV + 'cpc.bin', NCPC)
+
+
+def cpc_sources():
+    """[(time, tag, path, new)]: what fed the current build's CPC union (cov/cpc.sources). A union begun before
+    cpc.sources existed gets it from adds.log: the CPC adds from the build's gate profile on."""
+    cpc_union()
+    if not os.path.exists(COV + 'cpc.sources'):
+        bid = open(COV + 'cpc.build').read().strip()
+        rows = []
+        try:
+            for l in open(COV + 'adds.log'):
+                a = l.rstrip('\n').split('\t')
+                if len(a) < 5 or a[1] != 'cpc':
+                    continue
+                if a[2] == f'gate-{bid}':
+                    rows = []
+                rows.append((a[0], a[2], a[3], a[4]))
+        except OSError:
+            pass
+        if not any(r[1] == f'gate-{bid}' for r in rows):
+            rows = []
+        with open(COV + 'cpc.sources', 'w') as f:
+            for r in rows:
+                f.write('\t'.join(r) + '\n')
+    return [tuple(l.rstrip('\n').split('\t')) for l in open(COV + 'cpc.sources') if l.strip()]
+
+
+class Lock:
+    """cov/lock: one writer of the unions at a time (regress.sh's adds and a reseed by hand may overlap)"""
+    def __enter__(self):
+        import fcntl
+        os.makedirs(COV, exist_ok=True)
+        self.f = open(COV + 'lock', 'w'); fcntl.flock(self.f, fcntl.LOCK_EX); return self
+
+    def __exit__(self, *a):
+        self.f.close()
 
 
 # ---------------------------------------------------------------- the 6502 listing: instructions and routines
@@ -175,17 +227,172 @@ def gain(kind, path):
 
 
 def add(kind, path, tag=''):
-    u, f, new = gain(kind, path)
-    for k in range(len(u)):
-        if f[k]:
-            u[k] = 1
-    os.makedirs(COV, exist_ok=True)
-    tmp = COV + kind + '.bin.tmp'
-    open(tmp, 'wb').write(u)
-    os.replace(tmp, COV + kind + '.bin')
-    with open(COV + 'adds.log', 'a') as lg:
-        lg.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")}\t{kind}\t{tag}\t{path}\t{new}\n')
+    with Lock():
+        if kind == 'cpc':
+            cpc_sources()     # (made from adds.log first, for a union begun before cpc.sources)
+        u, f, new = gain(kind, path)
+        for k in range(len(u)):
+            if f[k]:
+                u[k] = 1
+        tmp = COV + kind + '.bin.tmp'
+        open(tmp, 'wb').write(u)
+        os.replace(tmp, COV + kind + '.bin')
+        t = time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(COV + 'adds.log', 'a') as lg:
+            lg.write(f'{t}\t{kind}\t{tag}\t{path}\t{new}\n')
+        if kind == 'cpc':
+            with open(COV + 'cpc.sources', 'a') as lg:
+                lg.write(f'{t}\t{tag}\t{path}\t{new}\n')
     return new
+
+
+# ---------------------------------------------------------------- reseed: kept sessions replayed on this build
+SESS = SHARED + 'sessions/'
+
+
+def _events(d):
+    """a session's events (lines, comments and all), from events.txt or events.txt.gz; None if it has none"""
+    import gzip
+    if os.path.exists(d + '/events.txt'):
+        return open(d + '/events.txt').read().split('\n')
+    if os.path.exists(d + '/events.txt.gz'):
+        return gzip.open(d + '/events.txt.gz', 'rt').read().split('\n')
+    return None
+
+
+def reseed_list():
+    """the sessions a reseed may replay: every sessions/cov one, then sessions/regress ones (finished: result and
+    build files; regress.sh writes build once session.sh is done),
+    newest first (regress_pick aims the recent ones at what is uncovered; ordering by the gain each added when it ran
+    would favour whichever ran first after a union restarted)"""
+    out = []
+    for base in ('cov', 'regress'):
+        try:
+            ns = sorted(os.listdir(SESS + base), reverse=base == 'regress')
+        except OSError:
+            continue
+        for n in ns:
+            d = SESS + base + '/' + n
+            if os.path.isdir(d) and os.path.exists(d + '/result') and (base == 'cov' or os.path.exists(d + '/build')) and (
+                    os.path.exists(d + '/events.txt') or os.path.exists(d + '/events.txt.gz')):
+                out.append(base + '/' + n)
+    return out
+
+
+def replay_one(name, work):
+    """replay SESS/name's events on the build (cpca REPLAY with PROFCNT; CPCA and CPCAOUT pick a frozen one) in work/.
+    Returns (status, iterations, detail, profile or None). ok: the build read the session's events exactly (every K, D,
+    J and M in order, the same DKS5 keys and joystick channels; cpca stops at the first that does not match) and ran all
+    the iterations; else desync (not counted). Where the session kept its BBC replay's screen hashes (bbc.screens) the
+    replay's are compared with them too (detail: screens ok, or the first that differs)."""
+    import subprocess, shutil
+    d = SESS + name
+    ev = _events(d)
+    want = [l for l in ev if l and not l.startswith('#')]
+    iters = sum(1 for l in want if l.startswith('M '))
+    shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
+    open(work + '/in.txt', 'w').write('\n'.join(ev))
+    if os.path.exists(d + '/disc.dsk'):
+        shutil.copy(d + '/disc.dsk', work + '/disc.dsk')
+    else:
+        subprocess.run(['python3', ROOT + 'tools/mkdsk.py', work + '/disc.dsk'], stdout=subprocess.DEVNULL, check=True)
+    env = dict(os.environ, ELITE_ROOT=ROOT, REPLAY=work + '/in.txt', AGENT=str(iters), AOUT=work,
+               MAXS=str(int(iters * 0.25) + 2000), DISK=work + '/disc.dsk', PROFCNT=work + '/cpc.prof')
+    for k in ('PROF', 'LIVE', 'POISON', 'TRACE', 'WLOG', 'DISCOUT', 'SHOT', 'TAIL'):
+        env.pop(k, None)
+    cpca = os.environ.get('CPCA') or ZROOT + 'emu/cpca'
+    out = os.environ.get('CPCAOUT') or ZROOT + 'build/out/'
+    with open(work + '/replay.log', 'w') as lg:
+        subprocess.run([cpca, out], cwd=ROOT + 'emu', env=env, stdout=lg, stderr=subprocess.STDOUT)
+    log = open(work + '/replay.log', errors='replace').read()
+    try:
+        got = [l for l in open(work + '/events.txt').read().split('\n') if l and not l.startswith('#')]
+    except OSError:
+        got = []
+    m = re.search(r'^end: iter (\d+)', log, re.M)
+    bad = re.search(r'^(REPLAY: .*|STOP .*|WILD.*|NOPS.*|ROW31WRITE.*|CODEWRITE.*|ZXLHI.*)$', log, re.M)
+    if got != want or not m or int(m[1]) != iters or bad:
+        k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), min(len(got), len(want)))
+        it = sum(1 for l in want[:k] if l.startswith('M '))
+        if bad:
+            why = bad[1][:80]
+        elif got == want[:len(got)]:
+            why = f'{len(got)} of {len(want)} events'
+        else:
+            why = f'event {k}: got {got[k] if k < len(got) else "-"}, want {want[k] if k < len(want) else "-"}'
+        return 'desync', iters, f'iter {it}: {why}', None
+    detail = '-'
+    if os.path.exists(d + '/bbc.screens'):
+        sa = open(work + '/screens.txt').read().split('\n'); sb = open(d + '/bbc.screens').read().split('\n')
+        k = next((i for i in range(min(len(sa), len(sb), iters)) if sa[i].split()[1:3] != sb[i].split()[1:3]), None)
+        detail = 'screens as the BBC' if k is None else f'screen differs from the BBC at iter {k}'
+    return 'ok', iters, detail, work + '/cpc.prof'
+
+
+def reseed(names=None, budget=0, jobs=4, force=False):
+    """replay kept sessions on this build and add the CPC profiles of those still in step to the union (tag rp:NAME).
+    Skips sessions already replayed on this build (cov/reseed.log) and the driver's own sessions run on it (their
+    profiles are in the union already). Every replay goes in cov/reseed.log:
+        time  build  session  ok|desync|error  iterations  new  detail  wall_s"""
+    import concurrent.futures, shutil
+    cpc_sources()
+    bid = build_id()
+    done = {}
+    try:
+        for l in open(COV + 'reseed.log'):
+            a = l.rstrip('\n').split('\t')
+            if len(a) > 3 and a[1] == bid:
+                done[a[2]] = a[4] if len(a) > 4 else "0"
+    except OSError:
+        pass
+    srcs = {r[1] for r in cpc_sources()}
+    todo = []
+    used = sum(int(it) for n, it in done.items() if n.startswith('regress/') and it.isdigit())
+    for n in (names or reseed_list()):
+        n = n.rstrip('/')
+        if n.startswith(SESS):
+            n = n[len(SESS):]
+        if not force and n in done:
+            continue
+        if not force and n.split('/')[-1] in srcs:      # the driver ran it on this build
+            try:
+                if open(SESS + n + '/build').read().strip() == bid:
+                    continue
+            except OSError:
+                pass
+        if budget and not names and n.startswith('regress/'):    # (the budget: regress sessions' iterations a build)
+            it = sum(1 for l in _events(SESS + n) if l.startswith('M '))
+            if used + it > budget:
+                continue
+            used += it
+        todo.append(n)
+    if not todo:
+        print(f'reseed: nothing to replay on build {bid}')
+        return 0
+    os.makedirs(COV + 'rp', exist_ok=True)
+    t0 = time.time()
+    tot = 0
+
+    def job(n):
+        w = COV + 'rp/' + n.replace('/', '_')
+        t = time.time()
+        try:
+            r = replay_one(n, w)
+        except Exception as e:     # (a missing file, a bad disc...): logged, not counted
+            r = ('error', 0, str(e)[:100], None)
+        return n, w, r, time.time() - t
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
+        for n, w, (st, it, det, prof), dt in ex.map(job, todo):
+            new = add('cpc', prof, 'rp:' + n) if st == 'ok' else 0
+            tot += new
+            if st == 'ok':
+                shutil.rmtree(w, ignore_errors=True)     # (a desync's replay stays in cov/rp/ for a look)
+            with Lock(), open(COV + 'reseed.log', 'a') as lg:
+                lg.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")}\t{bid}\t{n}\t{st}\t{it}\t{new}\t{det}\t{dt:.0f}\n')
+            print(f'{n}\t{st}\t{it} it\t+{new}\t{det}\t{dt:.0f} s', flush=True)
+    print(f'reseed: {len(todo)} sessions on build {bid}, {tot} new Z80 instructions, {time.time() - t0:.0f} s')
+    return tot
 
 
 # ---------------------------------------------------------------- report
@@ -248,7 +455,14 @@ def report():
     except OSError:
         pass
     nb_s = len({a[2] for a in adds if a[1] == 'bbc'})
-    nc_s = len({a[2] for a in adds if a[1] == 'cpc'})
+    srcs = cpc_sources()
+    bid = build_id()
+    rlog = []
+    try:
+        rlog = [l.rstrip('\n').split('\t') for l in open(COV + 'reseed.log')]
+        rlog = [a for a in rlog if len(a) >= 8 and a[1] == bid]
+    except OSError:
+        pass
     # BBC by routine
     R = collections.OrderedDict()
     for k, (mp, a, nm, cat, lab) in enumerate(out):
@@ -293,9 +507,11 @@ def report():
     L.append('# Coverage of the Commander Claude regression\n')
     L.append(f'Updated {time.strftime("%Y-%m-%d %H:%M:%S")} by tools/coverage.py (tools/regress.sh runs it after each session). '
              f'CPC build {build_id()}; BBC reference: {SHARED}build/listing.txt.\n')
-    L.append(f'Inputs: {nc_s} CPC profiles and {nb_s} BBC traces (build/regress/cov/adds.log), the gate included where listed there. '
+    L.append(f'Inputs: {len(srcs)} CPC profiles on this build (cov/cpc.sources, listed below) and {nb_s} BBC traces '
+             '(cov/adds.log), the gate included where listed there. '
              'The BBC traces start at TT170 (the game\'s entry), so the loader and the renderer\'s one-off set-up (BEGIN, SETINTS, '
-             'F_INIT, R_INIT) are never covered; the CPC union restarts with each build (cov/cpc.build).\n')
+             'F_INIT, R_INIT) are never covered. The CPC union belongs to one build (cov/cpc.build): on a new build it starts '
+             'from the gate, and tools/regress.sh replays the kept sessions on it (coverage.py reseed: rp: below).\n')
     L.append('## Totals\n')
     L.append('| | covered | total | % |\n|---|---:|---:|---:|')
     L.append(f'| BBC 6502 instructions (reference) | {cb} | {tb} | {pct(cb, tb)} |')
@@ -304,6 +520,28 @@ def report():
         if c in cls:
             L.append(f'| CPC: {c} | {cls[c][1]} | {cls[c][0]} | {pct(cls[c][1], cls[c][0])} |')
     L.append('')
+    L.append('## What fed the CPC union\n')
+    rp = [s for s in srcs if s[1].startswith('rp:')]
+    gate = [s for s in srcs if s[1].startswith('gate')]
+    own = [s for s in srcs if not s[1].startswith('rp:') and not s[1].startswith('gate')]
+    nz = lambda lst: sum(int(s[3]) for s in lst if s[3].isdigit())
+    L.append(f'Build {bid}: the gate ({nz(gate)} instructions), {len(own)} sessions run on this build ({nz(own)} more), '
+             f'{len(rp)} kept sessions replayed on it ({nz(rp)} more). New = instructions not yet in the union when it was added.\n')
+    if own:
+        L.append('Sessions run on this build: ' + ', '.join(f'{s[1]} (+{s[3]})' for s in own) + '\n')
+    if rp:
+        det = {a[2]: a[6] for a in rlog if a[3] == 'ok'}
+        L.append('| replayed session | new | check |\n|---|---:|---|')
+        for s in rp:
+            L.append(f'| {s[1][3:]} | {s[3]} | {det.get(s[1][3:], "")} |')
+        L.append('')
+    skip = [a for a in rlog if a[3] != 'ok']
+    if skip:
+        L.append('Replays not counted (out of step with this build: the session\'s events no longer match what the game reads):\n')
+        L.append('| session | iterations | where |\n|---|---:|---|')
+        for a in skip:
+            L.append(f'| {a[2]} | {a[4]} | {a[3]}: {a[6]} |')
+        L.append('')
     L.append('## By map\n')
     L.append('| map | BBC 6502 covered/total | CPC compiled Z80 covered/total | CPC override Z80 covered/total |\n|---|---|---|---|')
     for mp in ['M', 'WS', 'B4', 'B7c', 'B7', 'B5d', 'B5', 'A', 'B6', 'HZ']:
@@ -355,12 +593,12 @@ def report():
             z = r['z']
             L.append(f'| {r["name"]} | {r["cat"]} | {r["c"]}/{r["n"]} | {z[1]}/{z[0]} | {z[3]}/{z[2]} | {ranges(r["unc"]) if r["c"] else "all"} |')
         L.append('')
-    os.makedirs(ROOT + 'build/regress', exist_ok=True)
-    open(ROOT + 'build/regress/coverage.md.tmp', 'w').write('\n'.join(L) + '\n')
-    os.replace(ROOT + 'build/regress/coverage.md.tmp', ROOT + 'build/regress/coverage.md')
+    os.makedirs(RG, exist_ok=True)
+    open(RG + 'coverage.md.tmp', 'w').write('\n'.join(L) + '\n')
+    os.replace(RG + 'coverage.md.tmp', RG + 'coverage.md')
     J = {'bbc': [cb, tb], 'cpc': [cz, tz], 'cpc_class': dict(cls), 'features': {f: [v[1], v[0]] for f, v in feat.items()},
          'uncovered_routines': [[r['map'], r['name'], r['cat'], r['n'] - r['c']] for r in big if r['n'] > r['c']]}
-    json.dump(J, open(ROOT + 'build/regress/coverage.json', 'w'), indent=0)
+    json.dump(J, open(RG + 'coverage.json', 'w'), indent=0)
     print(f'BBC {cb}/{tb} {pct(cb, tb)}  CPC {cz}/{tz} {pct(cz, tz)}')
 
 
@@ -374,5 +612,8 @@ if __name__ == '__main__':
         print(gain(a[0][5:], a[1])[2])
     elif a[0] == 'report':
         report()
+    elif a[0] == 'reseed':
+        reseed(a[1:] or None, budget=int(os.environ.get('RESEED_ITERS', '0')), jobs=int(os.environ.get('JOBS', '4')),
+               force=os.environ.get('FORCE') == '1')
     else:
         print(__doc__); sys.exit(1)

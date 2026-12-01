@@ -3786,9 +3786,11 @@ gzp_dv2:
 XOR A
 {_dv8}RET
 ; the old r7_e8c (gone upstream: its code is r_e8's clipped path): an edge starting above the window,
-; Y = i0, X = RZ_T7 (= i1): r7_esgen, then T0 = S, T1 = dy, A = ea, X = eb
+; Y = i0, X = RZ_T7 (= i1): r7_esgen, then T0 = S, T1 = dy, A = ea, X = eb. (r7_esgen is 16-bit: it reads R_PXH and
+; R_PYH, which the native vertex set-up of an 8-bit polygon leaves as they were. zesg (src/rt.asm) zeroes those of
+; i0 and i1 first, as the BBC has them, and loads A as LD A,(0x27) did: session mn2, iter 2665, a vertex at y 0)
 gzp_e8c:
-LD A,(0x27)
+CALL zesg
 LD C,A
 CALL LA_8843
 LD A,(0x18)

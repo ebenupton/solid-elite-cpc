@@ -122,6 +122,22 @@ PRESETS = {
     'trumbles': dict(CASH=5000, TRIBBLE=300, CRGO=37, ECM=255, LASER=[0x8F, 0, 0, 0],                    # (the Master never
                      QQ20=[4, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),                            # sells them: a save can hold them)
     'cargo': dict(CASH=2000, CRGO=37, QQ20=[10, 2, 3, 0, 0, 0, 1, 4, 0, 0, 2, 0, 0, 0, 0, 0, 0]),               # holds goods
+    # (coverage candidates, 1 December: what the uncovered-code synthesis listed)
+    'teorge': dict(CASH=8000, GALAXY=0, QQ0=45, QQ1=46, ECM=255, NOMSL=4, LASER=[0x8F, 0, 0, 0]),         # PDESC/DETOK3 on F6 docked
+    'xeer': dict(CASH=20000, TALLY=300, TP=0x01, QQ0=141, QQ1=116, ECM=255, NOMSL=4, LASER=[0x8F, 0, 0, 0]),  # PDESC's mission branch
+    'm1there': dict(CASH=20000, TALLY=300, TP=0x01, GALAXY=1, QQ0=144, QQ1=33, ECM=255, ESCP=255, NOMSL=4, ENGY=1,
+                    CRGO=37, LASER=[0x97, 0, 0, 0]),                                     # the Constrictor's system: THERE, YESCON
+    'richbare': dict(CASH=900000),                                                       # cash, no kit: MEQUIP buys all of it
+    'military': dict(CASH=20000, ECM=255, NOMSL=4, LASER=[0x97, 0x97, 0, 0]),             # military lasers: STATUS's line
+    'smuggler': dict(CASH=3000, CRGO=37, ECM=255, LASER=[0x8F, 0, 0, 0],
+                     QQ20=[0, 0, 0, 12, 0, 0, 9, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0]),         # slaves, narcotics, firearms held
+    'miner': dict(CASH=4000, BST=255, ECM=255, CRGO=37, LASER=[0x32, 0, 0, 0x8F]),        # front mining laser, fuel scoops
+    'scooper': dict(CASH=3000, BST=255, ECM=255, CRGO=37, LASER=[0x97, 0, 0, 0]),         # scoops, an empty hold, military laser
+    'tally255': dict(CASH=20000, TALLYL=0xFF, TALLY=0xFF, ECM=255, NOMSL=4, LASER=[0x97, 0, 0, 0]),   # a kill away from a carry
+    'tribble1': dict(CASH=5000, TRIBBLE=1, ECM=255, LASER=[0x8F, 0, 0, 0]),
+    'tribbles': dict(CASH=5000, TRIBBLE=20000, ECM=255, LASER=[0x8F, 0, 0, 0]),
+    'badchk2': dict(CASH=8000, ECM=255, NOMSL=4, LASER=[0x8F, 0, 0, 0], BADCHK2=1),       # CHK2 wrong: COK bit 7 (CHK right)
+    'notcmdr': dict(CASH=8000, TP=0x80),                                                 # first byte >= &80: ILLEGAL (ELT2F)
 }
 for g in range(1, 8):
     PRESETS[f'gal{g}'] = dict(CASH=8000, GALAXY=g, ECM=255, NOMSL=4, LASER=[0x8F, 0, 0, 0], GHYP=255)
@@ -132,9 +148,13 @@ def make(preset='jameson', **kv):
     p = dict(PRESETS[preset]); p.update(kv)
     if 'GALAXY' in p:
         galaxy(f, int(p.pop('GALAXY')))
+    bad = p.pop('BADCHK2', 0)
     for k, v in p.items():
         setf(f, k, v)
-    return checksum(f)
+    f = checksum(f)
+    if bad:
+        f[O_CHK2] ^= 0x55
+    return f
 
 
 def show(f):

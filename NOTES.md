@@ -158,6 +158,25 @@ death loop's M% wrapped it to 255 (the lz_qm path). Copy: /Users/ebenupton/elite
   build run again replays its own events exactly (oldagain, 3300 it), so the agent is deterministic for a given build;
   the shift comes from the build. It changes no game state.
 - Gate on master 3959d55: 60259 NOPs/iter with POISON=0, live+POISON pass (62060 poisoned). No port or harness change.
+Port bug found (s00074, m2debrief optimal, CMDR=m2debrief SKEW=2399, 16000 it; build 6a69f939e4cb): BBC replay DKS5 KEY
+MISMATCH want 81 got 1 at event 70373 (iter 2386). Copy: /Users/ebenupton/elite_cpc_up/sessions/fail_s00074. Nothing to do with
+the mission: it is the end of an ordinary hyperspace countdown (H at ~2310, Ersodi to Birera), ee5's JSR CTRL (LDA #1 : DKS5).
+- A remade mask (livemask stops at the mismatch: 2386 iterations) and a CPC replay are identical through 2386 (state and both
+  framebuffers): the first difference is inside iteration 2386, at the DKS5 itself.
+- cpca's H_DKS5 hook sits at LB4_BB5F, after zdks (10_platform), and logs z->a as the key. zdks was entered with A = 1
+  (TRACEIT=2385: ece3 LD A,1, edf9 zdks) but came back with &81: the CPC's own matrix said CTRL was down. The sound IRQ
+  (zirq, which writes the AY through PPI port A) was taken inside zkline between OUT F792 (port A input) and the line select;
+  it left the PSG on another register and port A an output, so IN A,(F4) read 0: every key of line 2 down. The BBC's DKS5
+  does SEI; zkline had no DI (zfill's fast pass has one; its slow path, real keys only, calls zkline too).
+  The agent's answer (akey) was right (0), so the game state was the BBC's, but the hook recorded key &81; under the real
+  keyboard this would be a spurious CTRL (a galactic jump at ee5, a mis-jump with PATG). Rare: an IRQ in a ~20 NOP window
+  of a DKS5 call (a few per hyperspace and per chart cursor move), seen once in 74 sessions.
+- Fix: zkline saves IFF2 (LD A,I through AF'), DI around the PSG/PPI sequence, EI after only if it was on. Gate 60259
+  NOPs/iter POISON=0 (kzpart layout unchanged), live+POISON pass (62060 poisoned).
+- The config run again on the fixed build PASSes: BBC replay 16000 iterations with no bad event (16 CTRL polls, none &81),
+  remade mask, identical through 16000 iterations (state and both framebuffers). Its events part from the old run's at
+  event 22412 (docked: one key a RDKEY later), the build-dependent shift seen in s00037. Kept (without snapshots) as
+  /Users/ebenupton/elite_cpc_up/sessions/fail_s00074_fix. Harness unchanged: the hook logging zdks' A is what caught it.
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
   sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
@@ -172,3 +191,100 @@ joystick fire button (a VIA read), the loader and one-off init; the Bitstik togg
 is down: not repeatable). Catalogue and delete with a real drive would differ by design: the BBC's *CAT lists the game disc's
 DFS catalogue, the port's zcat lists its commander directory (11_disc.py); delete shows the catalogue first. Left alone.
 Likely unreachable on Solid (hooked to the renderer): LASLI2's direct lines, WPLS2, CIRCLE, ARCTAN (PLS4), HLOIN.
+
+## CPC coverage carried across builds, 1 December 2026
+The CPC union restarted with every build (coverage.py cpc_union), the BBC one never did, and the sessions/cov sessions were never
+in any union: after each merge the CPC % fell and CPC gaps looked like port divergences that were bookkeeping.
+- tools/coverage.py reseed [SESSION ...]: replays kept sessions on the build (cpca REPLAY=events, PROFCNT; CPCA/CPCAOUT pick
+  regress.sh's frozen copy; JOBS=4 at once) and adds the profiles to the union as rp:<session>. Default: every sessions/cov
+  session, then sessions/regress ones (finished: result and build files) newest first within RESEED_ITERS iterations (0 all).
+  Once a session a build (cov/reseed.log; FORCE=1 again); the driver's own sessions run on the build are skipped.
+- Desync: a replay counts only if the build reads exactly the session's events (the replay's events.txt equal to the session's,
+  comments aside: every K/D/J/M in order, DKS5 keys and joystick channels; cpca REPLAY stops at the first mismatch) and runs all
+  its iterations, with no WILD/NOPS/STOP etc. Else logged as desync (its replay kept in cov/rp/) and not counted. Where the
+  session kept bbc.screens the replay's screen hashes are compared with the BBC's too (reported, "screens as the BBC").
+- cov/cpc.sources: what fed the current union (rotated with it to cpc.<build>.sources; made from adds.log for a union begun
+  before it). coverage.md has "What fed the CPC union": the gate, the sessions run on the build, the replays and the desyncs.
+- regress.sh: after gate_profile, a new build is reseeded once (cov/reseed.builds; RESEED_ITERS default 200000, reseed.out).
+  REGRESS_DIR=dir moves the regression directory for coverage.py and regress.sh (regress_pick.py still reads build/regress).
+- add() takes cov/lock (a reseed by hand and the driver may overlap).
+Measured on build 6a69f939e4cb (a scratch copy of the driver's cov/ at s00067; the machine was shared with ~9 other cpca runs):
+  before                                   52654/57513 91.6%
+  + sessions/cov (11, 106000 it, 620 s)    52907       92.0%   (+253: s36f 69, sv1 63, kc2 56, sv2 23, eq2 12 ...)
+  + sessions/regress (41, 455000 it, 2327 s) 53143     92.4%   (+236: s00029 43, s00022 39, s00035 32, s00033 20 ...)
+  About 200 iterations/s with JOBS=4 under that load (8 ms/iteration for one replay on an idle core): the whole set is about
+  50 minutes a build, so the driver's default is the cov set plus the newest 200000 regress iterations (about 25 minutes).
+  Only s00036 desynced (iter 6526: the death the cc923fa fix changed, as expected). s00006/08/09/10/11/17/30/37, failures on
+  older builds, replay in step and their screens are now the BBC's at every iteration. Gate 60259 POISON=0, PASS.
+(HLOIN is reached after all: the charts in flight, mf1/px3 below.)
+
+Coverage candidates, 1 December (the uncovered-code synthesis' sections 2 and 3). Two port bugs found:
+- DOCKIT (M:78A6 JSR TA2 : LDA Q : STA K). The CPC unions had LM_78CA, the BBC never. On the BBC TA2 falls into NORM,
+  which leaves Q = SQRT of the vector's squares (LL5); DOCKIT keeps it in K for the K >= 157 test (78C6), then TYPE's sign
+  (PH3 or PH2). The native NORM (50_b4.py) keeps its root in D and stores no Q (no other caller reads it), so K was a
+  stale Q. Found by replaying the old regress sessions' events on this build with PROFCNT: s00007 and s00024 reach 78CA.
+  s00007 iter 7676: PCPEEK (BBC) K &0D, PCDUMP (cpca) K &9F at 78C4; the BBC never reached 78CA in any of its 4 visits.
+  Harmless there (TYPE &0E, positive: PH2 either way); with a negative TYPE it goes to PH3. Fix (56_dockit.py): the site
+  is CALL dkitq : LD (K),A (its six bytes kept), dkitq (src/rt.asm) makes Q again from K3 as NORM's front does (QSL/QSH
+  squares) and takes the floor root by odd numbers. In fixed RAM because any size change of a kzpart unit moved the
+  layout: inline in DOCKIT 60285 NOPs/iter; a CALL to an RTX block 60284 (the block binds into DOCKIT's unit); a far @C
+  to it 60318. s00007's replay is identical for 12000 iterations, K now &0D, &0E, &0D, &0D as on the BBC.
+- R_POLY's 8-bit clipped edge (60_frame.py gzp_e8c: an edge that starts above the window, y0 < ystart) calls the 16-bit
+  r7_esgen (LA_8843), which reads R_PXH (&ED0) and R_PYH (&EF0). The native vertex set-up of an 8-bit polygon writes only
+  the low bytes, so the high bytes were whatever the last 16-bit polygon left (BBC: 0). Session mn2 (MINE, iter 2665,
+  SCREEN only, 13 frames): a small object at the top, vertex (&85, 0); rows 1-3 spanned 125-168 where the BBC trims
+  row 1 and draws 133-135 (PCPEEK at A:851A, phase B: r_ystart 1 against 2, the tables' rows 1-3). pt3 (iter 3503) and
+  ps1 (iter 7350) were the same. Fix: gzp_e8c's LD A,(&27) is CALL zesg (src/rt.asm, same size again): R_PXH/R_PYH of i0
+  and i1 = 0, A = (&27). mn2, pt3, ps1 identical on the fixed build (12000, 6000, 8000 iterations).
+Gate after both: 60259 NOPs/iter POISON=0, live+POISON pass (62060 poisoned); kzpart's layout is the old one (cut 20.6).
+Section 2, MVS5 with QQ11 not 0 (50_b4.py czCV n41/n45, the T stores r40/r44, g4s_pv186): mf1 (MFLY, screens in flight,
+also in fights) runs them (n41 89 times, n45 43, g4s_pv186 6304) and is identical to the BBC: no bug. LM_32CC/nzfar: no
+session reached nzfar.
+New harness behaviours:
+- emu/agent.patch (cplayer): CRASH=planet|sun|station|bump|all (or a mask 1 2 4 8) on every CRASHN'th arrival (default
+  2): into the planet (in the safe zone, 300 s), the sun (heat), the station at full speed, or slowly (DELTA < 5: MA67's
+  bump), the targets in turn; dock() skips its fights while a crash flies, and the clocks stop in fights. SUNSCOOP=1: to
+  the sun until the cabin is at 224+, along its face 10 s, away until it cools. MINE=1: shoot the boulders, asteroids
+  and splinters about (150 s). CARGOSCOOP=1: scoop canisters, alloys, pods; with none, shoot a trader. (A STATIONHIDE,
+  the station seen behind the planet, can't be flown: the station leaves the bubble long before the planet's far side.
+  CRASH=planet reaches f_behind/f_bdisc anyway.)
+- cpca: DEATHKEY=1 holds '?' through DEATH's debris loop (lz_qm's DELTA 255 path). MFLY=1 (with MONKEY; five times as
+  often with ships about): a screen (f4 f5 f8 f7 f6 f9) for 2-8 s then f0; H on the short chart through the countdown and
+  the arrival; f4, H, f0 mid-countdown; TAB then a view; C then P; F in a pause. MDOCK=1 (a docked script): H docked, f1
+  999 (Quantity?), f2 999 (ITEM?), a chart with SHIFT-cursor to an edge and a corner then O, F QQXZ (not found), f6.
+  MDISC=6 (5 Y: JAMESON), 7 (save under a new name MKxx: ten and more entries), 8 (DELETE on the empty line, typing
+  and DELETE in the name). The docked scripts run again when a load moves us (they had all run at Lave before LOAD).
+- tools/cmdr.py presets: teorge, xeer, m1there, richbare, military, smuggler, miner (front mining laser), scooper,
+  tally255, tribble1, tribbles (20000), badchk2 (CHK2 wrong, CHK right), notcmdr (TP &80: ILLEGAL, ELT2F).
+- regress_pick.py: crash, sunscoop, mine, cargoscoop, mfly, mdock, discnames, discdelete, discjameson, mkeys, and the
+  presets (teorge and xeer with MDOCK, richbare with MEQUIP).
+Sessions (/Users/ebenupton/elite_cpc_up/sessions/cov; all PASS: BBC replay, remade mask, state and both framebuffers;
+mn2, pt3 and ps1 after the R_POLY fix, by a replay on the fixed build with their masks). Gains: new 6502 instructions over
+the driver's BBC union at s00072 plus the eleven older cov sessions (25846 of 27066), new Z80 over its CPC union for
+6a69f939e4cb (keyed by origin, so builds compare), each alone / in this order cumulatively:
+  sc1  CMDR=scoop SUNSCOOP=1                  17 / 17  (main loop part 15: scooping 16, R_FLARE)        Z80 22
+  mn1  CMDR=miner MINE=1                      27 / 27  (SPLV 12, part 11 7, S_SHIP 6: splinters)         Z80 51
+  cr2  CMDR=equipped CRASH=all CRASHN=1 DEATHKEY=1   50 / 33  (f_bdisc 22, part 15 17, part 10 4, f_abs16)   Z80 43
+  cr3  CMDR=rich CRASH=station,bump CRASHN=1   6 / 0   (part 10 4, k_pd3)                                 Z80 19
+  dd1  CMDR=equipped MDISC=8                  48 / 48  (f_delchar0 11, CHPR 9, G_DELCHAR 7, H_DEL 7, MT26) Z80 73
+  dj1  CMDR=rich MDISC=6                      11 / 11  (JAMESON 8, SVE, YESNO)                           Z80 23
+  dn1  CMDR=equipped MDISC=7                   0 / 0   (ten MKxx entries: the disc RTX's)                 Z80 7
+  md1  CMDR=cargo MDOCK=1                     26 / 26  (dockEd 7, TT103 6, HME2 5, TT219 5)               Z80 28
+  mf1  CMDR=equipped MFLY=1                   52 / 48  (HLOIN 19, STATUS 8, TT15 5, hyp, me2, MESS, MJP)  Z80 176
+  mk1  JOYSTICK=0 MKEYS=1                     20 / 11  (TT17 11, TT103 6, TT102 3)                        Z80 21
+  pm1  CMDR=m1there                           21 / 21  (main game loop part 4 9, KILLSHP 4, THERE 3)      Z80 42
+  py1  CMDR=tally255                           3 / 3   (EXNO2 3)
+  pb1  CMDR=tribble1                           3 / 3   (TT210 3)
+  pc1  CMDR=badchk2                            1 / 1   (DFAULT)
+  pt3  CMDR=teorge MDOCK=1                    62 / 26  (DETOK3 12, PDESC 8, TT17 10, dockEd 7)            Z80 78
+  pn2  CMDR=notcmdr                            4 / 4   (LOD 4: the ILLEGAL path)                          Z80 4
+  (no gain: cs2 CARGOSCOOP (canisters scooped 5 times: covered), mn2, cr3's BBC, pl1 military, pr1 richbare, px1/px3
+  xeer (px3: 61 alone, all in pt3/md1/mf1), pb2 tribbles, ps1/ps2 smuggler.) All together: 279 BBC (25846 -> 26125 of
+  27066, 96.5%), 508 Z80. (Measured by a standalone script against copies of the driver's unions; the live unions are
+  untouched. sc1 and mn1 ran on an intermediate build: their CPC numbers are from replays on this one.)
+- Harness find, open: pn1 (notcmdr, the same config as pn2) FAILed at iter 51 (STATE: CASH, QQ20, AVL). Its live CPC run
+  differs from its own replay from iteration 23 (the ILLEGAL file, the menu again, the title) with byte-identical
+  events (a purchase at 51 the live run made 21 iterations later); the replays on this build, on 265cad6 (the build it
+  ran on) and on master are identical to the BBC for all 6000 iterations. Not found what the live run reads that the
+  events don't carry; pn2 (other events) passes. Kept as /Users/ebenupton/elite_cpc_up/sessions/cov/pn1; mn2, pt3, ps1
+  (the R_POLY bug) are kept as they failed too.

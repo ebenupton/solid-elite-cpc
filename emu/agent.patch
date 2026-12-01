@@ -1,7 +1,7 @@
 diff -ru orig/pilot.c cplayer/pilot.c
---- orig/pilot.c	2026-11-30 16:28:12
-+++ cplayer/pilot.c	2026-11-30 16:32:47
-@@ -599,6 +599,51 @@
+--- orig/pilot.c	2026-12-01 00:13:02
++++ cplayer/pilot.c	2026-12-01 01:51:23
+@@ -599,6 +599,186 @@
  #else
  extern double g_dk_clear;
  #endif
@@ -50,18 +50,154 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +    speed_keys(speed(), want, keys);
 +    return 1;
 +}
++// More harness behaviours (cpca, 1 December: the class-A gaps of the uncovered-code synthesis). Each takes over the
++// flying for a while after an arrival, then hands back to the run in as usual. Out of the safe zone (to_station_step):
++//   CRASH=mask: on every CRASHN'th arrival (default 2) die on purpose, the targets taken in turn: 1 the planet (in the
++//     safe zone: dock_harness), 2 the sun (heat, or the altitude test), 4 the station at full speed, 8 the station
++//     slowly (DELTA < 5: the bump, MA67), until something else kills us or 300 s (the planet; the station 240 s) pass
++//   SUNSCOOP=1: to the sun until the cabin is at 224 or more (scooping with fuel scoops), along its face for a while,
++//     then away until it cools
++//   MINE=1: shoot the boulders, asteroids and splinters about (a mining laser makes splinters), 150 s at most
++//   CARGOSCOOP=1: scoop the canisters, alloys and escape pods about (scoops fitted, room in the hold); with none,
++//     shoot a trader that isn't hostile (its cargo, then); 150 s at most
++// In the safe zone (harness_dock_step, from dock()): CRASH's planet and station. (A STATIONHIDE, the station seen behind the
++// planet, can't be flown: the station leaves the bubble long before the far side of the planet. Crashing into the planet
++// reaches f_behind/f_bdisc anyway: ships beyond the planet's centre in its disc, close in)
++int g_crash, g_crashn = 2, g_sunscoop, g_mine, g_cargoscoop;
++static struct { uint32_t last, t0, tsc; int k, crash, leg, done_sc, done_mine; uint32_t crash_t0, last_dk; } s_hx;
++extern int g_dock_begins;
++static int hx_new_arrival(void) {
++    static int key = -1;
++    if (g_dock_begins != key) {                 // (a new run in: each dock() call)
++        key = g_dock_begins;
++        s_hx.k++; s_hx.t0 = now(); s_hx.leg = 0; s_hx.done_sc = s_hx.done_mine = 0; s_hx.crash = 0;
++        s_hx.crash_t0 = 0; s_hx.last_dk = 0;
++        if (g_crash && g_crashn > 0 && s_hx.k % g_crashn == 0) {
++            static int turn;
++            for (int t = 0; t < 4; t++) { int b = 1 << (turn++ & 3); if (g_crash & b) { s_hx.crash = b; break; } }
++            if (s_hx.crash) { logf_("crash: target %d", s_hx.crash); note("{\"event\": \"crash\", \"target\": %d}", s_hx.crash); }
++        }
++    }
++    s_hx.last = now();
++    return 0;
++}
++static const ship_t *find_sun(const ship_t *sh, int n) {
++    for (int i = 0; i < n; i++) if (sh[i].slot == 1 && sh[i].type == 129) return &sh[i];
++    return NULL;
++}
++static int hx_tonnes(void) { int t = 0; for (int i = 0; i < 13; i++) t += cargo(i); return t; }
++static int hx_attack(const ship_t *t, keyset_t *keys) {
++    vec_t T = pos_of(t);
++    double d = vlen(T), off = steer(T, jstx(), jsty(), 3, 3, keys);
++    if (off < 4 && d < 7000) ks_add(keys, K_FIRE);
++    speed_keys(speed(), d > 3000 ? 30 : d > 1200 ? 12 : 4, keys);
++    return 1;
++}
++static int harness_cruise_step(const ship_t *sh, int n, keyset_t *keys) {
++    hx_new_arrival();
++    if (witchspace() || R(A_SSPR)) return 0;
++    const ship_t *sun = find_sun(sh, n);
++    // the sun: CRASH's sun, SUNSCOOP
++    if (sun && (s_hx.crash == 2 || (g_sunscoop && !s_hx.done_sc)) && now() - s_hx.t0 < 50 * 400) {
++        vec_t S = pos_of(sun);
++        int ct = R(A_CABTMP), want = 40;
++        if (s_hx.crash == 2 || s_hx.leg == 0) {
++            double a = steer(S, jstx(), jsty(), 3, 3, keys);
++            if (a < 10 && ct < 60 && jump_allowed(sh, n)) ks_add(keys, K_JUMP);
++            if (s_hx.crash != 2 && ct >= 224) { s_hx.leg = 1; s_hx.tsc = now(); logf_("sunscoop: cabin %d, scooping", ct); note("{\"event\": \"sunscoop\", \"leg\": 1}"); }
++            else if (s_hx.crash != 2 && ct >= 180) want = 12;
++        } else if (s_hx.leg == 1) {                 // along the sun's face (the cabin holds), 10 s
++            vec_t u = vnorm(S), side = vnorm(vcross(u, (vec_t){0, 1, 0}));
++            steer(ct >= 236 ? vadd(side, u, -0.5) : ct < 224 ? vadd(side, u, 0.5) : side, jstx(), jsty(), 3, 3, keys);
++            want = 10;
++            if (now() - s_hx.tsc > 50 * 10) { s_hx.leg = 2; logf_("sunscoop: leaving"); note("{\"event\": \"sunscoop\", \"leg\": 2}"); }
++        } else {                                    // away until it cools
++            steer(vneg(S), jstx(), jsty(), 3, 3, keys);
++            if (ct < 120) { s_hx.done_sc = 1; s_hx.leg = 0; logf_("sunscoop: done"); return 0; }
++        }
++        speed_keys(speed(), want, keys);
++        return 1;
++    }
++    if (g_mine && !s_hx.done_mine) {
++        if (now() - s_hx.t0 > 50 * 150) s_hx.done_mine = 1;
++        const ship_t *b = NULL;
++        for (int i = 0; i < n; i++) {
++            const ship_t *q = &sh[i];
++            if (!ship_in_space(q) || ship_dead(q) || q->type < 6 || q->type > 8) continue;
++            if (vlen(pos_of(q)) < 9000 && (!b || vlen(pos_of(q)) < vlen(pos_of(b)))) b = q;
++        }
++        if (b && !s_hx.done_mine) {
++            static int last = -1;
++            if (b->slot != last) { last = b->slot; note("{\"event\": \"mine\", \"type\": %d}", b->type); }
++            return hx_attack(b, keys);
++        }
++    }
++    if (g_cargoscoop && now() - s_hx.t0 < 50 * 150) {
++        const ship_t *c = NULL, *tr = NULL;
++        for (int i = 0; i < n; i++) {
++            const ship_t *q = &sh[i];
++            if (!ship_in_space(q) || ship_dead(q)) continue;
++            double d = vlen(pos_of(q));
++            if ((q->type == 3 || q->type == 4 || q->type == 5) && has_scoops() && hx_tonnes() < cargo_bay() - 1 && d < 12000 &&
++                (!c || d < vlen(pos_of(c)))) c = q;
++            if (q->type >= 9 && q->type != 15 && !(q->newb & (NEWB_HOSTILE | NEWB_COP)) && d < 9000 && (!tr || d < vlen(pos_of(tr)))) tr = q;
++        }
++        { static int lc = -1, lt = -1;
++          if (c && c->slot != lc) { lc = c->slot; note("{\"event\": \"cargoscoop\", \"type\": %d}", c->type); }
++          if (!c && tr && tr->slot != lt) { lt = tr->slot; note("{\"event\": \"cargoattack\", \"type\": %d}", tr->type); } }
++        if (c) {     // (as hunt's scooping: in below our centre, slowly)
++            double d = vlen(pos_of(c));
++            if (d > 1500 || c->z < 200 || fabs((double) c->x) > 40) steer((vec_t){c->x, c->y + 30, c->z}, jstx(), jsty(), 3, 3, keys);
++            else steer((vec_t){0, c->y + 30, c->z}, jstx(), jsty(), 3, 6, keys);
++            speed_keys(speed(), d > 3000 ? 24 : d > 800 ? 12 : 6, keys);
++            return 1;
++        }
++        if (tr) return hx_attack(tr, keys);
++    }
++    return 0;
++}
++// (from dock(), in the safe zone: 1 while it flies)
++static int harness_dock_step(void) {
++    hx_new_arrival();
++    if (!(s_hx.crash & 13)) return 0;
++    ship_t *const sh = g_see_buf;
++    int n = see_ships(sh);
++    const ship_t *st = find_station(sh, n), *pl = find_planet(sh, n);
++    if (!st || !pl) return 0;
++    keyset_t keys = {{0}, 0};
++    vec_t S = pos_of(st), P = pos_of(pl);
++    // (the clocks stop while we fight: fight_if_needed flies then, and only our own frames count)
++    { uint32_t gap = now() - s_hx.last_dk; if (s_hx.last_dk && gap > 25) { if (s_hx.crash_t0) s_hx.crash_t0 += gap; } s_hx.last_dk = now(); }
++    {
++        if (!s_hx.crash_t0) s_hx.crash_t0 = now();
++        if (now() - s_hx.crash_t0 > 50 * (s_hx.crash == 1 ? 300 : 240)) { s_hx.crash = 0; logf_("crash: gave up"); return 0; }
++        { static uint32_t lg; if (now() - lg > 100) { lg = now(); logf_("crash %d: planet %.0f alt %d station %.0f spd %d", s_hx.crash, vlen(P), altitude(), vlen(S), speed()); } }
++        if (s_hx.crash == 1) { steer(P, jstx(), jsty(), 3, 3, &keys); speed_keys(speed(), 40, &keys); }
++        else {
++            double d = vlen(S);
++            steer(S, jstx(), jsty(), 3, 3, &keys);
++            speed_keys(speed(), s_hx.crash == 4 ? 40 : d > 2500 ? 25 : 3, &keys);
++        }
++        g_flight = keys; hold(&g_flight);
++        return 1;
++    }
++    return 0;
++}
++// (dock() skips its fights while a crash flies: a fight in the safe zone took us anywhere)
++static int harness_busy(void) { return R(A_SSPR) && (s_hx.crash & 13); }
  // (a frame of the run in, out of to_station's own stack frame: its locals were 816 bytes under every fight and log
  // line it calls, and the plugin ran off the bottom of the firmware's stack)
  static __attribute__((noinline)) void to_station_step(void)
-@@ -609,6 +654,7 @@
+@@ -609,6 +789,8 @@
              const ship_t *pl = find_planet(sh, n);
              keyset_t keys = {{0}, 0};
              if (chase_blocker(sh, n, &keys)) ;
 +            else if (g_sunview && sunview_step(sh, n, &keys)) ;
++            else if (harness_cruise_step(sh, n, &keys)) ;
              else if (pl) {
                  vec_t P = pos_of(pl);
                  double off;
-@@ -712,7 +758,7 @@
+@@ -712,7 +894,7 @@
  #define DKP
  #endif
  static struct {
@@ -70,7 +206,16 @@ diff -ru orig/pilot.c cplayer/pilot.c
  } c_dk;
  int pilot_dock_final(void) { return c_dk.final; }      // (the web page's adaptive speed: real time for the docking's final)
  int g_dock_log;              // (DOCKLOG: the approach, frame by frame)
-@@ -1256,6 +1302,18 @@
+@@ -1243,7 +1425,7 @@
+             CO_EXIT(c_dk);
+         }
+         if (expired(c_dk.end)) CO_FAIL(c_dk, "dock");
+-        if (!c_dk.final) {
++        if (!c_dk.final && !harness_busy()) {
+             c_dk.f0 = now();
+             CO_CALL(c_dk, fight_if_needed(&c_dk.fought));
+             if (c_dk.fought && g_curious) c_dk.end += now() - c_dk.f0;      // (curious: as to_station)
+@@ -1256,6 +1438,19 @@
                  c_dk.final = 0;
                  goto need_station;
              }
@@ -78,6 +223,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +        // DOCKCOMP=1 (the CPC port's regression harness: coverage of DOCKIT): with the station in reach, the
 +        // docking computer (C) flies us in, our hands off. Only with the keyboard: DOKEY's joystick branch (DK15)
 +        // overwrites the computer's pitch and roll with the stick's
++        if (harness_dock_step()) continue;      // (CRASH, STATIONHIDE: above)
 +        if (g_dockcomp && has_dock_computer() && !R(A_JSTK)) {
 +            { keyset_t k = {{0}, 0}; g_flight = k; hold(&k); }
 +            if (!R(g_auto_addr) && expired(c_dk.dcpress)) {

@@ -2,7 +2,7 @@
 # regress.sh: the Commander Claude regression, for ever. Each round:
 #   - freezes the build it runs (build/out, src/rt.asm, cpca: build/regress/run/<build id>/), so that rebuilding the
 #     tree meanwhile changes nothing under a session; a new build gets the gate's CPC profile first (the CPC coverage
-#     union belongs to one build)
+#     union belongs to one build), then the kept sessions replayed on it (tools/coverage.py reseed)
 #   - picks the next session's configuration (tools/regress_pick.py: aimed at uncovered features; careers continued)
 #   - runs it (tools/session.sh: the agent on the CPC, the BBC replay, liveness masks, the compare)
 #   - adds its coverage to the unions (tools/coverage.py) and rewrites build/regress/coverage.md
@@ -21,7 +21,8 @@ case $R in */) ;; *) R=$R/;; esac
 export ELITE_ROOT=$R
 SH=${ELITE_SHARED:-/Users/ebenupton/elite_cpc_up/}
 S=${SESSIONS:-${SH}sessions/regress}
-G=${R}build/regress
+G=${REGRESS_DIR:-${R}build/regress}
+export REGRESS_DIR=$G
 mkdir -p "$S" "$G/cov" "$G/run" || exit 1
 if [ -f "$G/regress.pid" ] && kill -0 "$(cat "$G/regress.pid")" 2>/dev/null; then echo "already running: $(cat "$G/regress.pid")"; exit 1; fi
 echo $$ > "$G/regress.pid"
@@ -50,6 +51,16 @@ gate_profile() {
     fi
     if ! grep -q "	bbc	gate	" "$G/cov/adds.log" 2>/dev/null; then
         (cd "$R" && node tools/covgate.mjs "$G/gate.pct" > "$G/gate.pct.log" 2>&1) && python3 "${R}tools/coverage.py" add-bbc "$G/gate.pct" gate > /dev/null
+    fi
+    # the kept sessions replayed on a new build, so that its CPC union starts where the last one was (coverage.py
+    # reseed: every sessions/cov session, then sessions/regress ones newest first within RESEED_ITERS
+    # iterations; desyncs are logged in cov/reseed.log and not counted). Once a build (cov/reseed.builds).
+    if ! grep -qx "$bid" "$G/cov/reseed.builds" 2>/dev/null; then
+        echo "$(date '+%F %T') reseed for build $bid"
+        RESEED_ITERS=${RESEED_ITERS:-200000} python3 "${R}tools/coverage.py" reseed > "$G/reseed.out" 2>&1
+        tail -1 "$G/reseed.out"
+        echo "$bid" >> "$G/cov/reseed.builds"
+        python3 "${R}tools/coverage.py" report > "$G/report.out" 2>&1
     fi
 }
 n=$(ls -d "$S"/s[0-9]*/ 2>/dev/null | sed 's/.*\/s0*\([0-9][0-9]*\)\/$/\1/' | sort -n | tail -1); n=$(( 10#${n:-0} ))
