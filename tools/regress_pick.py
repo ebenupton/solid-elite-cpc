@@ -42,11 +42,10 @@ CANDS = [
     ('dockcomp', ['docking and the docking computer', 'keyboard and joystick', 'Flight'], 'CMDR=equipped JOYSTICK=0 DOCKCOMP=1 MKEYS=1'),
     ('equip', ['equipment screen'], 'CMDR=rich MEQUIP=1'),
     ('trumbles', ['market: buy, sell, inventory', 'hyperspace and launch'], 'CMDR=trumbles'),
-    # (1 December, the uncovered-code synthesis' class A: emu/agent.patch CRASH, SUNSCOOP, STATIONHIDE, MINE, CARGOSCOOP; cpca's
+    # (1 December, the uncovered-code synthesis' class A: emu/agent.patch CRASH, SUNSCOOP, MINE, CARGOSCOOP; cpca's
     # DEATHKEY, MFLY, MDOCK, MDISC=6-8; tools/cmdr.py's new presets)
     ('crash', ['death and the title', 'the sun and fuel scooping', 'docking and the docking computer'], 'CMDR=equipped CRASH=all DEATHKEY=1'),
     ('sunscoop', ['the sun and fuel scooping', 'planets'], 'CMDR=scoop SUNSCOOP=1'),
-    ('stationhide', ['renderer: gfx-frame.asm', 'planets', 'ship drawing'], 'CMDR=equipped STATIONHIDE=1'),
     ('mine', ['ship tactics', 'ship drawing'], 'CMDR=miner MINE=1'),
     ('cargoscoop', ['market: buy, sell, inventory', 'ship tactics'], 'CMDR=scooper CARGOSCOOP=1'),
     ('mfly', ['charts', 'status screen', 'planets', 'hyperspace and launch', 'energy bomb'], 'CMDR=equipped MFLY=1'),

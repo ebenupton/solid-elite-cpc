@@ -105,7 +105,7 @@ static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]==
 extern int g_curious, g_fair, g_no_missions, g_no_pod, g_save, g_joystick, g_show, g_shop_order[]; extern char g_name[8], g_load_name[8];
 extern void curious_env(void); extern int combat_set_param(const char *name, double v);
 extern int g_sunview, g_sv_look, g_dockcomp;     /* (emu/agent.patch) */
-extern int g_crash, g_crashn, g_sunscoop, g_stationhide, g_mine, g_cargoscoop;
+extern int g_crash, g_crashn, g_sunscoop, g_mine, g_cargoscoop;
 static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4, amdisc=0, amkeys=0, amequip=0, amdock=0, amfly=0;
 static void a_env(void){
     const char *e;
@@ -123,12 +123,11 @@ static void a_env(void){
     if((e=getenv("SVLOOK"))) g_sv_look=atoi(e);
     if((e=getenv("DOCKCOMP"))) g_dockcomp=atoi(e);
     /* (emu/agent.patch, 1 December) CRASH=planet|sun|station|bump|all or a mask (1 2 4 8), CRASHN=n (every n'th arrival),
-       SUNSCOOP=1, STATIONHIDE=1, MINE=1, CARGOSCOOP=1; the harness's own: DEATHKEY=1 (below) */
+       SUNSCOOP=1, MINE=1, CARGOSCOOP=1; the harness's own: DEATHKEY=1 (below) */
     if((e=getenv("CRASH"))){ g_crash=strstr(e,"all")?15:atoi(e); if(strstr(e,"planet")) g_crash|=1; if(strstr(e,"sun")) g_crash|=2;
         if(strstr(e,"station")) g_crash|=4; if(strstr(e,"bump")) g_crash|=8; }
     if((e=getenv("CRASHN"))) g_crashn=atoi(e);
     if((e=getenv("SUNSCOOP"))) g_sunscoop=atoi(e);
-    if((e=getenv("STATIONHIDE"))) g_stationhide=atoi(e);
     if((e=getenv("MINE"))) g_mine=atoi(e);
     if((e=getenv("CARGOSCOOP"))) g_cargoscoop=atoi(e);
     if((e=getenv("DEATHKEY"))) adeathkey=atoi(e);
@@ -172,6 +171,7 @@ static void a_monkey(void){
     static int dsess=0;
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
     if(!q12) dsess=0;
+    { static int lsys=-1; int sy=g_ev.id?(aview[g_ev.A_QQ0]<<8|aview[g_ev.A_QQ1]):0; if(sy!=lsys){ lsys=sy; dsess=0; } }   /* (and again where a load put us: Teorge, the mission systems) */
     /* (ships about, not junk: FRIN slots 2-11 in use, past JUNK's count. MFLY's flight scripts come five times as often
        then: in combat) */
     int ships=0; if(g_ev.id){ for(int i=2;i<12;i++) if(aview[g_ev.A_FRIN+i]) ships++; ships-=aview[g_ev.A_JUNK]; }

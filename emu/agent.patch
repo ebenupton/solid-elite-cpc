@@ -1,7 +1,7 @@
 diff -ru orig/pilot.c cplayer/pilot.c
 --- orig/pilot.c	2026-12-01 00:13:02
-+++ cplayer/pilot.c	2026-12-01 01:33:34
-@@ -599,6 +599,216 @@
++++ cplayer/pilot.c	2026-12-01 01:51:23
+@@ -599,6 +599,186 @@
  #else
  extern double g_dk_clear;
  #endif
@@ -60,17 +60,17 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +//   MINE=1: shoot the boulders, asteroids and splinters about (a mining laser makes splinters), 150 s at most
 +//   CARGOSCOOP=1: scoop the canisters, alloys and escape pods about (scoops fitted, room in the hold); with none,
 +//     shoot a trader that isn't hostile (its cargo, then); 150 s at most
-+// In the safe zone (dock_harness, from dock()): CRASH's planet and station, and
-+//   STATIONHIDE=1: round the planet to its far side from the station (three legs), then look back at the station for 30 s: the
-+//     station inside the planet's disc (the renderer's behind-the-disc paths)
-+int g_crash, g_crashn = 2, g_sunscoop, g_stationhide, g_mine, g_cargoscoop;
-+static struct { uint32_t last, t0, tsc; int k, crash, leg, done_sc, done_hide, done_mine; uint32_t hide_t0, crash_t0, last_dk; int hide_leg; } s_hx;
++// In the safe zone (harness_dock_step, from dock()): CRASH's planet and station. (A STATIONHIDE, the station seen behind the
++// planet, can't be flown: the station leaves the bubble long before the far side of the planet. Crashing into the planet
++// reaches f_behind/f_bdisc anyway: ships beyond the planet's centre in its disc, close in)
++int g_crash, g_crashn = 2, g_sunscoop, g_mine, g_cargoscoop;
++static struct { uint32_t last, t0, tsc; int k, crash, leg, done_sc, done_mine; uint32_t crash_t0, last_dk; } s_hx;
 +extern int g_dock_begins;
 +static int hx_new_arrival(void) {
 +    static int key = -1;
 +    if (g_dock_begins != key) {                 // (a new run in: each dock() call)
 +        key = g_dock_begins;
-+        s_hx.k++; s_hx.t0 = now(); s_hx.leg = 0; s_hx.done_sc = s_hx.done_hide = s_hx.done_mine = 0; s_hx.hide_leg = 0; s_hx.hide_t0 = 0; s_hx.crash = 0;
++        s_hx.k++; s_hx.t0 = now(); s_hx.leg = 0; s_hx.done_sc = s_hx.done_mine = 0; s_hx.crash = 0;
 +        s_hx.crash_t0 = 0; s_hx.last_dk = 0;
 +        if (g_crash && g_crashn > 0 && s_hx.k % g_crashn == 0) {
 +            static int turn;
@@ -159,7 +159,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +// (from dock(), in the safe zone: 1 while it flies)
 +static int harness_dock_step(void) {
 +    hx_new_arrival();
-+    if (!(s_hx.crash & 13) && !(g_stationhide && !s_hx.done_hide)) return 0;
++    if (!(s_hx.crash & 13)) return 0;
 +    ship_t *const sh = g_see_buf;
 +    int n = see_ships(sh);
 +    const ship_t *st = find_station(sh, n), *pl = find_planet(sh, n);
@@ -167,8 +167,8 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +    keyset_t keys = {{0}, 0};
 +    vec_t S = pos_of(st), P = pos_of(pl);
 +    // (the clocks stop while we fight: fight_if_needed flies then, and only our own frames count)
-+    { uint32_t gap = now() - s_hx.last_dk; if (s_hx.last_dk && gap > 25) { if (s_hx.crash_t0) s_hx.crash_t0 += gap; if (s_hx.hide_t0) s_hx.hide_t0 += gap; } s_hx.last_dk = now(); }
-+    if (s_hx.crash & 13) {
++    { uint32_t gap = now() - s_hx.last_dk; if (s_hx.last_dk && gap > 25) { if (s_hx.crash_t0) s_hx.crash_t0 += gap; } s_hx.last_dk = now(); }
++    {
 +        if (!s_hx.crash_t0) s_hx.crash_t0 = now();
 +        if (now() - s_hx.crash_t0 > 50 * (s_hx.crash == 1 ? 300 : 240)) { s_hx.crash = 0; logf_("crash: gave up"); return 0; }
 +        { static uint32_t lg; if (now() - lg > 100) { lg = now(); logf_("crash %d: planet %.0f alt %d station %.0f spd %d", s_hx.crash, vlen(P), altitude(), vlen(S), speed()); } }
@@ -181,44 +181,14 @@ diff -ru orig/pilot.c cplayer/pilot.c
 +        g_flight = keys; hold(&g_flight);
 +        return 1;
 +    }
-+    // STATIONHIDE
-+    if (!s_hx.hide_t0) s_hx.hide_t0 = now();
-+    if (now() - s_hx.hide_t0 > 50 * 400) { s_hx.done_hide = 1; logf_("stationhide: timed out"); return 0; }
-+    vec_t a = vadd(S, P, -1);
-+    double r = vlen(a);
-+    a = vnorm(a);                                    // planet -> station
-+    vec_t D = vneg(P);                               // us, from the planet
-+    vec_t nn = vadd(D, a, -vdot(D, a));
-+    if (vlen(nn) < 1000) nn = vcross(a, (vec_t){0, 1, 0});
-+    nn = vnorm(nn);
-+    int want = 30;
-+    if (s_hx.hide_leg < 3) {           // (round the planet on our side of the station's line, 1.3 r out: 90 deg, 150 deg, then
-+                                       // behind it, r out and 0.15 r to the side: the planet stop never turns us back)
-+        static const double CA[3] = {0, -0.866, -1}, SA[3] = {1, 0.5, 0.15}, RR[3] = {1.3, 1.3, 1};
-+        vec_t W = vadd(vadd(P, a, CA[s_hx.hide_leg] * RR[s_hx.hide_leg] * r), nn, SA[s_hx.hide_leg] * RR[s_hx.hide_leg] * r);
-+        double d = vlen(W);
-+        { static uint32_t lg; if (now() - lg > 250) { lg = now(); logf_("stationhide %d: to W %.0f (r %.0f) planet %.0f station %.0f alt %d", s_hx.hide_leg, d, r, vlen(P), vlen(S), altitude()); } }
-+        if (d < 0.25 * r) { s_hx.hide_leg++; s_hx.hide_t0 = now(); logf_("stationhide: leg %d", s_hx.hide_leg); note("{\"event\": \"stationhide\", \"leg\": %d}", s_hx.hide_leg); return 1; }
-+        steer(W, jstx(), jsty(), 3, 3, &keys);
-+        if (d < 0.3 * r) want = 12;
-+        speed_keys(speed(), want, &keys);
-+        apply_flight(&keys);          // (its planet stop on, on the way round)
-+        return 1;
-+    } else {
-+        if (now() - s_hx.hide_t0 > 50 * 30) { s_hx.done_hide = 1; logf_("stationhide: done"); return 0; }
-+        steer(S, jstx(), jsty(), 3, 3, &keys);
-+        want = 2;
-+    }
-+    speed_keys(speed(), want, &keys);
-+    g_flight = keys; hold(&g_flight);     // (the planet stop off: it would turn us away from the planet behind the station)
-+    return 1;
++    return 0;
 +}
-+// (dock() skips its fights while these fly: a fight in the safe zone took us anywhere, and STATIONHIDE's legs never ended)
-+static int harness_busy(void) { return R(A_SSPR) && ((s_hx.crash & 13) || (g_stationhide && !s_hx.done_hide)); }
++// (dock() skips its fights while a crash flies: a fight in the safe zone took us anywhere)
++static int harness_busy(void) { return R(A_SSPR) && (s_hx.crash & 13); }
  // (a frame of the run in, out of to_station's own stack frame: its locals were 816 bytes under every fight and log
  // line it calls, and the plugin ran off the bottom of the firmware's stack)
  static __attribute__((noinline)) void to_station_step(void)
-@@ -609,6 +819,8 @@
+@@ -609,6 +789,8 @@
              const ship_t *pl = find_planet(sh, n);
              keyset_t keys = {{0}, 0};
              if (chase_blocker(sh, n, &keys)) ;
@@ -227,7 +197,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
              else if (pl) {
                  vec_t P = pos_of(pl);
                  double off;
-@@ -712,7 +924,7 @@
+@@ -712,7 +894,7 @@
  #define DKP
  #endif
  static struct {
@@ -236,7 +206,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
  } c_dk;
  int pilot_dock_final(void) { return c_dk.final; }      // (the web page's adaptive speed: real time for the docking's final)
  int g_dock_log;              // (DOCKLOG: the approach, frame by frame)
-@@ -1243,7 +1455,7 @@
+@@ -1243,7 +1425,7 @@
              CO_EXIT(c_dk);
          }
          if (expired(c_dk.end)) CO_FAIL(c_dk, "dock");
@@ -245,7 +215,7 @@ diff -ru orig/pilot.c cplayer/pilot.c
              c_dk.f0 = now();
              CO_CALL(c_dk, fight_if_needed(&c_dk.fought));
              if (c_dk.fought && g_curious) c_dk.end += now() - c_dk.f0;      // (curious: as to_station)
-@@ -1256,6 +1468,19 @@
+@@ -1256,6 +1438,19 @@
                  c_dk.final = 0;
                  goto need_station;
              }
