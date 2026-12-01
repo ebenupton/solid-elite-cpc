@@ -8,11 +8,9 @@
 def _hzL(target): return f'@C {target}\n'
 O('B6',0x860F,0x8612,_hzL('LB5_B800'))
 O('B6',0x863E,0x8641,_hzL('LB5_B866'))
-O('B6',0x96D4,0x96D7,'@C LB7_AEF2\nINC A\nDEC A\nRET\n')
 O('B6',0x85EA,0x85ED,'@C LB5_9660\n')
 # BIT tests through zbit, natively (A kept; only N is tested)
-refs['B6'].add(0x9A5B); refs['M'].add(0x22C9); refs['M'].add(0x22B6)
-O('B6',0x96CC,0x96D4,'LD HL,LM_22C9\nBIT 7,(HL)\nRET Z\nCALL LB6_96D8\n')
+refs['B6'].add(0x9A5B); refs['M'].add(0x22B6)
 O('B6',0x8E6E,0x8E73,'LD HL,LB6_9A5B\nBIT 7,(HL)\nJP Z,LB6_8E9A\n')
 O('B6',0xAC04,0xAC09,'LD HL,LM_22B6\nBIT 7,(HL)\nJP NZ,LB6_AC10\n')
 # T_KFRAME's usual exit (no space station: SSPR = 0, KMODE clear) at F_FRAME's call

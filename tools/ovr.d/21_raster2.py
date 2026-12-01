@@ -996,10 +996,6 @@ LD D,0
 LD B,0
 LD E,C
 JP LB5d_8A02
-rzp_ne:
-CALL rz2
-LD E,C
-JP LB5_9639
 rzp_oe:
 LD D,0
 LD E,C
@@ -1282,36 +1278,10 @@ LD A,L
 LD (stw_sub+1),A
 EXX
 '''
+# R_SN is only ever 0 (gfx-raster_init) or NOST+1 (ff_stars): 0 plots nothing (the generic loop over any other count is gone)
 _RZSP+=f'''LD A,({_SN})
 CP {_NU}
 JP Z,stq_go
-OR A
-JP Z,rzsp_x
-LD (rzsp_n+1),A
-XOR A
-LD C,A
-rzsp_l:
-ADD A,{_SS&255}
-LD L,A
-LD H,{_SS>>8}
-LD A,(HL)
-OR A
-JR Z,rzsp_nx
-LD D,A
-LD A,L
-ADD A,{_SX-_SS}
-LD L,A
-LD E,(HL)
-LD H,{_SY>>8}
-LD L,C
-LD B,(HL)
-CALL stqb
-rzsp_nx:
-INC C
-LD A,C
-rzsp_n:
-CP 0
-JR C,rzsp_l
 JP rzsp_x
 '''
 # per star (no-clip mode, R_SS = 2, not split): D = HIGH zsm2 throughout, the mask in B.  Every other case leaves

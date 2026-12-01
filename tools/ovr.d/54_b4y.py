@@ -400,28 +400,8 @@ LD B,0
 RET''')
 
 # cntr/cnt2/BUMP/REDU (94B5-94CC): carry kept (the 6502 code never touches it).
-O('B4',0x953C,0x9553,'''LD A,(0x0871)
-INC A
-DEC A
-JR NZ,LB4_9546
-LD A,(0x2F16)
-INC A
-DEC A
-RET NZ
-LB4_9546:
-LD A,C
-BIT 7,A
-JR Z,LB4_954C
-DEC C
-@J M LB4_95BE
-LB4_954C:
-INC C
-RET
-LB4_954F:
-DEC C
-JR Z,LB4_954C
-LB4_9552:
-RET''')
+# (cntr has no caller in the port: dropped)
+O('B4',0x953C,0x9553)
 
 # DVIDT (A7CC-A7F3): (P+1 P) = (A P) / |Q| by 16 restoring steps (the dividend's sign bit dropped, as the 6502's
 # ASL P/ROL P+1 does); the quotient bits go in inverted (carry after CP/SUB) and are complemented at the end.
@@ -1051,13 +1031,8 @@ RET
 LB4_9DEB:
 SCF
 LD B,0
-RET
-LB4_9DED:
-RET
-LB4_9DEE:
-RET
-LB4_9DEF:
 RET''')
+# (CHKON's stubs 9DED-9DEF and PLS6 after them have no caller in the port: 99_dead.py)
 
 # L_SUN (BBC3-BC05: ls_sun, ls_rot, ls_r0, ls_r1) with upstream's sun parking (SST with SUNPF bit 7 set takes the
 # sun branch).  ls_fix and ls_seed stay compiled.  Then the native lv_rot / lv_ll (52_b4light).

@@ -45,22 +45,8 @@ LD D,B
 RET''')
 
 # ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
-_gzO('B6',0x95F2,0x9618,'''LD (0xE0),A
-LD B,A
-LD A,C
-LD (0xE1),A
-LD H,0x1D
-LD L,E
-LD A,(HL)
-OR A
-JR Z,gzwc2
-CP B
-JR C,gzwc2
-LD H,0x10
-LD A,C
-CP (HL)
-JR NC,gzwc9
-gzwc2:
+# (its entry, the R_WR/R_WL test, has no caller in the port: the code from gzwc2 on is entered there)
+_gzO('B6',0x95F2,0x9618,'''gzwc2:
 gzwc_dr:
 LD HL,0x12B5
 ADD HL,DE

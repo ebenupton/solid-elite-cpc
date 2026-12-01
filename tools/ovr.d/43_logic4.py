@@ -371,8 +371,7 @@ LD A,L
 '''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22D4')
 _nztr(0x22E2,0x22F5,5,['LB5_9660'])
 _nztr(0x22F5,0x230B,5,['LB5_99E1','LB5d_8F22'])
-_nztr(0x230B,0x231E,5,['LB5_B800'])
-_nztr(0x231E,0x2331,5,['LB5d_8019'])
+# (T_STARERASE and T_DISCROWS, 230B-2331, have no caller in the port: 99_dead.py)
 _nztr(0x23A7,0x23BA,0x85,['LA_81C8'])
 _nztr(0x2440,0x2453,5,['LB5_B866'])
 def _nztk(a,b,bank,tk,call):

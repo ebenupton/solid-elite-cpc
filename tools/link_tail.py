@@ -127,8 +127,18 @@ for op_,m_ in sorted({(o,m) for o,m,k in ZACCV}):
 thunks+=[f'zrets EQU {ZRETS}']
 thunks+=[f'zretn EQU {len(segs)}']
 body+=[f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']
-for k in range(len(segs)): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zsid)','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
+# zfarS<k> only for the segments some global far thunk F_<t> enters
+for k in sorted({owner_of[t].seg for t in far}): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zsid)','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
     '  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
+# runtime routines that only some builds call (zfw: a cross-segment code store from fixed code; zacc_sta: x6z's
+# STA &FE34; zoscli: x6z's JSR OSCLI): dropped from rt.asm when nothing calls them
+def _rtdrop(rt,lab,txt):
+    if re.search(r'\b'+lab+r'\b',txt): return rt
+    L=rt.split('\n'); i=L.index(lab+':'); j=i+1
+    while L[j].split(';')[0].strip() not in ('RET',) and not re.match(r'JR \w+$|JP \w+$',L[j].split(';')[0].strip()): j+=1
+    del L[i:j+1]; return '\n'.join(L)
+_alltxt='\n'.join(body+bodyA+thunks+_fth)
+for _l in ('zfw','zacc_sta','zoscli'): rt=_rtdrop(rt,_l,_alltxt)
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
  f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zspsave: DW zstack','zfws: DB 0','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f'zrtend:',f' ASSERT $<={RTLIM}']

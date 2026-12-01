@@ -826,7 +826,7 @@ _DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E
          +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
          +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
 O('B4',0x8D0C,0x8F82,_DIALS)
-O('B4',0x8FA2,0x9054,'RET')
+O('B4',0x8FA2,0x9054)                 # DSEG (no caller)
 
 # COMPAS: the compass dot is XORed away (DOT) and drawn again (SP2's JMP DOT) every frame.  The first DOT is
 # deferred: when the dot it would erase is the one cached from the last real draw and the new dot is the same,

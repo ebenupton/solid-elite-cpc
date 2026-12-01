@@ -859,7 +859,8 @@ def emit_map(mp):
             g.lab(f'L{mp}_{it.addr:04X}')
             for ln in text.split('\n'):
                 if ln.strip(): g.o.append(ln.strip() if (ln.strip().endswith(':') or ln.strip()[0]=='@') else '  '+ln.strip())
-            while k<len(L) and L[k].addr!=endaddr: k+=1
+            # (to the first item at or past the end: an override may end where data or a gap follows, ovr.py's _okr)
+            while k<len(L) and L[k].addr<endaddr: k+=1
             g.cs='N'; g.dead=False; g.hk=None; g.hv=None; g.ind=None
             prev_end=endaddr
             continue

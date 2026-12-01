@@ -522,28 +522,7 @@ LD A,255
 LD (122),A
 RET''')
 
-# ---- LL38: signed S.R + A sign. Carry is the ADC's on the add path, clear on both subtract paths.
-O('B4',0xA845,0xA865,'''LD HL,123
-XOR (HL)
-JP M,zll39
-LD A,(121)
-LD L,122
-ADD A,(HL)
-RET
-zll39:
-LD A,(122)
-LD L,121
-SUB (HL)
-RET NC
-NEG
-LD B,A
-LD L,123
-LD A,(HL)
-XOR 128
-LD (HL),A
-LD A,B
-LD B,0
-RET''')
+# (LL38, B4:A845, has no caller in the port: 99_dead.py)
 
 # ---- MVT3: K(1-3) += INWK,X (sign-magnitude). AND/ORA keep the 6502 carry, so bit 7 is set with
 # RES/SET, which leave flags alone. Z80 carry is a borrow on the subtract path, hence SCF/CCF on exit.
@@ -2483,20 +2462,8 @@ O('M',0x2647,0x267B)
 
 # ---- MAL3e's first test: INWK+31 AND &A0 OR INWK+1 OR INWK+4 OR INWK+7, non-zero -> MA65 (JMP MA26).
 # The 6502 AND/ORA keep the carry: F rides in AF' (both exits restore it; LDA follows each).
-O('M',0x316D,0x3179,'''EX AF,AF'
-LD A,(187)
-AND 160
-LD HL,157
-OR (HL)
-LD L,160
-OR (HL)
-LD L,163
-OR (HL)
-JR Z,zmal3x
-EX AF,AF'
-JP LM_3218
-zmal3x:
-EX AF,AF\'''')
+# (MAL3e's entry has no caller in the port: MA21's unit above has its own copy; dropped)
+O('M',0x316D,0x3179)
 
 # ---- M%: the roll and pitch from the joystick, between the cntr calls. ALP2/ALP2+1, BET2+1/BET2 are
 # the signs; ALP1 = |X EOR &80| / 4 (/8 below 8), BET1 = (|..| + 4 + C) / 16 (/32 below 3): the 6502's
