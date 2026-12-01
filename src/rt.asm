@@ -509,5 +509,88 @@ zxl9:
     RET
 
 
+; dkitq: DOCKIT's Q after TA2 (tools/ovr.d/56_dockit.py): A = Q = floor(SQRT(x^2+y^2+z^2)) of TA2's vector from K3, as
+; the BBC's NORM leaves Q (the native NORM keeps its root in D). B = D = 0 on return
+dkitq:
+    LD A,(0x15)
+    SRL A
+    LD HL,0x16
+    OR (HL)
+    ADD A,A
+    LD E,A
+    LD A,(0x18)
+    SRL A
+    LD L,0x19
+    OR (HL)
+    ADD A,A
+    LD L,A
+    LD H,HIGH(LM_7000)
+    LD D,H
+    LD A,(DE)
+    ADD A,(HL)
+    LD C,A
+    INC H
+    INC H
+    LD A,(HL)
+    LD L,E
+    ADC A,(HL)
+    LD B,A
+    LD A,(0x1B)
+    SRL A
+    LD HL,0x1C
+    OR (HL)
+    ADD A,A
+    LD L,A
+    LD H,HIGH(LM_7000)
+    LD E,A
+    LD A,(DE)
+    ADD A,C
+    LD E,A
+    INC H
+    INC H
+    LD A,(HL)
+    ADC A,B
+    LD H,A
+    LD L,E
+    LD DE,1
+    LD C,D
+dkitq1:
+    OR A
+    SBC HL,DE
+    JR C,dkitq2
+    INC C
+    INC DE
+    INC DE
+    JR dkitq1
+dkitq2:
+    LD A,C
+    LD (0x79),A
+    LD B,0
+    LD D,B
+    RET
+
+; zesg: for 60_frame's gzp_e8c (an 8-bit polygon's edge that starts above the window: Y = i0 in E, RZ_T7 &27 = i1),
+; before its r7_esgen (LA_8843), which does 16-bit maths: the vertices' high bytes R_PXH (&ED0) and R_PYH (&EF0) must be 0,
+; as the BBC has them for an 8-bit polygon, but the native vertex set-up writes only the low bytes. Returns A = i1 (the
+; LD A,(&27) it stands for). Here, not in the A window's unit: its size moves kzpart's layout
+zesg:
+    LD H,0x0E
+    LD A,E
+    ADD A,0xD0
+    LD L,A
+    LD (HL),0
+    ADD A,0x20
+    LD L,A
+    LD (HL),0
+    LD A,(0x27)
+    ADD A,0xD0
+    LD L,A
+    LD (HL),0
+    ADD A,0x20
+    LD L,A
+    LD (HL),0
+    LD A,(0x27)
+    RET
+
 zbadcall:
     JR zbadcall
