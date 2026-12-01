@@ -26,9 +26,16 @@ for i,x in enumerate(_kt):
 RTX.append('zkinv: DB '+','.join(str(x) for x in _inv))
 refs['B4'].add(0xBAC4)
 RTX.append(r'''
-; read matrix line A (0-9): returns A with bits low = pressed.  Uses BC
+; read matrix line A (0-9): returns A with bits low = pressed.  Uses BC and AF'. Interrupts off meanwhile (as the
+; BBC's DKS5 does SEI): the sound IRQ writes the PSG through port A, and one taken between these OUTs left the PSG
+; on another register and port A an output, so the IN read 0 (every key down: s00074, CTRL at ee5's DKS5)
 zkline:
     OR 0x40
+    EX AF,AF'
+    LD A,I
+    PUSH AF
+    DI
+    EX AF,AF'
     LD BC,0xF40E
     OUT (C),C
     LD BC,0xF6C0
@@ -45,6 +52,12 @@ zkline:
     OUT (C),C
     LD BC,0xF600
     OUT (C),C
+    EX AF,AF'
+    POP AF
+    JP PO,zkline_q
+    EI
+zkline_q:
+    EX AF,AF'
     RET
 ; DKS5: A = BBC key, returns C = key | 0x80 if down else key
 zdks:
