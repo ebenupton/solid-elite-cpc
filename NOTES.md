@@ -172,7 +172,11 @@ the mission: it is the end of an ordinary hyperspace countdown (H at ~2310, Erso
   keyboard this would be a spurious CTRL (a galactic jump at ee5, a mis-jump with PATG). Rare: an IRQ in a ~20 NOP window
   of a DKS5 call (a few per hyperspace and per chart cursor move), seen once in 74 sessions.
 - Fix: zkline saves IFF2 (LD A,I through AF'), DI around the PSG/PPI sequence, EI after only if it was on. Gate 60259
-  NOPs/iter POISON=0 (kzpart layout unchanged), live+POISON pass.
+  NOPs/iter POISON=0 (kzpart layout unchanged), live+POISON pass (62060 poisoned).
+- The config run again on the fixed build PASSes: BBC replay 16000 iterations with no bad event (16 CTRL polls, none &81),
+  remade mask, identical through 16000 iterations (state and both framebuffers). Its events part from the old run's at
+  event 22412 (docked: one key a RDKEY later), the build-dependent shift seen in s00037. Kept (without snapshots) as
+  /Users/ebenupton/elite_cpc_up/sessions/fail_s00074_fix. Harness unchanged: the hook logging zdks' A is what caught it.
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
   sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
