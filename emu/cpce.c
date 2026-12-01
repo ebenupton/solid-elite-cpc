@@ -23,6 +23,7 @@ static cpc_t cpc;
 #ifdef AGENT
 #include "player.h"
 #include "keyq.h"
+#include "elite_ver.h"
 static player_io_t aio; static uint8_t aview[0x8000]; static uint8_t akey[256]; static int aval[4]={0x8000,0x8000,0x8000,0x8000};
 static uint64_t anext=0; static FILE *aev,*asn,*asc; static int amode=0; static long aminutes=0;
 static void a_key(int code,int down){ akey[code&255]=down; }
@@ -39,6 +40,7 @@ static void a_key(int code,int down){ akey[code&255]=down; }
 static struct { uint32_t due; uint8_t kind,n,down,up,m,c[16]; } cq[CQN];
 static struct { uint8_t code,down,up,m,code2; } ctap[CQN];   /* (code2: a second key down with it, 0xFF none: the monkey's SHIFT) */
 static uint8_t cqh,cqt,cth,ctt,chold[16],cnhold,cdown[16]; static int cphase=-1,cleft;
+static int adeathkey=0;   /* (DEATHKEY=1: a_env) */
 static int agate=1; static long ardk=0, ardk_seen=0; static int anopoll=0;
 static uint8_t cq_monkey;    /* (set while the monkey queues its taps: theirs don't count in the player's taps_done) */
 static void cq_reset(void){ cqh=cqt=cth=ctt=cnhold=0; cphase=-1; memset(cdown,0,sizeof cdown); }
@@ -58,6 +60,9 @@ static int cq_step(uint32_t frame,int counts){
     /* (while the monkey's tap is next the player's held keys are let go: RDKEY sees only the highest key down, KL, so with the
        player holding fire and SPACE through a fight, the monkey's DELETE never ended its pause: hung for good) */
     if(!(cth!=ctt&&ctap[cth].m)) for(int i=0;i<cnhold;i++) want[(chold[i]&127)>>3]|=(uint8_t)(1u<<(chold[i]&7));
+    /* DEATHKEY=1: '?' (slow down, 0x68) held through DEATH's debris loop (the player's dying(): not docked, space view, MCNT
+       held at 255, LASCT counting): M% in the loop takes DELTA 0 down to 255, 254 ... (lz_qm's DELTA >= z path, s00036) */
+    if(adeathkey&&g_ev.id&&!aview[g_ev.A_QQ12]&&!aview[g_ev.A_QQ11]&&aview[g_ev.A_MCNT]==0xFF&&aview[g_ev.A_LASCT]) want[0x68>>3]|=(uint8_t)(1u<<(0x68&7));
     if(cth!=ctt){
         if(cphase<0){ cphase=0; cleft=ctap[cth].down; counts=0; }     /* (the frame before it went down doesn't count) */
         if(counts&&--cleft<=0){
@@ -100,7 +105,8 @@ static const char *a_next(int t){ while(fgets(arl,sizeof arl,arep)){ if(arl[0]==
 extern int g_curious, g_fair, g_no_missions, g_no_pod, g_save, g_joystick, g_show, g_shop_order[]; extern char g_name[8], g_load_name[8];
 extern void curious_env(void); extern int combat_set_param(const char *name, double v);
 extern int g_sunview, g_sv_look, g_dockcomp;     /* (emu/agent.patch) */
-static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4, amdisc=0, amkeys=0, amequip=0;
+extern int g_crash, g_crashn, g_sunscoop, g_stationhide, g_mine, g_cargoscoop;
+static uint32_t ajit=0; static long askew=0; static uint32_t amonkey=0; static int amonkp=4, amdisc=0, amkeys=0, amequip=0, amdock=0, amfly=0;
 static void a_env(void){
     const char *e;
     if((e=getenv("CURIOUS"))) g_curious=atoi(e);
@@ -116,6 +122,16 @@ static void a_env(void){
     if((e=getenv("SUNVIEW"))) g_sunview=atoi(e);
     if((e=getenv("SVLOOK"))) g_sv_look=atoi(e);
     if((e=getenv("DOCKCOMP"))) g_dockcomp=atoi(e);
+    /* (emu/agent.patch, 1 December) CRASH=planet|sun|station|bump|all or a mask (1 2 4 8), CRASHN=n (every n'th arrival),
+       SUNSCOOP=1, STATIONHIDE=1, MINE=1, CARGOSCOOP=1; the harness's own: DEATHKEY=1 (below) */
+    if((e=getenv("CRASH"))){ g_crash=strstr(e,"all")?15:atoi(e); if(strstr(e,"planet")) g_crash|=1; if(strstr(e,"sun")) g_crash|=2;
+        if(strstr(e,"station")) g_crash|=4; if(strstr(e,"bump")) g_crash|=8; }
+    if((e=getenv("CRASHN"))) g_crashn=atoi(e);
+    if((e=getenv("SUNSCOOP"))) g_sunscoop=atoi(e);
+    if((e=getenv("STATIONHIDE"))) g_stationhide=atoi(e);
+    if((e=getenv("MINE"))) g_mine=atoi(e);
+    if((e=getenv("CARGOSCOOP"))) g_cargoscoop=atoi(e);
+    if((e=getenv("DEATHKEY"))) adeathkey=atoi(e);
     curious_env();
     if((e=getenv("SHOPORDER"))){ int order[16],n=0,used[16]={0};
         for(const char*q=e;*q&&n<10;){ order[n]=atoi(q); if(order[n]>=0&&order[n]<10) used[order[n]]=1; n++; while(*q&&*q!=',') q++; if(*q) q++; }
@@ -127,6 +143,8 @@ static void a_env(void){
     if((e=getenv("MDISC"))) amdisc=atoi(e);
     if((e=getenv("MKEYS"))) amkeys=atoi(e);
     if((e=getenv("MEQUIP"))) amequip=atoi(e);
+    if((e=getenv("MDOCK"))) amdock=atoi(e);
+    if((e=getenv("MFLY"))) amfly=atoi(e);
     if((e=getenv("MONKEY"))){ amonkey=(uint32_t)atol(e)*2246822519u|1; const char*c=strchr(e,':'); if(c) amonkp=atoi(c+1); }
     fprintf(stderr,"agent: curious %d fair %d nomission %d nopod %d save %d joystick %d name %s load %s skew %ld ajit %u\n",g_curious,g_fair,g_no_missions,g_no_pod,g_save,g_joystick,g_name,g_load_name,askew,ajit);
 }
@@ -154,22 +172,55 @@ static void a_monkey(void){
     static int dsess=0;
     uint8_t q12=aview[0x87], q11=aview[0x81], k=0, k2=0;
     if(!q12) dsess=0;
-    int dfire=q12&&q11==8&&(amdisc||amequip||amkeys)&&dsess<3&&idle>=2;
-    if(!dfire&&(int)(mrand()%1000)>=amonkp) return;
+    /* (ships about, not junk: FRIN slots 2-11 in use, past JUNK's count. MFLY's flight scripts come five times as often
+       then: in combat) */
+    int ships=0; if(g_ev.id){ for(int i=2;i<12;i++) if(aview[g_ev.A_FRIN+i]) ships++; ships-=aview[g_ev.A_JUNK]; }
+    int dfire=q12&&q11==8&&(amdisc||amequip||amkeys||amdock)&&dsess<3&&idle>=2;
+    if(!dfire&&(int)(mrand()%1000)>=amonkp*(amfly&&!q12&&ships>0?5:1)) return;
     if(q12){
         if(dfire){ dsess++; idle=0; aparked=1; }
         else if(q11!=8||idle<100) return;
-        int dw=dfire?(int)(mrand()%3):-1;                                   /* (which: disc, equip, screens; as enabled) */
-        if(dfire){ int t=0; for(;t<3;t++,dw=(dw+1)%3) if((dw==0&&amdisc)||(dw==1&&amequip)||(dw==2&&amkeys)) break; }
+        int dw=dfire?(int)(mrand()%4):-1;                                   /* (which: disc, equip, screens, MDOCK's; as enabled) */
+        if(dfire){ int t=0; for(;t<4;t++,dw=(dw+1)%4) if((dw==0&&amdisc)||(dw==1&&amequip)||(dw==2&&amkeys)||(dw==3&&amdock)) break; }
         if(dw==0){                        /* MDISC=1: the disc menu's other paths */
-            static const uint8_t ds[4][8]={{0x13,0x55},                     /* 5 N: default commander? no (YESNO) */
+            static const uint8_t ds[7][24]={{0x13,0x55},                    /* 5 N: default commander? no (YESNO) */
                 {0x11,0x24,0x62,0x34},                                      /* 3, drive 7 (none), a key, 6: out */
                 {0x12,0x26,0x34},                                           /* 4, drive 9 (none), 6 */
-                {0x30,0x61,0x61,0x49,0x27,0x62,0x34}};                     /* 1 ZZ RETURN 0: File not found, a key, 6 */
-            int j=mrand()%4; if(amdisc>1) j=(amdisc-2)&3; k=0x47; m_tap(k,40);   /* @ (MDISC=2-5: always script 0-3) */
-            for(int i=0;i<8&&ds[j][i];i++) m_tap(ds[j][i],i==0?16:20);
+                {0x30,0x61,0x61,0x49,0x27,0x62,0x34},                      /* 1 ZZ RETURN 0: File not found, a key, 6 */
+                {0x13,0x44},                                                /* 5 Y: JAMESON (DFAULT: out of the menu) */
+                {0x31,0x65,0x46,0xFE,0xFE,0x49,0x27},                      /* 2 MK?? RETURN 0: saved under a new name (a new
+                                                                               directory entry; ten and more of them) */
+                {0x31,0x59,0x41,0x64,0x59,0x59,0x59,0x10,0x61,0x59,0x33,0x55,0x59,0x56,0xFE,0x49,0x27}};
+                                                                            /* 2, DELETE on the empty line, AB DELETE x3 (one past
+                                                                               empty), QZ DELETE R N DELETE L ?: QRL? RETURN 0 */
+            static const uint8_t al[36]={0x41,0x64,0x52,0x32,0x22,0x43,0x53,0x54,0x25,0x45,0x46,0x56,0x65,0x55,0x36,0x37,0x10,0x33,
+                0x51,0x23,0x35,0x63,0x21,0x42,0x44,0x61,0x27,0x30,0x31,0x11,0x12,0x13,0x34,0x24,0x15,0x26};   /* A-Z 0-9 */
+            static int nname=0;
+            int j=mrand()%7; if(amdisc>1) j=(amdisc-2)%7; k=0x47; m_tap(k,40);   /* @ (MDISC=2-8: always script 0-6) */
+            int nn=nname++, fe=0;
+            for(int i=0;i<24&&ds[j][i];i++){ uint8_t c=ds[j][i];
+                if(c==0xFE) c=al[fe++==0&&ds[j][i+1]==0xFE?(nn/36)%36:nn%36];      /* (the name's counter, one or two characters) */
+                m_tap(c,i==0?16:20); }
             m_tap(0x76,8);
             if(aev) fprintf(aev,"# {\"monkey\": \"disc%d\", \"view\": %d, \"docked\": %d}\n",j,q11,q12);
+            return; }
+        if(dw==3){                        /* MDOCK=1: more docked keys */
+            static const uint8_t qn[4]={0x10,0x10,0x42,0x61};                /* QQXZ: no such system */
+            int w=mrand()%6;
+            if(w==0){ m_tap(0x54,60); }                                      /* H docked (dockEd) */
+            else if(w==1){ int avl=0; if(g_ev.id) for(int i=0;i<17;i++) if(aview[g_ev.A_AVL+i]) avl++;   /* f1, 999 RETURN (Quantity?), */
+                m_tap(0x71,40); m_tap(0x26,12); m_tap(0x26,12); m_tap(0x26,12); m_tap(0x49,30); m_tap(0x49,20);   /* RETURN: none; */
+                for(int i=1;i<avl;i++) m_tap(0x49,16); }                      /* RETURN for the rest */
+            else if(w==2){ int held=0; if(g_ev.id) for(int i=0;i<17;i++) if(aview[g_ev.A_QQ20+i]) held++;
+                if(held){ m_tap(0x72,40); m_tap(0x26,12); m_tap(0x26,12); m_tap(0x26,12); m_tap(0x49,30);   /* f2, 999 RETURN (ITEM?), */
+                    for(int i=0;i<held;i++) m_tap(0x55,16); } }               /* N for each held */
+            else if(w==3||w==4){ static const uint8_t cur[4]={0x19,0x79,0x39,0x29};   /* a chart, SHIFT-cursor to an edge, then a corner, O */
+                int c1=mrand()%4, c2=(c1<2?2:0)+mrand()%2;
+                m_tap(w==3?0x14:0x74,40); for(int i=0;i<24;i++) m_tap2(cur[c1],0x00,4); for(int i=0;i<24;i++) m_tap2(cur[c2],0x00,4);
+                m_tap(0x36,20); }
+            else { m_tap(0x14,40); m_tap(0x43,16); for(int i=0;i<4;i++) m_tap(qn[i],12); m_tap(0x49,40); }   /* f4 F QQXZ RETURN: not found */
+            m_tap(0x76,8);
+            if(aev) fprintf(aev,"# {\"monkey\": \"dock%d\", \"view\": %d, \"docked\": %d}\n",w,q11,q12);
             return; }
         if(dw==1){                                                 /* MEQUIP=1: Equip Ship, any item, any view */
             static const uint8_t dg[10]={0x27,0x30,0x31,0x11,0x12,0x13,0x34,0x24,0x15,0x26};   /* 0-9 */
@@ -188,6 +239,17 @@ static void a_monkey(void){
         if(k==0x14||k==0x74){ k2=chart[mrand()%sizeof chart];
             if(amkeys&&k2!=0x32&&k2!=0x36&&mrand()%2){ m_tap2(k2,0x00,20); k2|=0x80; } else m_tap(k2,40); }   /* MKEYS: SHIFT-cursor (TT17's speedup) */
         m_tap(0x76,8);                                                      /* f8: Status again */
+    } else if(q11==0&&amfly&&mrand()%2){   /* MFLY=1: flight scripts. A screen (the charts, Status, the market, Data, Inventory)
+                                               for 2-8 s, then the front view (the planet's MVS5 with QQ11 not 0); H on a chart and
+                                               stay there through the countdown and the arrival; chart, H, f0 mid-countdown; the
+                                               energy bomb then a view; the docking computer then P; F in a pause */
+        static const uint8_t scr[]={0x14,0x74,0x76,0x16,0x75,0x77};
+        int w=mrand()%8;
+        if(w<4){ k=scr[mrand()%sizeof scr]; m_tap(k,100+mrand()%300); m_tap(0x20,4); }
+        else if(w==4){ k=0x74; m_tap(k,30); m_tap(0x54,900); m_tap(0x20,4); }
+        else if(w==5){ k=0x14; m_tap(k,30); m_tap(0x54,150); m_tap(0x20,4); }
+        else if(w==6){ k=0x60; m_tap(k,4); m_tap(0x72,40); m_tap(0x20,4); }
+        else { k=0x52; m_tap(k,30); m_tap(0x37,10); if(mrand()%2){ m_tap(0x69,20); m_tap(0x43,30); m_tap(0x59,4); } }
     } else if(q11==0){
         static const uint8_t fly[]={0x71,0x72,0x73,0x22,0x23,0x35,0x52,0x45,0x60,0x69,0x71,0x72,0x73,0x22,0x23,0x54};  /* 0x54: CTRL-H */
         k=fly[mrand()%sizeof fly]; if(mrand()%300==0) k=0x70;

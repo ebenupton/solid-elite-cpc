@@ -36,12 +36,36 @@ CANDS = [
     ('nopod', ['death and the title', 'escape pod'], 'CMDR=rich NOPOD=1 SAVE=0'),
     ('keys', ['keyboard and joystick', 'views (front, rear, left, right)'], 'JOYSTICK=0'),
     ('disc', ['disc menu: save, load, catalogue, delete'], 'CMDR=equipped'),
-    # (harness behaviours: emu/agent.patch SUNVIEW, DOCKCOMP; cpca's monkey MDISC, MEQUIP, MKEYS, which always get a monkey)
+    # (harness behaviours: emu/agent.patch SUNVIEW, DOCKCOMP; cpca's monkey MDISC, MEQUIP, MKEYS (MDOCK, MFLY), which always get a monkey)
     ('sunview', ['renderer: gfx-raster_disc2.asm', 'renderer: gfx-frame.asm', 'planets'], 'SUNVIEW=1 CMDR=gal1'),
     ('discmenu', ['disc menu: save, load, catalogue, delete', 'Utility routines'], 'CMDR=equipped MDISC=1'),
     ('dockcomp', ['docking and the docking computer', 'keyboard and joystick', 'Flight'], 'CMDR=equipped JOYSTICK=0 DOCKCOMP=1 MKEYS=1'),
     ('equip', ['equipment screen'], 'CMDR=rich MEQUIP=1'),
     ('trumbles', ['market: buy, sell, inventory', 'hyperspace and launch'], 'CMDR=trumbles'),
+    # (1 December, the uncovered-code synthesis' class A: emu/agent.patch CRASH, SUNSCOOP, STATIONHIDE, MINE, CARGOSCOOP; cpca's
+    # DEATHKEY, MFLY, MDOCK, MDISC=6-8; tools/cmdr.py's new presets)
+    ('crash', ['death and the title', 'the sun and fuel scooping', 'docking and the docking computer'], 'CMDR=equipped CRASH=all DEATHKEY=1'),
+    ('sunscoop', ['the sun and fuel scooping', 'planets'], 'CMDR=scoop SUNSCOOP=1'),
+    ('stationhide', ['renderer: gfx-frame.asm', 'planets', 'ship drawing'], 'CMDR=equipped STATIONHIDE=1'),
+    ('mine', ['ship tactics', 'ship drawing'], 'CMDR=miner MINE=1'),
+    ('cargoscoop', ['market: buy, sell, inventory', 'ship tactics'], 'CMDR=scooper CARGOSCOOP=1'),
+    ('mfly', ['charts', 'status screen', 'planets', 'hyperspace and launch', 'energy bomb'], 'CMDR=equipped MFLY=1'),
+    ('mdock', ['market: buy, sell, inventory', 'charts', 'hyperspace and launch'], 'CMDR=cargo MDOCK=1'),
+    ('discnames', ['disc menu: save, load, catalogue, delete', 'text'], 'CMDR=equipped MDISC=7'),
+    ('discdelete', ['disc menu: save, load, catalogue, delete', 'text'], 'CMDR=equipped MDISC=8'),
+    ('discjameson', ['disc menu: save, load, catalogue, delete', 'title, new game, start'], 'CMDR=rich MDISC=6'),
+    ('mkeys', ['keyboard and joystick', 'charts'], 'JOYSTICK=0 MKEYS=1'),
+    ('teorge', ['data on system, descriptions'], 'CMDR=teorge'),
+    ('xeer', [M, 'data on system, descriptions'], 'CMDR=xeer'),
+    ('m1there', [M], 'CMDR=m1there'),
+    ('richbare', ['equipment screen', 'docking and the docking computer', 'galactic hyperdrive'], 'CMDR=richbare MEQUIP=1'),
+    ('military', ['status screen', 'ship tactics'], 'CMDR=military'),
+    ('smuggler', ['ship tactics', 'market: buy, sell, inventory'], 'CMDR=smuggler'),
+    ('tally255', ['ship tactics', 'status screen'], 'CMDR=tally255'),
+    ('tribble1', ['market: buy, sell, inventory'], 'CMDR=tribble1'),
+    ('tribbles', ['market: buy, sell, inventory', 'hyperspace and launch'], 'CMDR=tribbles'),
+    ('badchk2', ['disc menu: save, load, catalogue, delete'], 'CMDR=badchk2'),
+    ('notcmdr', ['disc menu: save, load, catalogue, delete'], 'CMDR=notcmdr'),
 ] + [(f'gal{g}', ['planets', 'data on system, descriptions', 'charts', 'galactic hyperdrive'], f'CMDR=gal{g}') for g in range(1, 8)]
 CAREERS = ['optimal', 'curious', 'fair']
 MODES = {'optimal': '', 'curious': 'CURIOUS=1', 'fair': 'FAIR=1'}
@@ -112,7 +136,7 @@ def main():
         parts.append(f'AJIT={rnd.randrange(1, 1 << 30)}')
     # the monkey (cpca MONKEY): keys the player never presses (views, ECM, the docking computer, pause, the screens
     # it seldom visits, now and then the escape pod); not in careers (they should get somewhere)
-    forced = any(t.split('=')[0] in ('MDISC', 'MEQUIP', 'MKEYS') for t in cfg.split())
+    forced = any(t.split('=')[0] in ('MDISC', 'MEQUIP', 'MKEYS', 'MDOCK', 'MFLY') for t in cfg.split())
     if forced or (not name.startswith('career-') and rnd.random() < 0.6):
         parts.append(f'MONKEY={rnd.randrange(1, 1 << 30)}:{rnd.choice([3, 5, 8])}')
     print(' '.join(p for p in parts if p))
