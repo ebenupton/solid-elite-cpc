@@ -158,6 +158,21 @@ death loop's M% wrapped it to 255 (the lz_qm path). Copy: /Users/ebenupton/elite
   build run again replays its own events exactly (oldagain, 3300 it), so the agent is deterministic for a given build;
   the shift comes from the build. It changes no game state.
 - Gate on master 3959d55: 60259 NOPs/iter with POISON=0, live+POISON pass (62060 poisoned). No port or harness change.
+Port bug found (s00074, m2debrief optimal, CMDR=m2debrief SKEW=2399, 16000 it; build 6a69f939e4cb): BBC replay DKS5 KEY
+MISMATCH want 81 got 1 at event 70373 (iter 2386). Copy: /Users/ebenupton/elite_cpc_up/sessions/fail_s00074. Nothing to do with
+the mission: it is the end of an ordinary hyperspace countdown (H at ~2310, Ersodi to Birera), ee5's JSR CTRL (LDA #1 : DKS5).
+- A remade mask (livemask stops at the mismatch: 2386 iterations) and a CPC replay are identical through 2386 (state and both
+  framebuffers): the first difference is inside iteration 2386, at the DKS5 itself.
+- cpca's H_DKS5 hook sits at LB4_BB5F, after zdks (10_platform), and logs z->a as the key. zdks was entered with A = 1
+  (TRACEIT=2385: ece3 LD A,1, edf9 zdks) but came back with &81: the CPC's own matrix said CTRL was down. The sound IRQ
+  (zirq, which writes the AY through PPI port A) was taken inside zkline between OUT F792 (port A input) and the line select;
+  it left the PSG on another register and port A an output, so IN A,(F4) read 0: every key of line 2 down. The BBC's DKS5
+  does SEI; zkline had no DI (zfill's fast pass has one; its slow path, real keys only, calls zkline too).
+  The agent's answer (akey) was right (0), so the game state was the BBC's, but the hook recorded key &81; under the real
+  keyboard this would be a spurious CTRL (a galactic jump at ee5, a mis-jump with PATG). Rare: an IRQ in a ~20 NOP window
+  of a DKS5 call (a few per hyperspace and per chart cursor move), seen once in 74 sessions.
+- Fix: zkline saves IFF2 (LD A,I through AF'), DI around the PSG/PPI sequence, EI after only if it was on. Gate 60259
+  NOPs/iter POISON=0 (kzpart layout unchanged), live+POISON pass.
 Sessions (in /Users/ebenupton/elite_cpc_up/sessions/cov, all PASS, identical to the BBC); new BBC 6502 instructions over the
 driver's union at s00031 (25248 of 27066 covered, 93.3%), CPC Z80 over its union for build 74eb699a60bf:
   sv1  SUNVIEW=1 CMDR=gal1, 8000 it                 401 (disc2: r_pt5xx, R_DISC2, f_disc2, f_discs)   Z80 864
