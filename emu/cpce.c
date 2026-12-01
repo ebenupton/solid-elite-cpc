@@ -206,7 +206,7 @@ static void a_monkey(void){
             return; }
         if(dw==3){                        /* MDOCK=1: more docked keys */
             static const uint8_t qn[4]={0x10,0x10,0x42,0x61};                /* QQXZ: no such system */
-            int w=mrand()%6;
+            int w=mrand()%7;
             if(w==0){ m_tap(0x54,60); }                                      /* H docked (dockEd) */
             else if(w==1){ int avl=0; if(g_ev.id) for(int i=0;i<17;i++) if(aview[g_ev.A_AVL+i]) avl++;   /* f1, 999 RETURN (Quantity?), */
                 m_tap(0x71,40); m_tap(0x26,12); m_tap(0x26,12); m_tap(0x26,12); m_tap(0x49,30); m_tap(0x49,20);   /* RETURN: none; */
@@ -218,7 +218,8 @@ static void a_monkey(void){
                 int c1=mrand()%4, c2=(c1<2?2:0)+mrand()%2;
                 m_tap(w==3?0x14:0x74,40); for(int i=0;i<24;i++) m_tap2(cur[c1],0x00,4); for(int i=0;i<24;i++) m_tap2(cur[c2],0x00,4);
                 m_tap(0x36,20); }
-            else { m_tap(0x14,40); m_tap(0x43,16); for(int i=0;i<4;i++) m_tap(qn[i],12); m_tap(0x49,40); }   /* f4 F QQXZ RETURN: not found */
+            else if(w==5){ m_tap(0x14,40); m_tap(0x43,16); for(int i=0;i<4;i++) m_tap(qn[i],12); m_tap(0x49,40); }   /* f4 F QQXZ RETURN: not found */
+            else { m_tap(0x75,150); }                                       /* f6 docked: Data on System for here (PDESC: Teorge, the mission systems) */
             m_tap(0x76,8);
             if(aev) fprintf(aev,"# {\"monkey\": \"dock%d\", \"view\": %d, \"docked\": %d}\n",w,q11,q12);
             return; }
