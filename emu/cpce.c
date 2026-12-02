@@ -445,8 +445,10 @@ static void hook(int id){
               /* GSTASH bit 7: since a disc command buffer 0 holds no frame (the BBC stashed HAZEL there for DFS, the port
                  doesn't) until f_b0new clears it: its contents are compared again from then on */
               if(A_GSTASH&&(zrd(A_GSTASH)&0x80)) strcpy(o0,"stashed");
-              if(getenv("ADUMP")&&iter==atoi(getenv("ADUMP"))){ char q[700]; snprintf(q,sizeof q,"%s/cpc.buf.%d",getenv("AOUT"),iter);
+              if(getenv("ADUMP")&&iter>=atoi(getenv("ADUMP"))&&iter<=(strchr(getenv("ADUMP"),':')?atoi(strchr(getenv("ADUMP"),':')+1):atoi(getenv("ADUMP")))){   /* ADUMP=it or from:to */ char q[700]; snprintf(q,sizeof q,"%s/cpc.buf.%d",getenv("AOUT"),iter);
                   FILE*f=fopen(q,"wb"); fwrite(t1,1,0x3000,f); fwrite(t3,1,0x3E00,f); fclose(f); }   /* both buffers, BBC layout */
+              if(getenv("MEMDUMP")&&iter==atoi(getenv("MEMDUMP"))){ char q[700]; snprintf(q,sizeof q,"%s/cpc.ram.%d",getenv("AOUT"),iter);
+                  FILE*f=fopen(q,"wb"); for(int k=0;k<8;k++) fwrite(cpc.ram[k],1,0x4000,f); fclose(f); }   /* all 128K (banks 0-7) */
               fprintf(asc,"%d %s %s\n",iter,o0,o1); }
             if(cmpfrom>=0&&iter==cmpfrom) cmpon=1;
             if(getenv("TRACEIT")&&iter==atoi(getenv("TRACEIT"))) trace=atol(getenv("TRACEN"));

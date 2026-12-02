@@ -321,3 +321,14 @@ compiled ranges, hand-written dead bodies deleted where defined). Gate 60259 -> 
 - With both fixes, all 37 cov sessions replay in step (36 with screens as the BBC; s36f keeps no BBC screens). A
   fresh fail_s00116 config (teorge, MDOCK=1, 16000 iterations) PASSes through session.sh, BBC replay included. Gate
   60139 NOPs/iter POISON=0 (was 60188), live+POISON pass.
+- Screen-only FAILs fail_s00252 (mkeys/curious) and fail_s00257 (cargoscoop), 2 December 2026: buffer 0 differed for
+  3-4 of its frames, then healed. A real port bug, not a sampling race. On a view switch (s252: rear to front, f0)
+  f_discdirty folds the old disc's spans (the rear-view planet) into DIRTY for that buffer on every row, outside
+  R_PRDYT..R_PRDYB. The plain disc path (r_dla/r_dlb, a sun with no boundaries) never looks there, on the BBC too, so
+  the stale extents (and a few planet pixels the sun left standing) stay until that buffer's next r_dmb (a frame with
+  boundaries: R_NDF or R_PRBMODE), which checks every row and repairs them. The port's rzm only checks
+  R_PRDYA..R_PRDYZ unless zddf is set, and zddf was one flag: buffer 1's r_dmb (iter 2722) cleared it, so buffer 0's
+  (2723) skipped the stale rows. Fix: zddf has a bit per buffer (gz_dd sets bit F_BACK, rzm tests and clears bit
+  R_PRBUF). Found with ADUMP=from:to on both sides (now a range) and the new cpca MEMDUMP=it (agent mode).
+  Both sessions' own events now replay IDENTICAL (16000 and 12000 iterations, live masks); both configs rerun through
+  session.sh PASS (the agent's path differs on the new build). Gate live+POISON pass (61942); POISON=0 60144 (was 60139).

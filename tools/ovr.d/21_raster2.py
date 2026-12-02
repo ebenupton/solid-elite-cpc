@@ -345,13 +345,17 @@ LD A,{_RZSR[0]>>8}
 ADC A,0
 LD IXH,A
 ; zddf (rt.asm): set by f_discdirty (61_frame2's gz_dd), which folds the old disc into DIRTY on rows outside
-; R_PRDYT..R_PRDYB: then every row is looked at as the 6502's r_dmb does (rzm1), not only R_PRDYA..R_PRDYZ
-LD A,(zddf)
-OR A
+; R_PRDYT..R_PRDYB: then every row is looked at as the 6502's r_dmb does (rzm1), not only R_PRDYA..R_PRDYZ.
+; A bit per buffer (bit b = buffer b), cleared only by this buffer's r_dmb: plain frames (r_dla/r_dlb) leave the
+; stale extents where they are, so they can outlive frames of either buffer
+LD A,(LB5_99C9)
+INC A
+LD HL,zddf
+AND (HL)
 JR Z,rzm_nd
-XOR A
-LD (zddf),A
-LD D,A
+XOR (HL)
+LD (HL),A
+LD D,0
 LD A,191
 JR rzm_nd2
 rzm_nd:

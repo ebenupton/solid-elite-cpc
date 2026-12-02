@@ -76,7 +76,7 @@ res = await runElite({
             const b = []; for (let k = 0; k < +ln; k++) b.push(physRead(cpuRef, mp === "m" || mp === "A" ? mp : +mp, parseInt(ad, 16) + k).toString(16).padStart(2, "0"));
             console.log("PEEK", i, mp, ad, b.join(" "));
         }
-        if (process.env.ADUMP && i === +process.env.ADUMP)     // both buffers, as cpca's ADUMP
+        if (process.env.ADUMP && i >= +process.env.ADUMP.split(":")[0] && i <= +(process.env.ADUMP.split(":")[1] || process.env.ADUMP.split(":")[0]))   // both buffers, as cpca's ADUMP (=it or =from:to)
             writeFileSync(`${D}/bbc.buf.${i}`, Buffer.concat([m.subarray(0x4000, 0x7000), m.subarray(0xc000, 0xfe00)]));
     },
 });

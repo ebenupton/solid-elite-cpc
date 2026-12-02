@@ -380,8 +380,11 @@ EX DE,HL
 INC HL
 INC DE
 DJNZ gzdd3
-LD A,1
-LD (zddf),A
+LD A,(LB6_8000)
+INC A
+LD HL,zddf
+OR (HL)
+LD (HL),A
 LD D,B
 LD E,0xFF
 SCF

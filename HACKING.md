@@ -104,6 +104,7 @@ Pieces: tools/regress_pick.py (next config, aimed at uncovered features), tools/
 equipment, galaxies, fugitives...; CPC and BBC data discs), tools/coverage.py, tools/bbcsess.mjs (the BBC event feeder and the
 joystick hooks, found from DK15), cpca's player options and MONKEY (emu/cpce.c a_env, a_monkey).
 Debugging a divergence: tools/replay.sh SESSION OUT [ITERS] (CPC replay on this build), replay_bbc.mjs probes (PEEK=it:map:addr:len,
-PCPEEK=map:addr + PCPEEKIT + PCPEEKMEM, RWATCH=addr:from:to, ADUMP=it) against cpca's (PCDUMP/PCDCFG/PCDIT/PCDMEM, WLOG, ADUMP),
+PCPEEK=map:addr + PCPEEKIT + PCPEEKMEM, RWATCH=addr:from:to, ADUMP=it or from:to) against cpca's (PCDUMP/PCDCFG/PCDIT/PCDMEM, WLOG,
+ADUMP=it or from:to: OUT/cpc.buf.<it>, both buffers in BBC layout; MEMDUMP=it: OUT/cpc.ram.<it>, all 128K),
 tools/snapat.py DIR ITER LABEL[:LEN] (both snapshots side by side), cmpagent.py ALL=1. Liveness masks (livemask.mjs) ignore the copies
 that getzp (disc commands) and F_FRAME (the renderer's zero page) make, and a byte never accessed again before the BBC run stops is dead (TAILSKIP, cmpagent's skip of the last iterations' state, is no longer needed).
