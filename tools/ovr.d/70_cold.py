@@ -1726,7 +1726,7 @@ LDIR
 LD HL,0+(LM_36F7)
 LD DE,0+(LB7c_97BE+10)
 LD B,7
-@C czfn
+CALL czfn
 @C LB7c_8040
 LD C,LOW(LB7c_97BE)
 LD E,HIGH(LB7c_97BE)
@@ -1757,7 +1757,7 @@ LB7c_9832:
 LD HL,0xA1
 LD DE,0+(LB7c_97DE+10)
 LD B,7
-@C czfn
+CALL czfn
 @C LB7c_8040
 LD C,LOW(LB7c_97DE)
 LD E,HIGH(LB7c_97DE)
@@ -2078,7 +2078,7 @@ O('B7c',0x8F75,0x915D,'''LD (0x70),A
 RET
 LB7c_8F78:
 @C LB7c_8E72
-LD HL,0x0CA0
+LD BC,0x0CA0
 @C czqq2
 LB7c_8F99:
 @C LM_20AF
@@ -3408,7 +3408,7 @@ LD E,100
 @C LB7c_867C
 @C LB7c_8D18
 @C LB7c_8E72
-LD HL,0x5E
+LD BC,0x5E
 @C czqq2
 LB7c_94C0:
 LD A,0xFF
@@ -3418,7 +3418,10 @@ INC A
 DEC A
 @J LM_21AB
 czqq2:
+; (source in BC, not HL: a far call's thunk clobbers HL; LDIR leaves BC = 0 as before)
 PUSH DE
+LD H,B
+LD L,C
 LD DE,0x0C9A
 LD BC,6
 LDIR
