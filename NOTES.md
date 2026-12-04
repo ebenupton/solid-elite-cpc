@@ -609,3 +609,43 @@ layout (czq landed in another segment: "Fuel Scoops" listed at gate iteration 0,
 replays above were run with czq's three call sites rewritten as LD A,(flag) : INC A : DEC A : LD A,token :
 JR Z : @C czp2 (patch kept out of this commit). 70_cold's czfn (wfile/rfile, HL and DE arguments) and
 10_platform's zsn (PUSH HL first) have the same shape.
+
+## gB4 part C and integration, 4 December 2026 (tools/ovr.d/57_gB4c.py, labels gc*/gk*)
+The rest of B4's compiled ranges, and B7's (Meridian), by hand; forks A (57_gB4a) and B (57_gB4b) merged here.
+Bytes: before = the compiled code (and BBC tables) under the range's 6502 labels in master 70b3fb0's listing;
+after = the override's own listing bytes (inline DB tables included; link expands a far @C to 3-6 bytes).
+  range (routines)                                                   bytes before  after   max exec/iter (gate)
+  B4 B298-B59D LL72/SPLV/S_SHIP/SHAND (shdj/shdk computed)/LL118..LL129
+               CLIP/LL145 (registers: 16-bit HL/DE, quotient by RL E:RL D)/LSCLR   1093    ~700        0.12
+  B4 8851-890B HLOIN + TWFL/TWFR: straight into the CPC row (zrl/zrh)          390     133        0.09
+  B4 894E-89B2 PIXEL/PX2/PXOFF: H_DOT's test in line, CPC row, two rows by H+-8  220      91        0.01
+  B4 8B5D-8CD1 ECBLB/SPBLB (bitmaps as row pairs, CPC rows 232-239), MSBAR
+               (rows 241-245), TTX66/BOX/BOS*, CLYNS head                       500     328        0.11
+  B4 8CF2-8CFA CLYNS tail                                                        10       8        0.00
+  B4 B901-BA44 PLUT (sign list; one swap routine), LQ/LOOK1/SIGHT, TT66        491     349        0.00
+  B4 AE99-AEB0, AB92-ABBD, A7BF-A7E1, A8E6-A8F8, BC05-BC16, BB5F-BB71,
+     BB80-BBC3 (LL9 tail, EE51 caller, SHPPT, LL9F/LL9B, ls_fix, ZEKTRAN,
+     ECMOF/SFRMIS/EXNO2/EXNO3/EXNO)                                             288     256        0.11
+  B7 B997-BA01 pf_beach/pf_gc/pf_one/pf_craters/pf_size + pfs_c                126      97        0.59
+  B7 B605-B7F8 k_pre/k_settle/zone: SMC operands -> five words (k_setbuf7's
+               OB7_ names alias gc_kdl/gc_kdr), spans straight into the CPC row  730     526        0 (cov only)
+63_data's two ylookup sites (886D, 895E) are inside the HLOIN/PIXEL overrides now.
+Totals for the three files against 70b3fb0: link.py code bytes 101299 -> 98794 (-2505: A -547, B -646, C ~-1312),
+data bytes 25345 -> 25269 (-76: shdj/shdk, TWFL/TWFR, ECBT/SPBT, dmscol/dmsmask, sightcol, pfs_c as code or gone).
+Gate POISON=0 59912 -> 59875 (master's later relayout not included), live+POISON pass. cov sessions dj1 cr2 dd1
+eq2 dm5 sv2 pm1 py1 kc3 dn1 cr3 eq1 md1 mk1 mf1 cs2 replay IDENTICAL on the merged build (coverage of each range
+from PROFCNT replays of all cov sessions on 70b3fb0: every range above runs in several of them).
+What is left compiled in B4/B7: single instructions between overrides (B4 8915 JSR MU8K : BRA, 8929 RTS, AB74,
+AE93, BB4C) where an override saves nothing.
+Lessons (both cost a failing replay set):
+- An @C may become a far call through a thunk that loads HL: never pass an argument in HL across @C, even to a
+  local routine (link may split the override and kzpart put the pieces in different segments). PLUT's swap routine
+  and CLIP's LL120/LL123 took HL: the gate passed (same segment) and 9 of 10 sessions failed. 70_cold's czq had
+  the same shape (fork A's fix applied here: flags tested in line); czfn is kept in wfile's piece by making the
+  @J before it a non-split point (one space: '@J  ' with two spaces is a split point).
+- zacc_set<m>/zacc_clr<m> clobber HL: compute the screen pointer after the call (MSBAR looped for ever).
+- DORND's carry: the EE51 caller (AB92) reaches DORND with the 6502's carry (EE51's exit; the CPY #6 before each
+  later call): CP 6 : CCF, and EX AF,AF' round the pointer arithmetic. TT27 (TT66, CLYNS) and NWSTARS (LQ, via
+  SIGHT) read the carry too: LD A,0 not XOR A, INC A : DEC A not OR A, CCF after CP where the 6502 CMP's C flows on.
+- 57_gB4c.py's _O honours GBSKIP=start,start,... (hex 6502 starts) to leave blocks out: how the failures above were
+  bisected (scratch var.sh: freeze the tree, link with GBSKIP, replay one session for N iterations).
