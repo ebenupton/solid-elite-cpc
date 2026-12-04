@@ -1467,9 +1467,9 @@ LD A,E
 SUB H
 INC A
 LD B,A
-ztd1:
 LD H,0x0E
 LD D,H
+ztd1:
 LD A,(HL)
 LD (DE),A
 AND 0x7F
@@ -1490,7 +1490,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztdn
+JR Z,ztdr
 EX AF,AF'
 INC H
 INC D
@@ -1499,7 +1499,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztdn
+JR Z,ztdr
 EX AF,AF'
 INC H
 INC D
@@ -1508,7 +1508,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztdn
+JR Z,ztdr
 PUSH HL
 PUSH DE
 LD A,L
@@ -1528,7 +1528,15 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-JR ztdn
+ztdr:
+LD H,0x0E
+LD D,H
+DEC E
+DEC L
+DJNZ ztd1
+XOR A
+LD D,A
+RET
 ztup:
 LD A,(0x1134)
 LD H,A
@@ -1540,9 +1548,9 @@ LD A,H
 SUB E
 INC A
 LD B,A
-ztu1:
 LD H,0x0E
 LD D,H
+ztu1:
 LD A,(HL)
 LD (DE),A
 AND 0x7F
@@ -1563,7 +1571,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztun
+JR Z,ztur
 EX AF,AF'
 INC H
 INC D
@@ -1572,7 +1580,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztun
+JR Z,ztur
 EX AF,AF'
 INC H
 INC D
@@ -1581,7 +1589,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztun
+JR Z,ztur
 PUSH HL
 PUSH DE
 LD A,L
@@ -1601,7 +1609,15 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-JR ztun
+ztur:
+LD H,0x0E
+LD D,H
+INC E
+INC L
+DJNZ ztu1
+XOR A
+LD D,A
+RET
 ztslow:
 LD A,D
 OR E

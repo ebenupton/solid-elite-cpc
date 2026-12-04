@@ -332,3 +332,56 @@ compiled ranges, hand-written dead bodies deleted where defined). Gate 60259 -> 
   R_PRBUF). Found with ADUMP=from:to on both sides (now a range) and the new cpca MEMDUMP=it (agent mode).
   Both sessions' own events now replay IDENTICAL (16000 and 12000 iterations, live masks); both configs rerun through
   session.sh PASS (the agent's path differs on the new build). Gate live+POISON pass (61942); POISON=0 60144 (was 60139).
+
+## Bytes-for-cycles price r, 4 December 2026 (master cf4d049, gate 60144 POISON=0)
+r = the bytes it costs to buy one NOP/iter of gate speed at the margin. A space change that costs c NOPs/iter is worth it
+when it saves more than r*c bytes. Measured by annotation: executions/iter (cnt.bin) times the per-execution NOP
+difference against a compact hand-written alternative, and profile ticks before and after where the change was built.
+Frontier of existing speed-for-space features, sorted by bytes/NOP (extra bytes over the compact form):
+  feature (compact alternative)                                   extra B   NOPs/it   B/NOP  how
+  f_bounds inline in f_discs (far call)                            <=0        41      <=0   0.96/it x 43
+  zwd_l/pz_zf8/zes_1/szw_j/rzs_j store runs (DJNZ loop, +4/byte)   60-126    100-300   0.2-0.9  bytes/it x 4
+  dzs2t, DVID4 by 20 (CALL DVID4)                                  128       ~180     0.7   2.01/it x ~90
+  mzqc stardust q-cache (log path every star)                      ~430      ~550     0.8   18.2 hits/it x ~30
+  MALW LDI x37 (LD BC,37 : LDIR)                                   69        62       1.1   1.55/it x 40
+  H_CIRC planet case inline (call)                                 54        41       1.3   0.96/it x 43
+  dzSQT sqrt guess / szpt / zpb_s own copy (vs far call to rzs)     184-256   130-150  1.3-1.8
+  szwx/szkx whole copies (CALL szw/szk)                            ~417      248      1.7
+  planet row-side _u copies (one copy + CALL)                      380       150-200  ~2.2
+  TIS2 inlined x3 in NORM; mzdc divide cache                       105-290   40-110   2.6
+  szq1c/2c/3c A/B copies                                           664       ~190     3.5
+  szkx_j/szwx_j/szk_j runs (loop)                                  120 each  24-42    3-5
+  szm1t (r_lm AND r_rm), szcol, szqx 4 pages + szyp                1024-1400 140-305  4-5.3
+  row-31 zd/zc thunks (G path; screen-hole bytes, not segment)     540       114      4.7
+  MALW tail made twice                                             126       23       5.5
+  dzmm1-32 specialised multipliers (shift-add loop)                ~1100     ~190     5.8
+  zsm2 star mask                                                   256+250p  65-90    6-8
+  star plot unroll stqu/stqo x20 (one copy, IX/IY loop)            ~1920     ~260     7.4
+  zpb_s 62-pair run (DJNZ loop)            [REMOVED, built]        114       14.5     7.9   profile
+  dzllt                                                            ~226      ~24      9-11
+  gzct f_col cache; gzsh_cr 8-vertex gather (IX loop)              165-1030  12-85    12-14
+  szilm/szirm (CPL); fzl_sql/sqh (abs + shared QS)                 512       35-36    14-20
+  gclr_sg 62-pair clear run (2-store DJNZ loop)                    ~112      ~3.8     ~30
+  MVS5 inline x16 (two subroutines)                                ~2870     ~170     ~17
+  hzsc 8-vertex scan unroll                                        ~150      ~7       ~20
+  zspan 62-pair run (DJNZ loop)            [REMOVED, built]        114       5.2      22    profile
+  fzgt_l/r font doubling (n*17 computed)                           ~740      22-30    25-33
+  gzp_dv2 8-step division (loop)                                   ~45       ~1       ~45
+  zacc_set/clr per-segment variants (low RAM; fold into _x thunks) 88        1.5      59
+  G<s>_<t> far thunks, all but the ~50 hottest (generic far call)  ~4640     ~10      ~460  estimate, not built
+  LB4_A7E1 2x 4-step division (cold)                               ~60       ~0.1     >300
+Cheapest speedups still available (hand-written): pz_ztd/ztu set H = D = &0E once, not per row (built: +13 B, -20.1
+NOPs, 0.65 B/NOP); star erase zse_l unrolled x4 (built: +24 B, -17.7 NOPs, 1.4 B/NOP); unroll x2 of the remaining
+DJNZ loops gzs_b2, fzfs_x, pz_zkb2, czCDvl10 (DVID3B2's shift, by computed entry) ~1.5-3 B/NOP, ~50 NOPs in all;
+zse_l full jump-in unroll ~3.5; hand rewrites of the remaining compiled warm/hot code: compiled code at >= 1/it is
+914 B and 1289 NOPs/it (5.4 NOPs per 6502 instruction, about 3x the BBC's 1.5), at 0.1-1/it 3534 B and 1103 NOPs,
+at 0.01-0.1/it 4326 B and 208 NOPs (6502-labelled runs of at most 10 Z80 instructions a label, vsync waits excluded).
+Hand Z80 runs these at roughly 1.5-2 NOPs and 2-2.5 bytes per 6502 instruction, so a rewrite SAVES both: about
+-0.5 B/NOP (hot), -1 (warm), -10 (0.01-0.1): ~1.3K NOPs and ~3K bytes on the table, the cheapest speed there is.
+r: the pool below 3 B/NOP is about 100 NOPs of loop work plus the ~1.3K NOPs of compiled-code rewrites (which pay
+in bytes too). Use r = 5 B/NOP for space changes now; 30 was too dear: every existing feature but zspan's run, fzgt,
+gclr_sg, gzp_dv2, the zacc variants, the cold G thunks and LB4_A7E1's division is under 20 B/NOP.
+Built here (gate 60144 POISON=0 = unchanged, live+POISON pass): zspan and zpb_s middle bytes by a DJNZ loop (-228 B,
++19.7 NOPs), zse_l x4 and the pz_ztd/ztu hoist (+37 B, -37.8 NOPs). Net -178 segment code bytes (106554 -> 106376),
+-18 NOPs by profile. Biggest remaining removal: the cold G thunks (~4.6K bytes for ~10 NOPs) through one generic
+far call; next the 950 bytes of alignment pad before zsm2/fzgt_l/fzl_sql/mzqc/szqx (0 NOPs) and fzgt_l/r (~740 B).
