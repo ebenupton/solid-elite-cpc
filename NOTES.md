@@ -765,3 +765,31 @@ and by the POISON=0 gate total.
   R_S2L1's); dzs2t (128 B, x DIV 10, 2 calls/it: computing it costs ~30 NOPs); dzSQT (192 B, NORM's sqrt guess);
   szqx/szyp (row base helpers, hot); szpt and zxc/zxd (holes inside page tables: needs link support, the data
   round's item); mzTL/mzXS and mzqc's pad (40_logic, the HAZEL item of the data round).
+## Text tokens compressed (gD2), 4 December 2026 (tools/ovr.d/72_gD2text.py, 73_gD2qq.py; prefixes zh, zq, czdk, czqx)
+TKN1 + RUTOK (the extended tokens, DETOK / DETOK3) and QQ18 (the standard tokens, ex) are canonical Huffman streams
+built at link time from the BBC bytes, read by hand-written decoders: zhsym (DETOK's segment) and zqsym (ex's, B4).
+Per stream: the rarest characters (seen <= 6 / 4 times) go as an escape symbol + 8 bits; groups of 4 tokens start
+on a byte boundary and a 1-byte length per group indexes them (DETOK adds i DIV 4 lengths, then decodes i MOD 4
+tokens to skip; TKN1's two groups of 256+ bytes get their 256 back by a compare on the group number); per code
+length one (cnt, cnt+base) byte pair, the first unused lengths read straight in.  Both tables check themselves at
+link time (every token decoded back).  Exits as before: DETOK keeps V/Y (stacked), X = 0 for an empty token or
+DETOK2's, the carry through AF'; ex prints the token's first character always (QQ18 tokens 128/147/148 are empty:
+the 6502 prints '#' and runs on into the next token, coded as such), a stored &23 is character 0 (so QQ18 has its
+own terminator symbol), each TT27 gets the 6502's flags (ex's entry ones, then the last TT27's: TT27's digit
+printers read the carry), exit A = 0, Z, carry/X from the last TT27; Y and V are the decoder's (V already differed).
+                                       bytes before   after
+  TKN1 (B7c 99B7-A4FE, segment)               2888    2685 stream (TKN1 2231 + RUTOK 454), 70 group lengths,
+  RUTOK (HZ D7B5-DA38, fixed; 29 B junk)       644      101 table (7 count pairs + 87 symbols), zhsym + DETOK head
+  QQ18 (HZ D371-D730, fixed) + QQ18IX (20)     980     730 stream, 37 lengths, 56 table, zqsym + ex
+  ex (B4 97DA-9847, compiled + TT51 scan)  replaced by hand (73_gD2qq)
+  cb.py code + data: 94136 + 25345 = 119481 -> 97872 + 20833 = 118705 (-776); fixed data 20981 -> 19398 (QQ18 and
+  RUTOK left the HZ chunk; holes 1575 -> 3158, free for other fixed data).
+NOPs: gate POISON=0 59854 -> 59835 (live+POISON pass). By annotation (PROF from flight iteration 100 on) DETOK+ex
+1.3 -> 2.9 NOPs/it before the min-length shortcut (TT27 tokens in flight; DETOK ~0).  Over the whole gate run,
+docked screens included, the text code costs ~115 NOPs per iteration-equivalent instead of ~69 (about +0.45 s of
+emulated time over the gate's docked phase: printing a screen of tokens is slower, not visibly).
+Also fixed: 70_cold's status screen passed a flag address in HL to czq through @C (a far call's thunk clobbers HL);
+with this layout the calls went far and status printed "Fuel Scoops" uncommanded.  They are plain CALLs now.
+Left: one shared tree for all three tables would drop zqsym (~50 B) but binds DETOK's and ex's segments; groups of
+2 for QQ18 cost +50 B for a ~30% faster ex (_QGB in 73_gD2qq).
+Sessions: all 36 sessions/cov (s36f has no files) replayed IDENTICAL on the final build.
