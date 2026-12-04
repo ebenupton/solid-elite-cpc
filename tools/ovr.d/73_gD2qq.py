@@ -114,7 +114,7 @@ czqx_n:
 INC HL
 czqx_s:
 DJNZ czqx_l
-LD (0x3A),DE
+CALL zh1t
 LD D,B
 LD E,0x80
 LD A,C
@@ -150,9 +150,9 @@ RET
 zqsym:
 LD HL,zqcnt
 XOR A
-'''+''.join('SLA E\nCALL Z,zq_r\nADC A,A\n' for _k in range(ZQMIN))+'''zq_b:
+'''+''.join('SLA E\nCALL Z,zh1r\nADC A,A\n' for _k in range(ZQMIN))+'''zq_b:
 SLA E
-CALL Z,zq_r
+CALL Z,zh1r
 ADC A,A
 SUB (HL)
 INC HL
@@ -176,20 +176,14 @@ zq_e:
 LD A,1
 zq_e1:
 SLA E
-CALL Z,zq_r
+CALL Z,zh1r
 RLA
 JR NC,zq_e1
 CP '''+str(_QEND)+'''
 RET
-zq_r:
-PUSH HL
-LD HL,(0x3A)
-LD E,(HL)
-INC HL
-LD (0x3A),HL
-POP HL
-SCF
-RL E
-RET
-zqx:
-'''+_db(bytes(_qln[:-1]))+'zqcnt:\n'+_db(bytes(_qtab[2*ZQMIN:]))+'zqs:\n'+_db(bytes(_qsyms))+'zqst:\n'+_db(_qst))
+zqs:
+'''+_db(bytes(_qsyms)))
+# gV: the stream lives in bank 1's dashboard rows (link.py SCRH1), after DETOK's: zqst is its linear offset there
+SCRH1.append(('zqst',bytes(_qst)))
+# and the group lengths and the code-length counts in row 31 of block 7 (link.py SCR31), with DETOK's counts
+SCR31.append(('zqx',bytes(_qln[:-1]))); SCR31.append(('zqcnt',bytes(_qtab[2*ZQMIN:])))

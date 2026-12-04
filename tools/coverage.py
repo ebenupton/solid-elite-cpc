@@ -310,7 +310,7 @@ def replay_one(name, work):
     except OSError:
         got = []
     m = re.search(r'^end: iter (\d+)', log, re.M)
-    bad = re.search(r'^(REPLAY: .*|STOP .*|WILD.*|NOPS.*|ROW31WRITE.*|CODEWRITE.*|ZXLHI.*)$', log, re.M)
+    bad = re.search(r'^(REPLAY: .*|STOP .*|WILD.*|NOPS.*|ROW31WRITE.*|HOLEWRITE.*|CODEWRITE.*|ZXLHI.*)$', log, re.M)
     if got != want or not m or int(m[1]) != iters or bad:
         k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), min(len(got), len(want)))
         it = sum(1 for l in want[:k] if l.startswith('M '))

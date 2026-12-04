@@ -99,7 +99,11 @@ for _toks,_g0 in ((_T1,0),(_RU,64)):
 ZHMIN=next(k for k in range(len(_tab)//2) if _tab[2*k])   # code lengths 1..ZHMIN have no symbol
 def _db(b):
     return ''.join('DB '+','.join(str(x) for x in b[k:k+32])+'\n' for k in range(0,len(b),32))
-_zhdata=('zhx:\n'+_db(bytes(_ln1[:-1]))+'zhcnt:\n'+_db(bytes(_tab[2*ZHMIN:]))+'zhs:\n'+_db(bytes(_syms))+'zhst:\n'+_db(_st1))
+_zhdata=('zhx:\n'+_db(bytes(_ln1[:-1]))+'zhs:\n'+_db(bytes(_syms)))
+# gV: the stream lives in bank 1's dashboard rows (link.py SCRH1): zhst is its linear offset there, zh1t makes the
+# group's address from it, zh1r reads it
+SCRH1.append(('zhst',bytes(_st1)))
+SCR31.append(('zhcnt',bytes(_tab[2*ZHMIN:])))     # (in row 31 of block 7: link.py SCR31)
 print('gD2 text: escape at',_th,'symbols',len(_syms),'maxlen',_maxl,'streams',len(_st1),len(_sru),'index',len(_ln1)-1,'table',len(_tab)+len(_syms))
 
 # the tables are gone (their only reader was DETOK's scan)
@@ -150,7 +154,7 @@ czdk_n:
 INC HL
 czdk_s:
 DJNZ czdk_l
-LD (0x3A),DE
+CALL zh1t
 LD D,B
 LD E,0x80
 LD A,C
@@ -166,9 +170,9 @@ JR czdk_a
 zhsym:
 LD HL,zhcnt
 XOR A
-'''+''.join('SLA E\nCALL Z,zh_r\nADC A,A\n' for _k in range(ZHMIN))+'''zh_b:
+'''+''.join('SLA E\nCALL Z,zh1r\nADC A,A\n' for _k in range(ZHMIN))+'''zh_b:
 SLA E
-CALL Z,zh_r
+CALL Z,zh1r
 ADC A,A
 SUB (HL)
 INC HL
@@ -192,21 +196,12 @@ zh_e:
 LD A,1
 zh_e1:
 SLA E
-CALL Z,zh_r
+CALL Z,zh1r
 RLA
 JR NC,zh_e1
 OR A
 RET
-zh_r:
-PUSH HL
-LD HL,(0x3A)
-LD E,(HL)
-INC HL
-LD (0x3A),HL
-POP HL
-SCF
-RL E
-RET''')
+''')
 # DTL2: the next character from the decoder
 _e,_t=OV[('B7c',0x8148)]
 _old='''EX AF,AF'
