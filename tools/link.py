@@ -29,6 +29,11 @@ RTX=_RTXRec()
 # stack-pointer tricks (e.g. POP-reading a table): an override may declare SPOK.append((label, length)): cpce's WILD
 # check then accepts SP in [label, label+length] while interrupts are disabled (outside the normal stack &3000-&3E00)
 SPOK=[]
+# CPC-only data chunks from overrides (gD2): XDATA.append((addr, lines, force)) makes a data chunk of map X at addr
+# (any unique number: its low byte is the page offset the chunk keeps when it is aligned: isal, or force=True); its
+# labels must be LX_nnnn (the users scan, here and in kzpart, sees only [LO]<map>_nnnn labels).  The link then places
+# it like BBC data: with its users' segment, or in fixed RAM, its alignment pad filled by unaligned chunks.
+XDATA=[]
 exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
 _skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):
@@ -147,6 +152,9 @@ code=[c for mp in ORDER for c in allc[mp] if c.kind=='code']
 data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
 # runtime variables that need no particular place: fixed data (no users: fixed RAM), out of the runtime's area
 _rtv=Chunk('data','RT',0x0101); _rtv.lines=['zcmd:',' DS 80,0']; _rtv.size=80; data.append(_rtv)
+for _xa,_xl,_xf in XDATA:
+    _xc=Chunk('data','X',_xa); _xc.lines=list(_xl); _xc.size=csize(_xc); data.append(_xc)
+    if _xf: _xc.force=True
 print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
 big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
@@ -211,7 +219,7 @@ for blk,(sf_,sl_) in zip(RTX,RTXSITE):
     p_.size=sum(_rtxsize(l) for l in p_.lines)+16
     k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
 print('segs',fill)
-LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
+LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ|X)_[0-9A-F]{4})\b')
 owner_of={}
 for p in pieces:
     for l in p.lines:
