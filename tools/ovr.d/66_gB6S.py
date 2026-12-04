@@ -797,27 +797,9 @@ O('B6',0xB858,0xB8AE,'')
 # A = the high byte of |value| (fz_t its low byte, fz_u = the high byte complemented, when negative).
 # f_winding (97B8): C set when the face's first three vertices turn the way bit 5 of fz_t says (the cross product
 # (x1-x0)(y2-y0) - (y1-y0)(x2-x0), signed 8 x 8 products: never overflows 16 bits), C clear when it is 0 or the other way.
-O('B6',0x979D,0x984E,'''OR A
-JP P,gbs_ab1
-CPL
-LD H,A
-LD (0xE1),A
-LD A,(0xE0)
-CPL
-LD L,A
-INC HL
-LD A,L
-LD (0xE0),A
-LD A,H
-gbs_ab1:
-OR A
-SCF
-RET NZ
-LD A,(0xE0)
-OR A
-RET
-LB6_97B8:
-PUSH DE
+# (f_abs16, 979D-97B8: no caller since 67_gB6F's f_behind does its own test)
+O('B6',0x979D,0x97B8,'')
+O('B6',0x97B8,0x984E,'''PUSH DE
 LD HL,(0x0EC1)
 LD A,(0x0EC0)
 LD C,A
