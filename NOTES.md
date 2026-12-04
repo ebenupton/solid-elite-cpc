@@ -566,8 +566,9 @@ cycle change) and by the gate total.
 | RRL1 glyph rows 1-6 in a loop (IXH) | -209 | ~9 | cb.py, annotation (0.29 calls/iter x 32) |
 | XX16 transpose: one copy (bzxt16) for LB4_A992 and LB4_AE96 | -31 | ~0.9 | cb.py |
 | planet zkCvi/zkCvd: LD HL,zcu+1 / INC HL (no same-page assertion: a relayout broke it) | +2 | ~1 | cb.py |
-Totals against master e9b5a6c: segment content 110858 -> 106012 (-4846), fixed data 21107 -> 21032 (-75), runtime
-free 656 -> 736 (+80): -5001 bytes. Gate POISON=0 60214 -> 60232 (+18), live+POISON pass. (A duplicate LL21I entry in
+Totals, merged with master 70b3fb0 against 70b3fb0 itself: segment content 110858 -> 105775 (-5083), fixed data
+21107 -> 21057 (-50), runtime free 656 -> 688 (+32): -5165 bytes. Gate POISON=0 59912 -> 59939 (+27), live+POISON
+pass. (Before that merge, on e9b5a6c: 60214 -> 60232.) (A duplicate LL21I entry in
 99_dead.py, AA61-AA74 after 63_data's AA61-AB74, briefly brought LL21T's 256 bytes back into fixed data: removed.)
 Sessions replayed identical on the build (state and both framebuffers, their live masks): mf1, kc2, dm4, sv1, md1, cr2.
 With PROFCNT, mf1/kc2/dm4 run every rewritten path: MVS5 (HAL5 and the QQ11 <> 0 calls; mf1 19845 calls, 5371 of them
