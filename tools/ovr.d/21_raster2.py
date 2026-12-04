@@ -460,117 +460,9 @@ LD A,IYL
 LD L,A
 JP rzs
 '''
-def _rze(j):
-    cr='rzc0' if (j-1)%2==0 else 'rzc1'; cl='rzc0' if j%2==0 else 'rzc1'
-    # rzput inlined (A = C on the greater path; E' set from A = E on the left path)
-    return f'''rze{j}:
-LD A,(rzN+{j})
-LD HL,rzO+{j}
-CP (HL)
-JR Z,rze{j}_n
-JR C,rze{j}_l
-LD E,A
-LD C,(HL)
-LD A,(rzN+{j-1})
-CP C
-JR C,rze{j}_a
-LD C,A
-rze{j}_a:
-LD A,C
-CP E
-JR NC,rze{j}_n
-DEC E
-LD HL,{cr}
-LD D,(HL)
-EXX
-CP D
-JR NC,rze{j}_c
-LD D,A
-rze{j}_c:
-EXX
-LD A,E
-EXX
-LD E,A
-EXX
-LD A,IYL
-LD L,A
-CALL rzs
-JR rze{j}_n
-rze{j}_l:
-LD C,A
-LD A,(HL)
-LD HL,rzN+{j+1}
-CP (HL)
-JR C,rze{j}_b
-LD A,(HL)
-rze{j}_b:
-CP C
-JR Z,rze{j}_n
-DEC A
-LD E,A
-EXX
-LD E,A
-EXX
-LD A,({cl})
-LD D,A
-LD A,C
-EXX
-CP D
-JR NC,rze{j}_d
-LD D,A
-rze{j}_d:
-EXX
-LD A,IYL
-LD L,A
-CALL rzs
-rze{j}_n:
-'''
-def _rzR(k):
-    j=k+1; cr='rzc0' if k%2==0 else 'rzc1'
-    put=f'''LD HL,{cr}
-LD D,(HL)
-EXX
-CP D
-JR NC,rzR{k}_c
-LD D,A
-rzR{k}_c:
-EXX
-LD A,E
-EXX
-LD E,A
-EXX
-LD A,IYL
-LD L,A
-JP rzs
-''' if k==3 else f'''LD A,({cr})
-LD D,A
-JP rzput
-'''
-    return f'''rzR{k}:
-LD A,(rzN+{j})
-LD HL,rzO+{j}
-CP (HL)
-RET Z
-JR C,rzR{k}_l
-LD E,A
-LD C,(HL)
-LD A,(rzN+{k})
-CP C
-JR C,rzR{k}_a
-LD C,A
-rzR{k}_a:
-LD A,C
-CP E
-RET NC
-DEC E
-{put}rzR{k}_l:
-LD C,A
-LD A,(HL)
-DEC A
-LD E,A
-LD D,0
-JP rzput
-'''
+# rze0: the left end; rze1: boundaries j = 1..min(k,3) then the right end (index j+1, rzeR), as rze<j>/rzR<j> were,
+# one loop (0 in the gate: written for size): IX = rzN+j (rzO = rzN-5), the strip colours by parity of j by swapping
+# rzc0/rzc1 after each step (rzcol sets both before every rze0/rze1 call); IX kept for the callers
 _RZE=f'''rze0:
 LD A,(rzN)
 LD HL,rzO
@@ -598,12 +490,71 @@ LD E,A
 LD A,(rzc0)
 LD D,A
 CALL rzput
-{_rze(1)}DEC IYH
-JP Z,rzR1
-{_rze(2)}DEC IYH
-JP Z,rzR2
-{_rze(3)}{_rzR(3)}{_rzR(1)}{_rzR(2)}'''
-
+rze1:
+PUSH IX
+LD IX,rzN+1
+CALL rzeL
+POP IX
+RET
+rzeL:
+LD A,(IX+0)
+CP (IX-5)
+JR Z,rzeL_n
+JR C,rzeL_l
+CALL rzeG
+JR rzeL_n
+rzeL_l:
+LD C,A
+LD A,(IX-5)
+CP (IX+1)
+JR C,$+5
+LD A,(IX+1)
+CP C
+JR Z,rzeL_n
+DEC A
+LD E,A
+LD A,(rzc1)
+LD D,A
+CALL rzput
+rzeL_n:
+LD HL,(rzc0)
+LD A,L
+LD L,H
+LD H,A
+LD (rzc0),HL
+INC IX
+LD A,IXL
+CP LOW(rzN+4)
+JR Z,rzeR
+DEC IYH
+JR NZ,rzeL
+rzeR:
+LD A,(IX+0)
+CP (IX-5)
+RET Z
+JR NC,rzeG
+LD C,A
+LD A,(IX-5)
+DEC A
+LD E,A
+LD D,0
+JP rzput
+; A = rzN[j] > rzO[j]: pixels max(rzO[j], rzN[j-1]) .. rzN[j]-1 in (rzc0), if any
+rzeG:
+LD E,A
+LD C,(IX-5)
+LD A,(IX-1)
+CP C
+JR C,$+3
+LD C,A
+LD A,C
+CP E
+RET NC
+DEC E
+LD A,(rzc0)
+LD D,A
+JP rzput
+'''
 # boundary loads: A = count (1..3), C = row, B = 0
 def _ldb(lst,src):
     p=f'rzl{lst}{_nm()}'
@@ -1206,6 +1157,7 @@ rzO:
 DS 5
 rzN:
 DS 5
+ ASSERT rzN==rzO+5
 '''
 _RZOLD=['OB5d_8253','OB5d_825B','OB5d_8263','OB5d_8298','OB5d_82A4','OB5d_82B0','OB5d_82B5','OB5d_8321','OB5d_836A','OB5d_83BD',
         'OB5d_850C','OB5d_8529','OB5d_8543','OB5d_8558','OB5d_8759','OB5d_8761','OB5d_8767','OB5d_876D','OB5d_8597','OB5d_859C','OB5d_85A1']
@@ -1352,9 +1304,20 @@ LD HL,stqb
 LD A,0xFF
 stq_m1:
 LD (stqoc_j+1),HL
-"""+''.join(f'LD (stqcp{_k}+1),A\n' for _k in range(1,_NU))+'CP 0xFF\nJR Z,stq_m3\nINC A\nstq_m3:\nLD (stqt+1),A\n'+"""
+LD HL,stqcp1+1
+LD DE,stqcp2-stqcp1
+LD B,{_NU-1}
+stq_ml:
+LD (HL),A
+ADD HL,DE
+DJNZ stq_ml
+CP 0xFF
+JR Z,stq_m3
+INC A
+stq_m3:
+LD (stqt+1),A
 JP stq_m9
-"""
+"""+''.join(f' ASSERT stqcp{_k+1}-stqcp{_k}==stqcp2-stqcp1\n' for _k in range(1,_NU-1))
 # stqt<k> (CP 3, &FF in clip mode): a type-3 star through stq3 (L = y, E = x); stqx<k>: a split type-2 star
 # through stqs2 (H = HIGH zrl, L = y, E = x).  Both keep C and D.
 # (size) stqo<k> loads the star's y (L) and x (E) and calls the one shared dispatch stqoG (A = R_SS; stqt's operand

@@ -3121,15 +3121,13 @@ _fzO('B6',0x9026,0x90AC,_FSH)
 # The 6502's step count guard is dead (a forward or backward walk from the top meets ymax within n - 1 steps).
 for _a in (0xAAC2,0x99C9,0x99CA,0x99CC): refs['B5'].add(_a)
 refs['M'].add(0x2595); refs['M'].add(0x22CB)
-def _hzedge(k):
-    # k = 'A' (forward, r_ta = &1135 + y) or 'B' (backward, r_tb = &0F00 + y).  A = dy > 0, D = y0, E = cur, C = next
-    if k=='A': tab='EX AF,AF\'\nLD A,D\nADD A,0x35\nLD L,A\nLD H,0x11\nEX AF,AF\'\n'
-    else: tab='LD L,D\nLD H,0x0F\n'
-    ctab='ADD A,0x35\nLD L,A\nLD H,0x11\n' if k=='A' else 'LD L,A\nLD H,0x0F\n'
-    nxt='gzp_ca' if k=='A' else 'gzp_cb'
-    fin='hzp_cbs' if k=='A' else 'LA_8439'
-    # (size) the r7_e8c set-up shared by both chains (0.006/iter): in A's text only
-    clc='hzp_clc:\n'+'''PUSH IX
+# hzp_clc: the clipped edge's set-up for both chains (0.003/iter: one copy), called from hzp_cl<k> with HL = the
+# chain's table base (r_ta &1135, r_tb &0F00); B, C, D, E, IX, IY as there; returns HL = table + ystart as {ctab} made it
+_HZCLC='''; hzp_clc: both chains' clipped-edge set-up
+hzp_clc:
+PUSH BC
+PUSH HL
+PUSH IX
 PUSH IY
 LD B,A
 LD A,IYL
@@ -3155,7 +3153,37 @@ POP IY
 POP IX
 LD D,A
 LD A,IYL
-'''+'RET\n' if k=='A' else ''
+POP HL
+ADD A,L
+LD L,A
+LD A,C
+OR A
+JR NZ,hzp_clc1
+LD C,D
+LD A,(0x20)
+CALL gzp_zl
+JR hzp_clcx
+hzp_clc1:
+LD A,D
+LD (gzp_a+1),A
+LD A,(0x21)
+LD (gzp_d+1),A
+LD A,(0x1A)
+LD E,A
+LD A,(0x20)
+CALL gzp_sh1
+hzp_clcx:
+POP BC
+LD IYH,C
+RET
+'''
+def _hzedge(k):
+    # k = 'A' (forward, r_ta = &1135 + y) or 'B' (backward, r_tb = &0F00 + y).  A = dy > 0, D = y0, E = cur, C = next
+    if k=='A': tab='EX AF,AF\'\nLD A,D\nADD A,0x35\nLD L,A\nLD H,0x11\nEX AF,AF\'\n'
+    else: tab='LD L,D\nLD H,0x0F\n'
+    ctab='ADD A,0x35\nLD L,A\nLD H,0x11\n' if k=='A' else 'LD L,A\nLD H,0x0F\n'
+    nxt='gzp_ca' if k=='A' else 'gzp_cb'
+    fin='hzp_cbs' if k=='A' else 'LA_8439'
     return f'''LD B,A
 LD A,D
 CP IYL
@@ -3277,7 +3305,7 @@ LD C,IXL
 LD A,E
 CALL gzp_sh
 JR hzp_dn{k}
-{clc}; the edge starts above the window (B = dy): r7_e8c's set-up from row ystart
+; the edge starts above the window (B = dy): r7_e8c's set-up from row ystart
 hzp_cl{k}:
 LD A,D
 ADD A,B
@@ -3285,31 +3313,12 @@ CP IXH
 JR C,$+4
 LD A,IXH
 CP IYL
-JP Z,hzp_na{k}
-JP C,hzp_na{k}
-PUSH BC
+JR Z,hzp_na{k}
+JR C,hzp_na{k}
+LD HL,{'0x1135' if k=='A' else '0x0F00'}
 CALL hzp_clc
-{ctab}LD A,C
-OR A
-JR NZ,hzp_c1{k}
-LD C,D
-LD A,(0x20)
-CALL gzp_zl
-JR hzp_cx{k}
-hzp_c1{k}:
-LD A,D
-LD (gzp_a+1),A
-LD A,(0x21)
-LD (gzp_d+1),A
-LD A,(0x1A)
-LD E,A
-LD A,(0x20)
-CALL gzp_sh1
-hzp_cx{k}:
-POP BC
-LD IYH,C
 JP hzp_dn{k}
-'''
+{_HZCLC if k=='A' else ''}'''
 # The polygon code is unrolled for at most 8 vertices (f_ship's gather gzsh_cr, R_POLY's scan hzsc_<k>) and lights
 # hue ramps 0-8 only (gzsh_f's inline f_col, LB6_922F): R_PN's writers are f_ship (a face's n), f_itemv (a detail's
 # or fin's n, 3 for a fin) and the hangar's fh_rect (4), and f_col's are f_ship (a face's ramp) and f_itemv (a
