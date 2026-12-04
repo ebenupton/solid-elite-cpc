@@ -237,12 +237,13 @@ loadmap.append('rt.bin 0 7966')
 loadmap.append('im.bin 0 16127')
 loadmap.append('xt.bin 0 14336')
 print('thunks',len(far))
-src='\n'.join(rtA+bodyA+imt+body+[f' ASSERT LOW({e})==0' for e in sorted(ALIGNCHK)])
+src='\n'.join(rtA+bodyA+imt+body+[f' ASSERT LOW({e})==0' for e in sorted(ALIGNCHK)]+[f' ASSERT {e}' for e in XASSERT])
 src=src.replace('zstack','0x3E00').replace('zswap','0x0300')
 open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
 r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
 print((r.stdout+r.stderr)[-900:])
+if 'Negative BLOCK' in r.stdout+r.stderr: print(' error: a DS moved the PC backwards (overlapping chunks: the binary no longer matches the listing)'); sys.exit(1)
 # JR/DJNZ out of range (an inlined far site, LD HL,t : CALL kzt, grew the code under it): note (target, the label
 # before the JR) in ZGBAD so that the next pass keeps G thunks there, and ask link.py for another pass
 ZGRETRY=False
