@@ -7,6 +7,8 @@ refs['M'].add(0x2F1A)      # JSTGY (RESET)
 refs['B7c'].add(0x9886)    # QQ23_C (TT210)
 
 # ---- B7c TT22 (galactic chart), TT15 (cross-hairs), TT126/TT14/TT128 (range circle), 8842-8968
+# (TT22's tail, QQ19 from QQ9/QQ10 and COL = GREEN before TT15, is TT103's: TT66 left QQ11 = 64, so TT103's BMI
+# TT105 is not taken there; the gnum set-up TT224 did before its JSR gnum is gnum's own first five instructions)
 O('B7c',0x8842,0x8968,'''LD A,64
 @C LM_20B8
 LD A,16
@@ -43,16 +45,7 @@ LD A,(0x7D)
 INC A
 LD C,A
 JR NZ,cz22a
-LD A,(0xE1)
-@C LB7c_86AF
-LD (0x6D),A
-LD A,(0xE2)
-@C LB7c_86AD
-LD (0x6E),A
-LD A,4
-LD (0x6F),A
-LD A,0xAF
-LD (17),A
+@J  LB7c_8BB5
 LB7c_88A1:
 LD HL,129
 LD C,(HL)
@@ -496,11 +489,6 @@ LD A,0x2F
 LD A,0x3F
 @C LM_209D
 @C LM_21A2
-LD HL,0x7A
-LD (HL),0
-LD C,12
-LD L,6
-LD (HL),C
 @C LB7c_8A16
 JR C,cz4
 LD (0x0C),A
@@ -1711,8 +1699,8 @@ czen4:
 @J  LB7c_94C0''')
 
 # ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
-# (czfn takes HL across @C: the @J before it has one space, not a split point, so czfn stays in wfile's piece and
-# the @C is a plain CALL; a far call's thunk would load HL)
+# (czfn takes HL across @C: the @J before it has one space and czfn leaves by JR to the block's last RET, so there is
+# no split point and wfile, czfn and rfile stay one piece: the @C is a plain CALL; a far call's thunk would load HL)
 refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
 O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
 LD DE,0x087E
@@ -1752,7 +1740,7 @@ LD (DE),A
 INC DE
 DJNZ czfn6
 LD DE,7
-RET
+JR czfnr
 LB7c_9832:
 LD HL,0xA1
 LD DE,0+(LB7c_97DE+10)
@@ -1772,6 +1760,7 @@ LD C,A
 LD D,B
 LD E,255
 LD A,(0x087E)
+czfnr:
 RET''')
 
 # ---- B7c TT182 (short-range chart loop), TT81, TT111 (nearest system: warm, 0.2/iter in the gate, kept tight),
@@ -2078,8 +2067,7 @@ O('B7c',0x8F75,0x915D,'''LD (0x70),A
 RET
 LB7c_8F78:
 @C LB7c_8E72
-LD HL,0x0CA0
-@C czqq2
+@C czqq3
 LB7c_8F99:
 @C LM_20AF
 LD (0x0C7A),A
@@ -2359,6 +2347,8 @@ LB7c_915A:
 
 # ---- B7c EQSHP (equip ship: the list, the purchase cascade et0..et11, pres/err), dn/dn2, eq, prx, qv (pick a
 # view), hm, refund, 915D-9367
+# et5..etB (items 6-11: BST, ESCP, BOMB, ENGY, DKCMP, GHYP) by one loop over czett (the flag's new value, its address
+# in page &0C): Y = 111 + item - 6 for pres, X = the flag (0, or &7F for the bomb) and Y = 118 into dn as the 6502.
 refs['B7c'].add(0x9367)    # PRXS_C
 O('B7c',0x915D,0x9367,'''LD A,32
 @C LB7c_86DB
@@ -2485,13 +2475,19 @@ LD A,0x8F
 @C LB7c_933B
 czet5:
 LD E,111
-CP 6
-JR NZ,czet6
-LD HL,0x0C5D
-LD C,(HL)
+PUSH BC
+LD HL,czett
+LD BC,0x0606
+czetl:
+CP C
+JR Z,czetm
+INC HL
+INC HL
+INC E
 INC C
-DEC C
-JR Z,czed9
+DJNZ czetl
+POP BC
+JR czet9
 czpres:
 LD HL,0x56
 LD (HL),E
@@ -2504,61 +2500,26 @@ LD A,31
 LB7c_9250:
 @C LB7c_92C4
 @J LB7c_94C0
-czed9:
-DEC (HL)
-czet6:
-INC E
-CP 7
-JR NZ,czet7
-LD HL,0x0C62
+czett:
+DB 0xFF,0x5D,0xFF,0x62,0x7F,0x5E,0x01,0x5F,0xFF,0x60,0xFF,0x61
+czetm:
+POP BC
 LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
-DEC (HL)
-czet7:
-INC E
-CP 8
-JR NZ,czet8
-LD HL,0x0C5E
-LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
-LD C,0x7F
-LD (HL),C
-czet8:
-INC E
-CP 9
-JR NZ,czeta
-LD HL,0x0C5F
-LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
+INC HL
+LD L,(HL)
+LD H,0x0C
 INC (HL)
-czeta:
-INC E
-CP 10
-JR NZ,czetb
-LD HL,0x0C60
-LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
 DEC (HL)
-czetb:
-INC E
-CP 11
-JR NZ,czet9
-LD HL,0x0C61
-LD C,(HL)
-INC C
-DEC C
 JR NZ,czpres
-DEC (HL)
+LD (HL),C
+CP 8
+JR Z,czetn
+LD C,B
+czetn:
+LD E,118
+OR A
+JR czet11
 czet9:
-INC E
 CP 12
 JR NZ,czet10
 @C LB7c_92E9
@@ -3408,7 +3369,6 @@ LD E,100
 @C LB7c_867C
 @C LB7c_8D18
 @C LB7c_8E72
-LD HL,0x5E
 @C czqq2
 LB7c_94C0:
 LD A,0xFF
@@ -3417,7 +3377,11 @@ LD A,0x88
 INC A
 DEC A
 @J LM_21AB
+czqq3:
+LD HL,0x0CA0
+DB 0x01
 czqq2:
+LD HL,0x5E
 PUSH DE
 LD DE,0x0C9A
 LD BC,6

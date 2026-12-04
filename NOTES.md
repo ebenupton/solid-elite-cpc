@@ -949,3 +949,29 @@ Left (found by dupseq, not taken; priced at the 5 B/NOP rule or not worth the ri
     different offsets in 67_gB6F f_lines/fln, LL9's sign-add blocks bzf/bzs), where a table or helper costs as much as it
     saves; exact repeats >= 6 bytes there total ~300 bytes of small idioms
   - session tr1 differs from iteration 243 on master too (RAND / a ship slot): not investigated here
+
+## Cold UI code table-driven, 4 December 2026 (role gT, on master d6b6001; tools/ovr.d/70_cold.py)
+Brief: make the docked/UI code's parameterised repetition (key ladders, print runs, set-up sequences, loops differing in
+offsets) table-driven by hand. Survey first (build/gT_work scripts over the ovr.d sources and the linked listing):
+- print runs (LD A,n : @C TT27/DETOK/TT26/spc/plf..., XC/YC/COL stores, SCF between): every straight run of two or more
+  calls in the cold files, priced as a script (CALL walker + 1-2 bytes an op + end byte), saves 91 bytes in all before
+  the walker (~35-40 bytes, and it must live in rt.asm, since an inline-data CALL cannot be a far call). The runs are
+  short (the longest saves 8): the screens interleave tests and computed arguments. Not built.
+- key ladders: TT102 (B4 A1EC) is the only real one. Each entry is CP : JR NZ : SCF : LD HL,t : JP kzt0_3 (11 bytes,
+  the targets are far M stubs); a key/DW table needs an F_ thunk in rt per target (6 bytes) plus a dispatcher: ~10
+  bytes in all. Not built. FREEZE's option keys are already a table (DKS3 loop over the &805E key list).
+- loops differing in offsets / parameter tables: EQSHP's et5..etB cascade (below); STATUS's equipment flags (~14 bytes
+  net once XX4 = 117 and the carry/Y per call are kept exact: not built); HALL's three HAS2 calls (no gain).
+Built:
+| change | bytes (cb.py) | NOPs/iter |
+|---|---|---|
+| EQSHP et5..etB (items 6-11): one loop over czett (new value, address in page &0C), Y = 111 + item - 6, pres/dn exits as the 6502 | -31 | 0 (EQSHP's purchase path does not run in the gate) |
+| TT22's tail (QQ19 from QQ9/QQ10, COL = GREEN, into TT15) is TT103's: @J TT103 (TT66 left QQ11 = 64: its BMI not taken) | -25 | 0 (docked) |
+| TT224: gnum's own set-up (R = 0, T1 = 12, X = 12) was repeated before its JSR gnum: dropped | -10 | 0 |
+| czqq2 (hyp1's and TT170's QQ2 copy): the source pointer went in HL across @C (a far call's thunk loads HL); two entries czqq3/czqq2 load it themselves | +1 | 0 |
+| czfn (wfile/rfile name copier, HL across @C): leaves by JR to rfile's last RET, so no split point remains and the three stay one piece | +1 | 0 |
+cb.py code bytes 86271 -> 86204 (-67), data 25269 (same). Gate POISON=0 59869 -> 59890 (+21: layout; the build without
+the TT22 change gives the same 59890), live+POISON pass.
+- Found on the way: master d6b6001's czqq2 takes HL across @C. With the TT22 change the partition moved czqq2 away from
+  hyp1 and the gate diverged at iteration 648 (QQ2 copied from a code address: WLOG=C9A showed the LDIR source). The
+  same bug was fixed on master meanwhile (e69983e, source in BC); this version is a byte shorter.
