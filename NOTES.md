@@ -548,3 +548,31 @@ three far calls to B5), r_disc's tail (pf5, r_dbm, pt, z9: direct LD HL,nn code,
 TIDY/TI3 (MULT12/TIS1/NORM calls), pf_craters/pf_one (calls), TT27/TT50 (text dispatch). Rewriting those by hand
 gains about 10-20% of their time, a few NOPs each; the larger costs there are far calls, which a relayout
 (tools/relayout.sh, after merging) can move but hand code cannot.
+
+## B4 by hand, fork gB4a, 4 December 2026 (tools/ovr.d/57_gB4a.py, local labels cz4*)
+Compiled B4 ranges replaced by hand Z80: game loop tail and spawning (TT17afterall .. KILLSHP .. ZINF, msblob, me2,
+Ze, DORND, MTT4, TT100 .. mt3), TT102's key dispatch and LABEL_3/HME1/TT107/T95/BAD, FAROF2/MAS4/DEATH, WARP,
+FREEZE/DOVOL, TT217, MESS/mes9, OUCH, TIDY. Cold paths written for bytes; TT100's frame path, DORND (0.19/it),
+LABEL_3's flight case and TIDY (0.22/it, its copies in line: a shared copy loop cost +20 NOPs/it) for bytes and
+cycles. Carry kept exactly wherever a reader exists: DORND reads it, so every path into Ze/ZINF/DORND/GTHG keeps
+the 6502's carry (PUSH AF round AND/OR, CCF after CP, SCF where the 6502 CMP left C = 1); TT27 reads it (MESS);
+the screen stubs from TT102 get the CMP's carry (SCF); FAROF2 returns it in 6502 polarity. Measured against
+master 70b3fb0 (bytes of the code under the range's labels plus its cz4 locals; NOPs/iter by PROF annotation,
+gate POISON=0):
+  range (6502 instructions)                              bytes before  after   NOPs/it before  after
+  9E1E-A1B3 TT17afterall .. mt3 (444)                         1353      1052          42.3     38.7
+  A1EC-A2DE TT102 .. BAD (107)                                 312       275           5.4      4.0
+  A2E0-A37D FAROF2, MAS4, DEATH (74)                           211       199           0.0      0.0
+  A43B-A496 WARP (37)                                          127       106           0.0      0.0
+  A54E-A70A FREEZE .. TIDY (202)                               592       502          52.1     48.3
+  total (864)                                                 2595      2134          99.8     91.0
+  2.99 -> 2.47 bytes per 6502 instruction; link.py code bytes 101299 -> 100752 (-547, its @C/@J estimate);
+  gate 59912 -> 59892 POISON=0, live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers):
+  cr2 cr3 dd1 eq1 mk1 kc3 cs2 dn1 (before the TIDY copy change), cr2 dd1 mf1 kc2 (after it).
+Found on the way (NOT fixed here, outside this range set): an @C may be a far call through a G/zc thunk, which
+loads HL, so a hand routine that takes an argument in HL across @C works only while caller and callee share a
+segment. 70_cold.py's czq (STATUS's equipment lines: LD HL,flag : LD A,token : @C czq) broke under this file's
+layout (czq landed in another segment: "Fuel Scoops" listed at gate iteration 0, SCREEN differs); the gate and
+replays above were run with czq's three call sites rewritten as LD A,(flag) : INC A : DEC A : LD A,token :
+JR Z : @C czp2 (patch kept out of this commit). 70_cold's czfn (wfile/rfile, HL and DE arguments) and
+10_platform's zsn (PUSH HL first) have the same shape.
