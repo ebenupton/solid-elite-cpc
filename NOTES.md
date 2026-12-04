@@ -626,6 +626,9 @@ Totals: about 10.7K of listing bytes -> 7.4K (B6 hot ~2.4, B6 cold ~2.0, B5 ~2.6
 against ~3.1 compiled); cb.py code bytes 101299 -> 97654 on 70b3fb0 (-3645), 98626 -> 95099 after merging master
 70c83ba (-3527). By annotation about -95 NOPs/iter (B6 -57, B5 -11, A -26). Gate POISON=0 59939 after the merge,
 59875 after tools/relayout.sh (callw.txt refreshed: the rewrites dropped call-site labels); live+POISON pass both.
+Sessions replayed IDENTICAL (own live masks): B6 + B6-cold build: tr1 dd1 md1 eq1 sv2 mk1 pt3 kc3 dj1 pn2 sc1 dm5 cr2
+px3; final merged build (with A, B5, master): sv1 sc1 mn2 cr2 tr1 dd1 cs2 pm1 (plus each fork's own on its branch).
+Not run by any session or the gate: F_DSTAR, R_INIT (checked by reading).
 Pitfalls found:
   - x6z OPFIX/IMMFIX remap operands of compiled instructions: f_behind's F_PLZH/F_PLZL are &18FD/&18FE (61_frame2),
     not B6 84A2/84A3; R_DISC2/r_smx read R_NDISCR through the relocated _NDR page (20_raster). The gate passed with
