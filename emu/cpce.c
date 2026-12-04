@@ -487,6 +487,7 @@ static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t 
 static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
 static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
+static uint32_t *rprof;   /* RPROF=file: memory reads (not M1) per (segment, address), segment 0 below &C000 */
 static uint32_t *profc;   /* PROFCNT=file: M1 opcode fetches per (segment, pc) (a prefixed instruction counts at each prefix byte) */
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
@@ -538,6 +539,8 @@ static void dbg(void *ud,uint64_t pins){
             }
         }
     }
+    if(rprof){ uint64_t rm=Z80_MREQ|Z80_RD; if((pins&rm)==rm && (lastpins&rm)!=rm && !(pins&Z80_M1)){ uint16_t a=Z80_GET_ADDR(pins);
+        rprof[(uint32_t)a+((a>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]++; } }
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
@@ -677,6 +680,7 @@ int main(int argc,char**argv){
     if(getenv("WCODE")) wcode=1; if(getenv("INV")) invchk=1;
     if(getenv("PROF")) profs=calloc(8*65536,4);
     if(getenv("PROFCNT")) profc=calloc(8*65536,4);
+    if(getenv("RPROF")) rprof=calloc(8*65536,4);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
     if(getenv("WATCH")) watch=strtol(getenv("WATCH"),0,16);
     if(getenv("CMP")){
@@ -715,6 +719,7 @@ int main(int argc,char**argv){
     while(!stopped&&us<lim){cpc_exec(&cpc,1000);us+=1000;}
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
+    if(rprof){FILE*f=fopen(getenv("RPROF"),"wb"); fwrite(rprof,4,8*65536,f); fclose(f);}
     if(profc){FILE*f=fopen(getenv("PROFCNT"),"wb"); fwrite(profc,4,8*65536,f); fclose(f);}
     if(getenv("DISCOUT")&&cpc.fdd.data_size){ FILE*f=fopen(getenv("DISCOUT"),"wb"); if(f){ fwrite(cpc.fdd.data,1,cpc.fdd.data_size,f); fclose(f);} }   /* the data disc as the run left it (saves) */
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}

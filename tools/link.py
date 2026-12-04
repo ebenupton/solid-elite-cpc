@@ -84,6 +84,14 @@ for mp in ORDER:
         c_.lines=o_
 # leftover refs: emit trailing/unlinked gap data
 extra=[]
+# a gap ends at the next BBC label past its last reference (the BBC's own extent: F_SLV is 52 bytes, lv_k2 2, not
+# the +256 the rule below would give)
+_GLAB=collections.defaultdict(list)
+for _n,_v in P.labels.items():
+    for _m,_a,_ in _v:
+        if _a is not None: _GLAB[_m].append(_a)
+for _m in _GLAB: _GLAB[_m].sort()
+import bisect as _bis
 for mp in ORDER:
     miss=sorted(x for x in refs[mp] if x not in emit[mp] and x not in cover[mp])
     runs=[]
@@ -93,7 +101,8 @@ for mp in ORDER:
     for a,b in runs:
         # extend to the next covered byte, at most +256
         e=b+1
-        while e<b+256 and e not in cover[mp] and e not in emit[mp] and e<=MAPRANGES[mp][-1][1]: e+=1
+        _k=_bis.bisect_right(_GLAB[mp],b); _nl=_GLAB[mp][_k] if _k<len(_GLAB[mp]) else 1<<20
+        while e<b+256 and e<_nl and e not in cover[mp] and e not in emit[mp] and e<=MAPRANGES[mp][-1][1]: e+=1
         g=Gen(mp); emit_gap(g,mp,a,e)
         c=Chunk('data',mp,a); c.lines=g.o; allc[mp].append(c); print('extra gap',mp,hex(a),hex(e))
 def lsize(l):
@@ -103,6 +112,8 @@ def lsize(l):
     if l.startswith('@C'): return 3
     if l.startswith('@ACC'): return 16
     if l.startswith('ALIGN ') and int(l.split()[1].split(',')[0],0)<=16: return int(l.split()[1].split(',')[0],0)-1
+    m_=re.match(r'DS (\d+)(,\s*\d+)?$',l)
+    if m_: return int(m_[1])
     if l.startswith('DS '): return 255
     if not l or l.endswith(':') or ' EQU ' in l or l.startswith(';'): return 0
     if l.startswith('DB '): return l.count(',')+1
@@ -222,6 +233,7 @@ def isal(c):
     if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
     if c.mp=="B5" and 0xA0C0<=c.addr<=0xA9C0 and (c.addr&255)==0xC0 and not getattr(c,"force",False): return False   # rebase: star tables r_s0y..r_s1b, compiled users only for now
     if (c.mp,c.addr)==("B6",0x9AE8) and not getattr(c,"force",False): return False   # FC_ face tables: compiled code only, no page arithmetic
+    if (c.mp,c.addr)==("B7c",0x99B7) and not getattr(c,"force",False): return False   # TKN1: read only by DETOK's compiled (V),Y (16-bit adds): its BBC page offset buys nothing (was up to 255 bytes of pad)
     return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
@@ -377,7 +389,7 @@ for p in pieces: _zxlchk(p.lines,'code')
 for k in warn:
     if k.startswith('ZXL'): print(k)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
-print('nouser',sum(c.size for c in fixed if not c.users))
+print('nouser',sum(c.size for c in fixed if not c.users),sorted([(c.mp,hex(c.addr),c.size) for c in fixed if not c.users],key=lambda x:-x[2])[:24])
 
 _kzfx={id(c) for c in _kz_fixed()}; _lkfx={id(c) for c in fixed}
 if _kzfx!=_lkfx:
