@@ -812,6 +812,20 @@ fixed holes 1575, runtime free 802; gate POISON=0 59854.
 
 Total footprint (segments + fixed data) 122371 -> 119878 (-2493).  Gate POISON=0 59854 -> 59843 (no cost).
 
+With the two forks merged (text tokens -776, "Text tokens compressed (gD2)"; speed tables gzct/zsm2 -704 for +37
+NOPs, "Speed tables (gD2)") and master f12c7df merged (73_gD2qq cuts master's hand-written TT27 override at 97DA,
+since its ex/TT51/TT50 read the plain QQ18): against master f12c7df (cb.py 89768 + 25269 = 115037, segments 96480,
+fixed data 20984, holes 1572, runtime free 946, gate 59801):
+  cb.py 90843 + 21114 = 111957 (-3080); segments 94988 (-1492); fixed data 18926 (-2058); footprint 113914 (-3550);
+  fixed holes 3630 (1920 of it the low area above the runtime), runtime free 2482; gate POISON=0 59827 (+26),
+  live+POISON pass; all 36 sessions/cov replays IDENTICAL on the merged build.
+
+A third latent layout bug found on the way (also fixed on master meanwhile for czq/czfn): 70_cold passed arguments
+in HL through @C (czq, czfn, czqq2), and a far call's thunk loads HL with the target; when a relayout split the
+pieces the status screen listed equipment the commander lacked (cr2 at iteration 0) or skipped a key read (cr2
+iteration 23).  czqq2 now takes its source in BC.  Checker: scratch gD2/hlchk2.py (hand-written @C/@J targets that
+read HL before writing it).
+
 New link support: DROP(mp,a,b) (x6z GAPDROP: BBC bytes, SKIP workspace or data items, never emitted, labels
 included, so a use left anywhere fails the assembly; an empty override O() keeps the label: r_sbh_bdx0 &B2EF,
 read by 20_raster, came out at a random address that way, gate iteration 64); XDATA (an override's own data chunk,
@@ -836,6 +850,9 @@ Looked at and left:
   dead in direct mode, nothing else docked-only needs room; STLZV/mzqc caches persist across docking (tags emptied
   only by BEGIN).
 - R_S2L0/L1/R0/R1 (768) never read in any session or the gate (no two-disc frame), but they are the game's.
+- szpt (22_raster3, 256 bytes, 11 entries read): indexed by BDN (0..3, &40) and NDN (0..4); either a test in line
+  (LD A,D : AND &47 : CP 3, twice: +5 NOPs and +7 bytes per szg call) or code/data in its unread offsets; not done.
+- small 2-byte entries inside B7 tables (pis_t-like, B7 &B52F-&B57E) never read, but indexed: not droppable alone.
 ## Speed tables (gD2), 4 December 2026 (branch of ea8cb9a: gate 59,854 POISON=0)
 CPC-only speed tables that copy or can be derived from BBC data; bytes = segment bytes used (end of each segment
 before its zsid pad) + fixed data, from the link's elite.lst / link.log; NOPs by annotation (PROF ticks / 4, gate)
