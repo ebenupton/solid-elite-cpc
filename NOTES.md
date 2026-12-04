@@ -735,3 +735,33 @@ Looked at and left:
   dead in direct mode, nothing else docked-only needs room; STLZV/mzqc caches persist across docking (tags emptied
   only by BEGIN).
 - R_S2L0/L1/R0/R1 (768) never read in any session or the gate (no two-disc frame), but they are the game's.
+## Speed tables (gD2), 4 December 2026 (branch of ea8cb9a: gate 59,854 POISON=0)
+CPC-only speed tables that copy or can be derived from BBC data; bytes = segment bytes used (end of each segment
+before its zsid pad) + fixed data, from the link's elite.lst / link.log; NOPs by annotation (PROF ticks / 4, gate)
+and by the POISON=0 gate total.
+| item | before | after | bytes | NOPs/it |
+|---|---|---|---|---|
+| gzct (f_col's finished results for ramps 0-8, 9 x 32 x 4) | 1152 B table in seg 6 | ramps back in CPC form (576 B at LT_P0's place, B6 &A848) + LT_HL0..3 put in index order (68 B, same bytes) + f_col in line twice (+74 B) | ~ -500 | +47 (f_ship's face path 71 -> 118 at 0.735 faces/it) |
+| zsm2 + star records + star-writer variables | data inside the B5 &B800 code piece: ALIGN 256 (44 B) and DS to zsrec0's &40 (58 B) | four XDATA chunks (link.py, below): pads filled by the link | ~ -100 | 0 |
+| total | segments 101834, fixed data 20981, holes 1575 | segments 100445, fixed data 21666, holes 890 | -704 (cb.py 119481 -> 118774) | gate 59854 -> 59891 (+37) |
+- f_col now: entry = LB6_A848 + 64 ramp + 2 level; byte 0 = (c-6) << 4 | (a+1), byte 1 = LOW(Q + 4b) where a, b, c are the
+  BBC ramp word's three HL indices (a 0..14, b 1..16, c 6..16 in the data: checked at link time); Q = LT_HL0..3
+  interleaved, Q[4i+r] = HL_r[i], LOW(LB6_A804) = 4 (ALIGNCHK forces the chunk's BBC page offset).  Pointers into
+  Q come from the nibbles with AND/ADD A,A/RRCA; each row is LD A,(BC) / XOR (HL) / AND &F0 / EX DE,HL / XOR (HL) /
+  EX DE,HL / LD (row),A with B = D = H = HIGH Q.  The hangar's generic f_col (LB6_9249, its own packed words) reads
+  the interleaved Q too (4i + r offsets).
+- Checked: gate POISON=0 59891 and live+POISON pass; all 36 sessions/cov replays IDENTICAL on this build (the hangar's
+  f_col tables are read in 32 of them, Q in all).
+- Pitfall: the first version shared one subroutine between f_ship's face loop and LB6_922F through @C: the
+  partitioner put it in another segment and the far call clobbered HL (the entry pointer): screen difference at gate
+  iteration 1295.  Pass nothing in HL across an @C.
+- link.py XDATA: an override may add CPC-only data chunks, XDATA.append((addr, lines, force)), map X, labels
+  LX_nnnn (the user scans in link.py and kzpart see only [LO]<map>_nnnn labels: map X was added to both); addr's low
+  byte is the page offset kept when aligned (addr & 255 == 0, size >= 200, or force).  zsm2 is LX_0100, zsrec0
+  LX_0240 (offset &40, force), zsrec1 LX_0300, zsp_r..zsw_z LX_0401..LX_0406.  (The records went to fixed RAM: the
+  star code's pieces that load their addresses sit in more than one segment.)
+- Looked at and left: szm1t (4 x 256: page 0 equals r_lm; reversing the page order with a CPL in szw_1 would let
+  r_lm be its last page, -256 B for ~35 NOPs, but the pages must then sit right below r_lm, whose page before is
+  R_S2L1's); dzs2t (128 B, x DIV 10, 2 calls/it: computing it costs ~30 NOPs); dzSQT (192 B, NORM's sqrt guess);
+  szqx/szyp (row base helpers, hot); szpt and zxc/zxd (holes inside page tables: needs link support, the data
+  round's item); mzTL/mzXS and mzqc's pad (40_logic, the HAZEL item of the data round).

@@ -375,9 +375,6 @@ DATAPAD={}
 # (map,addr) of BBC bytes in gaps (SKIP workspace, padding) that nothing in the port reads or writes: never emitted
 # (emit_gap and the leftover-refs pass skip them; a label still used there fails the assembly). ovr.d: DROP(mp,a,b)
 GAPDROP=set()
-# data chunks written by overrides (mp, addr, text): link.py makes each a data chunk of its own (addr's low byte = its
-# page offset, as for BBC data: 0 = page aligned); with no L/O label users it is fixed data, seen by every segment
-XDATA=[]
 LALIAS={}   # label -> label (link.py rewrites every use)
 XASSERT=[]  # assembler ASSERT expressions appended to the build (ovr.d)
 def DROP(mp,a,b):

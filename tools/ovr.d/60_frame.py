@@ -2670,20 +2670,58 @@ _fzO('B6',0xAE8E,0xAEB1,'')   # f_sgs (frame_cold): the native f_sight2 above ch
 # ---- f_col (B6 &9017-&90B5): A = ramp (bit 7: fixed colour A AND 3), X = level -> R_COLE, R_COLO, R_COL2, R_COL3
 # w = LT_P[ramp][X] + 256 LT_P[ramp][32+X]; a = lo AND 31, c = hi >> 2, b = (hi AND 3) * 8 + lo >> 5;
 # row r = ((HL_r[a] EOR HL_r[c]) AND &F0) EOR HL_r[b], HL_r = LT_HL0 + 17r.  HL = HL0+a, IY = HL0+c, IX = HL0+b.
-for _a in (0xA7F2,0xA7FB,0xA804,0xAA88): refs['B6'].add(_a)
-def _crow(r,dst):
-    return f'LD A,(IY+{17*r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{17*r})\nLD ({dst}),A\n'+('ADD HL,BC\n' if r<3 else '')
-def _gzct():
-    # f_col for ramps 0-8, levels 0-31 from the constant LT_ tables: 4 bytes (R_COLE, R_COLO, R_COL2, R_COL3)
+for _a in (0xA7F2,0xA7FB,0xA804,0xA848,0xAA88): refs['B6'].add(_a)
+# gD2: f_col for ramps 0-8 from the ramps themselves (was gzct, 1152 bytes of finished results).  At link time the
+# bytes of LT_HL0..3 (&A804, 4 x 17) are put in index order, Q[4i+r] = HL_r[i] (LOW(LB6_A804) = 4: the chunk keeps
+# its BBC page offset), and LT_P0..8 (&A848, 9 x 64) in a CPC form, two bytes per (ramp, level) at
+# &A848 + 64 ramp + 2 level: byte 0 = (c - 6) << 4 | (a + 1), byte 1 = LOW(Q + 4b) (a 0..14, b 1..16, c 6..16
+# in the BBC ramps, checked), so a, b and c become pointers into Q in a few instructions.  LT_RL/LT_RH go
+# (63_data): the ramps are 64 apart.
+def _gzlt():
     m=lambda a: snapbyte('B6',a)
-    out=[]
+    b6=bytearray(snap['b6'])
+    q=[m(0xA804+17*r+i) for i in range(17) for r in range(4)]
+    ent=[]
     for ramp in range(9):
         base=m(0xA7F2+ramp)|m(0xA7FB+ramp)<<8
+        assert base==0xA848+64*ramp,(ramp,hex(base))
         for x in range(32):
             hi=m(base+32+x); lo=m(base+x)
-            y1=hi>>2; x1=lo&31; y2=((hi&3)<<3)|(lo>>5)
-            out+=[m(0xA804+17*r+y2)^((m(0xA804+17*r+x1)^m(0xA804+17*r+y1))&0xF0) for r in range(4)]
-    return '\n'.join('DB '+','.join(str(v) for v in out[i:i+16]) for i in range(0,len(out),16))
+            a=lo&31; b=((hi&3)<<3)|(lo>>5); c=hi>>2
+            assert a<=14 and 0<=b<=16 and 6<=c<=21,(ramp,x,a,b,c)
+            ent+=[(c-6)<<4|(a+1),4+4*b]
+    b6[0xA804-0x8000:0xA848-0x8000]=bytes(q)
+    b6[0xA848-0x8000:0xAA88-0x8000]=bytes(ent)
+    snap['b6']=bytes(b6)
+_gzlt()
+ALIGNCHK.add('LB6_A804-4')
+def _crow(r,dst):
+    return f'LD A,(IY+{r})\nXOR (HL)\nAND 0xF0\nXOR (IX+{r})\nLD ({dst}),A\n'+('INC HL\n' if r<3 else '')
+def _grow(r,dst):
+    # B = D = H = HIGH Q; C = c's pointer, L = a's, E = b's
+    return f'LD A,(BC)\nXOR (HL)\nAND 0xF0\nEX DE,HL\nXOR (HL)\nEX DE,HL\nLD ({dst}),A\n'+('INC C\nINC E\nINC L\n' if r<3 else '')
+# HL = a ramp entry (even address) -> R_COLE, R_COLO, R_COL2, R_COL3; A = R_COL3; BC DE HL clobbered.  In line in
+# f_ship's face loop and in LB6_922F (a shared subroutine would be a far call, which clobbers HL, wherever the
+# partitioner puts the two apart)
+_GZFC='''LD A,(HL)
+INC L
+LD E,(HL)
+LD C,A
+AND 15
+ADD A,A
+ADD A,A
+LD L,A
+LD A,C
+AND 0xF0
+RRCA
+RRCA
+ADD A,LOW(LB6_A804)+24
+LD C,A
+LD A,HIGH(LB6_A804)
+LD B,A
+LD D,A
+LD H,A
+'''+_grow(0,6)+_grow(1,7)+_grow(2,0x0FC9)+_grow(3,0x0FCA)
 _COL=f'''AND 3
 LD L,A
 LD H,0
@@ -2699,31 +2737,24 @@ RET
 LB6_922F:
 OR A
 JP M,LB6_921E
+PUSH BC
+RRCA
+RRCA
+LD H,A
+AND 0xC0
+LD L,A
+LD A,H
+AND 3
 LD H,A
 LD A,C
 ADD A,A
-ADD A,A
-SRL H
-JR NC,$+4
-OR 0x80
+OR L
 LD L,A
-LD DE,gzct
+LD DE,LB6_A848
 ADD HL,DE
-LD A,(HL)
-LD (6),A
-INC HL
-LD A,(HL)
-LD (7),A
-INC HL
-LD A,(HL)
-LD (0x0FC9),A
-INC HL
-LD A,(HL)
-LD (0x0FCA),A
+{_GZFC}POP BC
 LD D,B
 RET
-gzct:
-{_gzct()}
 LB6_9249:
 LD HL,(OB6_9249)
 ADD HL,BC
@@ -2732,9 +2763,7 @@ LD HL,(OB6_9252)
 ADD HL,BC
 LD E,(HL)
 LD A,D
-RRCA
-RRCA
-AND 0x3F
+AND 0xFC
 LD C,A
 LD IY,LB6_A804
 ADD IY,BC
@@ -2750,15 +2779,18 @@ ADD A,A
 ADD A,A
 ADD A,A
 OR C
+ADD A,A
+ADD A,A
 LD C,A
 LD IX,LB6_A804
 ADD IX,BC
 LD A,E
 AND 31
+ADD A,A
+ADD A,A
 LD C,A
 LD HL,LB6_A804
 ADD HL,BC
-LD C,17
 {_crow(0,6)}{_crow(1,7)}{_crow(2,0x0FC9)}{_crow(3,0x0FCA)}LD D,B
 RET
 OB6_9249:
@@ -2821,7 +2853,7 @@ LD (0x0FC8),A
 PUSH BC
 PUSH DE
 PUSH HL
-; LB6_922F inlined for index v>>4 < 9: HL = gzct + (v>>4)*128 + (C&31)*4
+; f_col for ramp v>>4 < 9 (in line, _GZFC) on the entry LB6_A848 + (v>>4)*64 + (C&31)*2
 LD A,(HL)
 INC HL
 INC HL
@@ -2830,31 +2862,20 @@ INC HL
 EX DE,HL
 RLCA
 RLCA
-RLCA
 LD L,A
-AND 7
+AND 3
 LD H,A
 LD A,C
 AND 31
 ADD A,A
-ADD A,A
 XOR L
-AND 0x7F
+AND 0x3F
 XOR L
 LD L,A
-LD BC,gzct
+LD BC,LB6_A848
 ADD HL,BC
-LD A,(HL)
-LD (6),A
-INC HL
-LD A,(HL)
-LD (7),A
-INC HL
-LD A,(HL)
-LD (0x0FC9),A
-INC HL
-LD A,(HL)
-LD (0x0FCA),A
+PUSH DE
+'''+_GZFC+'''POP DE
 gzsh_cr:
 LD A,(0xDF)
 LD B,A

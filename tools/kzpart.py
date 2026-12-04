@@ -4,7 +4,7 @@
 # segment's code + private data within KZLIM and the data shared between segments (which must sit in fixed
 # low RAM) no larger than with the greedy placement.
 import collections as _kc, random
-_KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
+_KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ|X)_[0-9A-F]{4})\b')
 KZLIM=int(os.environ.get('KZLIM','15600'))
 def _kz_uncond(p):
     for l in reversed(p.lines):

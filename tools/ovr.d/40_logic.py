@@ -693,7 +693,7 @@ _mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
 _mzdat='mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)
 # mzqc (the divide cache, run-time) and mzTL (the products, read by MV40/czv4 in B4 too): one page-aligned fixed
 # data chunk, seen from every segment, so HAZEL &DB00/&DC00 (the same products) need not be emitted
-XDATA.append(('XD',0xBC00,'mzqc:'+chr(10)+'DS 256,0'+chr(10)+'mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])))
+XDATA.append((0xBC00,['mzqc:',' DS 256,0','mzTL:']+['  '+l for l in _db(_hz[0xDB00-0xC000:0xDD00-0xC000]).split(chr(10)) if l],False))   # (no LX_ label: no users, so fixed data)
 assert _qs4(192)<0x10000
 def _mac(t):
     # DE += A*B (A = m 0..127, B = k 0..63) from the symmetric table. Clobbers A C H L.
