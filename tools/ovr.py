@@ -28,13 +28,7 @@ for r in range(24):
         if t is not None: SKIPIT.add(t.idx)
 print('run items skipped',len(SKIPIT),hex(_r0))
 refs['M'].add(0x22CB)
-O('B5d',0x8D3B,0x8D51,'''LD HL,LB5d_8D58
-LD A,(LM_22CB)
-OR A
-JP P,zfnb0
-LD HL,LB5d_8DB0
-zfnb0:
-LD (OB5d_8DA7),HL''')
+# (fnb, B5d 8D3B-8D51: now inside 70_cold.py's r7_crep override 8C3F-8D58)
 # stl_pat: called only by STARS1, whose native loop (40_logic) patches its own multipliers
 refs['M'].add(0x7000)
 O('M',0x38F0,0x392C)

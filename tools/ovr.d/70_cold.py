@@ -1763,3 +1763,2184 @@ LD D,B
 LD E,255
 LD A,(0x087E)
 RET''')
+
+# ---- B7c TT182 (short-range chart loop), TT81, TT111 (nearest system: warm, 0.2/iter in the gate, kept tight),
+# readdistnce, dockEd, hyp, TTX111, wW/wW2, TTX110, 8C62-8E29. FLFLLS (LDA #0 : LDY #&FF) and SCALEY2 (RTS) in line.
+O('B7c',0x8C62,0x8E29,'''LD A,(0x61)
+LD HL,0x0C35
+SUB (HL)
+JR NC,cz182a
+NEG
+cz182a:
+CP 29
+@J NC LB7c_8D02
+LD A,(0x5F)
+INC L
+SUB (HL)
+JR NC,cz182b
+NEG
+cz182b:
+CP 40
+@J NC LB7c_8D02
+LD A,(0x61)
+DEC L
+SUB (HL)
+ADD A,A
+ADD A,A
+ADC A,104
+LD (0x50),A
+RRCA
+RRCA
+RRCA
+AND 31
+INC A
+LD (0x10),A
+LD A,(0x5F)
+INC L
+SUB (HL)
+ADD A,A
+ADC A,90
+LD (0x22),A
+SRL A
+SRL A
+SRL A
+PUSH AF
+LD E,A
+ADD A,0x9C
+LD L,A
+LD H,B
+LD C,(HL)
+INC C
+DEC C
+JR Z,cz182p
+INC E
+INC L
+LD C,(HL)
+INC C
+DEC C
+JR Z,cz182p
+DEC E
+DEC E
+DEC L
+DEC L
+LD C,(HL)
+POP AF
+INC C
+DEC C
+JR NZ,LB7c_8CE1
+JR cz182e
+cz182p:
+POP AF
+cz182e:
+LD A,E
+LD (0x12),A
+CP 3
+JR C,LB7c_8D02
+CP 21
+JR NC,LB7c_8D02
+PUSH DE
+LD A,(0x61)
+@C LB7c_8D6B
+POP DE
+LD A,(0xE0)
+OR A
+JR NZ,LB7c_8D02
+LD A,(0xDF)
+CP 70
+JR NC,LB7c_8D02
+LD A,E
+ADD A,0x9C
+LD L,A
+LD H,B
+LD (HL),0xFF
+LD A,0x80
+LD (0x13),A
+@C LM_20F7
+LB7c_8CE1:
+LD A,B
+LD (0x15),A
+LD (0x23),A
+LD (0x57),A
+LD A,(0x50)
+LD (0x14),A
+LD A,(0x63)
+PUSH AF
+AND 1
+LD L,A
+POP AF
+LD A,L
+ADC A,2
+LD (0x56),A
+LD A,B
+LD E,0xFF
+@C LM_21DE
+LD E,0xFF
+LD A,0xFF
+LD (0x11),A
+LB7c_8D02:
+@C LB7c_86EB
+LD HL,0x8E
+INC (HL)
+@J NZ LB7c_8C62
+RET
+LB7c_8D0D:
+PUSH DE
+LD HL,0x0C37
+LD DE,0x5E
+LD BC,6
+LDIR
+POP DE
+DEC C
+RET
+LB7c_8D18:
+@C LB7c_8D0D
+LD E,127
+LD A,E
+LD (0x7C),A
+LD A,B
+LD (0x78),A
+LB7c_8D23:
+LD A,(0x61)
+LD HL,0xE1
+SUB (HL)
+JR NC,cz111a
+NEG
+cz111a:
+SRL A
+LD (0x7B),A
+LD C,A
+LD A,(0x5F)
+INC L
+SUB (HL)
+JR NC,cz111b
+NEG
+cz111b:
+SRL A
+ADD A,C
+LD HL,0x7C
+CP (HL)
+JR NC,LB7c_8D53
+LD (HL),A
+LD HL,0x5E
+LD DE,0x6D
+LD BC,6
+LDIR
+LD D,B
+LD A,(0x78)
+LD (0x82),A
+LB7c_8D53:
+@C LB7c_86EB
+LD HL,0x78
+INC (HL)
+JR NZ,LB7c_8D23
+LD HL,0x6D
+LD DE,0x5E
+LD BC,6
+LDIR
+LD A,(0x5F)
+LD (0xE2),A
+LD A,(0x61)
+LD (0xE1),A
+LB7c_8D6B:
+LD HL,0x0C35
+SUB (HL)
+JR NC,cz111c
+NEG
+cz111c:
+@C LM_21E7
+LD (0x57),A
+LD A,(0x0C)
+LD (0x56),A
+LD A,(0x5F)
+LD HL,0x0C36
+SUB (HL)
+JR NC,cz111d
+NEG
+cz111d:
+SRL A
+@C LM_21E7
+LD H,A
+LD A,(0x0C)
+LD L,A
+LD DE,(0x56)
+ADD HL,DE
+JR NC,cz111e
+LD H,0xFF
+cz111e:
+LD (0x79),HL
+LD A,H
+LD D,B
+@C LM_212D
+LD A,(0x79)
+LD L,A
+LD H,B
+ADD HL,HL
+ADD HL,HL
+LD (0xDF),HL
+@J LM_21F0
+LB7c_8DB3:
+@C LM_20DC
+LD HL,0xF00F
+LD (0x10),HL
+LD A,205
+@J LB7c_8124
+LB7c_8DC3:
+LD A,(0x87)
+INC A
+DEC A
+JR NZ,LB7c_8DB3
+LD A,(0x45)
+INC A
+DEC A
+RET NZ
+LD A,0xFF
+LD (0x11),A
+@C LM_21F9
+@J M LB7c_8E29
+LD A,(0x81)
+INC A
+DEC A
+JR Z,LB7c_8E23
+PUSH AF
+AND 0xC0
+LD L,A
+POP AF
+LD A,L
+INC L
+DEC L
+RET Z
+@C LB7c_932F
+LB7c_8DE1:
+LD A,(0xDF)
+INC A
+DEC A
+JR NZ,cz111f
+LD A,(0xE0)
+INC A
+DEC A
+RET Z
+cz111f:
+PUSH DE
+LD HL,0x5E
+LD DE,0x0CA0
+LD BC,6
+LDIR
+POP DE
+LD A,7
+LD (0x10),A
+LD A,22
+LD (0x12),A
+LD A,B
+LD (0x13),A
+LD A,189
+@C LM_209D
+LD A,(0xE0)
+INC A
+DEC A
+JR NZ,cz111g
+LD A,(0x0C41)
+LD HL,0xDF
+CP (HL)
+CCF
+JR C,cz111h
+cz111g:
+@J LB7c_8E83
+cz111h:
+LD A,0x2D
+@C LM_209D
+@C LM_20F7
+LB7c_8E19:
+LD A,15
+LB7c_8E1B:
+LD L,A
+LD H,A
+LD (0x44),HL
+LD C,A
+@J LM_2202
+LB7c_8E23:
+@C LB7c_8D18
+JR LB7c_8DE1''')
+
+# ---- B7c TT154 (var's tail), hyp1/TT112/GVL/hy9 (new system's market), GTHG, ptg/MJP (mis-jump), TT18
+# (hyperspace arrival), TT110 (launch), TT114, SUNLAU, LCASH/MCASH, GCASH/GC2, bay, 8F75-915D. DORND reads the
+# carry (ROL), so the carry is kept exact on every path that can reach it.
+O('B7c',0x8F75,0x915D,'''LD (0x70),A
+RET
+LB7c_8F78:
+@C LB7c_8E72
+LD HL,0x0CA0
+@C czqq2
+LB7c_8F99:
+@C LM_20AF
+LD (0x0C7A),A
+LD C,B
+XOR A
+LD (0x8D),A
+cz154a:
+LD HL,LB7c_9886+1
+ADD HL,BC
+LD A,(HL)
+LD (0x6E),A
+@C LB7c_8F5E
+LD HL,LB7c_9886+3
+ADD HL,BC
+LD A,(0x0C7A)
+AND (HL)
+DEC HL
+ADD A,(HL)
+LD HL,0x6E
+BIT 7,(HL)
+LD L,0x70
+JR NZ,cz154b
+SUB (HL)
+JR cz154c
+cz154b:
+ADD A,(HL)
+cz154c:
+JP P,cz154d
+XOR A
+cz154d:
+AND 0x3F
+LD HL,0x8D
+LD E,(HL)
+LD HL,0x0C69
+ADD HL,DE
+LD (HL),A
+INC E
+LD A,E
+LD (0x8D),A
+ADD A,A
+ADD A,A
+LD C,A
+CP 63
+JR C,cz154a
+RET
+LB7c_8FD9:
+@C LM_221D
+LD A,0xFF
+LD (0xBC),A
+LD A,0x1D
+@C LM_2151
+LD A,0x1E
+@J LM_2151
+LB7c_8FEA:
+LD HL,0x0C42
+SET 0,(HL)
+OR A
+LB7c_8FF1:
+LD A,3
+@C LM_20B8
+@C LB7c_851C
+@C LB7c_9412
+LD HL,0x0873
+LD (HL),E
+LB7c_8FFF:
+@C LB7c_8FD9
+LD A,2
+LD HL,0x086B
+CP (HL)
+CCF
+JR C,LB7c_8FFF
+LD (0xE3),A
+LD C,B
+@C LM_2226
+LD A,(0x0C36)
+XOR 0x1F
+LD (0x0C36),A
+RET
+LB7c_901A:
+LD A,(0x0C41)
+LD HL,0xDF
+SUB (HL)
+CCF
+JR C,cz18a
+XOR A
+cz18a:
+LD (0x0C41),A
+LD A,(0x81)
+INC A
+DEC A
+JR NZ,cz18b
+@C LM_20B8
+@C LB7c_851C
+cz18b:
+@C LM_21F9
+BIT 7,A
+JR Z,cz18c
+LD HL,LM_2F18
+BIT 7,(HL)
+JR NZ,LB7c_8FEA
+cz18c:
+@C LM_20AF
+CP 253
+CCF
+JR C,LB7c_8FF1
+@C LB7c_8F78
+@C LB7c_9412
+@C LB7c_9396
+LD A,(0x81)
+PUSH AF
+AND 0x3F
+LD L,A
+POP AF
+LD A,L
+INC L
+DEC L
+RET NZ
+@C LM_222F
+LD A,(0x81)
+INC A
+DEC A
+JR NZ,cz18t
+LD HL,0x81
+INC (HL)
+LB7c_9058:
+LD HL,0x87
+LD C,(HL)
+INC C
+DEC C
+JR Z,LB7c_9087
+@C LB7c_8532
+@C LB7c_9412
+@C LB7c_8D18
+LD HL,0xA4
+INC (HL)
+@C LB7c_9383
+LD A,0x80
+LD (0xA4),A
+LD HL,0xA3
+INC (HL)
+@C LB7c_9096
+LD A,12
+LD (0x75),A
+@C LM_2238
+LD HL,0x0C68
+PUSH AF
+OR (HL)
+LD (HL),A
+POP AF
+LD A,0xFF
+LD (0x81),A
+@C LM_2241
+LB7c_9087:
+LD C,B
+LD HL,0x87
+LD (HL),B
+@J LM_2226
+cz18t:
+@J P LB7c_8842
+@J LB7c_8C33
+LB7c_9096:
+@C LM_224A
+@C LM_211B
+LD A,(0x0C9F)
+AND 3
+LD (0x9D),A
+LD A,(0x0C9B)
+AND 3
+ADD A,3
+SRL A
+LD (0x9E),A
+LD A,(0x9D)
+LD HL,0x9E
+SUB (HL)
+JR NC,cz9096b
+CPL
+LD C,A
+XOR A
+DEC L
+SUB (HL)
+LD (HL),A
+LD A,C
+JR NZ,cz9096a
+INC A
+cz9096a:
+OR 0x80
+cz9096b:
+LD (0x9E),A
+LD A,(0x0C9B)
+AND 3
+ADD A,2
+LD (0x7C),A
+LD A,(0x0C9D)
+AND 7
+OR 1
+LD HL,0x7C
+ADD A,(HL)
+OR 0x80
+LD (0xA4),A
+LD A,(0x0C97)
+AND 2
+OR 0x80
+LD E,A
+LD HL,LHZ_C042-1
+ADD HL,DE
+LD A,(HL)
+LD HL,LHZ_C042+128
+OR (HL)
+AND 0x6F
+LD (0xC0),A
+PUSH DE
+LD HL,0x9C
+LD DE,0x0CCF
+LD BC,37
+LDIR
+POP DE
+DEC C
+LD A,0x80
+LD (0x0CF4),A
+RET
+LB7c_9105:
+LD A,E
+LD (0x06),A
+LD HL,0x0C40
+LD A,(HL)
+SUB C
+LD (HL),A
+DEC HL
+LD A,(HL)
+SBC A,E
+LD (HL),A
+DEC HL
+LD A,(HL)
+SBC A,B
+LD (HL),A
+DEC HL
+LD A,(HL)
+SBC A,B
+LD (HL),A
+CCF
+RET C
+LB7c_912C:
+LD HL,0x0C40
+LD A,C
+ADD A,(HL)
+LD (HL),A
+DEC HL
+LD A,E
+ADC A,(HL)
+LD (HL),A
+DEC HL
+LD A,B
+ADC A,(HL)
+LD (HL),A
+DEC HL
+LD A,B
+ADC A,(HL)
+LD (HL),A
+OR A
+RET
+LB7c_914D:
+@C LM_2253
+LB7c_9150:
+LD H,A
+LD A,(0x0C)
+LD L,A
+ADD HL,HL
+ADD HL,HL
+LD A,L
+LD (0x0C),A
+LD C,A
+LD A,H
+LD E,A
+RET
+LB7c_915A:
+@J LB7c_94C0''')
+
+# ---- B7c EQSHP (equip ship: the list, the purchase cascade et0..et11, pres/err), dn/dn2, eq, prx, qv (pick a
+# view), hm, refund, 915D-9367
+refs['B7c'].add(0x9367)    # PRXS_C
+O('B7c',0x915D,0x9367,'''LD A,32
+@C LB7c_86DB
+LD A,12
+LD (0x10),A
+LD A,207
+@C LB7c_8740
+LD A,185
+@C LB7c_82D2
+LD A,0x80
+LD (0x13),A
+LD HL,0x12
+INC (HL)
+LD A,(0x0C97)
+ADD A,3
+CP 12
+JR C,czeq1
+LD A,14
+czeq1:
+LD (0x79),A
+LD (0x0C93),A
+LD HL,0x79
+INC (HL)
+LD A,70
+LD HL,0x0C41
+SUB (HL)
+ADD A,A
+LD (LB7c_9367),A
+LD C,1
+czeql1:
+LD A,C
+LD (0x83),A
+@C LM_21A2
+LD A,(0x83)
+LD C,A
+OR A
+@C LM_217E
+@C LB7c_8F0D
+LD A,(0x83)
+ADD A,104
+@C LM_209D
+LD A,(0x83)
+@C LB7c_92DC
+SCF
+LD A,25
+LD (0x10),A
+LD A,6
+@C LM_21C3
+LD A,(0x83)
+LD C,A
+INC C
+LD A,C
+LD HL,0x79
+CP (HL)
+CCF
+JR NC,czeql1
+@C LM_20DC
+LD A,127
+@C LB7c_8E85
+@C LB7c_8A16
+@J Z LB7c_94C0
+@J C LB7c_94C0
+DEC A
+PUSH AF
+LD A,2
+LD (0x10),A
+LD HL,0x12
+INC (HL)
+POP AF
+PUSH AF
+@C LB7c_92CC
+POP AF
+JR NZ,czet0
+LD C,70
+LD HL,0x0C41
+LD (HL),C
+czet0:
+CP 1
+JR NZ,czet1
+LD HL,0x0C67
+LD C,(HL)
+INC C
+LD E,124
+LD A,C
+CP 5
+LD A,1
+JR NC,czpres
+LD (HL),C
+@C LM_225C
+LD A,1
+czet1:
+LD E,107
+CP 2
+JR NZ,czet2
+LD C,37
+LD HL,0x0C4A
+LD A,(HL)
+CP C
+LD A,2
+JR Z,czpres
+LD (HL),C
+czet2:
+CP 3
+JR NZ,czet3
+INC E
+LD HL,0x0C5C
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czpres
+DEC (HL)
+czet3:
+CP 4
+JR NZ,czet4
+@C LB7c_92E9
+LD A,0x0F
+@C LB7c_933B
+LD A,4
+czet4:
+CP 5
+JR NZ,czet5
+@C LB7c_92E9
+LD A,0x8F
+@C LB7c_933B
+czet5:
+LD E,111
+CP 6
+JR NZ,czet6
+LD HL,0x0C5D
+LD C,(HL)
+INC C
+DEC C
+JR Z,czed9
+czpres:
+LD HL,0x56
+LD (HL),E
+@C LB7c_92DF
+@C LB7c_912C
+LD A,(0x56)
+@C LB7c_8740
+LD A,31
+@C LM_209D
+LB7c_9250:
+@C LB7c_92C4
+@J LB7c_94C0
+czed9:
+DEC (HL)
+czet6:
+INC E
+CP 7
+JR NZ,czet7
+LD HL,0x0C62
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czpres
+DEC (HL)
+czet7:
+INC E
+CP 8
+JR NZ,czet8
+LD HL,0x0C5E
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czpres
+LD C,0x7F
+LD (HL),C
+czet8:
+INC E
+CP 9
+JR NZ,czeta
+LD HL,0x0C5F
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czpres
+INC (HL)
+czeta:
+INC E
+CP 10
+JR NZ,czetb
+LD HL,0x0C60
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czpres
+DEC (HL)
+czetb:
+INC E
+CP 11
+JR NZ,czet9
+LD HL,0x0C61
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czpres
+DEC (HL)
+czet9:
+INC E
+CP 12
+JR NZ,czet10
+@C LB7c_92E9
+LD A,0x97
+@C LB7c_933B
+czet10:
+INC E
+XOR 13
+JR NZ,czet11
+@C LB7c_92E9
+LD A,0x32
+@C LB7c_933B
+czet11:
+@C LB7c_92BC
+@J LB7c_915D
+LB7c_92BC:
+@C LB7c_8F0D
+LD A,119
+@C LB7c_8740
+LB7c_92C4:
+@C LM_2970
+LD E,25
+@J LM_2965
+LB7c_92CC:
+@C LB7c_92DF
+@C LB7c_9105
+RET C
+LD A,197
+@C LB7c_8E85
+@J LB7c_9250
+LB7c_92DC:
+DEC A
+LB7c_92DF:
+ADD A,A
+LD E,A
+LD HL,LB7c_9367
+ADD HL,DE
+LD C,(HL)
+INC HL
+LD E,(HL)
+LD A,E
+RET
+LB7c_92E9:
+LD A,(0x0C97)
+CP 8
+JR C,czqvz
+LD A,32
+@C LM_20B8
+czqvz:
+LD A,16
+LD E,A
+LD (0x12),A
+czqvl:
+LD A,12
+LD (0x10),A
+LD A,E
+ADD A,0x20
+@C LB7c_8740
+LD A,(0x12)
+ADD A,80
+@C LM_209D
+LD HL,0x12
+INC (HL)
+LD E,(HL)
+LD A,E
+CP 20
+CCF
+JR NC,czqvl
+@C LM_20DC
+LB7c_9318:
+LD A,175
+@C LB7c_8E85
+@C LM_21B1
+SUB 0x30
+CP 4
+JR C,czqvt
+@C LM_20DC
+JR LB7c_9318
+czqvt:
+LD C,A
+OR A
+RET
+LB7c_932F:
+@C LB7c_8BB5
+@C LB7c_8D18
+@C LB7c_8BB5
+@J LM_20DC
+LB7c_933B:
+LD (0x06),A
+EX AF,AF'
+LD HL,0x0C44
+ADD HL,BC
+EX AF,AF'
+LD A,(HL)
+INC A
+DEC A
+JR Z,czref3
+LD E,4
+CP 0x0F
+JR Z,czref1
+LD E,5
+CP 0x8F
+JR Z,czref1
+LD E,12
+CP 0x97
+JR Z,czref1
+LD E,13
+czref1:
+LD A,C
+LD (0x82),A
+LD A,E
+@C LB7c_92DF
+@C LB7c_912C
+LD A,(0x82)
+LD C,A
+LD HL,0x0C44
+ADD HL,BC
+czref3:
+LD A,(0x06)
+LD (HL),A
+RET''')
+
+for _a in (0x9645,0x976B,0x976C,0x97A6,0x97AC,0x97BE,0x97DE): refs['B7c'].add(_a)
+for _a in (0x2F1E,0x2F13,0x2F55,0x374A,0x3749): refs['M'].add(_a)
+
+# ---- B7c MT26 (read a line: OSW0L..OSW06; the BIT-skip bytes become jumps), 95F4-9645 (RLINE's data stays)
+O('B7c',0x95F4,0x9645,'''LD A,(0x11)
+PUSH AF
+LD A,0xF0
+LD (0x11),A
+LD E,8
+@C LM_2965
+@C LB7c_82D1
+LD E,0
+cz26l:
+@C LM_21B1
+CP 13
+JR Z,cz26cr
+CP 27
+JR Z,cz26esc
+CP 127
+JR Z,cz26del
+LD D,A
+LD A,E
+LD HL,LB7c_9645+2
+CP (HL)
+LD A,D
+JR NC,cz26bel
+INC HL
+CP (HL)
+JR C,cz26bel
+INC HL
+CP (HL)
+JR NC,cz26bel
+LD D,B
+LD HL,0xA1
+ADD HL,DE
+LD (HL),A
+INC E
+JR cz26pr
+cz26del:
+LD A,E
+OR A
+JR Z,cz26bel
+DEC E
+LD A,127
+JR cz26pr
+cz26bel:
+LD D,B
+LD A,7
+cz26pr:
+@C LM_2B19
+JR NC,cz26l
+cz26cr:
+LD HL,0xA1
+ADD HL,DE
+LD (HL),A
+LD A,12
+@C LM_2B19
+JR cz26x
+cz26esc:
+SCF
+cz26x:
+POP HL
+LD A,H
+LD (0x11),A
+RET''')
+
+# ---- B7c FILEPR, ZERO, CATS (catalogue), DELT (delete), SVE (disc menu), loading, SV1 (save), SVEX, 964A-976B.
+# The 6502's equal-compare paths leave the carry set (CMP): SCF where the next reader (DETOK) takes it.
+O('B7c',0x964A,0x976B,'''LD A,(LM_2F1E)
+ADD A,3
+@J LB7c_8124
+LB7c_9653:
+LD HL,0x087D
+LD C,60
+cz96z:
+LD (HL),B
+DEC HL
+DEC C
+JP P,cz96z
+LD A,B
+RET
+LB7c_965E:
+@C LB7c_976D
+RET C
+LD (LB7c_97A6+4),A
+LD (OM_74CD),A
+LD A,3
+@C LB7c_8124
+LD A,1
+LD (LM_2F13),A
+LD (0x10),A
+@C LB7c_8040
+LD C,LOW(LB7c_97A6)
+LD E,HIGH(LB7c_97A6)
+@C LB7c_98E7
+@C LB7c_8040
+LD HL,LM_2F13
+LD (HL),B
+OR A
+RET
+LB7c_9687:
+@C LB7c_965E
+JR C,LB7c_96B7
+LD A,(LB7c_97A6+4)
+LD (LB7c_97AC+8),A
+LD A,8
+@C LB7c_8124
+@C LB7c_95F4
+LD A,E
+INC A
+DEC A
+JR Z,LB7c_96B7
+LD HL,0xA1
+LD DE,LB7c_97AC+10
+LD BC,9
+LDIR
+LD D,B
+@C LB7c_8040
+LD C,LOW(LB7c_97AC)
+LD E,HIGH(LB7c_97AC)
+@C LB7c_98E7
+@C LB7c_8040
+LB7c_96B7:
+LD (zspsave),SP
+LD HL,LM_2F55
+LD (HL),C
+@C LB7c_86E1
+LD A,1
+@C LB7c_8124
+@C LM_2265
+CP 0x31
+JR Z,cz96ld
+CP 0x32
+JR Z,cz96sv
+CP 0x33
+JR Z,cz96ct
+CP 0x34
+JR NZ,cz96j18
+SCF
+@C LB7c_9687
+JR LB7c_96B7
+cz96j18:
+CP 0x35
+JR NZ,cz96f13
+LD A,224
+SCF
+@C LB7c_8124
+@C LB7c_93ED
+JR NC,cz96f13
+@C LB7c_95A5
+@J LB7c_94C9
+cz96f13:
+OR A
+RET
+cz96ct:
+SCF
+@C LB7c_965E
+@C LM_2265
+JR LB7c_96B7
+cz96ld:
+SCF
+@C LB7c_95D1
+@C LB7c_976D
+RET C
+LD (LB7c_97DE+6),A
+@C LB7c_9786
+@C LB7c_95B6
+SCF
+RET
+cz96sv:
+SCF
+@C LB7c_95D1
+@C LB7c_95B6
+LD HL,0x0C7D
+SRL (HL)
+LD A,4
+@C LB7c_8124
+LD HL,0x0C34
+LD DE,LM_36F7+8
+LD BC,77
+LDIR
+LD D,B
+DEC C
+@C LB7c_9597
+LD (LM_374A),A
+XOR 0xA9
+LD (LM_3749),A
+XOR 0xA9
+OR 0x80
+LD (0x56),A
+LD HL,0x0C42
+XOR (HL)
+LD (0x58),A
+LD L,0x3F
+XOR (HL)
+LD (0x57),A
+XOR 0x5A
+LD L,0x7C
+XOR (HL)
+LD (0x59),A
+@C LM_21A2
+@C LM_21A2
+PUSH BC
+LD HL,LM_36F7+8
+LD DE,0x0791
+LD BC,77
+LDIR
+POP BC
+LD DE,0x00FF
+@C LB7c_976D
+JR C,cz96x9
+LD (LB7c_97BE+6),A
+@C LB7c_97F5
+cz96x9:
+@C LB7c_94C9
+OR A
+RET''')
+
+# ---- B7c GTDRV (drive number), LOD, LOR, ELT2F, 976D-97A6
+O('B7c',0x976D,0x97A6,'''LD A,2
+@C LB7c_8124
+@C LM_2265
+OR 0x10
+@C LM_2B19
+PUSH AF
+@C LM_229B
+POP HL
+LD A,H
+CP 0x30
+JR C,LB7c_9799
+CP 0x34
+CCF
+RET
+LB7c_9786:
+@C LB7c_9832
+LD A,(0x0791)
+BIT 7,A
+JR Z,cz97l
+LB7c_979B:
+LD A,9
+@C LB7c_8124
+@C LM_2265
+@J LB7c_96B7
+cz97l:
+PUSH BC
+LD HL,0x0791
+LD DE,LM_36F7+8
+LD BC,77
+LDIR
+POP BC
+LD DE,0x00FF
+LB7c_9799:
+SCF
+RET''')
+
+# ---- B7c DETOK: MT27, MT28, DETOK3 (RUTOK), DETOK (TKN1), DTEN, 8106-8138 (falls into 31_planet2's DTL1).
+# Y and V on the stack (PUSH DE, PUSH HL), A as PUSH AF: balanced at DTEX.
+refs['B7c'].add(0x99B7); refs['B7c'].add(0x8291); refs['B7c'].add(0x8687); refs['HZ'].add(0xD7B5)
+for _a in (0x3698,0x74C3,0x74C4,0x74C5,0x74C7,0x74C8,0x74C9): refs['M'].add(_a)
+O('B7c',0x8106,0x8138,'''LD A,217
+JR czdk0
+LB7c_810A:
+LD A,220
+czdk0:
+LD HL,0x0C43
+ADD A,(HL)
+JR LB7c_8124
+LB7c_8112:
+LD HL,LHZ_D7B5
+JR czdk1
+LB7c_8124:
+LD HL,LB7c_99B7
+czdk1:
+PUSH AF
+LD C,A
+PUSH DE
+EX DE,HL
+LD HL,(0x3A)
+PUSH HL
+LD (0x3A),DE
+LD D,B
+LD E,B''')
+
+# ---- B7c DTL2 (print the token's characters; the carry from the last character survives in AF' to DTEX),
+# DTEX, DETOK2/DT8/DTS/DT10/DT5/DT9 (one character or token), DT3/DTM/DT7 (the MT jump table: CALL via JP (HL),
+# no self-modified CALL), DT6 (random token), MT1/MT2/MT8/MT9/MT13/MT6/MT5/MT17/MT18/MT19, VOWEL (CPIR on a table),
+# 8148-8291
+O('B7c',0x8148,0x8291,'''EX AF,AF'
+INC E
+JR NZ,czdk2
+LD HL,0x3B
+INC (HL)
+czdk2:
+LD HL,(0x3A)
+ADD HL,DE
+LD A,(HL)
+XOR 0x57
+JR Z,czdk3
+@C LB7c_8163
+JR LB7c_8148
+czdk3:
+EX AF,AF'
+LB7c_8159:
+POP HL
+LD (0x3A),HL
+POP DE
+POP HL
+LD A,H
+INC A
+DEC A
+RET
+LB7c_8163:
+CP 32
+JR C,LB7c_81AF
+LD HL,LM_74C5
+BIT 7,(HL)
+JR Z,LB7c_817C
+LD C,A
+PUSH DE
+LD HL,(0x3A)
+PUSH HL
+LD A,C
+SCF
+@C LM_209D
+JR LB7c_81CC
+LB7c_817C:
+CP 0x5B
+JR C,LB7c_8198
+CP 0x81
+JR C,LB7c_81D5
+CP 0xD7
+CCF
+@J NC LB7c_8124
+SUB 0xD7
+ADD A,A
+LD C,A
+PUSH BC
+LD HL,LM_3698
+ADD HL,BC
+LD A,(HL)
+@C LB7c_8198
+POP BC
+LD HL,LM_3698+1
+ADD HL,BC
+LD A,(HL)
+LB7c_8198:
+ASSERT HIGH(LM_74C3)==HIGH(LM_74C9)
+CP 0x41
+JR C,czdk9
+LD HL,LM_74C8
+BIT 7,(HL)
+JR NZ,czdk10
+LD L,LOW(LM_74C4)
+BIT 7,(HL)
+JR NZ,czdk5
+czdk10:
+LD L,LOW(LM_74C3)
+OR (HL)
+czdk5:
+LD L,LOW(LM_74C9)
+AND (HL)
+czdk9:
+@J LM_20A6
+LB7c_81AF:
+LD C,A
+PUSH DE
+LD HL,(0x3A)
+PUSH HL
+LD A,C
+ADD A,A
+LD C,A
+LD HL,LB7c_8291-2
+ADD HL,BC
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
+LD A,C
+SRL A
+CALL czdkj
+LB7c_81CC:
+POP HL
+LD (0x3A),HL
+POP DE
+RET
+czdkj:
+JP (HL)
+LB7c_81D5:
+LD (0x0A),A
+PUSH DE
+LD HL,(0x3A)
+PUSH HL
+OR A
+@C LM_20AF
+LD E,0xFF
+czdk6:
+INC E
+SUB 51
+JR NC,czdk6
+LD A,E
+CP 5
+JR C,czdk7
+DEC E
+czdk7:
+LD A,(0x0A)
+LD C,A
+LD HL,LB7c_8687-91
+ADD HL,BC
+LD A,E
+ADD A,(HL)
+@C LB7c_8124
+JR LB7c_81CC
+LB7c_81FE:
+LD A,B
+JR czdkm2
+LB7c_8201:
+LD A,0x20
+czdkm2:
+LD (LM_74C3),A
+LD A,B
+LD (LM_74C8),A
+RET
+LB7c_820C:
+LD A,6
+LD (0x10),A
+LD A,0xFF
+LD (LM_74C4),A
+RET
+LB7c_8217:
+LD A,1
+LD (0x10),A
+@J LM_20B8
+LB7c_821E:
+LD A,0x80
+LD (LM_74C8),A
+LD A,0x20
+LD (LM_74C3),A
+RET
+LB7c_8229:
+LD A,0x80
+LD (0x13),A
+LD A,0xFF
+JR czdkm5
+LB7c_8230:
+LD A,B
+czdkm5:
+LD (LM_74C5),A
+RET
+LB7c_8236:
+LD HL,0x13
+RES 6,(HL)
+LD A,3
+@C LM_209D
+LD HL,LM_74C7
+LD C,(HL)
+LD HL,0x0B45
+ADD HL,BC
+LD A,(HL)
+@C LB7c_8279
+JR NC,czdk171
+LD HL,LM_74C7
+DEC (HL)
+czdk171:
+LD A,153
+@J LB7c_8124
+LB7c_8254:
+@C LB7c_8273
+@C LM_20AF
+PUSH AF
+AND 3
+LD E,A
+POP AF
+czdk18:
+@C LM_20AF
+AND 0x3E
+LD C,A
+LD HL,LM_3698+2
+ADD HL,BC
+LD A,(HL)
+@C LB7c_8198
+LD HL,LM_3698+3
+ADD HL,BC
+LD A,(HL)
+@C LB7c_8198
+DEC E
+JP P,czdk18
+RET
+LB7c_8273:
+LD A,0xDF
+LD (LM_74C9),A
+RET
+LB7c_8279:
+OR 0x20
+LD HL,czdkv
+LD BC,5
+CPIR
+SCF
+RET Z
+CCF
+RET
+czdkv:
+DB 0x61,0x65,0x69,0x6F,0x75''')
+
+# ---- B7c PDESC (system description, PDL1 over the 256 RUPLA entries as the 6502 does), PD3, PD1, BRIEF2/BRP/
+# BRIEF3/DEBRIEF2/DEBRIEF/BRIEF (missions: the Constrictor fly-by BRL1/BRL2), BRIS, PAUSE, MT23, MT29, PAS1,
+# PAUSE2, ping, 853C-8687. LL9B reads the carry: kept exact into it.
+refs['HZ'].add(0xD781); refs['HZ'].add(0xD79B)
+O('B7c',0x853C,0x8687,'''LD HL,(0xDF)
+LD A,H
+OR L
+JR NZ,LB7c_857A
+LD A,(0x87)
+OR A
+JP P,LB7c_857A
+LD E,B
+czpd1:
+LD HL,LHZ_D781-1
+ADD HL,DE
+LD A,(0x82)
+CP (HL)
+JR NZ,czpd2
+LD HL,LHZ_D79B-1
+ADD HL,DE
+LD A,(HL)
+AND 0x7F
+LD HL,0x0C43
+CP (HL)
+JR NZ,czpd2
+LD HL,LHZ_D79B-1
+ADD HL,DE
+LD A,(HL)
+OR A
+JP M,LB7c_856A
+LD A,(0x0C34)
+SRL A
+JR NC,LB7c_857A
+@C LM_20C1
+LD A,1
+JR czpd3
+LB7c_856A:
+LD A,176
+czpd3:
+@C LB7c_8163
+LD A,E
+@C LB7c_8112
+LD A,177
+JR LB7c_8585
+czpd2:
+DEC E
+JR NZ,czpd1
+LB7c_857A:
+LD HL,(0x60)
+LD (0x02),HL
+LD HL,(0x62)
+LD (0x04),HL
+LD A,5
+LB7c_8585:
+@J LB7c_8124
+LB7c_8588:
+LD HL,0x0C34
+SET 2,(HL)
+LD A,11
+LB7c_8592:
+LD HL,0x11
+LD (HL),0xFF
+@C LB7c_8124
+@J LB7c_94C0
+LB7c_859C:
+LD A,(0x0C34)
+AND 0xF0
+OR 0x0A
+LD (0x0C34),A
+LD A,222
+JR LB7c_8592
+LB7c_85AA:
+LD HL,0x0C34
+SET 2,(HL)
+LD A,2
+LD (0x0C5F),A
+LD HL,0x0C7C
+INC (HL)
+LD A,223
+JR LB7c_8592
+LB7c_85BE:
+LD HL,0x0C34
+RES 0,(HL)
+LD C,0x50
+LD E,0xC3
+@C LB7c_912C
+LD A,15
+JR LB7c_8592
+LB7c_85CF:
+LD HL,0x0C34
+SET 0,(HL)
+OR A
+@C LB7c_862C
+@C LM_211B
+LD A,0x1F
+LD (0x85),A
+@C LM_2151
+LD A,1
+LD (0x10),A
+LD (0xA3),A
+LD A,13
+@C LM_20B8
+LD A,64
+LD (0x84),A
+czbrl1:
+LD C,0x7F
+LD HL,0x7F7F
+LD (0xB9),HL
+@C LM_215A
+@C LM_2163
+LD HL,0x84
+DEC (HL)
+JR NZ,czbrl1
+czbrl2:
+LD HL,0x9C
+SRL (HL)
+LD L,0xA2
+INC (HL)
+JR Z,czbr2
+INC (HL)
+JR Z,czbr2
+LD L,0x9F
+LD C,(HL)
+INC C
+LD A,C
+CP 120
+CCF
+JR NC,czbrs
+LD C,120
+czbrs:
+LD (HL),C
+@C LM_215A
+@C LM_2163
+LD HL,0x84
+DEC (HL)
+JR czbrl2
+czbr2:
+LD HL,0xA3
+INC (HL)
+@C LB7c_865A
+LD A,10
+JP LB7c_8592
+LB7c_862C:
+LD A,216
+@C LB7c_8124
+LD E,100
+@J LM_2965
+LB7c_8636:
+@C LB7c_865A
+JR NZ,LB7c_8636
+czpal1:
+@C LB7c_865A
+JR Z,czpal1
+LD A,B
+LD (0xBB),A
+LD A,1
+@C LM_20B8
+@C LM_215A
+LB7c_864C:
+LD A,10
+JR czmt29
+LB7c_864F:
+LD A,6
+czmt29:
+LD (0x12),A
+LD A,0xFF
+LD (0x11),A
+@J LB7c_821E
+LB7c_865A:
+LD A,120
+LD (0x9F),A
+LD A,B
+LD (0x9C),A
+LD (0xA2),A
+LD A,2
+LD (0xA3),A
+@C LM_215A
+@C LM_2163
+@J LM_216C
+LB7c_8671:
+@C LM_216C
+JR NZ,LB7c_8671
+@C LM_216C
+JR Z,LB7c_8671
+RET
+LB7c_867C:
+LD HL,(0x0C35)
+LD (0xE1),HL
+LD A,L
+LD C,B
+DEC C
+RET''')
+
+# ---- B7c TT170 (start), DEATH2, BR1, QU5, likeTT112 (as hyp1's TT112: shared czqq2), BAY, DFAULT (CMP CHK's
+# result is dead: the 6502 NOPs out its branch), tZ, 9465-94F1
+O('B7c',0x9465,0x94F1,'''LD C,255
+LD SP,0x3E00
+@C LB7c_93FB
+LB7c_946B:
+LD C,255
+LD SP,0x3E00
+@C LB7c_9412
+@C LM_2289
+LD A,3
+LD (0x10),A
+LD C,11
+LD A,6
+LD E,200
+@C LB7c_94F1
+LD A,C
+CP 0x59
+JR NZ,LB7c_948B
+@C LB7c_94C9
+@C LB7c_96B7
+LB7c_948B:
+@C LB7c_94C9
+@C LM_225C
+LD A,7
+LD C,0x20
+LD E,100
+@C LB7c_94F1
+@C LB7c_867C
+@C LB7c_8D18
+@C LB7c_8E72
+LD HL,0x5E
+@C czqq2
+LB7c_94C0:
+LD A,0xFF
+LD (0x87),A
+LD A,0x88
+INC A
+DEC A
+@J LM_21AB
+czqq2:
+PUSH DE
+LD DE,0x0C9A
+LD BC,6
+LDIR
+POP DE
+LD A,B
+LD (0x087B),A
+LD A,(0xD8)
+LD (0x0C94),A
+LD A,(0xDA)
+LD (0x0C97),A
+LD A,(0xD9)
+LD (0x0C96),A
+RET
+LB7c_94C9:
+PUSH DE
+LD HL,LM_36F7
+LD DE,0x0C2C
+LD BC,84
+LDIR
+POP DE
+LD HL,0x81
+LD (HL),C
+@C LB7c_9597
+XOR 0xA9
+LD C,A
+LD HL,LM_3749
+CP (HL)
+CCF
+LD A,(0x0C42)
+JR Z,cz170z
+SET 7,A
+cz170z:
+SET 3,A
+LD (0x0C42),A
+INC A
+DEC A
+RET''')
+
+# ---- B7c HME2 (find a system by name: HME3/HME4 compare, zero-page wrap of INWK+5,X kept), HME6, HME5, 83DD-8435
+O('B7c',0x83DD,0x8435,'''LD A,0xFF
+LD (0x11),A
+LD A,14
+@C LB7c_8124
+@C LB7c_8BB5
+@C LB7c_8D0D
+LD A,B
+LD (0x8E),A
+czhm3:
+@C LM_20C1
+@C LM_20F7
+LD HL,LM_74C7
+LD C,(HL)
+LD A,C
+ADD A,0xA1
+LD L,A
+LD H,B
+LD A,(HL)
+CP 13
+JR NZ,czhm6
+czhm4:
+DEC C
+LD A,C
+ADD A,0xA1
+LD L,A
+LD H,B
+LD A,(HL)
+OR 0x20
+LD HL,0x0B46
+ADD HL,BC
+CP (HL)
+JR Z,czhm4
+BIT 7,C
+JR NZ,czhm5
+czhm6:
+@C LB7c_86EB
+LD HL,0x8E
+INC (HL)
+JR NZ,czhm3
+@C LB7c_8D18
+@C LB7c_8BB5
+@C LM_296C
+LD A,215
+@J LB7c_8124
+czhm5:
+LD A,(0x61)
+LD (0xE1),A
+LD A,(0x5F)
+LD (0xE2),A
+@C LB7c_8D18
+@C LB7c_8BB5
+@C LM_20CA
+@J LM_2100''')
+
+# ---- B7c DKS3 (toggle a game option), 9866-9886
+refs['B7c'].add(0x805E); refs['M'].add(0x2F16)
+O('B7c',0x9866,0x9886,'''LD A,C
+LD HL,LB7c_805E
+ADD HL,DE
+CP (HL)
+RET NZ
+LD HL,LM_2F16
+ADD HL,DE
+LD A,(HL)
+CPL
+LD (HL),A
+BIT 7,A
+JR Z,czdks3
+@C LM_22A4
+czdks3:
+@C LM_22A4
+PUSH DE
+LD E,20
+@C LM_2965
+POP DE
+LD A,E
+INC A
+DEC A
+RET''')
+
+# ---- B7c getzp (swap zero page &90-&EF with its copy at &0300: zswap), 8040-805E
+O('B7c',0x8040,0x805E,'''CALL zacc_set6
+LD HL,0x90
+czgz:
+LD A,(HL)
+LD H,3
+LD E,(HL)
+LD (HL),A
+LD H,B
+LD (HL),E
+INC L
+LD A,L
+CP 0xF0
+JR NZ,czgz
+LD C,L
+CALL zacc_clr6
+LD A,9
+OR A
+SCF
+RET''')
+
+# ---- B7c SCALEY/SCALEY2/SCALEX, tnpr1/tnpr/Tml/kg (cargo room: A kept in D while summing), DOXC, DOYC,
+# TRADEMODE/TRADEMODE2, 86AD-86EB
+O('B7c',0x86AD,0x86EB,'''SRL A
+LB7c_86AE:
+RET
+LB7c_86AF:
+RET
+LB7c_86B0:
+LD (0x0C95),A
+LD A,1
+LB7c_86B5:
+PUSH AF
+LD D,A
+LD C,12
+LD A,(0x0C95)
+CP 13
+JR NC,cztnkg
+LD A,D
+SCF
+LD HL,0x0C57
+cztnl:
+ADC A,(HL)
+DEC HL
+DEC C
+JP P,cztnl
+LD HL,0x0C65
+ADC A,(HL)
+LD HL,0x0C4A
+LD D,B
+CP (HL)
+cztnx:
+CCF
+POP HL
+LD A,H
+INC A
+DEC A
+RET
+cztnkg:
+LD E,A
+LD A,D
+LD D,B
+LD HL,0x0C4B
+ADD HL,DE
+ADD A,(HL)
+CP 200
+JR cztnx
+LB7c_86D5:
+LD (0x10),A
+RET
+LB7c_86D8:
+LD (0x12),A
+RET
+LB7c_86DB:
+@C LM_20B8
+@C LB7c_82D1
+LB7c_86E1:
+LD A,48
+@C LM_2B0D
+LD A,0xFF
+LD (0x11),A
+RET''')
+
+# ==== B5d (the disc window): r_disc's tail, the row-replot setup and the K-mode (dirty row) code
+# ---- pf5/plain/s1/s2/alla/tail (the rows to redraw: DYA/DYZ clipped to PRLO/PRHI in H,L), 80FB-814D (falls
+# into 20_raster's r_dstars)
+refs['B5'].add(0x99D8); refs['B5'].add(0x99DE); refs['B5'].add(0x99DD)
+O('B5d',0x80FB,0x814D,'''LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5_99D8
+ADD HL,BC
+LD A,(0x17F5)
+OR (HL)
+@J NZ LB5d_8150
+LD HL,(LB5_99DE)
+LD A,H
+CP L
+JR C,czpf5a
+LD A,(LB5_99DD)
+LD C,A
+LD A,(LB5_99DC)
+CP L
+JR C,czpf5b
+LD L,A
+czpf5b:
+LD A,H
+CP C
+JR C,czpf5c
+LD H,C
+czpf5c:
+LD (LB5_99DE),HL
+LD A,(LB5_99DC)
+LD C,A
+LD A,L
+@C LB5d_8846
+LD A,(LB5_99DE)
+LD C,A
+LD A,(LB5_99DF)
+INC A
+@C LB5d_8870
+LD A,(LB5_99DF)
+LD C,A
+INC C
+JR czpf5t
+czpf5a:
+LD A,(LB5_99DC)
+LD C,A
+czpf5t:
+LD A,(LB5_99DD)
+INC A
+@C LB5d_8846''')
+
+# ---- r_dbm (new buffer: falls into 22_raster3's operand patching), 8150-815B
+refs['B5'].add(0xAAC3)
+O('B5d',0x8150,0x815B,'''LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5_AAC3
+CP (HL)
+@J Z LB5d_81CD
+LD (HL),C''')
+
+# ---- pt/m0 (r_bdn cleared by LDDR; its page is patched through OB5d_81D7+1 as before), 81CD-81E2
+O('B5d',0x81CD,0x81E2,'''ASSERT LOW(LB5_9000)==0
+LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5_99D8
+ADD HL,BC
+LD A,(HL)
+OR A
+JR NZ,LB5d_81E2
+DB 0x21
+OB5d_81D7:
+DW LB5_9000+191
+LD (HL),A
+LD D,H
+LD E,L
+DEC E
+LD BC,191
+LDDR
+LD D,B
+LD HL,LB5_99C9
+LD C,(HL)''')
+
+# ---- z9 (r_dmb over PRLO..PRHI, r_bon = 0, then r_dstars in line), 8232-8242
+refs['B5'].add(0xAACB)
+O('B5d',0x8232,0x8242,'''LD HL,(LB5_99DC)
+LD C,L
+LD A,H
+INC A
+@C LB5d_8242
+LD HL,LB5_AACB
+LD (HL),B
+LD A,(LB5_99E0)
+LD HL,LB5_99D7
+CP (HL)
+CCF
+RET NC
+LD (HL),A
+RET''')
+
+# ---- r7_crep (row replot over the band c_BT..c_BB; the R_PRCWB = 0 and DYZ >= DYA test are done by its one
+# caller, 20_raster's r_disc head), b1/b2/band/k1/k9/p1/p2/p3/nar/n1..n5, rep, r7_rowrep (dlh/drh into the frow
+# and krow operands), fnb (was ovr.py's 8D3B-8D51), 8D51 (X = Y, krow if K mode), 8C3F-8D58
+refs['B5d'].add(0x8EC2); refs['B5d'].add(0x8EC4)
+for _a in (0x99CE,0x99D0,0x99D6,0x99E0): refs['B5'].add(_a)
+for _a in (0x22CB,0x22CC,0x22CD,0x22CE,0x22CF,0x22D0): refs['M'].add(_a)
+O('B5d',0x8C3F,0x8D58,'''LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5_99CE
+ADD HL,BC
+LD A,(HL)
+LD HL,LB5_99DA
+CP (HL)
+JR C,czcr1
+LD A,(HL)
+czcr1:
+LD (0x24),A
+LD HL,LB5_99D0
+ADD HL,BC
+LD A,(HL)
+LD HL,LB5_99DB
+CP (HL)
+JR NC,czcr2
+LD A,(HL)
+czcr2:
+LD (0x25),A
+LD HL,LB5_99DE
+LD E,(HL)
+LD HL,0x24
+CP (HL)
+JR NC,czcr3
+LD A,(LB5_99DF)
+@C LB5d_8D06
+LD HL,0x00FF
+LD (LB5_99DC),HL
+RET
+czcr3:
+LD A,(LM_22CB)
+OR A
+JP P,czcr5
+LD A,(0x24)
+LD C,A
+czcr4:
+LD HL,0x1C00
+ADD HL,BC
+LD A,(LM_22CD)
+AND (HL)
+LD (HL),A
+LD A,C
+LD HL,0x25
+CP (HL)
+INC C
+JR C,czcr4
+LD A,(LB5_99DE)
+LD E,A
+czcr5:
+LD A,E
+LD HL,0x24
+CP (HL)
+JR NC,czcr6
+LD A,(HL)
+DEC A
+LD HL,LB5_99DF
+CP (HL)
+JR C,czcr7
+LD A,(HL)
+czcr7:
+@C LB5d_8D06
+czcr6:
+LD A,(0x25)
+INC A
+JR Z,czcr8
+LD E,A
+LD HL,LB5_99DE
+CP (HL)
+JR NC,czcr9
+LD E,(HL)
+czcr9:
+LD A,E
+LD (0x1A),A
+LD A,(LB5_99DF)
+CP E
+JR C,czcr8
+@C LB5d_8D06
+czcr8:
+LD HL,(LB5_99DC)
+LD DE,(0x24)
+LD A,L
+CP E
+JR NC,czcn1
+LD L,E
+czcn1:
+LD A,H
+CP D
+JR C,czcn2
+LD H,D
+czcn2:
+LD (LB5_99DC),HL
+LD DE,(LB5_99DE)
+LD A,E
+CP L
+JR NC,czcn3
+LD E,L
+czcn3:
+LD A,D
+CP H
+JR C,czcn4
+LD D,H
+czcn4:
+LD A,D
+CP E
+JR NC,czcn5
+LD DE,0x00FF
+czcn5:
+LD (LB5_99DE),DE
+LD D,B
+RET
+LB5d_8D06:
+LD (LB5_99E0),A
+INC A
+LD (0x1E),A
+LD HL,LB5_99D6
+LD A,E
+CP (HL)
+JR NC,czrp1
+LD (HL),E
+czrp1:
+LD A,(LB5_99C9)
+LD C,A
+LD HL,LB5d_8EC2
+ADD HL,BC
+LD A,(HL)
+LD (OB5d_8E0F+1),A
+LD (OB5d_8E1C+1),A
+LD (OB5d_8D6C+1),A
+LD (OB5d_8D79+1),A
+LD (OB5d_8DCB+1),A
+LD HL,LB5d_8EC4
+ADD HL,BC
+LD A,(HL)
+LD (OB5d_8E05+1),A
+LD (OB5d_8E21+1),A
+LD (OB5d_8D58+1),A
+LD (OB5d_8D7C+1),A
+LD (OB5d_8DC3+1),A
+LD HL,LB5d_8D58
+LD A,(LM_22CB)
+OR A
+JP P,czfnb0
+LD HL,LB5d_8DB0
+czfnb0:
+LD (OB5d_8DA7),HL
+LD C,E
+LD A,E
+@J M LB5d_8DB0''')
+
+# ---- krow/kp/r_kd3/r_kd1/kp1 (K mode: mark the row dirty; OB5d_8DC3 and OB5d_8DCB are rep's operand slots), 8DB0-8DE5
+O('B5d',0x8DB0,0x8DE5,'''LD HL,0x1C00
+ADD HL,BC
+LD A,(LM_22CC)
+AND (HL)
+@J Z LB5d_8D58
+XOR (HL)
+OR 0x80
+LD (HL),A
+LD HL,LM_22D0
+INC (HL)
+DB 0x21
+OB5d_8DC3:
+DW 0x12B5
+ADD HL,BC
+LD A,(HL)
+OR 3
+LD HL,0x1D00
+ADD HL,BC
+LD (HL),A
+DB 0x21
+OB5d_8DCB:
+DW 0x11F5
+ADD HL,BC
+LD A,(HL)
+AND 0xFC
+LD HL,0x1000
+ADD HL,BC
+LD (HL),A
+LD HL,LM_22CE
+LD A,C
+CP (HL)
+JR NC,czkp1
+LD (HL),C
+czkp1:
+LD HL,LM_22CF
+CP (HL)
+@J C LB5d_8DA4
+LD (HL),C
+@J LB5d_8DA4''')
+
+# ---- k_commit/go/none, k_kill, k_clear/kcl1 (LDIR), 8EF7-8F2F
+O('B5d',0x8EF7,0x8F2F,'''ASSERT LM_22CF==LM_22CE+1
+LD A,0x7F
+LD (LB5d_8F31),A
+LD HL,(LM_22CE)
+LD A,L
+CP H
+JR Z,czkc1
+JR NC,czkc2
+czkc1:
+LD C,H
+@C LB5d_8EC6
+czkc2:
+LD HL,0x00FF
+LD (LM_22CE),HL
+LD A,L
+RET
+LB5d_8F15:
+PUSH AF
+LD A,(LM_22CD)
+AND 0x7F
+LD (LB5d_8F31),A
+POP AF
+@J LB5d_8EC6
+LB5d_8F22:
+PUSH BC
+LD HL,0x1C00
+LD (HL),B
+LD DE,0x1C01
+LD BC,191
+LDIR
+POP BC
+LD DE,0x00FF
+XOR A
+SCF
+RET''')
+
+# ---- B7c 8028 (setints' RTS: the last compiled instruction in B7c)
+O('B7c',0x8028,0x8029,'RET')
