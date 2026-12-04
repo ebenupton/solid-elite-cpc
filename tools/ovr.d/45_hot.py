@@ -9,6 +9,7 @@ refs['B4'].add(0xBA44)
 # The harness hook is at LB4_BB77 (after FILLKL), where it sets C = KL's key number.
 O('B4',0xBB71,0xBB80,'''LB4_BB72:
 PUSH DE
+LB4_BB74:
 @C LB4_BAD5
 POP DE
 LB4_BB77:
@@ -206,6 +207,7 @@ DEC A
 hk_ml3:
 LD (HL),A
 hk_ml2:
+LB4_A1CA:
 @C LB4_8D0C
 LD A,(129)
 OR A
@@ -215,17 +217,21 @@ AND (HL)
 RRA
 JR C,hk_ml4
 LD E,2
+LB4_A1D9:
 @C LM_2965
 hk_ml4:
+LB4_A1DC:
 @C LB4_9E15
 LB4_A1DF:
 @C LB4_A1EC
 hk_frce:
 LD A,(135)
 OR A
+LB4_A1E9:
 JP Z,LB4_A079
 JR LB4_A1B3
 hk_mlf:
+LB4_9E19:
 @C LB4_A496
 LD A,C
 CP 0x8A
@@ -322,6 +328,7 @@ LD (0x39),A
 LD C,11
 LD HL,0x7D
 LD (HL),C
+LM_3304:
 @J LM_3122
 hm_18:
 LD A,(0x0C5E)
@@ -382,7 +389,362 @@ LD (LB4_8929),A
 LD A,195
 JR hpx_2''')
 
-# ---- BPRNT's 4-byte copies (M 7437-7440 tt35: K to XX15; M 7481-748A tt38: XX15 to K) as two 16-bit moves
+# ---- G_FRAME (M 2684-2698): gback in line (its flags are not wanted here: G_FRAME's only caller, hframe,
+# restores the flags it saved).
+O('M',0x2684,0x2698,'''LD A,(129)
+INC A
+DEC A
+JR NZ,hgf_1
+LM_2688:
+@C LB4_BBC3
+hgf_1:
+LD A,6
+LD (244),A
+LM_2692:
+@C LB6_84C4
+LD A,4
+LD (244),A
+RET''')
+
+# ---- rp_mul16 / rp_div32 (B5 98B9-9925, the polygon and long-line 32-bit maths) in registers.
+# rp_mul16: rp_m3..m0 = rp_ma * rp_mb (rp_mb left 0, as the 6502's 16 LSRs leave it): the multiplier's bits leave
+# BC at the bottom while the product's low word enters at the top (HL = high word, carry from ADD into RR H).
+# rp_div32: rp_m3..m0 / rp_v: quotient rp_m1:m0, remainder rp_m3:m2 (a carry out of the 17th bit subtracts, as
+# the 6502's BCS sb). Both: X = 0 on exit as the 6502's DEX loop; Y (E) kept; A and the flags are dead (every
+# caller loads A next, or CLC/SEC first).
+for _a in range(0x98AF,0x98B9): refs['B5'].add(_a)
+O('B5',0x98B9,0x9925,'''PUSH DE
+LD DE,(LB5_98B5)
+LD BC,(LB5_98B7)
+LD HL,0
+LD (LB5_98B7),HL
+LD A,16
+hrm_l:
+BIT 0,C
+JR Z,hrm_0
+ADD HL,DE
+JR hrm_r
+hrm_0:
+OR A
+hrm_r:
+RR H
+RR L
+RR B
+RR C
+DEC A
+JR NZ,hrm_l
+LD (LB5_98AF),BC
+LD (LB5_98B1),HL
+POP DE
+LD B,A
+LD C,A
+RET
+LB5_98EE:
+PUSH DE
+LD HL,(LB5_98B1)
+LD DE,(LB5_98AF)
+LD BC,(LB5_98B3)
+LD A,16
+hrd_l:
+SLA E
+RL D
+ADC HL,HL
+JR C,hrd_s
+SBC HL,BC
+JR NC,hrd_1
+ADD HL,BC
+JR hrd_n
+hrd_s:
+OR A
+SBC HL,BC
+hrd_1:
+INC E
+hrd_n:
+DEC A
+JR NZ,hrd_l
+LD (LB5_98AF),DE
+LD (LB5_98B1),HL
+POP DE
+LD B,A
+LD C,A
+RET''')
+
+# ---- f_gkeep / f_gback (B6 995F-9A2A): the 19-byte save and restore of RAND, Q, XX0, INWK+0..8, INWK+31 and
+# XX19 round the frame's ship draw, by 16-bit moves where the bytes pair up. Exits as the 6502: A = XX19+1;
+# f_gkeep's flags from DEC f_gz (taken without touching carry: INC/DEC test of f_gz bit 7).
+for _a in range(0x994B,0x995F): refs['B6'].add(_a)
+_gz=[(2,2),(4,2),(0x79,1),(0x36,2),(0x9C,2),(0x9E,2),(0xA0,2),(0xA2,2),(0xA4,1),(0xBB,1),(0xBD,2)]
+def _gmv(back):
+    t=''; k=0x994B
+    for z,n in _gz:
+        a,b=(f'LB6_{k:04X}',str(z)) if back else (str(z),f'LB6_{k:04X}')
+        t+=(f'LD HL,({a})\nLD ({b}),HL\n' if n==2 else f'LD A,({a})\nLD ({b}),A\n'); k+=n
+    return t
+O('B6',0x995F,0x99C7,'LD HL,LB6_995E\nBIT 7,(HL)\nRET NZ\n'+_gmv(False)+'LD A,H\nLD HL,LB6_995E\nDEC (HL)\nRET')
+O('B6',0x99C7,0x9A2A,'XOR A\nLD (LB6_995E),A\n'+_gmv(True)+'LD A,H\nRET')
+
+# ---- ls_seed (B4 BC1C-BD26, the light vector from the sun or planet): copy, signs, normalise until a high byte has
+# bit 6, s = sum of QS(high bytes), l = 1 + the largest X with QS(X) < s (binary search), then each LVH:LVL =
+# (high/2 as 8.8) DIV l, halved, negated for a negative axis. lv_cnt = 0, lv_ok = &C0, LVL/LVH as the 6502;
+# the lv_w/lv_sg workspace is B4 data (not compared state) and is kept only where it is used; X = &FF and Y kept
+# on the fall into lv_ll (52_b4light), which needs neither. All zero: X = A = 0, Z set, to ls_rot as the BEQ.
+refs['M'].add(0x7000); refs['M'].add(0x7200)
+for _a in (0xBE44,0xBE45,0xBE46,0xBE47,0xBE48,0xBE49,0xBE4A,0xBE4B,0xBE4E,0xBE50,0xBE53,0xBE56,0xBE57,0xBE58,0xBE59): refs['B4'].add(_a)
+O('B4',0xBC1C,0xBD26,'''ASSERT HIGH(LB4_BE4E)==HIGH(LB4_BE59)
+XOR A
+LD (LB4_BE4B),A
+LD HL,0x0CCF
+LD A,(0x0842)
+RLA
+JR NC,hls_0
+LD HL,0x0425
+hls_0:
+PUSH DE
+LD DE,LB4_BE4E
+LD BC,9
+LDIR
+LD HL,LB4_BE50
+LD DE,LB4_BE57
+LD B,3
+hls_1:
+LD A,(HL)
+LD (DE),A
+AND 0x7F
+LD (HL),A
+INC E
+INC L
+INC L
+INC L
+DJNZ hls_1
+LD HL,LB4_BE4E
+XOR A
+LD B,9
+hls_2:
+OR (HL)
+INC L
+DJNZ hls_2
+JR NZ,hls_4
+POP DE
+LD C,A
+@J LB4_BBE4
+hls_4:
+LD HL,LB4_BE50
+LD A,(HL)
+LD L,LOW(LB4_BE53)
+OR (HL)
+LD L,LOW(LB4_BE56)
+OR (HL)
+AND 0x40
+JR NZ,hls_5
+LD L,LOW(LB4_BE4E)
+LD B,3
+hls_4a:
+SLA (HL)
+INC L
+RL (HL)
+INC L
+RL (HL)
+INC L
+DJNZ hls_4a
+JR hls_4
+hls_5:
+LD A,(LB4_BE50)
+LD L,A
+LD H,HIGH(LM_7000)
+LD E,(HL)
+LD H,HIGH(LM_7200)
+LD D,(HL)
+LD A,(LB4_BE53)
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,(HL)
+ADD A,E
+LD E,A
+LD H,HIGH(LM_7200)
+LD A,(HL)
+ADC A,D
+LD D,A
+LD A,(LB4_BE56)
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,(HL)
+ADD A,E
+LD E,A
+LD H,HIGH(LM_7200)
+LD A,(HL)
+ADC A,D
+LD D,A
+LD C,0
+LD B,0x80
+hls_6:
+LD A,C
+OR B
+LD L,A
+LD H,HIGH(LM_7000)
+LD A,(HL)
+SUB E
+LD H,HIGH(LM_7200)
+LD A,(HL)
+SBC A,D
+JR NC,hls_7
+LD C,L
+hls_7:
+SRL B
+JR NZ,hls_6
+INC C
+LD A,(LB4_BE56)
+CALL hls_dv
+LD A,(LB4_BE59)
+CALL hls_ng
+LD A,L
+LD (LB4_BE46),A
+LD A,H
+LD (LB4_BE49),A
+LD A,(LB4_BE53)
+CALL hls_dv
+LD A,(LB4_BE58)
+CALL hls_ng
+LD A,L
+LD (LB4_BE45),A
+LD A,H
+LD (LB4_BE48),A
+LD A,(LB4_BE50)
+CALL hls_dv
+LD A,(LB4_BE57)
+CALL hls_ng
+LD A,L
+LD (LB4_BE44),A
+LD A,H
+LD (LB4_BE47),A
+POP DE
+LD C,0xFF
+LD A,0xC0
+LD (LB4_BE4A),A
+@J LB4_BD26
+hls_dv:
+SRL A
+LD L,0
+RR L
+LD B,8
+hls_d1:
+SLA L
+RLA
+JR C,hls_d2
+CP C
+JR C,hls_d3
+hls_d2:
+SUB C
+INC L
+hls_d3:
+DJNZ hls_d1
+XOR A
+SRL L
+RRA
+LD H,L
+LD L,A
+RET
+hls_ng:
+RLA
+RET NC
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+RET''')
+
+# ---- CHPR (M 2B19-2B78 and 2B8A-2BBA; the delete path 2B78-2B8A stays compiled): the printable case in one run.
+# Y (E) = the character throughout, as the 6502's TAY; X and Y pushed as the compiled code does (RR4 pops them).
+# P = FONT% - 1 + (c >> 5), c << 3 is c * 8 in HL (c < 128). The glyph loop (40_logic) follows at LM_2BBA.
+refs['M'].add(0x2F13)
+O('M',0x2B19,0x2B78,'''LD (0x14),A
+LD H,E
+PUSH HL
+LD H,C
+PUSH HL
+LD E,A
+LD A,(0x13)
+INC A
+JP Z,LM_2BE1
+@ACC set 4 K
+LD A,E
+OR A
+JP Z,LM_2BE1
+JP M,LM_2BE1
+CP 11
+JP Z,LM_2B11
+CP 7
+JP Z,LM_2BEC
+CP 32
+JR NC,hch_r1
+CP 10
+JR Z,hch_x1
+LD HL,16
+LD (HL),1
+hch_x1:
+CP 13
+JP Z,LM_2BE1
+LD HL,18
+INC (HL)
+JP LM_2BE1
+hch_r1:
+LD L,A
+LD H,0
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
+LD A,H
+ADD A,0x2B
+LD H,A
+LD (12),HL
+LD A,(LM_2F13)
+OR A
+JR Z,hch_r5
+LD A,E
+CP 32
+JR NZ,hch_r5
+LD A,(16)
+CP 17
+JP Z,LM_2BE1
+hch_r5:
+LD A,(16)
+ADD A,A
+ADD A,A
+ADD A,A
+LD (10),A
+LD A,E
+CP 127
+LD A,(18)
+JP Z,LM_2B78
+JP LM_2B8A''')
+O('M',0x2B8A,0x2BBA,'''LD HL,16
+INC (HL)
+CP 24
+JR C,hch_r3
+@C LM_1F36
+@ACC set 4 K
+LD A,1
+LD (16),A
+LD (18),A
+LD A,(0x14)
+JP LM_2BE1
+hch_r3:
+@C LM_25FB
+ADD A,A
+LD HL,10
+SLA (HL)
+ADC A,0x40
+LM_2BAB:
+LD (11),A
+LD A,(10)
+ADD A,8
+LD (14),A
+LD A,(11)
+LD (15),A
+LD E,7''')
+
+# ---- BPRNT's 4-byte copies (M 7437-7440 tt35: K to XX15; M 7483-748A tt38: XX15 to K) as two 16-bit moves
 # each, not the indexed loops. X ends &FF as the loops leave it (the next code sets X and the flags again anyway).
 O('M',0x7437,0x7440,'LD HL,(0x56)\nLD (0x4A),HL\nLD HL,(0x58)\nLD (0x4C),HL\nLD C,255')
-O('M',0x7481,0x748A,'LD HL,(0x4A)\nLD (0x56),HL\nLD HL,(0x4C)\nLD (0x58),HL\nLD C,255')
+O('M',0x7483,0x748A,'LD HL,(0x4A)\nLD (0x56),HL\nLD HL,(0x4C)\nLD (0x58),HL\nLD C,255')

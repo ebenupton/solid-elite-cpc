@@ -506,3 +506,19 @@ Step 1: -209 NOPs/iter by annotation, +9 segment code bytes (cb.py 101619 -> 101
 POISON=0, live+POISON pass. Found on the way: RDKEY's FILLKL is zfill (10_platform pops the 'RET' override and
 puts JP zfill there), the CPC keyboard scan whose state DKS5's zdks depends on: dropping the call stops the gate at
 iteration 1 (DKS5 key mismatch).
+Step 2 (gate 59965 POISON=0, live+POISON pass; cov sessions dd1 dm4 eq1 cr2 pl1 mk1 replay IDENTICAL):
+  routine (6502 range)                                   bytes before  after   NOPs/it before  after
+  G_FRAME with gback in line (M 2684-2698; gback's share)      21        24          37.2      32.3
+  rp_mul16 / rp_div32 in registers (B5 98B9-9925)             136        94          33.9      15.2
+  f_gkeep / f_gback by 16-bit moves (B6 995F-9A2A)            248       150          36.0      25.5
+  BPRNT tt38 copy (M 7483-748A; step 1's 7481 start was
+    inside 40_logic's TT36 override and did nothing)           18        14           9.3       2.1
+  ls_seed (B4 BC1C-BD26): registers, sqrt by binary search,
+    8-step divides as a subroutine                            352       259          67.4      33.5
+  CHPR printable path (M 2B19-2B78, 2B8A-2BBA)                202       196          55.9      54.7
+  step 2 total                                                977       737         239.7     163.3
+Segment code bytes after step 2: 101364 (master 101619: -255). Step 1's r_disc override (808C-80BA) overlapped
+22_raster3's hand-written 80B8-80FB (it starts one instruction early, at LDA RZ_T0), which therefore fell back to
+compiled code: +28.4 NOPs/it (86.9 -> 115.3) not seen in step 1's table; fixed in step 3 (808C-80B8, falling into
+it). Call sites inside hand-written ranges keep their 6502 labels where farw.txt has an edge from them (LM_2688,
+LB4_A1CA ...), so the segment partitioner still sees those calls; tools/relayout.sh after merging refreshes the rest.
