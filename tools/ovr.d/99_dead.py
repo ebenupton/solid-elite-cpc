@@ -37,5 +37,6 @@ for _m,_a,_b in (
         ('B7c',0x8029,0x8040),  # setzp_C
         ('B5',0x9620,0x9639),   # r_dw
         ('B6',0xB858,0xB8AE),   # F_INIT
+        ('B4',0x9553,0x9579),   # BUMP2, REDU2, djd1 (in line in 45_hot's DK152)
         ):
     O(_m,_a,_b)

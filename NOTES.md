@@ -479,6 +479,75 @@ Left (data):
     gap-drop list in x6z emit_gap
   - workspace overlap by lifetime (F_HW2, the second disc's spans R_S2*, F_DSX/Y): not looked at
 
+## Hot compiled code by hand, 4 December 2026 (tools/ovr.d/45_hot.py, label prefix h*)
+Compiled 6502 ranges that run at least 0.01 times per gate iteration, rewritten as hand Z80 for speed. Measured by
+annotation (profile ticks of the code under each range's 6502 labels, override text included, in NOPs/iter; PROF
+gate runs, POISON=0) against master e9b5a6c (gate 60214 POISON=0). Bytes: listing bytes of the same code.
+Note on the measurement: the compiled code is less wasteful than the 5.4 NOPs per 6502 instruction figure in the
+bytes-for-cycles entry suggests: that count took the first label group (up to 10 Z80 instructions) of every
+hand-written override as compiled. Without the overrides, compiled code at >= 0.01/iter is 8018 bytes and
+1918 NOPs/iter (4.0 NOPs per 6502 instruction executed, CALLs included). Its overhead is mostly INC/DEC flag
+pairs, CCF, PUSH AF/POP AF round AND/ORA to keep carry, LD HL,nn : ADD HL,BC for abs,X, and the 6502's own
+structure (dispatch chains, indexed copy loops, memory-resident shift loops); the wins below come from the last.
+  routine (6502 range)                                   bytes before  after   NOPs/it before  after
+  RDKEY (B4 BB71-BB80)                                         22        19          34.5      31.6
+  DOKEY..DK4 + BUMP2/REDU2 in line (B4 A496-A54E, 9553-9579)  317       274         104.6      87.0
+  MLOOP..FRCE + TT17's flight half and TT102's common case
+    in line (B4 A1B3-A1EC, 9E15-9E1E; TT102..TT107 A1EC-A2BA
+    left compiled for the other keys)                         350       380         191.3      88.8
+  r_disc t7..go (B5d 808C-80BA)                                60        43          72.9      51.5
+  TIDY's TIL1 loop as 8 stores (B4 A70A-A715)                  19        26          31.0       7.8
+  M% tail: SUNSC + one straight run MA18..MA66 (M 32E1-330F;
+    MA77..MA66 331A-3440 left compiled for the rare paths)    443       490         122.2      97.9
+  pxpat (M 2FA4-2FC2)                                          41        38          41.9      35.1
+  BPRNT tt35 copy (M 7437-7440)                                20        14          13.1       2.9
+  step 1 total                                               1272      1284         611.5     402.6
+Step 1: -209 NOPs/iter by annotation, +9 segment code bytes (cb.py 101619 -> 101628); gate 60214 -> 60107
+POISON=0, live+POISON pass. Found on the way: RDKEY's FILLKL is zfill (10_platform pops the 'RET' override and
+puts JP zfill there), the CPC keyboard scan whose state DKS5's zdks depends on: dropping the call stops the gate at
+iteration 1 (DKS5 key mismatch).
+Step 2 (gate 59965 POISON=0, live+POISON pass; cov sessions dd1 dm4 eq1 cr2 pl1 mk1 replay IDENTICAL):
+  routine (6502 range)                                   bytes before  after   NOPs/it before  after
+  G_FRAME with gback in line (M 2684-2698; gback's share)      21        24          37.2      32.3
+  rp_mul16 / rp_div32 in registers (B5 98B9-9925)             136        94          33.9      15.2
+  f_gkeep / f_gback by 16-bit moves (B6 995F-9A2A)            248       150          36.0      25.5
+  BPRNT tt38 copy (M 7483-748A; step 1's 7481 start was
+    inside 40_logic's TT36 override and did nothing)           18        14           9.3       2.1
+  ls_seed (B4 BC1C-BD26): registers, sqrt by binary search,
+    8-step divides as a subroutine                            352       259          67.4      33.5
+  CHPR printable path (M 2B19-2B78, 2B8A-2BBA)                202       196          55.9      54.7
+  step 2 total                                                977       737         239.7     163.3
+Segment code bytes after step 2: 101364 (master 101619: -255). Step 1's r_disc override (808C-80BA) overlapped
+22_raster3's hand-written 80B8-80FB (it starts one instruction early, at LDA RZ_T0), which therefore fell back to
+compiled code: +28.4 NOPs/it (86.9 -> 115.3) not seen in step 1's table; fixed in step 3 (808C-80B8, falling into
+it). Call sites inside hand-written ranges keep their 6502 labels where farw.txt has an edge from them (LM_2688,
+LB4_A1CA ...), so the segment partitioner still sees those calls; tools/relayout.sh after merging refreshes the rest.
+Step 3 (gate 59912 POISON=0, live+POISON pass; cov sessions dd1 dm5 eq2 cr3 md1 sc1 replay IDENTICAL):
+  routine (6502 range)                                   bytes before  after   NOPs/it before  after
+  r_disc 808C-80B8 falling into 22_raster3's 80B8 override
+    (B5d 808C-80FB; master had 808C-80B8 compiled)            135       121         159.8     138.4
+  f_cell by rotates and 16-bit operand stores (B6 80C8-80F0)   41        26          16.0      10.0
+  HITCH's tests (M 7A09-7A1C)                                  48        23          15.2       7.7
+  TAS3 (M 7F5D-7F79)                                           57        54          17.4      15.4
+  DASC/TT26 head (M 74CF-74F8)                                 51        47          17.7      15.4
+  TIS3 (B4 A766-A785)                                          62        62          18.9      16.7
+  step 3 total                                                394       333         245.0     203.6
+Found on the way: f_cell's high byte must take the low byte's carry (an AND between them lost it: the frame text
+map went wrong at iteration 0).
+
+All three steps against master e9b5a6c (24 ranges; bytes and NOPs of the code under their 6502 labels; the
+compiled tails left for rare paths, TT102..TT107 and MA77..MA66, are counted on both sides):
+  2591 -> 2319 bytes, 1024.6 -> 718.3 NOPs/iter (-306 by annotation); gate 60214 -> 59912 POISON=0 (-302).
+  Segment code bytes (cb.py) 101619 -> 101299 (-320).
+  The 869 6502 instructions in these ranges executed 245.5 times/iter in master: 4.17 NOPs per executed 6502
+  instruction before, 2.93 after (the rare-path compiled tails included); 2.98 bytes per 6502 instruction before,
+  2.67 after.
+What is left (compiled code at >= 0.01/iter after step 3): 6332 bytes, 1005 NOPs/iter; at >= 0.1/iter 2435 bytes,
+821 NOPs. It is mostly glue now: the frame layer's call chains (ff2/ff5/ff_lin/ff_stars/F_FRAME/f_reset: CALLs and
+three far calls to B5), r_disc's tail (pf5, r_dbm, pt, z9: direct LD HL,nn code, already near hand speed),
+TIDY/TI3 (MULT12/TIS1/NORM calls), pf_craters/pf_one (calls), TT27/TT50 (text dispatch). Rewriting those by hand
+gains about 10-20% of their time, a few NOPs each; the larger costs there are far calls, which a relayout
+(tools/relayout.sh, after merging) can move but hand code cannot.
 ## Hand-written code for size: far-call thunks, dead code, cold rewrites (4 December 2026, branch of e9b5a6c)
 All by hand (no compiled code reinstated). Bytes by cb.py "code bytes" deltas (lsize estimates) unless marked seg (the
 linked segments' ends, thunks included) or rt (runtime, fixed RAM); NOPs by annotation (gate counts, cnt.bin, times the
