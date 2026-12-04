@@ -1746,7 +1746,16 @@ assert _stx.count('\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
 _zsm2=[snapbyte('B5',0x9E00+_x)&snapbyte('B5',0x9F00+((_x+1)&255)) for _x in range(256)]
 _zsd='\nzsp_r:\nDW 0\nzsp_k:\nDB 0\nzsw_x:\nDB 0\nzsw_y:\nDB 0\nzsw_z:\nDB 0\n'
 assert _stx.count(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n')==1
-_stx=_stx.replace(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n','\nALIGN 256,0\nzsm2:\n'+''.join('DB '+','.join(str(v) for v in _zsm2[i:i+32])+'\n' for i in range(0,256,32))+_zsd+'DS (0x40-LOW($))&255,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n ASSERT LOW(zsrec0)==0x40\n')
+# gD2: zsm2, the records and the star writer's variables are data chunks (link.py XDATA), not data in this code
+# piece, so the link fills their alignment pads (an ALIGN 256 and the DS to zsrec0's &40 cost 102 bytes here):
+# zsm2 LX_0100 (page aligned), zsrec0 LX_0240 (page offset &40), zsrec1 LX_0300, zsp_r..zsw_z LX_0401..LX_0405
+_stx=_stx.replace(_zsd+'ALIGN 4,0\nzsrec0:\nDS 192\nzsrec1:\nDS 192\n','\n')
+_zsren={'zsm2':'LX_0100','zsrec0':'LX_0240','zsrec1':'LX_0300','zsp_r':'LX_0401','zsp_k':'LX_0403','zsw_x':'LX_0404','zsw_y':'LX_0405','zsw_z':'LX_0406'}
+_stx=_re.sub(r'\b('+'|'.join(_zsren)+r')\b',lambda m_:_zsren[m_[1]],_stx)
+XDATA.append((0x0100,['LX_0100:']+['  DB '+','.join(str(v) for v in _zsm2[i:i+32]) for i in range(0,256,32)],False))
+XDATA.append((0x0240,['LX_0240:','  DS 192,0'],True))
+XDATA.append((0x0300,['LX_0300:','  DS 192,0'],False))
+XDATA.append((0x0401,['LX_0401:','  DW 0','LX_0403:','  DB 0','LX_0404:','  DB 0','LX_0405:','  DB 0','LX_0406:','  DB 0'],False))
 print('INC HL count',_stx.count('\nINC HL\n'))
 _stx=_stx.replace('\nINC HL\n','\nINC L\n')   # (stq_pl's 'INC  HL' stay 16-bit: its pointer table and the operands it patches may cross a page; it runs once per mode change)
 O('B5',0xB800,0xBABB,_stx)

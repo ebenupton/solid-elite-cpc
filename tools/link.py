@@ -29,6 +29,11 @@ RTX=_RTXRec()
 # stack-pointer tricks (e.g. POP-reading a table): an override may declare SPOK.append((label, length)): cpce's WILD
 # check then accepts SP in [label, label+length] while interrupts are disabled (outside the normal stack &3000-&3E00)
 SPOK=[]
+# CPC-only data chunks from overrides (gD2): XDATA.append((addr, lines, force)) makes a data chunk of map X at addr
+# (any unique number: its low byte is the page offset the chunk keeps when it is aligned: isal, or force=True); its
+# labels must be LX_nnnn (the users scan, here and in kzpart, sees only [LO]<map>_nnnn labels).  The link then places
+# it like BBC data: with its users' segment, or in fixed RAM, its alignment pad filled by unaligned chunks.
+XDATA=[]
 exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
 _skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):
@@ -93,7 +98,7 @@ for _n,_v in P.labels.items():
 for _m in _GLAB: _GLAB[_m].sort()
 import bisect as _bis
 for mp in ORDER:
-    miss=sorted(x for x in refs[mp] if x not in emit[mp] and x not in cover[mp])
+    miss=sorted(x for x in refs[mp] if x not in emit[mp] and x not in cover[mp] and (mp,x) not in GAPDROP)
     runs=[]
     for x in miss:
         if runs and x-runs[-1][1]<=256: runs[-1][1]=x
@@ -102,7 +107,7 @@ for mp in ORDER:
         # extend to the next covered byte, at most +256
         e=b+1
         _k=_bis.bisect_right(_GLAB[mp],b); _nl=_GLAB[mp][_k] if _k<len(_GLAB[mp]) else 1<<20
-        while e<b+256 and e<_nl and e not in cover[mp] and e not in emit[mp] and e<=MAPRANGES[mp][-1][1]: e+=1
+        while e<b+256 and e<_nl and e not in cover[mp] and e not in emit[mp] and (mp,e) not in GAPDROP and e<=MAPRANGES[mp][-1][1]: e+=1
         g=Gen(mp); emit_gap(g,mp,a,e)
         c=Chunk('data',mp,a); c.lines=g.o; allc[mp].append(c); print('extra gap',mp,hex(a),hex(e))
 def lsize(l):
@@ -141,12 +146,20 @@ def csize(c):
         if m_: cur+=(int(m_[1])-cur)&255
         else: cur+=lsize(l)
     return cur-c.addr
+# LALIAS (ovr.d): a label's uses (not its definition) become another's: identical data emitted once
+if LALIAS:
+    _lar=re.compile(r'\b('+'|'.join(map(re.escape,LALIAS))+r')\b')
+    for mp in ORDER:
+        for c in allc[mp]: c.lines=[l if l.endswith(':') else _lar.sub(lambda m_:LALIAS[m_[1]],l) for l in c.lines]
 for mp in ORDER:
     for c in allc[mp]: c.size=csize(c)
 code=[c for mp in ORDER for c in allc[mp] if c.kind=='code']
 data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
 # runtime variables that need no particular place: fixed data (no users: fixed RAM), out of the runtime's area
 _rtv=Chunk('data','RT',0x0101); _rtv.lines=['zcmd:',' DS 80,0']; _rtv.size=80; data.append(_rtv)
+for _xa,_xl,_xf in XDATA:
+    _xc=Chunk('data','X',_xa); _xc.lines=list(_xl); _xc.size=csize(_xc); data.append(_xc)
+    if _xf: _xc.force=True
 print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
 big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
@@ -207,11 +220,11 @@ for blk,(sf_,sl_) in zip(RTX,RTXSITE):
         if not ln.strip() or ln.strip().startswith(';'): continue
         ln=ln.split(';')[0].rstrip()
         t_=ln.strip()
-        p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_) else '  '+t_)
+        p_.lines.append(t_ if (t_.endswith(':') or t_[0]=='@' or ': DB' in t_ or ': DS' in t_ or ' EQU ' in t_) else '  '+t_)
     p_.size=sum(_rtxsize(l) for l in p_.lines)+16
     k_=fill.index(min(fill)); p_.seg=k_; segs[k_].append(p_); fill[k_]+=p_.size; pieces.append(p_)
 print('segs',fill)
-LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ)_[0-9A-F]{4})\b')
+LRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ|X)_[0-9A-F]{4})\b')
 owner_of={}
 for p in pieces:
     for l in p.lines:
@@ -230,7 +243,10 @@ for c in data:
     if c.mp=='B5' and (c.addr&255)==0xBF and 0xA000<=c.addr<0xB800:
         c.paddr=0x42*(((c.addr>>8)-0xA0)%3); c.runv=True
 def isal(c):
-    if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
+    # (R_S2R0 B5d &8F40 and R_S2R1 B5 &BF40, the second disc's right ends per buffer, are aligned: R_SETBUF patches only
+    # the high byte of their users, so the two must share a low byte.  Left unaligned they matched by luck until the
+    # fixed layout moved: buffer 1's second disc was drawn from the wrong bytes, gate iteration 0)
+    if c.addr in(0xBA38,) and not getattr(c,'force',False): return False
     if c.mp=="B5" and 0xA0C0<=c.addr<=0xA9C0 and (c.addr&255)==0xC0 and not getattr(c,"force",False): return False   # rebase: star tables r_s0y..r_s1b, compiled users only for now
     if (c.mp,c.addr)==("B6",0x9AE8) and not getattr(c,"force",False): return False   # FC_ face tables: compiled code only, no page arithmetic
     if (c.mp,c.addr)==("B7c",0x99B7) and not getattr(c,"force",False): return False   # TKN1: read only by DETOK's compiled (V),Y (16-bit adds): its BBC page offset buys nothing (was up to 255 bytes of pad)
@@ -398,7 +414,7 @@ if _kzfx!=_lkfx:
 _pl,_bad,free=fixed_layout(fixed,True)
 for i_,st_,c_ in _pl: AREAS[i_][2].append((st_,c_))
 for c in _bad: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
-for A_ in AREAS: A_[2].sort(key=lambda x:x[0])
+for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))   # (an empty chunk, e.g. labels only after a DROP, before a full one at its address)
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
 def _isfar(t,src):

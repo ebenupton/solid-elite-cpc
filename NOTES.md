@@ -793,6 +793,124 @@ Pitfalls found:
   - O labels for operand slots in hand text: 'DB opcode / Oxx_yyyy: / DW operand' (an indented 'EQU $+1' line does
     not assemble); f_cell's 16-bit stores into f_tmst/f_tmld, F_HANGAR's into ff_lin's CALL, f_reset's into ff_stars.
 
+## Data grind gD2, 4 December 2026 (branch of ea8cb9a: tools/ovr.d/63_data.py, 40_logic, 50_b4, 11_disc; x6z/link)
+Read map: cpce RPROF union of the gate and all 36 sessions/cov replays on the ea8cb9a build (scratch gD2/rmap.py:
+lst data runs split at labels; 2,120 bytes never read, mostly blueprints/face lists of ships no session meets and
+the second disc's spans R_S2*), a write map (cpce WPROF, gate's first 60 s), and a label-use check of every range
+dropped.  Base: cb.py 94136 + 25345 = 119481; link: fixed data 20981, segments 101390 (sum of "fixed data .. segs"),
+fixed holes 1575, runtime free 802; gate POISON=0 59854.
+
+| item | how | cb.py bytes | other |
+|---|---|---|---|
+| star records r_s0y..r_s1b, r_s1k, r_s0k (B5 run-page tails, 11 x 64 + 2 x 48) and r_sbh_* (&B4C2-&B4D1) | DROP | -776 | fixed |
+| HAZEL &DB00/&DC00 (MV40/czv4's products) | read mzTL instead; mzqc+mzTL now one page-aligned fixed XDATA chunk | -512 (data -512; code -770, data +770) | segments -1280, fixed +768 |
+| F_SR's tail emitted twice (B6 &B8AE-&B8E9) | DROP | -60 | |
+| zbuf (disc sector buffer, 512, RTX) | EQU F_HW/F_HW2 (dead in direct mode: f_enter2 zeroes f_hwr/f_hw2r) | 0 (RTX not in cb.py) | segment -512 |
+| FC_DETTAB's eleven empty detail lists | one kept, LALIAS | -20 | |
+| unread BBC bytes: f_zsv 50, r_ov tail 25, pads 23+13+13+12+12+11+11+9+4+4+4+3+2, KTRAN 17, f_nib 16, r_sbh_bdx1/2/bdn 10, SPMASK 12, PXCL 8, otab 6, msbpars 5, TWOS 4, TENS 4, l7_off 3, lv_defh 3, f_cxh 3 | DROP | -257 | |
+| total | | 117848 (-1633) | segments 99650 (-1740), fixed data 20228 (-753), fixed holes 2328, runtime free 2318 |
+
+Total footprint (segments + fixed data) 122371 -> 119878 (-2493).  Gate POISON=0 59854 -> 59843 (no cost).
+
+With the two forks merged (text tokens -776, "Text tokens compressed (gD2)"; speed tables gzct/zsm2 -704 for +37
+NOPs, "Speed tables (gD2)") and master f12c7df merged (73_gD2qq cuts master's hand-written TT27 override at 97DA,
+since its ex/TT51/TT50 read the plain QQ18): against master f12c7df (cb.py 89768 + 25269 = 115037, segments 96480,
+fixed data 20984, holes 1572, runtime free 946, gate 59801):
+  cb.py 90843 + 21114 = 111957 (-3080); segments 94988 (-1492); fixed data 18926 (-2058); footprint 113914 (-3550);
+  fixed holes 3630 (1920 of it the low area above the runtime), runtime free 2482; gate POISON=0 59827 (+26),
+  live+POISON pass; all 36 sessions/cov replays IDENTICAL on the merged build.
+
+A third latent layout bug found on the way (also fixed on master meanwhile for czq/czfn): 70_cold passed arguments
+in HL through @C (czq, czfn, czqq2), and a far call's thunk loads HL with the target; when a relayout split the
+pieces the status screen listed equipment the commander lacked (cr2 at iteration 0) or skipped a key read (cr2
+iteration 23).  czqq2 now takes its source in BC.  Checker: scratch gD2/hlchk2.py (hand-written @C/@J targets that
+read HL before writing it).
+
+New link support: DROP(mp,a,b) (x6z GAPDROP: BBC bytes, SKIP workspace or data items, never emitted, labels
+included, so a use left anywhere fails the assembly; an empty override O() keeps the label: r_sbh_bdx0 &B2EF,
+read by 20_raster, came out at a random address that way, gate iteration 64); XDATA (an override's own data chunk,
+fixed when no L/O label uses it); LALIAS (a label's uses become another's); XASSERT (assembler ASSERTs from ovr.d).
+
+Why the first data round's star-table drop failed (iteration 1662 then, iteration 0 here): two latent layout bugs,
+neither in the dropped bytes, both shown by any change of the fixed layout:
+1. a zero-size chunk placed at a real chunk's address and emitted after it: DS st-$ went negative, sjasmplus moved $
+   back but kept writing the binary forward, so the following fixed data (UNIV, LM_3808, ...) sat 5 bytes off its
+   labels.  Now: zero-size chunks sort first, and link_tail fails on "Negative BLOCK".
+2. R_S2R0 (B5d &8F40) and R_S2R1 (B5 &BF40) were unaligned chunks, but R_SETBUF patches only their users' high
+   byte, so the two must share a low byte: they did by luck (both xx00).  Now aligned, and asserted with R_S2L0/L1.
+
+Looked at and left:
+- vertex lists shared by Cobra Mk III/_P (168), Python/_P (66), asteroid/rock hermit (54): 288 bytes, but vertices
+  are inline after the header (XX0+20) and XX0 has ~20 readers (LL9, F_GUN, ...), and cpce compares ZP pointers into
+  the blueprints by BBC offset: not worth it here.  Edges/faces are already shared (negative offsets).
+- FC_*_F: no identical tables, overlap packing would save 16 bytes.
+- zxc/zxd: every page is a possible zxl pointer target in some layout (fixed RAM at &02-&3F and &80-&BE), so their
+  "unused" entries are layout-dependent: no holes.
+- workspace by lifetime: only direct-mode-only buffer is zbuf (done).  Buffer 1's raster state and F_HW/F_HW2 are
+  dead in direct mode, nothing else docked-only needs room; STLZV/mzqc caches persist across docking (tags emptied
+  only by BEGIN).
+- R_S2L0/L1/R0/R1 (768) never read in any session or the gate (no two-disc frame), but they are the game's.
+- szpt (22_raster3, 256 bytes, 11 entries read): indexed by BDN (0..3, &40) and NDN (0..4); either a test in line
+  (LD A,D : AND &47 : CP 3, twice: +5 NOPs and +7 bytes per szg call) or code/data in its unread offsets; not done.
+- small 2-byte entries inside B7 tables (pis_t-like, B7 &B52F-&B57E) never read, but indexed: not droppable alone.
+## Speed tables (gD2), 4 December 2026 (branch of ea8cb9a: gate 59,854 POISON=0)
+CPC-only speed tables that copy or can be derived from BBC data; bytes = segment bytes used (end of each segment
+before its zsid pad) + fixed data, from the link's elite.lst / link.log; NOPs by annotation (PROF ticks / 4, gate)
+and by the POISON=0 gate total.
+| item | before | after | bytes | NOPs/it |
+|---|---|---|---|---|
+| gzct (f_col's finished results for ramps 0-8, 9 x 32 x 4) | 1152 B table in seg 6 | ramps back in CPC form (576 B at LT_P0's place, B6 &A848) + LT_HL0..3 put in index order (68 B, same bytes) + f_col in line twice (+74 B) | ~ -500 | +47 (f_ship's face path 71 -> 118 at 0.735 faces/it) |
+| zsm2 + star records + star-writer variables | data inside the B5 &B800 code piece: ALIGN 256 (44 B) and DS to zsrec0's &40 (58 B) | four XDATA chunks (link.py, below): pads filled by the link | ~ -100 | 0 |
+| total | segments 101834, fixed data 20981, holes 1575 | segments 100445, fixed data 21666, holes 890 | -704 (cb.py 119481 -> 118774) | gate 59854 -> 59891 (+37) |
+- f_col now: entry = LB6_A848 + 64 ramp + 2 level; byte 0 = (c-6) << 4 | (a+1), byte 1 = LOW(Q + 4b) where a, b, c are the
+  BBC ramp word's three HL indices (a 0..14, b 1..16, c 6..16 in the data: checked at link time); Q = LT_HL0..3
+  interleaved, Q[4i+r] = HL_r[i], LOW(LB6_A804) = 4 (ALIGNCHK forces the chunk's BBC page offset).  Pointers into
+  Q come from the nibbles with AND/ADD A,A/RRCA; each row is LD A,(BC) / XOR (HL) / AND &F0 / EX DE,HL / XOR (HL) /
+  EX DE,HL / LD (row),A with B = D = H = HIGH Q.  The hangar's generic f_col (LB6_9249, its own packed words) reads
+  the interleaved Q too (4i + r offsets).
+- Checked: gate POISON=0 59891 and live+POISON pass; all 36 sessions/cov replays IDENTICAL on this build (the hangar's
+  f_col tables are read in 32 of them, Q in all).
+- Pitfall: the first version shared one subroutine between f_ship's face loop and LB6_922F through @C: the
+  partitioner put it in another segment and the far call clobbered HL (the entry pointer): screen difference at gate
+  iteration 1295.  Pass nothing in HL across an @C.
+- link.py XDATA: an override may add CPC-only data chunks, XDATA.append((addr, lines, force)), map X, labels
+  LX_nnnn (the user scans in link.py and kzpart see only [LO]<map>_nnnn labels: map X was added to both); addr's low
+  byte is the page offset kept when aligned (addr & 255 == 0, size >= 200, or force).  zsm2 is LX_0100, zsrec0
+  LX_0240 (offset &40, force), zsrec1 LX_0300, zsp_r..zsw_z LX_0401..LX_0406.  (The records went to fixed RAM: the
+  star code's pieces that load their addresses sit in more than one segment.)
+- Looked at and left: szm1t (4 x 256: page 0 equals r_lm; reversing the page order with a CPL in szw_1 would let
+  r_lm be its last page, -256 B for ~35 NOPs, but the pages must then sit right below r_lm, whose page before is
+  R_S2L1's); dzs2t (128 B, x DIV 10, 2 calls/it: computing it costs ~30 NOPs); dzSQT (192 B, NORM's sqrt guess);
+  szqx/szyp (row base helpers, hot); szpt and zxc/zxd (holes inside page tables: needs link support, the data
+  round's item); mzTL/mzXS and mzqc's pad (40_logic, the HAZEL item of the data round).
+## Text tokens compressed (gD2), 4 December 2026 (tools/ovr.d/72_gD2text.py, 73_gD2qq.py; prefixes zh, zq, czdk, czqx)
+TKN1 + RUTOK (the extended tokens, DETOK / DETOK3) and QQ18 (the standard tokens, ex) are canonical Huffman streams
+built at link time from the BBC bytes, read by hand-written decoders: zhsym (DETOK's segment) and zqsym (ex's, B4).
+Per stream: the rarest characters (seen <= 6 / 4 times) go as an escape symbol + 8 bits; groups of 4 tokens start
+on a byte boundary and a 1-byte length per group indexes them (DETOK adds i DIV 4 lengths, then decodes i MOD 4
+tokens to skip; TKN1's two groups of 256+ bytes get their 256 back by a compare on the group number); per code
+length one (cnt, cnt+base) byte pair, the first unused lengths read straight in.  Both tables check themselves at
+link time (every token decoded back).  Exits as before: DETOK keeps V/Y (stacked), X = 0 for an empty token or
+DETOK2's, the carry through AF'; ex prints the token's first character always (QQ18 tokens 128/147/148 are empty:
+the 6502 prints '#' and runs on into the next token, coded as such), a stored &23 is character 0 (so QQ18 has its
+own terminator symbol), each TT27 gets the 6502's flags (ex's entry ones, then the last TT27's: TT27's digit
+printers read the carry), exit A = 0, Z, carry/X from the last TT27; Y and V are the decoder's (V already differed).
+                                       bytes before   after
+  TKN1 (B7c 99B7-A4FE, segment)               2888    2685 stream (TKN1 2231 + RUTOK 454), 70 group lengths,
+  RUTOK (HZ D7B5-DA38, fixed; 29 B junk)       644      101 table (7 count pairs + 87 symbols), zhsym + DETOK head
+  QQ18 (HZ D371-D730, fixed) + QQ18IX (20)     980     730 stream, 37 lengths, 56 table, zqsym + ex
+  ex (B4 97DA-9847, compiled + TT51 scan)  replaced by hand (73_gD2qq)
+  cb.py code + data: 94136 + 25345 = 119481 -> 97872 + 20833 = 118705 (-776); fixed data 20981 -> 19398 (QQ18 and
+  RUTOK left the HZ chunk; holes 1575 -> 3158, free for other fixed data).
+NOPs: gate POISON=0 59854 -> 59835 (live+POISON pass). By annotation (PROF from flight iteration 100 on) DETOK+ex
+1.3 -> 2.9 NOPs/it before the min-length shortcut (TT27 tokens in flight; DETOK ~0).  Over the whole gate run,
+docked screens included, the text code costs ~115 NOPs per iteration-equivalent instead of ~69 (about +0.45 s of
+emulated time over the gate's docked phase: printing a screen of tokens is slower, not visibly).
+Also fixed: 70_cold's status screen passed a flag address in HL to czq through @C (a far call's thunk clobbers HL);
+with this layout the calls went far and status printed "Fuel Scoops" uncommanded.  They are plain CALLs now.
+Left: one shared tree for all three tables would drop zqsym (~50 B) but binds DETOK's and ex's segments; groups of
+2 for QQ18 cost +50 B for a ~30% faster ex (_QGB in 73_gD2qq).
+Sessions: all 36 sessions/cov (s36f has no files) replayed IDENTICAL on the final build.
 ## M by hand, 4 December 2026 (tools/ovr.d/72_gM.py, label prefix gm)
 Every compiled range left in map M (8365 bytes, 2821 6502 instructions at 70b3fb0; 10 ranges were already partly
 hand-written by 40_logic/43_logic4/45_hot) replaced by hand-written Z80: tactics and missiles (TACTICS, TA*, TN*,

@@ -1210,7 +1210,7 @@ O('B4',0xB83A,0xB901,'@J  bzmv40')
 # quarter-square table at HZ &DB00 (lo) / &DC00 (hi), H = its page throughout; m = |ALPHA| or |BETA| (<= 32) in B.
 # K (product) is K3:K2:K1 = D:E:C with its sign in IXH, K0 in IXL.  Only INWK and K2+1..3 (148-150, read back)
 # are stored; the 6502's P/Q/R/S/T/K leftovers are dead (overwritten before MLOOP).
-_TLB='HIGH(LHZ_DB00)'
+_TLB='HIGH(mzTL)'   # the stardust's products (40_logic: fixed data, with mzqc)
 def _czmac(first):
     # DE (+)= A*B, A <= 127, B <= 32; H = TL page in and out.  Uses L.
     if first:
