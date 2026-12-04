@@ -479,7 +479,9 @@ def conv(lines,src):
         elif re.match(r'\s*(CALL|JP)\s+(?:\w+,)?zacc_(set|clr)\d+\s*$',l):
             # ACCCON TSB/TRB with a constant mask (x6z, or hand-written): the variant for this segment (link_tail.py)
             m_=re.match(r'\s*(CALL|JP)\s+((?:\w+,)?)zacc_(set|clr)(\d+)\s*$',l)
-            k_=src if src is not None and src>=0 else -1
+            # (one variant for every segment, through zacc_tsb/trb: the per-segment ones (constant config byte, no
+            # (zsid) read) cost 88 bytes of runtime for 1.5 NOPs/iter)
+            k_=-1
             ZACCV.add((m_[3],int(m_[4]),k_))
             out.append(f'  {m_[1]} {m_[2]}zacc_{m_[3]}{m_[4]}_{k_ if k_>=0 else "x"}')
         elif l.startswith('@ACC'):

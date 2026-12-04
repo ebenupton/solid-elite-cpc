@@ -2342,7 +2342,7 @@ LD SP,7500
 ; or this buffer's R_DIRTYR >= &80 and R_DIRTYL <= &80) -> redraw (fsg3).  The 6502's pair walk and f_sgs reach
 ; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.
 ; Grind4: rows 76..115 read two at a time (LD HL,(nn)), eight rows ORed per test; a group with a bit 7 is looked
-; at row by row (fzsg_wh/fzsg_dh, back through IY).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
+; at row by row (fzsg_wh, back through IY; the dirty extents: fzsx_c).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
 ASSERT LOW(0x12B5+116)<0x40 && HIGH(0x12B5+76)==HIGH(0x12B5+116) && HIGH(0x15B5+76)==HIGH(0x15B5+116)
 POP HL
 LD A,L
@@ -2456,83 +2456,8 @@ LD A,(4693)
 CP 149
 JP C,LB6_9652
 fzsx_h0:
-LD HL,(4865)
-LD A,L
-OR H
-LD HL,(4867)
-OR L
-OR H
-LD HL,(4869)
-OR L
-OR H
-LD HL,(4871)
-OR L
-OR H
-JP M,fzsx0
-fzsxr0:
-LD HL,(4873)
-LD A,L
-OR H
-LD HL,(4875)
-OR L
-OR H
-LD HL,(4877)
-OR L
-OR H
-LD HL,(4879)
-OR L
-OR H
-JP M,fzsx1
-fzsxr1:
-LD HL,(4881)
-LD A,L
-OR H
-LD HL,(4883)
-OR L
-OR H
-LD HL,(4885)
-OR L
-OR H
-LD HL,(4887)
-OR L
-OR H
-JP M,fzsx2
-fzsxr2:
-LD HL,(4889)
-LD A,L
-OR H
-LD HL,(4891)
-OR L
-OR H
-LD HL,(4893)
-OR L
-OR H
-LD HL,(4895)
-OR L
-OR H
-JP M,fzsx3
-fzsxr3:
-LD HL,(4897)
-LD A,L
-OR H
-LD HL,(4899)
-OR L
-OR H
-LD HL,(4901)
-OR L
-OR H
-LD HL,(4903)
-OR L
-OR H
-JP M,fzsx4
-fzsxr4:
-LD A,(0x12B5+116)
-ADD A,A
-JP NC,fzsg_rec
-LD A,(0x12B5+116-0xC0)
-CP 0x81
-JP C,LB6_9652
-JP fzsg_rec
+LD HL,4865
+JR fzsx_c
 fzsg_b1:
 LD A,(5653)
 CP 108
@@ -2541,82 +2466,26 @@ LD A,(5461)
 CP 149
 JP C,LB6_9652
 fzsy_h0:
-LD HL,(5633)
-LD A,L
-OR H
-LD HL,(5635)
-OR L
-OR H
-LD HL,(5637)
-OR L
-OR H
-LD HL,(5639)
-OR L
-OR H
-JP M,fzsy0
-fzsyr0:
-LD HL,(5641)
-LD A,L
-OR H
-LD HL,(5643)
-OR L
-OR H
-LD HL,(5645)
-OR L
-OR H
-LD HL,(5647)
-OR L
-OR H
-JP M,fzsy1
-fzsyr1:
-LD HL,(5649)
-LD A,L
-OR H
-LD HL,(5651)
-OR L
-OR H
-LD HL,(5653)
-OR L
-OR H
-LD HL,(5655)
-OR L
-OR H
-JP M,fzsy2
-fzsyr2:
-LD HL,(5657)
-LD A,L
-OR H
-LD HL,(5659)
-OR L
-OR H
-LD HL,(5661)
-OR L
-OR H
-LD HL,(5663)
-OR L
-OR H
-JP M,fzsy3
-fzsyr3:
-LD HL,(5665)
-LD A,L
-OR H
-LD HL,(5667)
-OR L
-OR H
-LD HL,(5669)
-OR L
-OR H
-LD HL,(5671)
-OR L
-OR H
-JP M,fzsy4
-fzsyr4:
-LD A,(0x15B5+116)
+LD HL,5633
+; R_DIRTYR rows 76..116 of the buffer (HL), row by row (a bit 7: R_DIRTYL = R_DIRTYR - &C0 below &81 -> LB6_9652).
+; Run less than 0.01 times an iteration: one loop for both buffers, no per-group OR pass (Grind6's form), for size.
+fzsx_c:
+LD C,41
+fzsx_l:
+LD A,(HL)
 ADD A,A
-JR NC,fzsg_rec
-LD A,(0x15B5+116-0xC0)
+JR NC,fzsx_n
+DEC H
+SET 6,L
+LD A,(HL)
+RES 6,L
+INC H
 CP 0x81
 JP C,LB6_9652
+fzsx_n:
+INC L
+DEC C
+JR NZ,fzsx_l
 ; the whole scan found nothing reaching x = 128: no stale extent does either (same value when it was not needed)
 fzsg_rec:
 LD A,(LB6_8000)
@@ -2670,46 +2539,6 @@ fzsw4:
 LD HL,7532
 LD IY,fzswr4
 JP fzsg_wh
-fzsx0:
-LD HL,4865
-LD IY,fzsxr0
-JP fzsg_dh
-fzsx1:
-LD HL,4873
-LD IY,fzsxr1
-JP fzsg_dh
-fzsx2:
-LD HL,4881
-LD IY,fzsxr2
-JP fzsg_dh
-fzsx3:
-LD HL,4889
-LD IY,fzsxr3
-JP fzsg_dh
-fzsx4:
-LD HL,4897
-LD IY,fzsxr4
-JP fzsg_dh
-fzsy0:
-LD HL,5633
-LD IY,fzsyr0
-JP fzsg_dh
-fzsy1:
-LD HL,5641
-LD IY,fzsyr1
-JP fzsg_dh
-fzsy2:
-LD HL,5649
-LD IY,fzsyr2
-JP fzsg_dh
-fzsy3:
-LD HL,5657
-LD IY,fzsyr3
-JP fzsg_dh
-fzsy4:
-LD HL,5665
-LD IY,fzsyr4
-JP fzsg_dh
 ; R_WL first (a group with a bit 7 is mostly rows right of the sight: R_WL > &80), then R_WR
 fzsg_wh:
 LD H,0x10
@@ -2809,24 +2638,6 @@ LD H,0x10
 OR A
 JP M,fzsg_wrd
 JR fzsg_wb7
-fzsg_dh:
-LD C,8
-fzsg_dh1:
-LD A,(HL)
-ADD A,A
-JR NC,fzsg_dh2
-DEC H
-SET 6,L
-LD A,(HL)
-RES 6,L
-INC H
-CP 0x81
-JP C,LB6_9652
-fzsg_dh2:
-INC L
-DEC C
-JR NZ,fzsg_dh1
-JP (IY)
 LB6_9652:
 LD A,(LB6_8000)
 LD C,A
@@ -3294,7 +3105,6 @@ _fzO('B6',0x9026,0x90AC,_FSH)
 # The 6502's step count guard is dead (a forward or backward walk from the top meets ymax within n - 1 steps).
 for _a in (0xAAC2,0x99C9,0x99CA,0x99CC): refs['B5'].add(_a)
 refs['M'].add(0x2595); refs['M'].add(0x22CB)
-_dv8='SLA D\nRLA\nCP C\nJR C,$+4\nSUB C\nINC D\n'*8
 def _hzedge(k):
     # k = 'A' (forward, r_ta = &1135 + y) or 'B' (backward, r_tb = &0F00 + y).  A = dy > 0, D = y0, E = cur, C = next
     if k=='A': tab='EX AF,AF\'\nLD A,D\nADD A,0x35\nLD L,A\nLD H,0x11\nEX AF,AF\'\n'
@@ -3827,7 +3637,8 @@ ADD A,C
 LD D,7
 RET
 ; A / C -> D = quotient, A = remainder (A >= C > 0); keeps B, E, HL
-; quotients 1..7 by unrolled subtraction, >= 8 (so C <= 31) by the restoring division at gzp_dv2
+; quotients 1..7 by unrolled subtraction, >= 8 (so C <= 31) by the restoring division at gzp_dv2 (counted: 1 NOP/iter
+; for 57 bytes)
 gzp_div:
 LD D,A
 SUB C
@@ -3847,7 +3658,18 @@ SUB C
 JR C,gzp_dq7
 gzp_dv2:
 XOR A
-{_dv8}RET
+PUSH BC
+LD B,8
+gzp_dv8:
+SLA D
+RLA
+CP C
+JR C,$+4
+SUB C
+INC D
+DJNZ gzp_dv8
+POP BC
+RET
 ; the old r7_e8c (gone upstream: its code is r_e8's clipped path): an edge starting above the window,
 ; Y = i0, X = RZ_T7 (= i1): r7_esgen, then T0 = S, T1 = dy, A = ea, X = eb. (r7_esgen is 16-bit: it reads R_PXH and
 ; R_PYH, which the native vertex set-up of an 8-bit polygon leaves as they were. zesg (src/rt.asm) zeroes those of
