@@ -1801,29 +1801,39 @@ ADD A,A
 ADD A,0x40
 ADD A,H
 LD H,A
-LD B,HIGH(fzgt_l)
 fzgj:
 JR gzgu
+; glyph line C = font byte: left screen byte = high nibble doubled ((C AND &F0) OR C>>4), right = low nibble
+; doubled, from the nibble swap in B (XOR/AND/XOR merges): no fzgt_l/r tables (512 bytes and their page pad, ~8
+; NOPs a line more). B ends as the swap: LD B,0 on exit.
 fzgl:
 LD A,(DE)
 INC E
 OR A
 JR Z,fzgl3
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 fzgl_lm:
 AND 0xFF
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 fzgl_rm:
 AND 0xFF
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 fzgl3:
 LD A,H
 ADD A,8
@@ -1840,16 +1850,24 @@ INC E
 OR A
 JR Z,fzgm3
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 fzgm3:
 LD A,H
 ADD A,8
@@ -1861,22 +1879,29 @@ LD D,B
 RET
 ; Grind4: the usual 8 lines unrolled
 gzgu_8:
-LD B,HIGH(fzgt_l)
 LD A,(DE)
 INC E
 OR A
 JR Z,gzg8_0
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_0:
 LD A,H
 ADD A,8
@@ -1886,16 +1911,24 @@ INC E
 OR A
 JR Z,gzg8_1
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_1:
 LD A,H
 ADD A,8
@@ -1905,16 +1938,24 @@ INC E
 OR A
 JR Z,gzg8_2
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_2:
 LD A,H
 ADD A,8
@@ -1924,16 +1965,24 @@ INC E
 OR A
 JR Z,gzg8_3
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_3:
 LD A,H
 ADD A,8
@@ -1943,16 +1992,24 @@ INC E
 OR A
 JR Z,gzg8_4
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_4:
 LD A,H
 ADD A,8
@@ -1962,16 +2019,24 @@ INC E
 OR A
 JR Z,gzg8_5
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_5:
 LD A,H
 ADD A,8
@@ -1981,16 +2046,24 @@ INC E
 OR A
 JR Z,gzg8_6
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_6:
 LD A,H
 ADD A,8
@@ -2000,16 +2073,24 @@ INC E
 OR A
 JR Z,gzg8_7
 LD C,A
-LD A,(BC)
+RRCA
+RRCA
+RRCA
+RRCA
+LD B,A
+XOR C
+AND 0x0F
+XOR C
 OR (HL)
 LD (HL),A
 INC L
-INC B
-LD A,(BC)
+LD A,B
+XOR C
+AND 0xF0
+XOR C
 OR (HL)
 LD (HL),A
 DEC L
-DEC B
 gzg8_7:
 LD B,0
 LD D,B
@@ -2023,27 +2104,6 @@ DB 0
 ; (two spare bytes: without them this build's segment partition fails NO ROOM)
 fzv_pad:
 DS 2
-; Grind6: font byte -> the left / right screen byte of a glyph line (each nibble's pixels doubled), page aligned
-ALIGN 256,0
-fzgt_l:
-DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
-DB 34,34,34,34,34,34,34,34,34,34,34,34,34,34,34,34,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51
-DB 68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,85,85,85,85,85,85,85,85,85,85,85,85,85,85,85,85
-DB 102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,119,119,119,119,119,119,119,119,119,119,119,119,119,119,119,119
-DB 136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,153,153,153,153,153,153,153,153,153,153,153,153,153,153,153,153
-DB 170,170,170,170,170,170,170,170,170,170,170,170,170,170,170,170,187,187,187,187,187,187,187,187,187,187,187,187,187,187,187,187
-DB 204,204,204,204,204,204,204,204,204,204,204,204,204,204,204,204,221,221,221,221,221,221,221,221,221,221,221,221,221,221,221,221
-DB 238,238,238,238,238,238,238,238,238,238,238,238,238,238,238,238,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255
-fzgt_r:
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
-DB 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255,0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
- ASSERT LOW(fzgt_l)==0 && fzgt_r==fzgt_l+256
 '''
 _fzO('B6',0x9350,0x95AB,_TX)
 
@@ -2069,30 +2129,33 @@ _fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)
 for _a in (0x8019,0x8032,0x803E,0x9AE8): refs['B6'].add(_a)
 for _a in (0x22C1,0x22C2,0x22C5,0x7000): refs['M'].add(_a)
 def _term(k):
-    # Grind6: signed quarter squares fzl_sql/fzl_sqh (adjacent pages, index = the 8-bit a+b or a-b as the old
-    # JP P / NEG made it: |signed| with &80 -> 128): no abs, one INC H / DEC H.  p-lookups lo page then hi page
-    # (H ends HIGH+1); m-lookups hi page first (parked in C, the a copy being dead), then lo with the borrow
-    # (SBC A,C); H ends HIGH for every k.  p0 has DE = its own lookup.
-    hp='LD H,HIGH(fzl_sql)\n' if k==0 else ''
+    # QSL/QSH (fixed, page aligned, 512 entries each, QSH two pages above QSL) at |a+b| and |a-b| (8-bit, JP P / NEG:
+    # &80 -> 128, QS(128) is in the table). (Grind6 had a signed copy, fzl_sql/fzl_sqh: 512 bytes and a page pad
+    # for ~30 NOPs/it, dropped for space.) p-lookups lo page then hi page (H ends HIGH+2); m-lookups hi page first
+    # (parked in C, the a copy being dead), then lo with the borrow (SBC A,C); H ends HIGH for every k.  p0 has DE =
+    # its own lookup.
+    hp='LD H,HIGH(LM_7000)\n' if k==0 else ''
     if k==0:
-        pa='LD E,(HL)\nINC H\nLD D,(HL)\n'
+        pa='LD E,(HL)\nINC H\nINC H\nLD D,(HL)\n'
     else:
-        pa='LD A,E\nADD A,(HL)\nLD E,A\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\n'
-    ma='LD C,(HL)\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nLD A,D\nSBC A,C\nLD D,A\n'
+        pa='LD A,E\nADD A,(HL)\nLD E,A\nINC H\nINC H\nLD A,D\nADC A,(HL)\nLD D,A\n'
+    ma='LD C,(HL)\nDEC H\nDEC H\nLD A,E\nSUB (HL)\nLD E,A\nLD A,D\nSBC A,C\nLD D,A\n'
     return f'''LD A,(IX+{k+1})
 LD C,A
 fzl_p{k}:
 ADD A,0
+JP P,$+5
+NEG
 LD L,A
 {hp}{pa}LD A,C
 fzl_m{k}:
 SUB 0
+JP P,$+5
+NEG
 LD L,A
 {ma}'''
 _qs=[snapbyte('M',0x7000+n)+256*snapbyte('M',0x7200+n) for n in range(129)]
 assert all(_qs[n]==n*n//4 for n in range(129)), 'QSL/QSH'
-_sq=[_qs[(v if v<128 else 256-v) if v!=128 else 128] for v in range(256)]
-_sqtab='ALIGN 256,0\nfzl_sql:\n'+''.join('DB '+','.join(str(x&255) for x in _sq[i:i+32])+'\n' for i in range(0,256,32))+'fzl_sqh:\n'+''.join('DB '+','.join(str(x>>8) for x in _sq[i:i+32])+'\n' for i in range(0,256,32))+' ASSERT LOW(fzl_sql)==0 && fzl_sqh==fzl_sql+256\n'
 def _setb(src):
     return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
 def _axis(ax,off):
@@ -2219,7 +2282,7 @@ fzl_h:
 DB 0,0,0,0
 fzl_ls:
 DB 0,0,0
-'''+_sqtab
+'''
 _fzO('B6',0xAA8F,0xAC04,_LREC)
 
 # ---- f_sight2 (B6 &93D4-&947B): overwritten? (bit 7 of R_WR or this buffer's R_DIRTYR on rows 76..117),

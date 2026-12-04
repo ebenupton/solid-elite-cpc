@@ -928,10 +928,13 @@ def emit_gap(g,mp,a,b):
         if (mp,x) in DATAPAD and x>a and x-1 not in cover[mp]:
             fl()
             for k in range(0,DATAPAD[(mp,x)],32): g.E('DB '+','.join(['0']*min(32,DATAPAD[(mp,x)]-k)))
+    nskip=0
     for x in range(a,b):
         pad(x)
-        if x in cover[mp]: fl(); wasc=True; continue
-        if wasc: wasc=False; g.o.append(f' DS ({x}-$)&255,0')
+        # bytes covered by code elsewhere keep their room (zeros), relative to the chunk: a DS to the BBC page
+        # offset (as before) padded up to 255 bytes when the chunk itself is not page-offset aligned
+        if x in cover[mp]: fl(); nskip+=1; continue
+        if nskip: g.o.append(f' DS {nskip},0'); nskip=0
         if (x in refs[mp] or x==a) and (mp,x) not in deflab:
             fl(); deflab.add((mp,x)); g.lab(f'L{mp}_{x:04X}')
         run.append(snapbyte(mp,x))

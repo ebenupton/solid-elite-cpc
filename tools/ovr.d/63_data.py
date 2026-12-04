@@ -23,3 +23,11 @@ O('B5',0x9C00,0x9E00)
 # LL21T (B4 &AA74, 256 bytes: 256*A/197, LL9's orientation scaling): the native LL9 does not read it; its only
 # user was LL21I, which builds it and which nothing calls.  Both go.
 O('B4',0xAA61,0xAB74)
+
+# The lighting ramps LT_P0..LT_P8 (B6 &A848-&AA87, 9 x 64) and their pointers LT_RL/LT_RH (&A7F2-&A803): f_col's
+# ramps 0-8 come from gzct (60_frame), which _gzct builds from these bytes at link time; nothing reads them at run
+# time (no reference but LT_RL/RH's own, no read in the gate or the cov sessions).  LT_HL0..3 (&A804) and LT_FIX
+# (&AA88) stay.
+O('B6',0xA7F2,0xA804)
+O('B6',0xA848,0xAA88)
+
