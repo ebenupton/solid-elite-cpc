@@ -231,6 +231,7 @@ def isal(c):
     if c.addr in(0xBA38,0x8F40,0xBF40) and not getattr(c,'force',False): return False
     if c.mp=="B5" and 0xA0C0<=c.addr<=0xA9C0 and (c.addr&255)==0xC0 and not getattr(c,"force",False): return False   # rebase: star tables r_s0y..r_s1b, compiled users only for now
     if (c.mp,c.addr)==("B6",0x9AE8) and not getattr(c,"force",False): return False   # FC_ face tables: compiled code only, no page arithmetic
+    if (c.mp,c.addr)==("B7c",0x99B7) and not getattr(c,"force",False): return False   # TKN1: read only by DETOK's compiled (V),Y (16-bit adds): its BBC page offset buys nothing (was up to 255 bytes of pad)
     return getattr(c,'force',False) or (c.size>=200 and c.addr not in(0x8a96,0x8f40)) or (c.addr&255)==0 or (c.mp in('B5','B5d','A') and c.size>=8)
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
@@ -386,7 +387,7 @@ for p in pieces: _zxlchk(p.lines,'code')
 for k in warn:
     if k.startswith('ZXL'): print(k)
 for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
-print('nouser',sum(c.size for c in fixed if not c.users))
+print('nouser',sum(c.size for c in fixed if not c.users),sorted([(c.mp,hex(c.addr),c.size) for c in fixed if not c.users],key=lambda x:-x[2])[:24])
 
 _kzfx={id(c) for c in _kz_fixed()}; _lkfx={id(c) for c in fixed}
 if _kzfx!=_lkfx:

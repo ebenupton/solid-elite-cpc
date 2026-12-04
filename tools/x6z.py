@@ -877,7 +877,10 @@ def emit_map(mp):
         if prev_end is not None and it.addr>prev_end:
             gap=[x for x in range(prev_end,it.addr) if x in refs[mp]]
             if mp=='M' and prev_end<0x4000 and it.addr>=0x7000: gap=[]; prev_end=it.addr; flush()
-            if gap or it.addr-prev_end>=256 or it.kind=='D' or prevk=='D':
+            # (a gap between code and data that nothing references is the BBC's alignment padding, e.g. B4 &907D-&90FF
+            # before log: not emitted; a reference into it, even log-1,X's, puts its address in refs)
+            padonly=not gap and prevk=='I' and it.kind=='D' and it.addr-prev_end<256 and (mp,it.addr) not in DATAPAD
+            if (gap or it.addr-prev_end>=256 or it.kind=='D' or prevk=='D') and not padonly:
                 start('data',prev_end); emit_gap(g,mp,prev_end,it.addr)
                 for x in range(prev_end,it.addr): emitted.add(x)
         if it.kind=='D' and i not in skipbyte:
