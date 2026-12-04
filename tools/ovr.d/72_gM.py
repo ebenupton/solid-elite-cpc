@@ -549,7 +549,8 @@ JR NZ,gmopls
 LM_78A6:
 @C LB4_A3DC''')
 
-# ---- docking computer PH1/PH2/PH3, VCSU1/VCSUB/TAS1, TAS4, TAS6, DCS1/TAS7 (M 78AD-7A09)
+# ---- docking computer PH1/PH2/PH3, VCSU1/VCSUB/TAS1 (exit carry MVT3's: TA18's TA64 hands it to DORND), TAS4, TAS6,
+# DCS1/TAS7 (M 78AD-7A09)
 O('M',0x78AD,0x7A09,'''@C LB4_A3B9
 LD E,10
 LM_78B2:
@@ -676,12 +677,12 @@ LD (0x78),A
 LD C,E
 LM_796D:
 @C LM_3DD2
-LD L,A
+EX AF,AF'
 LD A,(0x78)
 LD E,A
-LD A,L
 LD HL,0x16
 ADD HL,BC
+EX AF,AF'
 LD (HL),A
 DEC L
 LD A,(0x58)

@@ -637,3 +637,51 @@ and the disc menu); on the full build pm1 px1 dd1 mk1 kc3 pt3 md1 pc1 pn1 tr1 pb
   JP instead); duplicate local labels (czqv1) across blocks.
 - What is left in my maps: nothing compiled. Further gains would come from sharing code between the hand blocks
   (several screens repeat LD A,n : LD (XC),A : @C DETOK sequences) or from moving the disc/menu code to an overlay.
+
+## M by hand, 4 December 2026 (tools/ovr.d/72_gM.py, label prefix gm)
+Every compiled range left in map M (8365 bytes, 2821 6502 instructions at 70b3fb0; 10 ranges were already partly
+hand-written by 40_logic/43_logic4/45_hot) replaced by hand-written Z80: tactics and missiles (TACTICS, TA*, TN*,
+HITCH's sum, FRS1/FRMIS/ANGRY, SFS1, SESCP), the escape pod, the docking computer (DOCKIT tail, PH1/2/3, VCSUB/TAS1,
+TAS4/6/7, DCS1), hyperspace rings (HFS1/2), stardust (STARS2, STARS6, STARS1's slow tails, FLIP), the main-loop tails
+(MA77..MA66, ISDK/scoop, laser hits/BURN, MAC1 bounty, SPIN, BOMB), BLINE, the quarter-square multiplies (MULTS,
+MULTU/MU11, FMLTU2, MULT12, MUT1, TIS1), number and buffered text (BPRNT/TT11/TT37, TT26's DA path), NOISE, the
+frame/raster bank trampolines and hooks (T_*, tk_*, G_*, H_*, gback, RR4), NEWBRK, and the bank stubs (STUBS7/STUBS4,
+to4/to7: LD HL,&F4 : LD (HL),n keeps A and F). JAMESON's and TT170's STUBS7 entries, mlqh, and two orphan RTSs
+(2BFF, 2F9E) had no caller left: not emitted (99_dead.py). Bytes (listing, code under each range, far-call expansions
+included; 6502 instructions in brackets), compiled -> hand:
+  7599-78A9 BELL/ESCAPE/TACTICS/DOCKIT (375) 1138 -> 960    7A1C-7CB2 HITCH tail/FRS1/SFS1/HFS/STARS2 (327) 978 -> 837
+  3C80-3DD2 STARS6/MAS1/MAS2/MAS3 (155)       542 -> 447    209D-22B6 STUBS4 (179)                      537 -> 537
+  78AD-7A09 PH1-3/VCSUB/TAS4/6/7 (169)        525 -> 411    2838-2974 H_STAR..BEEP glue (161)           482 -> 378
+  330F-345B MA77..MA66/SPIN (148)             436 -> 381    1F1E-2097 to7/to4/TTX66M/STUBS7 (137)       367 -> 339
+  3822-38DE BLINE/FLIP (90)                   304 -> 233    2468-2551 tk_y/tk_line/T_KFRAME (98)        289 -> 241
+  3179-3223 ISDK/scoop/collision (82)         255 -> 219    74F8-7598 TT26 DA path (79)                 220 -> 210
+  7DFC-7E67 MU1/MLU1-3/MULTU/FMLTU2 (56)      153 ->  98    2553-25C4 T_KOFF..k_setbuf7 (46)            151 -> 131
+  23BA-2440 T_LINE/T_DOT/T_GAME (53)          151 -> 105    3BEE-3C5B STC1/KILL1 (51)                   148 -> 140
+  2698-2738 G_SHIP..G_SHPPT (62)              146 -> 116    25C9-2647 G_CHAR/H_CHAR/H_DEL (63)          143 -> 142
+  3229-3292 MA47/BURN (48)                    137 -> 133    3603-366D BOMB* (48)                        136 -> 128
+  29B3-2A19 ELASNO/LASNO/NOISE (46)           133 -> 119    7D88-7DD7 MLS2/MLS1/MULTS (42)              118 ->  84
+  2765-27BB G_DSTAR/G_HANG0/G_HLL9 (44)       115 ->  90    32A0-32CC MAC1 bounty/KS1S (20)              83 ->  47
+  25 smaller ranges (226 instructions)        643 -> 596
+  Total 2805 6502 instructions: 8330 -> 7122 bytes (2.97 -> 2.54 bytes per 6502 instruction).
+link.py "code bytes" (cb.py): 101299 -> 99878 at 70b3fb0 (-1421); after merging master f86dc68: 97663 -> 96252 (-1411).
+NOPs/iter by annotation (profile ticks of the code under these 6502 labels, gate POISON=0): 243.3 -> 214.8 (-28.5;
+the DELL1K vsync wait excluded). Gate POISON=0 59912 -> 59868 at 70b3fb0; 59926 merged (master 59918-59939);
+live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers, own live masks) on the merged build:
+mf1 dd1 s00252 dm7 cr2 mn1 pr1 pm1 py1 cr3 dn1 dj1 (chosen from the BBC coverage, bbc.pct, of these ranges: together
+they reach all of it that any kept session reaches).
+- The carry is the trap: DORND reads it (ROL A), and many paths hand it a carry left several routines back. Found by
+  replay (cpca PCDUMP and replay_bbc.mjs PCPEEK at DORND, comparing the carry and RAND at each call): ST2 (STARS2's
+  EOR tail) must keep PIXEL2's carry because M%'s exit carry reaches the main loop's DORND at B4 A092 when MCNT wraps
+  (hframe restores M%'s flags); TA64's DORND takes VCSUB's carry over the K3 OR test (AF' here), so TAS1 must exit
+  with MVT3's carry; MA47's MSAR/LAS zero tests hand HITCH's carry to LL9's explosion DORND (INC/DEC, not OR A);
+  SPIN/SPIN2 return DORND's or SFS1's carry, which BURN's next SPIN reads. Every 6502 CMP whose carry survives is
+  CP + CCF here; AND/ORA under a live carry are RES/SET, BIT, PUSH AF..POP AF or EX AF,AF'.
+- A is live into callees more often than it looks: CLIP2 is entered with A = XX15+5 (BLINE's STZ SWAP must not touch
+  A); tk_y passes A = Y to k_kill (TYA:TAX); SPIN's TYA (A = Y, not DORND's value) before AND (XX0).
+- Opcode slots stay as DB &21 / DW target (hstp/hsop, stle/stlm: pxpat and STARS1 patch the opcode); SMC writes into
+  B7's k_pd operands use lab('B7',a) so x6z emits the O labels (a hand write alone does not create them).
+- Pitfalls: @J shortened to JR from stale label distances (two plain JPs); plain JP/CALL bind kzpart units, which is
+  what BPRNT's PHP..PLP loop and TT26's pushed X/Y need (a far @J frame would sit on the pushed bytes).
+- What is left in M: nothing compiled. The stubs are as small as their template allows (CALL to4 / CALL t / JP to7);
+  45_hot's M% hot path still clears the carry it would hand to the main loop's DORND on its QQ11 <> 0 exit (exact
+  only by coincidence: MCNT = 1 there, where the 6502's last CMP leaves it clear too).
