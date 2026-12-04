@@ -134,7 +134,7 @@ JR NZ,gba_eg
 LD A,IXH
 CALL gba_ck
 JR NZ,gba_eg
-@J LA_83CE
+@J  LA_83CE
 gba_eo:
 LD D,0
 RET
@@ -233,7 +233,7 @@ gba_egw:
 LD (0x20),A
 LD A,E
 LD (0x23),A
-@J LA_83D2
+@J  LA_83D2
 ; table[Y] = A, Y += 1; carry set when Y reaches T2
 gba_egp:
 LD C,A
@@ -852,7 +852,7 @@ LD A,(LB5_B0EC)
 LD (0x1F),A
 LD A,E
 LD (0x20),A
-@J LA_8E46
+@J  LA_8E46
 ; HL = |HL|
 gba_abs:
 BIT 7,H

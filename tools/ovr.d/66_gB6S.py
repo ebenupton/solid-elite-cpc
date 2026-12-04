@@ -754,7 +754,7 @@ LD E,A
 LD A,(0xE0)
 SUB 8
 JR NZ,gbs_hb3
-@J LB6_8E6E
+@J  LB6_8E6E
 ; fh_rect: the polygon (fz_t, A), (fz_u, A), (fz_u, Y), (fz_t, Y), on into B473's R_PN = 4 and T_POLY
 gbs_rect:
 LD (0x0EE0),A
