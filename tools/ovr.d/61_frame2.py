@@ -490,7 +490,7 @@ _gzO('B6',0x878C,0x878E,'LD A,64')
 
 # R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
 _gzpi=''
-_gzO('B6',0x920A,0x920D,_gzpi+'@C LM_23A7')
+# (B6 920A-920D, f_fins' T_POLY call: now inside 67_gB6F's 90AC-921E)
 _gzO('B6',0xACA5,0xACA8,_gzpi+'@C LM_23A7')
 _gzO('B6',0xACDB,0xACDE,_gzpi+'@J  LM_23A7')
 _gzO('B6',0xB473,0xB476,'LD (0x0FC8),A\n'+_gzpi)
