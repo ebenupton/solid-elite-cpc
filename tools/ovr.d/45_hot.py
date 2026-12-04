@@ -266,11 +266,12 @@ O('B4',0x9E15,0x9E1E)
 # indexed TIL1 loop. TIDY's only caller is MVEIT's MV3 (50_b4), which reloads A, C and the flags at once.
 O('B4',0xA70A,0xA715,'XOR A\n'+''.join(f'LD ({0xA5+k}),A\n' for k in range(14,-1,-2))+'RET')
 
-# ---- r_disc t7..go (B5d 808C-80BA), C = X = R_PRBUF from the head override: the four per-buffer R_PR* stores
+# ---- r_disc t7..go (B5d 808C-80B8; 22_raster3's 80B8 override follows), C = X = R_PRBUF from the head override: the four per-buffer R_PR* stores
 # through one pointer (R_PRDYT, R_PRDYB, R_PRDST, R_PRDSB are 2 apart in one page), then R_PRHI < R_PRLO -> stars,
-# else RZ_T0 = R_PRHI + 1 and A = min(R_PRNT, RZ_T0) for pa (X = C = RZ_T0, as the 6502's INX).
+# else RZ_T0 = R_PRHI + 1, X = C = RZ_T0 as the 6502's INX, and A = R_PRNT to pa (LB5d_80BA) when smaller, else the
+# fall into 80B8's LD A,(RZ_T0).
 for _a in (0x99CA,0x99CC,0x99CE,0x99D0): refs['B5'].add(_a)
-O('B5d',0x808C,0x80BA,'''ASSERT LB5_99CC==LB5_99CA+2
+O('B5d',0x808C,0x80B8,'''ASSERT LB5_99CC==LB5_99CA+2
 ASSERT LB5_99CE==LB5_99CA+4
 ASSERT LB5_99D0==LB5_99CA+6
 ASSERT HIGH(LB5_99CA)==HIGH(LB5_99D0)
@@ -300,9 +301,7 @@ LD (32),A
 LD C,A
 LD A,(LB5_99DA)
 CP C
-JR C,hkd_pa
-LD A,C
-hkd_pa:''')
+JP C,LB5d_80BA''')
 
 # ---- M%'s tail from SUNSC (M 32E1-330F): SUNSC/SUNS1 by hand, then the common path through MA18, MA77, MA22,
 # MA93/MA29/MA33's tests, MA23, MA16, MA69 and MA66 in one straight run (MCNT kept in L; X = C untouched), each
@@ -667,7 +666,7 @@ LD E,A
 LD A,(0x13)
 INC A
 JP Z,LM_2BE1
-@ACC set 4 K
+@ACC set 4 -
 LD A,E
 OR A
 JP Z,LM_2BE1
@@ -723,7 +722,7 @@ INC (HL)
 CP 24
 JR C,hch_r3
 @C LM_1F36
-@ACC set 4 K
+@ACC set 4 -
 LD A,1
 LD (16),A
 LD (18),A
@@ -743,6 +742,146 @@ LD (14),A
 LD A,(11)
 LD (15),A
 LD E,7''')
+
+# ---- f_cell (B6 80C8-80F0): F_TM + Y*32 + X (X < 32) into f_tmld's and f_tmst's operand slots, by rotates and
+# one 16-bit store each. A = the high byte, N/Z/C from its ADC, as the 6502 leaves them.
+refs['B6'].add(0xB8EA); _ftl=lab('B6',0x81CC); _fts=lab('B6',0x81C8)
+O('B6',0x80C8,0x80F0,f'''LD A,E
+RRCA
+RRCA
+RRCA
+LD L,A
+AND 0x1F
+LD H,A
+LD A,L
+AND 0xE0
+OR C
+ADD A,LOW(LB6_B8EA)
+LD L,A
+LD A,H
+ADC A,HIGH(LB6_B8EA)
+LD H,A
+LD ({_ftl}),HL
+LD ({_fts}),HL
+RET''')
+
+# ---- HITCH's tests (M 7A09-7A1C): carry clear on every early return (the 6502's CLC; OR A clears it here, and
+# AND/OR keep it clear on the way into the compiled square sum at 7A1C). The PUSH AF pairs the compiled form spent
+# keeping that carry over AND/ORA are gone.
+O('M',0x7A09,0x7A1C,'''LD A,(164)
+OR A
+RET NZ
+LD A,(133)
+OR A
+RET M
+LD A,(187)
+AND 32
+LD HL,157
+OR (HL)
+LD L,160
+OR (HL)
+RET NZ''')
+
+# ---- TAS3 (M 7F5D-7F79): INWK+Y, +2, +4 reached from E (MULT1 and madq keep E, as the 6502 keeps Y); falls
+# into MAD (40_logic) with Q = X = C = INWK+4,Y and A = XX15+2.
+O('M',0x7F5D,0x7F79,'''LD A,E
+ADD A,0x9C
+LD L,A
+LD H,0
+LD A,(HL)
+LD (121),A
+LD A,(74)
+@C LM_7F53
+LD A,E
+ADD A,0x9E
+LD L,A
+LD H,0
+LD A,(HL)
+LD (121),A
+LD C,A
+LD A,(75)
+@C LM_7F7B
+LD (123),A
+LD A,C
+LD (122),A
+LD A,E
+ADD A,0xA0
+LD L,A
+LD H,0
+LD A,(HL)
+LD (121),A
+LD C,A
+LD A,(76)''')
+
+# ---- DASC/TT26 head (M 74CF-74F8): SC = X, DTW8 = &FF, DTW2 = &FF after a separator ('.', ':', 10, 12, ' ',
+# space tested first) else 0, then CHPR unless DTW4 bit 7 (the buffered path, compiled, from 74F8). X = C is
+# unchanged, as the 6502's LDX SC leaves it.
+refs['M'].update((0x74C4,0x74C6,0x74C9))
+O('M',0x74CF,0x74F8,'''LD H,A
+LD A,C
+LD (10),A
+LD A,0xFF
+LD (LM_74C9),A
+LD L,A
+LD A,H
+CP 32
+JR Z,hds_s
+CP 46
+JR Z,hds_s
+CP 58
+JR Z,hds_s
+CP 10
+JR Z,hds_s
+CP 12
+JR Z,hds_s
+LD L,0
+hds_s:
+LD A,L
+LD (LM_74C4),A
+LD A,H
+LD HL,LM_74C6
+BIT 7,(HL)
+@J Z LM_2B19''')
+
+# ---- TIS3 (B4 A766-A785): INWK+10/+16 indexed by X (C) and Y (E) through L (zero page), MAD's result held in AF'
+# over the reload of Y = P+2 and Q; falls into DVIDT (54_b4y) with A EOR &80 as the compiled form.
+O('B4',0xA766,0xA785,'''LD (14),A
+LD A,0xA6
+ADD A,C
+LD L,A
+LD H,0
+LD A,(HL)
+LD (121),A
+LD A,L
+ADD A,6
+LD L,A
+LD A,(HL)
+@C LM_7F53
+LD A,0xA6
+ADD A,E
+LD L,A
+LD H,0
+LD A,(HL)
+LD (121),A
+LD C,A
+LD A,L
+ADD A,6
+LD L,A
+LD A,(HL)
+@C LM_7F79
+EX AF,AF'
+LD A,C
+LD (12),A
+LD A,(14)
+LD E,A
+ADD A,0xA6
+LD L,A
+LD H,0
+LD A,(HL)
+LD C,A
+LD (121),A
+EX AF,AF'
+XOR 0x80''')
 
 # ---- BPRNT's 4-byte copies (M 7437-7440 tt35: K to XX15; M 7483-748A tt38: XX15 to K) as two 16-bit moves
 # each, not the indexed loops. X ends &FF as the loops leave it (the next code sets X and the flags again anyway).

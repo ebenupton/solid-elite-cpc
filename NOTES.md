@@ -522,3 +522,29 @@ Segment code bytes after step 2: 101364 (master 101619: -255). Step 1's r_disc o
 compiled code: +28.4 NOPs/it (86.9 -> 115.3) not seen in step 1's table; fixed in step 3 (808C-80B8, falling into
 it). Call sites inside hand-written ranges keep their 6502 labels where farw.txt has an edge from them (LM_2688,
 LB4_A1CA ...), so the segment partitioner still sees those calls; tools/relayout.sh after merging refreshes the rest.
+Step 3 (gate 59912 POISON=0, live+POISON pass; cov sessions dd1 dm5 eq2 cr3 md1 sc1 replay IDENTICAL):
+  routine (6502 range)                                   bytes before  after   NOPs/it before  after
+  r_disc 808C-80B8 falling into 22_raster3's 80B8 override
+    (B5d 808C-80FB; master had 808C-80B8 compiled)            135       121         159.8     138.4
+  f_cell by rotates and 16-bit operand stores (B6 80C8-80F0)   41        26          16.0      10.0
+  HITCH's tests (M 7A09-7A1C)                                  48        23          15.2       7.7
+  TAS3 (M 7F5D-7F79)                                           57        54          17.4      15.4
+  DASC/TT26 head (M 74CF-74F8)                                 51        47          17.7      15.4
+  TIS3 (B4 A766-A785)                                          62        62          18.9      16.7
+  step 3 total                                                394       333         245.0     203.6
+Found on the way: f_cell's high byte must take the low byte's carry (an AND between them lost it: the frame text
+map went wrong at iteration 0).
+
+All three steps against master e9b5a6c (24 ranges; bytes and NOPs of the code under their 6502 labels; the
+compiled tails left for rare paths, TT102..TT107 and MA77..MA66, are counted on both sides):
+  2591 -> 2319 bytes, 1024.6 -> 718.3 NOPs/iter (-306 by annotation); gate 60214 -> 59912 POISON=0 (-302).
+  Segment code bytes (cb.py) 101619 -> 101299 (-320).
+  The 869 6502 instructions in these ranges executed 245.5 times/iter in master: 4.17 NOPs per executed 6502
+  instruction before, 2.93 after (the rare-path compiled tails included); 2.98 bytes per 6502 instruction before,
+  2.67 after.
+What is left (compiled code at >= 0.01/iter after step 3): 6332 bytes, 1005 NOPs/iter; at >= 0.1/iter 2435 bytes,
+821 NOPs. It is mostly glue now: the frame layer's call chains (ff2/ff5/ff_lin/ff_stars/F_FRAME/f_reset: CALLs and
+three far calls to B5), r_disc's tail (pf5, r_dbm, pt, z9: direct LD HL,nn code, already near hand speed),
+TIDY/TI3 (MULT12/TIS1/NORM calls), pf_craters/pf_one (calls), TT27/TT50 (text dispatch). Rewriting those by hand
+gains about 10-20% of their time, a few NOPs each; the larger costs there are far calls, which a relayout
+(tools/relayout.sh, after merging) can move but hand code cannot.
