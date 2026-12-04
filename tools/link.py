@@ -84,6 +84,14 @@ for mp in ORDER:
         c_.lines=o_
 # leftover refs: emit trailing/unlinked gap data
 extra=[]
+# a gap ends at the next BBC label past its last reference (the BBC's own extent: F_SLV is 52 bytes, lv_k2 2, not
+# the +256 the rule below would give)
+_GLAB=collections.defaultdict(list)
+for _n,_v in P.labels.items():
+    for _m,_a,_ in _v:
+        if _a is not None: _GLAB[_m].append(_a)
+for _m in _GLAB: _GLAB[_m].sort()
+import bisect as _bis
 for mp in ORDER:
     miss=sorted(x for x in refs[mp] if x not in emit[mp] and x not in cover[mp])
     runs=[]
@@ -93,7 +101,8 @@ for mp in ORDER:
     for a,b in runs:
         # extend to the next covered byte, at most +256
         e=b+1
-        while e<b+256 and e not in cover[mp] and e not in emit[mp] and e<=MAPRANGES[mp][-1][1]: e+=1
+        _k=_bis.bisect_right(_GLAB[mp],b); _nl=_GLAB[mp][_k] if _k<len(_GLAB[mp]) else 1<<20
+        while e<b+256 and e<_nl and e not in cover[mp] and e not in emit[mp] and e<=MAPRANGES[mp][-1][1]: e+=1
         g=Gen(mp); emit_gap(g,mp,a,e)
         c=Chunk('data',mp,a); c.lines=g.o; allc[mp].append(c); print('extra gap',mp,hex(a),hex(e))
 def lsize(l):
