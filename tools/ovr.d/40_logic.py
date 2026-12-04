@@ -1835,13 +1835,7 @@ LD E,C'''
 
 # ---- MU5 (K(0 1) = K(2 3) = 0; the compiled code before it falls in) and zm3h (HL = A*B, any A+B; the stardust's rare
 # path). MULT3 (7CC2) has no caller in the port: its native body (three inline quarter-square products) is gone.
-O('M',0x7CB2,0x7D88,f'''XOR A
-LD L,A
-LD H,A
-LD (86),HL
-LD (88),HL
-RET
-zm3h:
+O('M',0x7CB2,0x7D88,f'''zm3h:
 LD D,A
 ADD A,B
 LD L,A

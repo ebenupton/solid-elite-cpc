@@ -891,3 +891,61 @@ runs at launch/hyperspace/death only): gate NOPs unchanged.
 Sessions on the fixed build, own live masks, all IDENTICAL: kc2 (8000), kc3 eq1 pb1 sv1 px1 tr1 (8000), cs2 dn1 mk1
 (12000). Gate POISON=0 59801 (unchanged), live+POISON pass. GRIND_BRIEF pitfall extended (ADD HL / AND break the
 carry chain as well as OR A, and the chain can run through unrelated routines).
+
+## Shared code: repeats found by tool and shared by hand, 4 December 2026 (role gS, on master 488f4b6)
+tools/dupseq.py LST [CNT] finds repeated instruction runs in the linked code (build/out/elite.lst: every segment, the
+runtime and the row-31 thunks): runs of whole instructions >= 6 bytes, no label inside, relative jumps landing inside,
+stack balanced; CALL/JP compare by target name with far-thunk prefixes dropped. It ranks them by the bytes a shared
+helper saves ((k-1)L - 3k - 1, or - 3k for a tail ending in RET/JP) less r times the CALL/RET cost from a PROFCNT file
+(5 B/NOP by default), and names each copy's routine and override file. --fuzzy N lists near-identical runs (operands
+wildcarded, >= N instructions) with how many instructions differ: merge candidates and per-copy unrolls.
+What it found (gate PROFCNT of master 488f4b6, POISON=0): exact repeats worth ~9.3K bytes before pricing, ~3.7K after
+the 5*c rule; almost all of both is in the older hot files (MVS5/MVS4 macros, dzmm multipliers, raster store runs,
+stardust and star-plot unrolls), priced at 1-5 B/NOP. The new hand-written cold files (57_gB4*, 64-67, 70, 72) have few
+exact repeats >= 6 bytes (~300 bytes in all: small idioms such as LD A,C : ADD A,A : LD E,A : LD HL,UNIV ...); their
+repetition is parameterised (CP n : JR NZ : SCF : @J x key ladders, IX+d loops with other offsets), which a CALL does
+not pay for. The near-identical list pointed at macro-generated unrolls in warm code, which is where the bytes were.
+Built (bytes = cb.py code bytes deltas in order; NOPs/iter by annotation, gate PROF of each build against master):
+| change | bytes | NOPs/iter |
+|---|---|---|
+| STUBS7/STUBS4 (72_gM): a stub is CALL gmto<bk>x : @J t (6 bytes, was 9); gmto<bk>x maps the bank and leaves to4/to7 as t's return address | -266 | +1.3 (0.15 calls/iter, +9 NOPs a call) |
+| MVS5 inline copies (50_b4 _cv5sub): the rare negative-result tail (24 copies) shared, czCVnegB / czCVnegA | -355 | ~+1 |
+| dzm24 m = 16..32 (50_b4): one shift-add loop (code in A', sentinel bit) for the 17 rare multipliers (0.13 of ~6 calls/iter) | -606 | +8.3 |
+| r_dq/rzp boundary set-up _ldc (21_raster2): one copy (rzldc), called from rzq_g, rzp_sg, rzp_oe, rzld | -198 | +2.2 |
+| R_POLY's vertex scan hzsc_0..7 (60_frame): one loop over the vertices (0.45 polygons/iter) | -180 | +15.1 |
+| XX16 transpose in LL9's bzv72 (50_b4): CALL bzxt16 (the third copy) | -35 | ~+0.5 |
+| LL51 (50_b4, B4 A865): the three XX16 rows by one loop (DE' walks the row, the pushed HL the XX12 pair) | -326 | +8.4 |
+| MVEIT's ships pitch group (RAT2 = 186, 0.04/iter): the three pairs by the out-of-line MVS5 (LM_3E62) | -655 | +29.1 |
+| DVIDT (54_b4y): 16 steps as a loop of 4 x 4 (D counts, DEC keeps the carry) | -79 | +3.7 |
+| R_STARPLOT stqo1..20 (21_raster2): each loads y/x and calls one dispatch stqoG; empty slots leave first; stqt patched once | -427 | +8.0 |
+| L_REC (60_frame): the three axes' halved INWK loads by fzl_ax (loop of 3, then the dot and r32) | -122 | ~+8 |
+| F_SHIP's and f_proj's 29-byte record copies (60_frame _FS/_FPJ): a loop two bytes a pass (_fzloop) | -190 | ~+10 |
+| R_POLY's clipped-edge set-up (60_frame hzp_clA/hzp_clB): one copy, hzp_clc | -34 | 0 |
+| dead code (no reference left in the linked asm): WPLS (B4 9DB1), r_div8 (B5 9840), B5 9813, MU5 (M 7CB2), the T_ trampoline M 2453, the STUBS4 stub M 21D5, H_DOT's M 2F3E, czq, the planet's zf16s/zfdivs/zfsbig | -212 | 0 |
+| zbit (rt.asm, the BIT helper for compiled code: nothing compiled calls it) | -76 rt | 0 |
+Totals against master 488f4b6: link.py code bytes 90220 -> 86535 (-3685), data 25269 (same); fixed data 20955 ->
+20556 (-399, layout); runtime free 814 -> 2093 (zbit, and the fixed-data layout moved RTLIM up). Gate POISON=0
+59795 -> 59890 (by annotation +85: the changes +110, the thunk mix -25), live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers, own live
+masks): px3 dm5 sc1 cr2 pt3 pn2 dj1 on the final build;
+dd1 eq1 mf1 pm1 kc3 mk1 sv2 on the build before the last four rows (stqo empty-slot test, fzl_ax, _fzloop, hzp_clc).
+- Pitfalls met: a register the copy left as a constant is live after it: f_proj's unrolled copy ended with DE = 12 and
+  the fzpj2 path hands Y = 12 on (the title's rotating ship desynchronised cr2 at iteration 23: LD E,12 after the loop);
+  an empty star slot (R_SS = 0) had to leave before the shared dispatch, not inside it (+23 NOPs a slot otherwise);
+  inserting a shared body inside a macro pushed a JR out of range (hzp_cl's JR to hzp_na: JP now); 22_raster3's
+  _szvconv counts its rewrites (assert >= 18 now: one _ldc copy, not four).
+- Found, not mine: session tr1 differs from iteration 243 (RAND, ZP 3-5, and a ship slot at &BA1) on master 488f4b6
+  itself (same result on the base build), so it is not in the list above.
+After merging master 4fb1b22 (gL: link layer, zbit, r_dq loop, stq_mp loops, hzp_clc, DVIDT 2-step): where both did the
+same thing master's version is kept (zbit removal, hzp_clc, DVIDT); stq_mp keeps gL's stqcp loop and patches the one stqt
+operand. link.py code bytes 89763 (master) -> 86266 (-3497), data 25269 (same); runtime free 946 (same); fixed data
+20984 -> 21138 (+154, layout). Gate POISON=0 59801 (master) -> 59869 (+68), live+POISON pass. Sessions replayed IDENTICAL
+on the merged build: cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2.
+Left (found by dupseq, not taken; priced at the 5 B/NOP rule or not worth the risk):
+  - hot unrolls at or under ~5 B/NOP: szw/szwx/szk/szkx/rzs store runs as one shared run (~126 B each, ~26 NOPs), star
+    plot stqu<k> x20 as an IX/IY loop (~700-1900 B for 130-260 NOPs), MVS4's 12 inline MADs as a subroutine (2.7 B/NOP),
+    MVEIT's ships yaw group (RAT2 185, 0.52/iter) by a loop (~5.5), czv4az/czv4bz -0 fixes (~4.6), dzmm1-15 (5)
+  - f_ship's 8-vertex gather gzsh_cr as a loop (~110 B for ~14 NOPs; needs a free index register there)
+  - cold code: repetition is parameterised (CP n : JR NZ : SCF : @J key ladders in 57_gB4a/70_cold, IX+d loops with
+    different offsets in 67_gB6F f_lines/fln, LL9's sign-add blocks bzf/bzs), where a table or helper costs as much as it
+    saves; exact repeats >= 6 bytes there total ~300 bytes of small idioms
+  - session tr1 differs from iteration 243 on master too (RAND / a ship slot): not investigated here

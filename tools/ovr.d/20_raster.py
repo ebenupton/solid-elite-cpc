@@ -100,7 +100,7 @@ LD A,(22)
 JP zspan
 {_spanloop(_SPAN,'zspan_j')}''')
 # r_sbpoly: phase B reads R_PRBUF itself
-O('B5',0x9813,0x9840,'LD A,5\nLD (0xF4),A\nRET')
+O('B5',0x9813,0x9840)        # (no caller left)
 
 # ---- R_POLY phase B
 O('A',0x8466,0x8496,f'''INC C

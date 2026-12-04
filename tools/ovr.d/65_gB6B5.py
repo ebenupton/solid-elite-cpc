@@ -892,31 +892,7 @@ O('B5',0xAEC0,0xAEF5,'')     # r_pclip, r_pm: in R_DOT above
 
 # ---- r_div8 (9840-9861): RZ_T6 = A / r_v0 (8 steps), remainder in A (its caller stores it), r_m0 = RZ_T6,
 # RZ_T7 = r_v0; Y kept.  (X, the 6502's quotient copy, is dead at the only caller, A &88D5.)
-O('B5',0x9840,0x9861,'''LD L,A
-LD A,(LB5_A8F1)
-LD (0x27),A
-LD D,A
-XOR A
-LD B,8
-gbr_dv:
-SLA L
-RLA
-JR C,gbr_dvs
-CP D
-JR C,gbr_dvn
-gbr_dvs:
-SUB D
-INC L
-gbr_dvn:
-DJNZ gbr_dv
-LD D,B
-LD H,A
-LD A,L
-LD C,A
-LD (0x26),A
-LD (LB5_A8F0),A
-LD A,H
-RET''')
+O('B5',0x9840,0x9861)        # (no caller left: A &88D5 is hand-written)
 
 # ---- r_smx (AAD2-AAF4): entered from 22_raster3's rzm1 (JP NZ) with A = r_dl[X]; r_dr's page is r_dl's + 1
 # (the operand OB5d_8287 holds r_dl), its low byte &B5.  Exits as the 6502: r_dmgd with r_dsub+1, or r_gd1 with

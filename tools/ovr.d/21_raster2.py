@@ -688,7 +688,8 @@ LD A,D
 RRCA
 LD IYH,A
 LD E,A
-{_ldc()}XOR A
+CALL rzldc
+XOR A
 LD (rzN),A
 DEC A
 LD HL,rzO+1
@@ -756,7 +757,8 @@ JP rzf
 rzp_sg:
 LD IYH,A
 PUSH DE
-{_ldc()}LD A,(IX+0x60)
+CALL rzldc
+LD A,(IX+0x60)
 LD (rzO),A
 LD B,0x0F
 LD A,(BC)
@@ -965,7 +967,8 @@ LD B,0
 LD A,(rznk)
 OR A
 JP Z,rzpst
-{_ldc()}JP rzpst
+CALL rzldc
+JP rzpst
 ; rzld: the ends, and the boundaries per rzok/rznk (no padding); C = row, B = 0
 rzld:
 LD A,(IX+0x60)
@@ -990,6 +993,7 @@ LD A,H
 rzld1:
 OR A
 RET Z
+rzldc:
 {_ldc()}RET
 {_RZCOL}{_RZPUT}{_RZE}; rzf: strips with at most one boundary each side after the virtual one (k = 1), in registers:
 ; B = ol, C = nl, D = ob, E = nb, H = oe, L = ne.  A = colour byte (bit 7), C = row, B = 0 on entry.
@@ -1311,37 +1315,32 @@ CP 0xFF
 JR Z,stq_m3
 INC A
 stq_m3:
-LD HL,stqt1+1
-LD DE,stqt2-stqt1
-LD B,{_NU-1}
-stq_mm:
-LD (HL),A
-ADD HL,DE
-DJNZ stq_mm
+LD (stqt+1),A
 JP stq_m9
-"""+''.join(f' ASSERT stqcp{_k+1}-stqcp{_k}==stqcp2-stqcp1\n ASSERT stqt{_k+1}-stqt{_k}==stqt2-stqt1\n' for _k in range(1,_NU-1))
+"""+''.join(f' ASSERT stqcp{_k+1}-stqcp{_k}==stqcp2-stqcp1\n' for _k in range(1,_NU-1))
 # stqt<k> (CP 3, &FF in clip mode): a type-3 star through stq3 (L = y, E = x); stqx<k>: a split type-2 star
 # through stqs2 (H = HIGH zrl, L = y, E = x).  Both keep C and D.
+# (size) stqo<k> loads the star's y (L) and x (E) and calls the one shared dispatch stqoG (A = R_SS; stqt's operand
+# patched once, not per slot; an empty slot, R_SS = 0, leaves first): ~7 calls/iter, +2 NOPs (type 3) / +5 NOPs
+# (stqoc_j) a call, ~560 bytes less
+_RZSP+="""stqoG:
+stqt:
+CP 0xFF
+JP Z,stq3
+LD D,A
+LD B,L
+JP stqoc_j
+"""
 for _k in range(1,_NU):
     _RZSP+=f"""stqo{_k}:
-stqt{_k}:
-CP 0xFF
-JP NZ,stqn{_k}
-LD A,({_SY+_k})
-LD L,A
-LD A,({_SX+_k})
-LD E,A
-CALL stq3
-JP stqu{_k+1}
-stqn{_k}:
 OR A
 JP Z,stqu{_k+1}
-LD D,A
+LD HL,({_SY+_k})
+LD B,A
 LD A,({_SX+_k})
 LD E,A
-LD A,({_SY+_k})
-LD B,A
-CALL stqoc_j
+LD A,B
+CALL stqoG
 LD D,HIGH zsm2
 JP stqu{_k+1}
 stqx{_k}:

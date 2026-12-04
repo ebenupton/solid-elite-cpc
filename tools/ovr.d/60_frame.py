@@ -2159,10 +2159,8 @@ assert all(_qs[n]==n*n//4 for n in range(129)), 'QSL/QSH'
 def _setb(src):
     return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
 def _axis(ax,off):
-    t=''
-    for i in range(3):
-        t+=f'LD A,({0x9C+off+2*i})\nLD C,A\nAND 0x7F\nSRL A\nBIT 7,C\nJR Z,$+4\nNEG\nLD (fzl_h+{i+1}),A\n'
-    return t+f'CALL fzl_dot\nCALL fzl_r32\nLD (fzl_ls+{ax}),A\n'
+    # (size) fzl_ax: the three halved INWK high bytes from HL (stride 2) into fzl_h+1..3, then the dot and r32
+    return f'LD HL,{0x9C+off}\nCALL fzl_ax\nLD (fzl_ls+{ax}),A\n'
 _LREC=f'''LD A,(LM_22C1)
 OR A
 RET Z
@@ -2278,6 +2276,24 @@ ADD HL,HL
 ADD HL,HL
 LD A,H
 RET
+fzl_ax:
+LD DE,fzl_h+1
+LD B,3
+fzl_axl:
+LD A,(HL)
+LD C,A
+AND 0x7F
+SRL A
+BIT 7,C
+JR Z,$+4
+NEG
+LD (DE),A
+INC DE
+INC HL
+INC HL
+DJNZ fzl_axl
+CALL fzl_dot
+JP fzl_r32
 fzl_h:
 DB 0,0,0,0
 fzl_ls:
@@ -3365,17 +3381,6 @@ LD L,A
 LD H,0x0E
 LD D,(HL)
 LD E,D
-LD A,C
-ADD A,A
-ADD A,LOW (hzsc_t-2)
-LD L,A
-ADC A,HIGH (hzsc_t-2)
-SUB L
-LD H,A
-LD A,(HL)
-INC HL
-LD H,(HL)
-LD L,A
 LD A,(0x0A)
 LD B,A
 LD A,(0x0B)
@@ -3385,125 +3390,33 @@ JR NC,$+3
 XOR A
 LD C,A
 LD IXL,0
-JP (HL)
-hzsc_xo:
-INC IXL
-RET
-hzsc_t:
-; entries skip the y min/max test of the first vertex (14 bytes: LD A,(nn) CP D JR NC LD D,A LD IYL,n CP E JR C LD E,A):
-; gzp_8 already set D = E = its y and IYL = its index, so that test changes nothing
-DW hzsc_0+14
-DW hzsc_1+14
-DW hzsc_2+14
-DW hzsc_3+14
-DW hzsc_4+14
-DW hzsc_5+14
-DW hzsc_6+14
-DW hzsc_7+14
-hzsc_7:
-LD A,(3815)
+; (size) one loop over the vertices n-1 .. 0 (L = &E0 + k: y at &0EE0 + k, x at &0EC0 + k); the first vertex's y
+; test changes nothing (D = E = its y, IYL = its index already).  0.2 polygons/iter, ~5 NOPs a vertex more.
+hzsc_l:
+LD A,(HL)
 CP D
-JR NC,$+6
+JR NC,hzsc_1
 LD D,A
-LD IYL,231
-CP E
-JR C,$+3
-LD E,A
-LD A,(3783)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_6:
-LD A,(3814)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,230
-CP E
-JR C,$+3
-LD E,A
-LD A,(3782)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_5:
-LD A,(3813)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,229
-CP E
-JR C,$+3
-LD E,A
-LD A,(3781)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_4:
-LD A,(3812)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,228
-CP E
-JR C,$+3
-LD E,A
-LD A,(3780)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_3:
-LD A,(3811)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,227
-CP E
-JR C,$+3
-LD E,A
-LD A,(3779)
-SUB B
-CP C
-CALL NC,hzsc_xo
-hzsc_2:
-LD A,(3810)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,226
-CP E
-JR C,$+3
-LD E,A
-LD A,(3778)
-SUB B
-CP C
-CALL NC,hzsc_xo
+LD A,L
+LD IYL,A
+LD A,D
 hzsc_1:
-LD A,(3809)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,225
 CP E
-JR C,$+3
+JR C,hzsc_2
 LD E,A
-LD A,(3777)
+hzsc_2:
+RES 5,L
+LD A,(HL)
+SET 5,L
 SUB B
 CP C
-CALL NC,hzsc_xo
-hzsc_0:
-LD A,(3808)
-CP D
-JR NC,$+6
-LD D,A
-LD IYL,224
-CP E
-JR C,$+3
-LD E,A
-LD A,(3776)
-SUB B
-CP C
-CALL NC,hzsc_xo
+JR C,hzsc_3
+INC IXL
+hzsc_3:
+LD A,L
+DEC L
+CP 0xE0
+JR NZ,hzsc_l
 LD C,IYL
 LD A,(LB5_AAC2)
 ADD A,0xE0
@@ -3840,12 +3753,17 @@ CALL @FLM_2595@
 JP LA_851A'''
 _fzO('A',0x8496,0x851A,_PCL)
 
+def _fzloop(p,one):
+    # 29 bytes: INWK 0x9C..0xA4 (9: one, then 4 pairs) and XX16.. 0x24..0x37 (20: 10 pairs); DE walks the zero page
+    # bytes, BC = 12 (the record stride; B = 0 after)
+    return (f'LD BC,12\nLD DE,0x9C\n{one}{p}1:\n{one}{one}LD A,E\nCP 0xA5\nJR NZ,{p}1\nLD E,0x24\n'
+            f'{p}2:\n{one}{one}LD A,E\nCP 0x38\nJR NZ,{p}2\n')
 # ---- f_proj's fpj0 (B6 &9651-&970A): the ship's record (F_RP, MAXSH = 12 apart) into INWK 0-8 and XX16,
 # XX4, its levels into XX2, then LL42P through T_GAME
 for _a in (0xB479,0x8056,0x8FC1,0x8FC2): refs['B6'].add(_a)
-_FPJ='CALL LB6_995F\nLD A,(LB6_8FC1)\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\nLD DE,12\n'
-_FPJ+=''.join(f'LD A,(HL)\nLD ({0x9C+k}),A\nADD HL,DE\n' for k in range(9))
-_FPJ+=''.join(f'LD A,(HL)\nLD ({0x24+k}),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
+# (size) the 29 record bytes by a loop two a pass (0.11 calls/iter, ~+70 NOPs a call), C reloaded after
+_FPJ='CALL LB6_995F\nLD A,(LB6_8FC1)\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\n'
+_FPJ+=_fzloop('fzpj_l','LD A,(HL)\nLD (DE),A\nADD HL,BC\nINC E\n')+'LD A,(LB6_8FC1)\nLD C,A\nLD E,12\n'   # (Y = 12 as before, for fzpj2)
 _FPJ+='''LD HL,LB6_8056
 ADD HL,BC
 LD A,(HL)
@@ -3873,9 +3791,9 @@ _fzO('B6',0x9892,0x995E,_FPJ)
 # pointer F_DLP, type, face count, XX4, XX2 copied to the list, then L_REC and the next list pointer
 for _a in (0x81CF,0x8019,0x8062,0x801A,0x8026,0x8032,0x803E,0x8056,0xB479): refs['B6'].add(_a)
 refs['HZ'].add(0xD29D)
-_FS='LD A,E\nLD (LB6_81CF),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\nLD DE,12\n'
-_FS+=''.join(f'LD A,({0x9C+k})\nLD (HL),A\nADD HL,DE\n' for k in range(9))
-_FS+=''.join(f'LD A,({0x24+k})\nLD (HL),A\n'+('ADD HL,DE\n' if k<19 else '') for k in range(20))
+# (size) as _FPJ: a loop two a pass (0.12 calls/iter), C reloaded from F_NSH after
+_FS='LD A,E\nLD (LB6_81CF),A\nLD A,(LB6_8019)\nCP 12\nJP NC,fzfs_9\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\n'
+_FS+=_fzloop('fzfs_l','LD A,(DE)\nLD (HL),A\nADD HL,BC\nINC E\n')+'LD A,(LB6_8019)\nLD C,A\n'
 _FS+=f'''LD DE,(LB6_8062)
 LD HL,LB6_8032
 ADD HL,BC

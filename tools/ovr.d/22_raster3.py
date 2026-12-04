@@ -2369,7 +2369,7 @@ def _szvconv(t):
     return '\n'.join(out)
 for _k,(_b,_t) in list(OV.items()):
     if _k[0] in ('B5d','B5') and ('rzx' in _t or 'rz2_ixh' in _t): OV[_k]=(_b,_szvconv(_t))
-assert _szvn[0]>=20,_szvn[0]
+assert _szvn[0]>=18,_szvn[0]     # (21_raster2 rzldc: one copy of _ldc, not four)
 _k=('B5d',0x8242); OV[_k]=(OV[_k][0],OV[_k][1]+'\nszv_x0:\nDB 0,HIGH(LB5_9000+0x100)\nszv_x1:\nDB 0,HIGH(LB5_9000+0x200)\nszv_b:\nDB 0,HIGH(LB5_9000)\nszv_dl:\nDW 0x11F5\nszv_dr:\nDW 0x12B5\nszv_ix:\nDB 19\n')
 rzslot('szv_x0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
 rzslot('szv_x1+1','HIGH(LB5_9000+0x200)','HIGH(LB5_9000+0x500)')

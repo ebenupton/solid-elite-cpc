@@ -1104,10 +1104,6 @@ JR Z,czst
 CP A
 SCF
 RET
-czq:
-INC (HL)
-DEC (HL)
-RET Z
 LB7c_83D5:
 czp2:
 @C LM_20EE
