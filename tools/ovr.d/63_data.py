@@ -70,3 +70,7 @@ for _r in (('B6',0xB804,0xB836),   # f_zsv: F_FRAME's keep of &06-&27 and FZ's &
 # R_SETBUF patches the high bytes only: each per-buffer pair shares its low byte (link.py's isal keeps R_S2R0/R_S2R1
 # aligned; this checks the result)
 XASSERT.append('LOW(LB5d_8F40)==LOW(LB5_BF40) && LOW(LB5_9A40)==LOW(LB5_9B40)')
+
+# (gW) LB7_BF00 (B7 &BF00, a 256-byte gap chunk: R_NDISCR, 20_raster.py) is indexed by disc row, 0..191: its last 64
+# bytes are never read or written (cpce RPROF/WPROF, gate and all sessions/cov), so they are not emitted
+DROP('B7',0xBFC0,0xC000)

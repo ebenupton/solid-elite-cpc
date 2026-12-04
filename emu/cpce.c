@@ -487,6 +487,12 @@ static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t 
 static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
 static uint32_t *prof=0;
 static uint32_t *profs; static uint16_t curkey; static int curseg;
+/* fixed code (link_tail.py fcode.txt: 'lo hi' hex, one unit a line): code the link put in fixed RAM holes, not WILD there */
+static unsigned fc_lo[512],fc_hi[512]; static int nfc=0;
+static unsigned stkfloor=0x3000; static unsigned lf_lo[64],lf_hi[64]; static int nlf=0;
+static int lowfix(unsigned a){ for(int i=0;i<nlf;i++) if(a>=lf_lo[i]&&a<lf_hi[i]) return 1; return 0; }
+static int fcok(unsigned pc){ for(int i=0;i<nfc;i++) if(pc>=fc_lo[i]&&pc<fc_hi[i]) return 1; return 0; }
+static uint32_t *wprof;   /* WPROF=file: memory writes per (segment, address), as RPROF */
 static uint32_t *rprof;   /* RPROF=file: memory reads (not M1) per (segment, address), segment 0 below &C000 */
 static uint32_t *profc;   /* PROFCNT=file: M1 opcode fetches per (segment, pc) (a prefixed instruction counts at each prefix byte) */
 static void dbg(void *ud,uint64_t pins){
@@ -523,7 +529,7 @@ static void dbg(void *ud,uint64_t pins){
             if(a>=0x4000&&a<0x8000){ int o=a-0x4000; int y=o>>11; int rr=o&0x7FF; a=0x4000+(rr>>6)*512+(rr&63)*8+y; }
             if(a==wlog) fprintf(stderr,"WL [%04x]=%02x n=%ld wn=%ld pc=%04x\n",a,v,cmpcount,(long)wrp/3,cpc.cpu.pc);
             int ok= a>=0x4000 ? (a<0x8000 && !(a>=0x7000&&!(cpc.ga.ram_config&2))) : a<0x1F1E;
-            if(ok&&!((a>=0x100&&a<0x400)||(a>=0xd00&&a<0xe00)||(a>=0xc2&&a<=0xd4)||a==0xfc)){
+            if(ok&&!((a>=0x100&&a<0x400)||(a>=0xd00&&a<0xe00)||(a>=0xc2&&a<=0xd4)||a==0xfc||lowfix(a))){
                 size_t q=wrp; int found=0;
                 for(int w=0;w<64&&q+3<=wrn;w++,q+=3){ if((wrc[q]|wrc[q+1]<<8)==a&&wrc[q+2]==v){found=1;break;} }
                 if(!found){
@@ -541,6 +547,8 @@ static void dbg(void *ud,uint64_t pins){
     }
     if(rprof){ uint64_t rm=Z80_MREQ|Z80_RD; if((pins&rm)==rm && (lastpins&rm)!=rm && !(pins&Z80_M1)){ uint16_t a=Z80_GET_ADDR(pins);
         rprof[(uint32_t)a+((a>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]++; } }
+    if(wprof){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
+        wprof[(uint32_t)a+((a>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]++; } }
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
@@ -557,7 +565,7 @@ static void dbg(void *ud,uint64_t pins){
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         /* SP outside the stack is legal with interrupts off (MAL1's POP-based slot copy) */
         { z80_t*z=&cpc.cpu; int k=ringp++&255; ring[k].pc=pc; ring[k].cfg=cpc.ga.ram_config; ring[k].a=z->a;ring[k].f=z->f;ring[k].bc=z->b<<8|z->c;ring[k].de=z->d<<8|z->e;ring[k].hl=z->h<<8|z->l;ring[k].sp=z->sp;
-          if((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000&&!(pc>=0x4000&&pc<0x7800&&(pc&0x7C0)==0x7C0))||((z->sp<0x3000||z->sp>0x3E00)&&!spok(z->sp,z->iff1))||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+          if((((pc<0x1F1E||(pc>=0x2C00&&pc<0xC000&&!(pc>=0x4000&&pc<0x7800&&(pc&0x7C0)==0x7C0)))&&!fcok(pc))||((z->sp<stkfloor||z->sp>0x3E00)&&!spok(z->sp,z->iff1))||(invchk&&pc>=0xC000&&(z->b||z->d)))&&!stopped&&ringp>500&&pc!=0x3F3F){ fprintf(stderr,"WILD pc=%04x\n",pc); for(int i=0;i<160;i++){int j=(ringp-160+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
         if(cmpon){
             if(pc==A_ZIRQ) in_irq=1;
             if(!in_irq){
@@ -619,6 +627,9 @@ int main(int argc,char**argv){
     { static char rb[600]; snprintf(rb,sizeof rb,"%sref/gate/",getenv("ELITE_SHARED")?getenv("ELITE_SHARED"):"/Users/ebenupton/elite_cpc_up/"); REF=argc>2?argv[2]:rb; }
     if(argc>3) maxit=atoi(argv[3]);
     A_ZXL=symval(OUT,"zxl");
+    { char q[700]; snprintf(q,sizeof q,"%sstack.txt",OUT); FILE*f=fopen(q,"r"); if(f){ if(fscanf(f,"%x",&stkfloor)!=1) stkfloor=0x3000; fclose(f); } }
+    { char q[700]; snprintf(q,sizeof q,"%slowfix.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nlf<64&&fscanf(f,"%x %x",&lf_lo[nlf],&lf_hi[nlf])==2) nlf++; fclose(f); } }
+    { char q[700]; snprintf(q,sizeof q,"%sfcode.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nfc<512&&fscanf(f,"%x %x",&fc_lo[nfc],&fc_hi[nfc])==2) nfc++; fclose(f); } }
     { char q[700]; snprintf(q,sizeof q,"%sspok.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nspok<16&&fscanf(f,"%x %x",&spok_lo[nspok],&spok_hi[nspok])==2) nspok++; fclose(f); } }
     if(getenv("V")) verbose=atoi(getenv("V")); if(getenv("TRACE")) trace=atol(getenv("TRACE"));
     const char *roms="/Users/ebenupton/CLK/ROMImages/AmstradCPC"; char p[1024]; size_t n;
@@ -681,6 +692,7 @@ int main(int argc,char**argv){
     if(getenv("PROF")) profs=calloc(8*65536,4);
     if(getenv("PROFCNT")) profc=calloc(8*65536,4);
     if(getenv("RPROF")) rprof=calloc(8*65536,4);
+    if(getenv("WPROF")) wprof=calloc(8*65536,4);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
     if(getenv("WATCH")) watch=strtol(getenv("WATCH"),0,16);
     if(getenv("CMP")){
@@ -720,6 +732,7 @@ int main(int argc,char**argv){
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
     if(rprof){FILE*f=fopen(getenv("RPROF"),"wb"); fwrite(rprof,4,8*65536,f); fclose(f);}
+    if(wprof){FILE*f=fopen(getenv("WPROF"),"wb"); fwrite(wprof,4,8*65536,f); fclose(f);}
     if(profc){FILE*f=fopen(getenv("PROFCNT"),"wb"); fwrite(profc,4,8*65536,f); fclose(f);}
     if(getenv("DISCOUT")&&cpc.fdd.data_size){ FILE*f=fopen(getenv("DISCOUT"),"wb"); if(f){ fwrite(cpc.fdd.data,1,cpc.fdd.data_size,f); fclose(f);} }   /* the data disc as the run left it (saves) */
     if(getenv("DUMPSEG")){ FILE*f=fopen(getenv("DUMPSEG"),"wb"); fwrite(cpc.ram[getenv("BLK")?atoi(getenv("BLK")):7],1,0x4000,f); fclose(f);}

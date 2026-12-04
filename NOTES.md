@@ -1067,3 +1067,52 @@ Left (found by dupseq, not taken; priced at the 5 B/NOP rule or not worth the ri
     different offsets in 67_gB6F f_lines/fln, LL9's sign-add blocks bzf/bzs), where a table or helper costs as much as it
     saves; exact repeats >= 6 bytes there total ~300 bytes of small idioms
   - session tr1 differs from iteration 243 on master too (RAND / a ship slot): not investigated here
+
+## Fixed RAM audit and reuse, 4 December 2026 (role gW, on master e69983e: tools/link.py, link_tail.py, kzpart.py, cpce)
+Read and write map: cpce RPROF and a new WPROF (writes per (segment, address), same format) over the gate and all 36
+sessions/cov replays (all IDENTICAL) on master e69983e; classes per byte: read, written, both, untouched.
+BBC low image &0000-&1F1D (7966 bytes, loaded by cpce from init.main, compared regions ZP 0-&E3, K% &400-&7FF,
+WP &841-&CA9, SUNPK &CCF-&CF4): 1282 bytes are never read or written on the CPC, 498 only read (constants). Of the
+untouched bytes, outside the compared regions and safe by construction (not data dependent):
+| range | bytes | BBC role |
+|---|---|---|
+| &0194-&01FF | 108 | 6502 stack page above XX3's largest heap (37 vertices x 4: the Transporter); the CPC stack is at &3Dxx |
+| &0800-&0840 | 65 | MOS workspace between K% and WP |
+| &0CF5-&0CFF | 11 | VEC (the BBC's IRQ1V copy) and free bytes |
+| &0FFA-&0FFF | 6 | DFSIN (BBC disc flag) and free bytes |
+| &10C0-&10FF, &1CC0-&1CFF | 128 | DFSST/DFSST2 (DFS's HAZEL bytes, put back by the BBC's DOSCLI) |
+| &111B-&1132, &1BBB-&1BFF, &1DE4-&1DFF, &1F00-&1F1D | 151 | the shared workspace's free gaps (WS_KGAP, WS_GAP ...) |
+| &18C0-&18FC, &19C0-&19FF, &1B80-&1BB7 | 181 | tails of the CPC's own 192-row NDX tables (20_raster.py) in the BBC's R_NDX0-3 room |
+Left alone: untouched bytes inside the compared regions (WP's LSY2 tail/LSO &9A0-&B45 is read by the BBC in the gate,
+so the compare needs its values; K% line heap, dashboard bytes), row-indexed arrays whose unused rows depend on the
+data (R_PYH+8.., R_NDX0+72 ...), ZP &F0-&FF (13 bytes of MOS zero page) and STLZT's tags 0-7.
+Elsewhere in banks 0 and 2: the KZSCR page &BF00 (zxl's target for &C000+ pointers: never in a good run, ZXLHI is a
+gate failure) was never touched; &3F01-&3F3E and &3F42-&3F43 (between the IM 2 vector at &3EFF and zirq's JP at
+&3F3F) were zero fill of im.bin; the stack never went below &3D74 (SP from &3E00); LB7_BF00 (R_NDISCR, 256 bytes in
+fixed RAM) is indexed by row 0..191 only; a B5 data chunk started with a 164-byte DS (BBC code bytes &9925-&99C8, kept
+only for the page offset of what follows) and held another of 90 (&99E1-&9A3A).
+Changes:
+- AREAS: the low ranges above, &3F01-&3F3E, &3F42-&3FFF (was &3F44), &3C00-&3D3F (was -&3CFF: STKFLOOR = &3D40;
+  cpce's WILD check now stops a run with SP below it, build/out/stack.txt), bank 2 to &BFFF (KZSCR still &BF00 in
+  zxc, so a stray pointer is still reported by ZXLHI). im.bin split in two (the vector, zirq's JP): its zero fill
+  had covered &3F01-&3F3E. RTMIN &2480 -> &2300 (the runtime ends at &2282: 126 bytes of margin).
+- DROP B7 &BFC0-&BFFF (63_data.py); data chunks lose a leading code-cover DS and are cut at one of 8 bytes or more
+  (link.py _dssplit: each part keeps its labels' page offsets; checked against the labels' BBC addresses).
+- Fixed code (link.py _fixcode): partition units that reference no other unit except through far-capable forms
+  (@F direct calls, which become global far calls from fixed RAM) and no segment data are placed, after the fixed
+  data, in the holes left (runtime area from the top, bank 2, low RAM), largest first, units with cross-segment
+  calls in first; sizes are assembled exactly (two rounds, JP then JR, as the link's passes). They leave the
+  segments: every segment calls them near. cpce allows code there (build/out/fcode.txt), and CMP ignores CPC writes
+  in fixed RAM inside the BBC image (lowfix.txt).
+- Segment data into what holes remain (link.py _dataspill): a segment's private chunks, largest first, best fit.
+Result against e69983e (link, cpce):
+| | e69983e | gW |
+|---|---|---|
+| segment bytes used (8 segments, to the zsid pad) | 90787 | 85798 (-4989) |
+| cb.py code + data | 87349 + 21114 | 87349 + 20796 (-318) |
+| fixed code moved out of segments | 0 | 38 units, 4693 bytes (3734-868 bank 0, 1827 bank 2) |
+| segment data moved to fixed holes | 0 | 18 chunks, 165 bytes |
+| fixed RAM unused (holes + runtime free) | 3686 (1204 + 2482) | 128 (2 + 126) |
+| gate POISON=0 | 59901 | 59893, live+POISON pass |
+All 38 leaf units fit (none left as candidates): more fixed code needs units with far @C/@J out (a global far call
+each: slower, and a frame like a G thunk's) or more fixed room.

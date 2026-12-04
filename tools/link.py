@@ -146,6 +146,44 @@ def csize(c):
         if m_: cur+=(int(m_[1])-cur)&255
         else: cur+=lsize(l)
     return cur-c.addr
+# (gW) a data chunk's room for BBC bytes that code covers (x6z emit_gap: ' DS n,0' with no label on it) holds
+# nothing: a chunk that starts with one starts after it, and one with such a run of 8 or more inside is cut in two
+# there (each part keeps its labels' page offsets when aligned: paddr = addr).  Not for chunks the link places by
+# address rules (isal/runv/fixed_layout special cases), M (the compared regions must stay contiguous), X or RT.
+_DSR=re.compile(r'\s*DS (\d+),0$')
+def _dssplit(c):
+    if c.kind!='data' or c.mp in ('M','X','RT','HZ'): return [c]
+    if (c.mp,c.addr) in (('B6',0x9AE8),('B7c',0x99B7)) or c.addr in (0xBA38,0x8a96,0x8f40): return [c]
+    if c.mp=='B5' and (c.addr&255) in (0xBF,0xC0) and 0xA000<=c.addr<0xB800: return [c]
+    out=[]; cur=[]; a0=c.addr; off=0; L=c.lines; cut=False
+    for i,l in enumerate(L):
+        m_=_DSR.match(l)
+        if m_ and int(m_[1])>=(1 if not cur else 8) and not (i>0 and L[i-1].endswith(':')):
+            if cur:
+                d=Chunk('data',c.mp,a0); d.lines=cur; out.append(d)
+            off+=int(m_[1]); a0=c.addr+off; cur=[]; cut=True; continue
+        cur.append(l); off+=lsize(l)
+    if not cut: return [c]
+    if cur:
+        d=Chunk('data',c.mp,a0); d.lines=cur; out.append(d)
+    if len(out)>1 or out and out[0].addr!=c.addr:
+        for d in out:      # (every BBC label in a part must sit at its own address: else leave the chunk whole)
+            o_=0
+            for l in d.lines:
+                m2=re.match(r'L'+c.mp+r'_([0-9A-F]{4}):$',l)
+                if m2 and int(m2[1],16)!=d.addr+o_: return [c]
+                o_+=lsize(l)
+    for d in out:
+        for k in ('force','runv'):
+            if hasattr(c,k): setattr(d,k,getattr(c,k))
+    return out if out else [c]
+_dsn=0
+for mp in ORDER:
+    _n=[]
+    for c in allc[mp]:
+        _s=_dssplit(c); _n+=_s
+        if len(_s)!=1 or _s[0] is not c: _dsn+=1; print('DS cut',mp,hex(c.addr),[(hex(d.addr),sum(lsize(l) for l in d.lines)) for d in _s])
+    allc[mp]=_n
 # LALIAS (ovr.d): a label's uses (not its definition) become another's: identical data emitted once
 if LALIAS:
     _lar=re.compile(r'\b('+'|'.join(map(re.escape,LALIAS))+r')\b')
@@ -254,12 +292,28 @@ def isal(c):
 def segpad(f,c):
     return ((c.paddr-(0xC000+f))&255) if isal(c) else 0
 SEGLIM=16050
-RTMIN=0x2480     # the runtime (+ global far thunks + code-store thunks + variables) is guaranteed at least up to here:
+RTMIN=0x2300     # (gW: was &2480; the runtime ends near &2250, so 176 bytes of margin) the runtime (+ global far thunks + code-store thunks + variables) is guaranteed at least up to here:
                  # fixed data fills the low area [RTMIN,&2C00] top-down and last, and the runtime may use whatever
                  # the data left (RTLIM, link_tail.py: the lowest fixed data address there; asserted)
+STKFLOOR=0x3D40  # (gW) the stack (from &3E00 down) never goes below this; the 64 bytes under it are fixed RAM
 KZSCR=0xBF00     # scratch page: zxl sends BBC &C000-&FFFF pointers here (fixed bank 2, never code)
 RTAREA=6         # AREAS index of the low code area (runtime below, data top-down above)
-AREAS=[[0x8000,KZSCR,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F44,0x4000,[]],[RTMIN,0x2C00,[]],[0x3C00,0x3D00,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
+AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F42,0x4000,[]],[RTMIN,0x2C00,[]],[0x3C00,STKFLOOR,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
+# gW (fixed RAM audit, cpce RPROF/WPROF over the gate and all sessions/cov): more fixed areas, data or code
+#  - the KZSCR page (&BF00): zxl sends &C000+ pointers there, which never happens in a good run (cpce ZXLHI is a gate
+#    failure), so the page is fixed data like the rest of bank 2 (above: AREAS[0] runs to &C000)
+#  - the stack page below STKFLOOR (AREAS[7] above runs to it): the deepest stack seen is &3D74 (SP starts at &3E00);
+#    cpce's WILD check stops a run whose SP goes below STKFLOOR (build/out/stack.txt)
+#  - &3F01-&3F3E (between the IM 2 vector at &3EFF and zirq's JP at &3F3F) and &3F42-&3F43 (above)
+#  - BBC low RAM that the CPC never reads or writes, outside the compared regions (ZP 0-&E3, K% &400-&7FF,
+#    WP &841-&CA9, SUNPK &CCF-&CF4): the 6502 stack page above XX3's largest heap (37 vertices x 4 = &94 bytes: the
+#    Transporter), the MOS workspace &800-&840, VEC (the BBC's IRQ1V copy) &CF5-&CFF, DFSIN and the free bytes
+#    after it, DFSST/DFSST2 (the DFS's HAZEL bytes, put back by the BBC's DOSCLI), the shared workspace's free
+#    gaps (&111B-&1132, WS_KGAP &1BBB-&1BFF, &1DE4-&1DFF, WS_GAP &1F00-&1F1D) and the tails of the CPC's own
+#    192-row NDX tables (20_raster.py: &1800, &1900, &1A00, &1AC0) in the BBC's R_NDX0-3 room
+AREAS+=[[0x3F01,0x3F3F,[]],[0x0194,0x0200,[]],[0x0800,0x0841,[]],[0x0CF5,0x0D00,[]],[0x0FFA,0x1000,[]],
+    [0x10C0,0x1100,[]],[0x111B,0x1133,[]],[0x18C0,0x18FD,[]],[0x19C0,0x1A00,[]],[0x1B80,0x1BB8,[]],[0x1BBB,0x1C00,[]],
+    [0x1CC0,0x1D00,[]],[0x1DE4,0x1E00,[]],[0x1F00,0x1F1E,[]]]
 def fixed_key(c):
     return (0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)
 def _fitin(c,lo,hi,top):
@@ -344,6 +398,91 @@ def _rtcompact(out,free_):
         _,f,s2=best
         take(f,s2,c); give(RTAREA,st0,c); out[k]=(f[2],s2,c)
 exec(open(ROOT+'tools/kzpart.py').read())
+# ---- fixed code (gW): whole partition units that call no other code unit (leaves) go to the holes the fixed data
+# leaves (the runtime area from the top down, bank 2, low RAM), out of the segments: every segment then calls them
+# near (no G thunk, no far call), and their segment bytes are freed.  Leaves only: a call or tail jump out of fixed
+# code into a segment would be a global far call (CALL F_t), which nests a frame; and no private data (it would
+# have to become fixed data too, after the data layout is made).  Order: units with cross-segment calls into them
+# first (most calls/iter per byte), then the largest; each in the smallest hole it fits.
+# KZFCODE=0 turns it off; KZFCODEX = labels of units to leave out (comma-separated)
+FIXCODE=[]; FCPL=[]     # pieces; placements (area index, start, [pieces of one unit])
+def _fixcode(free_):
+    if os.environ.get('KZFCODE','1')=='0': return
+    _fcx={_lab2u.get(x) for x in os.environ.get('KZFCODEX','').split(',') if x}
+    _inw=collections.Counter()
+    if os.path.exists(ROOT+'tools/callw.txt'):
+        for ln in open(ROOT+'tools/callw.txt'):
+            q_=ln.split()
+            if len(q_)!=3: continue
+            a_=_lab2u.get(q_[1]); b_=_lab2u.get(q_[2])
+            if a_ is None or b_ is None or a_==b_: continue
+            if _useg[a_]!=_useg[b_]: _inw[b_]+=float(q_[0])
+    _cand=[]
+    for ui,u in enumerate(_units):
+        if ui in _fcx: continue
+        L=[l for p_ in u for l in p_.lines]
+        if any(re.match(r'\s*(DS |ALIGN |; @rtx)',l) for l in L): continue
+        own={l[:-1] for l in L if l.endswith(':')}|{l.split()[0] for l in L if ' EQU ' in l}
+        ok=True
+        for l in L:
+            if l.endswith(':') or ' EQU ' in l: continue
+            for m in _IDR.findall(l.split(';')[0]):
+                if m in own: continue
+                v=_lab2u.get(m)
+                if v is not None and v!=ui: ok=False; break      # another code unit: a call, jump, store or address
+                o=owner_of.get(m)
+                if o is not None and o.kind=='data' and o.seg is not None: ok=False; break   # segment data
+            if not ok: break
+        if ok: _cand.append((ui,_usz[ui],_inw[ui]))
+    # exact sizes (the lsize estimates are rough for IX/IY and some forms): assemble every candidate alone at 0
+    # (two rounds, as the link's two passes: all @J as JP, then JR where the first round's distances allow, with
+    # the candidates' pieces marked fixed meanwhile, so the sizes are those of the final pass)
+    global PREV
+    _far0=set(far); _sg0={id(p_):p_.seg for ui,sz,w in _cand for p_ in _units[ui]}
+    for ui,sz,w in _cand:
+        for p_ in _units[ui]: p_.seg=None
+    import tempfile
+    _td=tempfile.mkdtemp(prefix='kzfc')
+    for _round in (0,1):
+        _jn[0]=0; _tl=[]
+        for ui,sz,w in _cand:
+            _tl+=[' ORG 0',f'zfcS{ui}:']
+            for p_ in _units[ui]: _tl+=conv(p_.lines,-1)
+            _tl+=[f'zfcE{ui}:']
+        open(_td+'/fc.asm','w').write('\n'.join(_tl)+'\n')
+        subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=none','--sym='+_td+'/fc.sym',_td+'/fc.asm'],capture_output=True,text=True)
+        _fs={}
+        for ln in open(_td+'/fc.sym'):
+            q_=ln.split()
+            if len(q_)>=3: _fs[q_[0].rstrip(':')]=int(q_[2],16)
+        PREV=_fs
+    PREV={}; _jn[0]=0
+    for ui,sz,w in _cand:
+        for p_ in _units[ui]: p_.seg=_sg0[id(p_)]
+    far.clear(); far.update(_far0)
+    for f_ in os.listdir(_td): os.remove(_td+'/'+f_)
+    os.rmdir(_td)
+    _cand=[(ui,_fs[f'zfcE{ui}']-_fs[f'zfcS{ui}'],w) for ui,sz,w in _cand]
+    _usx={ui:sz for ui,sz,w in _cand}
+    _hot=sorted([x for x in _cand if x[2]>0],key=lambda x:-x[2]/max(1,x[1]))
+    _cold=sorted([x for x in _cand if x[2]<=0],key=lambda x:-x[1])
+    _sel=[]
+    for ui,sz,w in _hot+_cold:
+        best=None
+        for f in free_:
+            if f[1]-f[0]>=sz and (best is None or f[1]-f[0]<best[1]-best[0]): best=f
+        if best is None: continue
+        lo,hi,ai=best; free_.remove(best)
+        st=hi-sz if ai==RTAREA else lo      # (the runtime area from the top: what is left sits above the runtime)
+        if st>lo: free_.append([lo,st,ai])
+        if st+sz<hi: free_.append([st+sz,hi,ai])
+        _sel.append(ui); FCPL.append((ai,st,_units[ui],sz))
+        for p_ in _units[ui]:
+            segs[p_.seg].remove(p_); fill[p_.seg]-=p_.size; p_.seg=None; FIXCODE.append(p_)
+    print('fixed code: %d units, %d bytes (%d with cross-segment calls in, %.2f calls/iter); candidates %d (%d bytes)'%(
+        len(_sel),sum(_usx[u] for u in _sel),sum(1 for x in _hot if x[0] in _sel),sum(x[2] for x in _hot if x[0] in _sel),len(_cand),sum(x[1] for x in _cand)))
+    print('fixed code units',[(_nm(ui),_usx[ui],hex(st)) for (ai,st,u,s_),ui in zip(FCPL,_sel)])
+    print('segs',fill)
 for c in data: c.users=set()
 for p in pieces:
     for l in p.lines:
@@ -351,7 +490,7 @@ for p in pieces:
             o=owner_of.get(m)
             if m=='OM_74CD' or m in RUNO: continue
             if o is None: W(f'undefined {m}'); continue
-            if o.kind=='data': o.users.add(p.seg)
+            if o.kind=='data': o.users.add(p.seg if p.seg is not None else -1)
             elif m[0]=='O' and o.seg!=p.seg: W(f'SMC cross seg {m} written from seg {p.seg} target seg {o.seg}')
 for c in data:
     for l in c.lines:
@@ -414,6 +553,23 @@ if _kzfx!=_lkfx:
 _pl,_bad,free=fixed_layout(fixed,True)
 for i_,st_,c_ in _pl: AREAS[i_][2].append((st_,c_))
 for c in _bad: print('NO ROOM',c.mp,hex(c.addr),c.size); W('NO ROOM data')
+# ---- segment data into what fixed holes are left (gW): a segment's private data chunks, largest first, each in the
+# smallest hole it fits (its page offset kept when aligned), out of the segment.  KZDSPILL=0 turns it off.
+def _dataspill(free_):
+    if os.environ.get('KZDSPILL','1')=='0': return
+    n=0; b=0
+    for c in sorted([c for k in range(len(segdata)) for c in segdata[k]],key=lambda c:-c.size):
+        if c.size==0: continue
+        best=None
+        for f in free_:
+            st=_fitin(c,f[0],f[1],f[2]==RTAREA)
+            if st is not None and (best is None or f[1]-f[0]<best[0][1]-best[0][0]): best=(f,st)
+        if best is None: continue
+        (lo,hi,ai),st=best; free_.remove(best[0])
+        if st>lo: free_.append([lo,st,ai])
+        if st+c.size<hi: free_.append([st+c.size,hi,ai])
+        segdata[c.seg].remove(c); fill[c.seg]-=c.size; c.seg=None; AREAS[ai][2].append((st,c)); n+=1; b+=c.size
+    print('segment data into fixed holes: %d chunks, %d bytes; segs'%(n,b),fill)
 for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))   # (an empty chunk, e.g. labels only after a DROP, before a full one at its address)
 print('free',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 far=set()
@@ -473,7 +629,7 @@ def conv(lines,src):
                 # pass to the next (JPs become JRs), and a JR that still fails to assemble is a JP next pass (ZJNO)
                 _jn[0]+=1; jl=f'zj{_jn[0]}'; out.append(jl+':')
                 j='JP'
-                if (cond in('Z','NZ','C','NC',None)) and jl in PREV and jl not in ZJNO and t in PREV and t in owner_of and owner_of[t].seg==src and -110<PREV[t]-PREV[jl]-2<110: j='JR'
+                if (cond in('Z','NZ','C','NC',None)) and jl in PREV and jl not in ZJNO and t in PREV and t in owner_of and (owner_of[t].seg==src or (src==-1 and owner_of[t].seg is None and owner_of[t].kind=='code')) and -110<PREV[t]-PREV[jl]-2<110: j='JR'
                 out.append(f'  {j} {cond},{t}' if cond else f'  {j} {t}')
             elif src>=0 and (src,t) in ZDP:
                 out.append(f'  JP {cond},{ZDP[(src,t)]}' if cond else f'  JP {ZDP[(src,t)]}')
@@ -563,6 +719,13 @@ def conv(lines,src):
             out.append(l)
     return out
 
+# fixed code and segment data into the fixed holes (gW: _fixcode, _dataspill above), before the row-31 thunk
+# weights, which see only segment code
+PREV={}; ZJNO=set(); _jn=[0]; ZDP={}; ZCP={}; ZACCV=set(); SMC16BAD=[]
+_fixcode(free)
+_dataspill(free)
+for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))
+print('free after fixed code and data',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 # row-31 thunks (link_tail.py, in the screen banks' holes) for the busiest cross-segment calls by tools/callw.txt:
 #  direct zd<s>_<t> for a hot (caller segment, target) pair: a far @C/@J site is CALL/JP zd<s>_<t>, which maps the
 #   target's segment, CALLs it, maps s back and returns (32 NOPs for a call: 11 less than CALL G<s>_<t>);

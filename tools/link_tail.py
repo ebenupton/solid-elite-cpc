@@ -109,11 +109,21 @@ zv=f'zvscan1 EQU {Lb("M",0x2B0A)}\n'
 thunks=[]
 # global far thunks (6 bytes each, their number depends on the layout): in the largest hole the fixed data left,
 # not in the runtime (which must end by RTLIM)
+_fcode=[]      # fixed code (link.py FIXCODE/FCPL): each unit in its own block at its place in a fixed hole
+for _n,(_ai,_st,_u,_sz) in enumerate(FCPL):
+    _fcode.append(f' OUTPUT "{OUT}fc{_n}.bin"\n ORG {_st}')
+    for p in _u: curpiece[0]=p; _fcode+=conv(p.lines,-1)
+    if PREV: _fcode.append(f' ASSERT $<={_st+_sz}')     # (sizes measured as the last pass makes them: the first pass's JPs overrun)
+    loadmap.append(f'fc{_n}.bin {2 if _st>=0x8000 else 0} {_st&0x3FFF}')
+curpiece[0]=None
+open(OUT+'stack.txt','w').write(f'{STKFLOOR:x}\n')
+open(OUT+'lowfix.txt','w').write(''.join(f'{a_[0]:x} {a_[1]:x}\n' for a_ in AREAS if a_[1]<=0x1F1E))   # (fixed RAM inside the BBC image: cpce CMP ignores CPC writes there)
+open(OUT+'fcode.txt','w').write(''.join(f'{_st:x} {_st+_sz:x}\n' for _ai,_st,_u,_sz in FCPL))
 _fth=[]
 for t in sorted(far):
     o=owner_of[t]
     _fth+= [f'F_{t}:',f'  LD HL,{t}',f'  JP zfarS{o.seg}']
-RTLIM=min([st for i,st,c in _pl if i==RTAREA]+[0x2C00])    # the runtime ends below the lowest fixed data in its area
+RTLIM=min([st for st,c in AREAS[RTAREA][2]]+[st for i,st,u,s in FCPL if i==RTAREA]+[0x2C00])    # the runtime ends below the lowest fixed data in its area
 _fx=[f for f in free if RTLIM<f[0] and f[1]<=0x2C00]   # (holes between the data there; below RTLIM is the runtime's)     # cpce: code outside 0x1F1E-0x2BFF and the segments is WILD
 _fh=max(_fx,key=lambda f:f[1]-f[0]) if _fx else (0,0)
 _nfh=min(len(_fth)//3,(_fh[1]-_fh[0])//6)      # as many as fit the hole (6 bytes each), the rest in the runtime
@@ -213,7 +223,7 @@ def _rtdrop(rt,lab,txt):
     L=rt.split('\n'); i=L.index(lab+':'); j=i+1
     while L[j].split(';')[0].strip() not in ('RET',) and not re.match(r'JR \w+$|JP \w+$',L[j].split(';')[0].strip()): j+=1
     del L[i:j+1]; return '\n'.join(L)
-_alltxt='\n'.join(body+bodyA+thunks+_fth)
+_alltxt='\n'.join(body+bodyA+thunks+_fth+_fcode)
 for _l in ('zfw','zacc_sta','zoscli'): rt=_rtdrop(rt,_l,_alltxt)
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
 rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
@@ -232,12 +242,14 @@ def _xtab():
         L.append(n+':')
         for k in range(0,256,16): L.append(' DB '+','.join(map(str,t[k:k+16])))
     return L
-imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DW kzirqc',' DS 0x3F3F-$,0','zirq:','  JP kzirqc','zirqj EQU 0x3EFF']
+# (the vector at &3EFF and zirq's JP at &3F3F as two blocks: &3F01-&3F3E between them is fixed RAM, AREAS)
+imt=_xtab()+[f' OUTPUT "{OUT}im.bin"\n ORG 0x3E00','zimtab EQU 0x3E00',' ORG 0x3EFF',' DW kzirqc',f' OUTPUT "{OUT}im2.bin"\n ORG 0x3F3F','zirq:','  JP kzirqc','zirqj EQU 0x3EFF']
 loadmap.append('rt.bin 0 7966')
 loadmap.append('im.bin 0 16127')
+loadmap.append('im2.bin 0 16191')
 loadmap.append('xt.bin 0 14336')
 print('thunks',len(far))
-src='\n'.join(rtA+bodyA+imt+body+[f' ASSERT LOW({e})==0' for e in sorted(ALIGNCHK)]+[f' ASSERT {e}' for e in XASSERT])
+src='\n'.join(rtA+bodyA+imt+body+_fcode+[f' ASSERT LOW({e})==0' for e in sorted(ALIGNCHK)]+[f' ASSERT {e}' for e in XASSERT])
 src=src.replace('zstack','0x3E00').replace('zswap','0x0300')
 open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')

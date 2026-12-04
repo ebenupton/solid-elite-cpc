@@ -275,24 +275,26 @@ def _kz_fits(fx_list):
     return not _b
 def _kz_fixed():
     code=[0]*_NS
-    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    for ui,s in enumerate(_useg):
+        if s is not None: code[s]+=_usz[ui]
     f=list(code); out=[]
     for c in data:
         k=id(c); us=_dusers.get(k)
         ss={_useg[u] for u in us} if us else set()
-        if len(ss)==1 and k not in _dfix:
+        if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
             if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size; continue
         out.append(c)
     return out
 def _kz_state():
     code=[0]*_NS
-    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    for ui,s in enumerate(_useg):
+        if s is not None: code[s]+=_usz[ui]
     f=list(code); priv=[0]*_NS; fx=0
     for c in data:
         k=id(c); us=_dusers.get(k)
         ss={_useg[u] for u in us} if us else set()
-        if len(ss)==1 and k not in _dfix:
+        if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
             if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size; priv[s]+=c.size; continue
         fx+=c.size
@@ -534,12 +536,13 @@ for _ui,_u in enumerate(_units):
                 if _lab2u.get(_t) is not None and _lab2u[_t]!=_ui: _KFR[_ui][_t]+=1
 def _kz_full():
     code=[0]*_NS
-    for ui,s in enumerate(_useg): code[s]+=_usz[ui]
+    for ui,s in enumerate(_useg):
+        if s is not None: code[s]+=_usz[ui]
     f=list(code)
     for c in data:
         k=id(c); us=_dusers.get(k)
         ss={_useg[u] for u in us} if us else set()
-        if len(ss)==1 and k not in _dfix:
+        if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
             if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size
     th=[_kc.Counter() for _ in range(_NS)]
