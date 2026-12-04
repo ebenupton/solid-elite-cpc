@@ -192,10 +192,10 @@ LD A,H
 CP L
 JP C,sz1_on
 CP D
-JP C,sz1_ap
+JR C,sz1_ap
 LD A,E
 CP L
-JP C,sz1_ap
+JR C,sz1_ap
 ; overlapping: D = nl, E = nr, H = or, L = ol, C = row
 LD A,E
 CP H
@@ -367,11 +367,11 @@ JR NZ,szm_spc
 {_ndx(0)}{_bdx(0,'CP (HL)')}JP NZ,tz_b1
 LD A,D
 CP 4
-JP C,szm_nx
+JR C,szm_nx
 {_ndx(1)}{_bdx(1,'CP (HL)')}JP NZ,tz_b2
 LD A,D
 CP 6
-JP C,szm_nx
+JR C,szm_nx
 {_ndx(2)}{_bdx(2,'CP (HL)')}JP Z,szm_nx
 szm_chb:
 LD B,0
@@ -674,7 +674,7 @@ _TZS=f"""tz_b1:
 LD E,A
 LD A,D
 CP 4
-JP Z,tz2s
+JR Z,tz2s
 JP NC,szq3s
 LD A,E
 LD E,(HL)
@@ -1415,12 +1415,12 @@ LD A,IYL
 LD E,A
 LD D,H
 CALL szw
-JP tzoe_x
+JR tzoe_x
 tzoe_f:
 LD C,D
 LD D,H
 CALL szw
-JP tzoe_x
+JR tzoe_x
 tzoe_n:
 LD C,D
 LD D,L
@@ -2156,16 +2156,16 @@ LD A,D
 LD ({_gnL}),A
 LD A,E
 LD ({_gnR}),A
-JP tzdg_nd
+JR tzdg_nd
 tzdg_wh:
 LD A,(23)
 LD E,A
 CALL LB5d_8784
-JP tzdg_nd
+JR tzdg_nd
 tzdg_dc0:
 LD A,E
 CP D
-JP C,tzdg_nd
+JR C,tzdg_nd
 EXX
 LD A,L
 CP H

@@ -395,7 +395,7 @@ RET''')
 # planet rows' keep (LB6_B804).
 _gzO('B6',0x8DC1,0x8E41,'''LD A,(LB6_88F6)
 OR A
-JP Z,gzd29
+JR Z,gzd29
 DEC A
 JR Z,gzd21
 LD A,5

@@ -410,9 +410,9 @@ LD A,(0x1E)
 LD B,A
 LD A,(0x22)
 OR A
-JP Z,zl0
+JR Z,zl0
 DEC A
-JP Z,zl1
+JR Z,zl1
 DEC A
 JP Z,zl2
 JP zl3

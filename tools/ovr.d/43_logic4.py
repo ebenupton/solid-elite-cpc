@@ -74,7 +74,7 @@ SCF
 nzh_r2:
 LD (71),A
 LD (134),A
-JP nzh_p
+JR nzh_p
 nzh_rn:
 LD HL,0x0080
 LD (72),HL

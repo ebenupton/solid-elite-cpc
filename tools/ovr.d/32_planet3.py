@@ -47,7 +47,7 @@ CALL LB7_AD7C
 LD ({PV_D}),HL
 LD A,H
 OR L
-JP Z,vzd0
+JR Z,vzd0
 LD A,0x80
 LD ({PC_DNZ}),A
 LD A,({PM_INV})
@@ -150,7 +150,7 @@ LD A,({PC_DNZ})
 OR A
 JP M,vzq
 LD HL,({PV_R2})
-JP vznm
+JR vznm
 vzq:
 LD A,({PV_HX})
 LD L,A

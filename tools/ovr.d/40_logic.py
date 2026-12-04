@@ -1151,7 +1151,7 @@ XOR 0
 AND 128
 mz_a0y1:
 LD D,A
-JP mz_a0r
+JR mz_a0r
 lz_kc:
 OR A
 JR lz_kk
@@ -1212,7 +1212,7 @@ lz_pr:
 LD A,C
 AND 127
 CP 96
-JP NC,lz_poff
+JR NC,lz_poff
 BIT 7,C
 JR NZ,lz_p3
 CPL
@@ -1728,7 +1728,7 @@ ADD IY,DE
 EXX
 LD H,{_TL}+1
 EXX
-JP lz_body
+JR lz_body
 lz_qm:
 LD C,L
 lz_dl:
@@ -1766,7 +1766,7 @@ LD A,B
 RRA
 LD B,A
 LD H,HIGH mzqc
-JP lz_q2
+JR lz_q2
 lz_ff:
 LD A,255
 JR lz_r

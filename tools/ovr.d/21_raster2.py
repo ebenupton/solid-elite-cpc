@@ -1231,17 +1231,18 @@ JP rzsp_x
 # slot 0 is never a star (stars are 1..NOST: H_STAR/H_STAROFF and STARS1's record path index R_SS by the star
 # number Y, and every star loop runs Y = NOSTM down to 1; F_INIT/f_direct0 clear R_SS, f_slot's box only clears
 # and puts back): R_SS+0 is always 0, so the unroll starts at slot 1
-for _k in range(1,_NU):
+# (size) the 20 slots as a loop of 4 over 5 copies (stqu0..4): IX = R_SS+k (R_SX = IX+21), IY = R_SY+k (R_SY is
+# &130 above R_SS: out of IX's reach); +1 NOP a star (LD A,(IX+d)), +17 NOPs a pass, ~1.2K bytes less than 20 copies
+assert _SX-_SS==21 and (_SS+_NU)>>8==_SS>>8 and _SY&255==0 and _NU==21
+for _k in range(5):
     _RZSP+=f"""stqu{_k}:
-LD A,({_SS+_k})
+LD A,(IX+{_k})
 stqcp{_k}:
 CP 0xFF
 JP NZ,stqo{_k}
-LD A,({_SY+_k})
-LD L,A
+LD L,(IY+{_k})
 LD H,HIGH zrl
-LD A,({_SX+_k})
-LD E,A
+LD E,(IX+{21+_k})
 LD A,(DE)
 OR A
 JP Z,stqx{_k}
@@ -1271,7 +1272,17 @@ LD (HL),A
 INC L
 EXX
 """
-_RZSP+=f'stqu{_NU}:\nJP rzsp_x\n'
+_RZSP+=f"""stqu5:
+LD A,IXL
+ADD A,5
+LD IXL,A
+LD A,IYL
+ADD A,5
+LD IYL,A
+CP {_NU}
+JP C,stqu0
+JP rzsp_x
+"""
 # clip mode: the flag at &1100 (40_logic: the native stardust's x and y bytes all in 2..252 / 1..191) clear, or a
 # window that does not hold them (no-clip needs CL <= 2, CR >= 253, CT <= 1, CB >= 191): every star leaves through
 # stqo<k> (stqcp<k> = CP &FF) and stqoc_j goes to stqb (patched only when the mode changes; initial state: clip)
@@ -1286,12 +1297,14 @@ LD A,0
 stq_m0:
 stq_md:
 CP 0
-JP NZ,stq_mp
+JR NZ,stq_mp
 stq_m9:
 LD A,({_SCOL})
 LD C,A
 LD D,HIGH zsm2
-JP stqu1
+LD IX,4049
+LD IY,4353
+JP stqu0
 stqoc_j:
 JP stqb
 stq_mp:
@@ -1304,9 +1317,9 @@ LD HL,stqb
 LD A,0xFF
 stq_m1:
 LD (stqoc_j+1),HL
-LD HL,stqcp1+1
-LD DE,stqcp2-stqcp1
-LD B,{_NU-1}
+LD HL,stqcp0+1
+LD DE,stqcp1-stqcp0
+LD B,5
 stq_ml:
 LD (HL),A
 ADD HL,DE
@@ -1316,8 +1329,8 @@ JR Z,stq_m3
 INC A
 stq_m3:
 LD (stqt+1),A
-JP stq_m9
-"""+''.join(f' ASSERT stqcp{_k+1}-stqcp{_k}==stqcp2-stqcp1\n' for _k in range(1,_NU-1))
+JR stq_m9
+"""+''.join(f' ASSERT stqcp{_k+1}-stqcp{_k}==stqcp1-stqcp0\n' for _k in range(4))
 # stqt<k> (CP 3, &FF in clip mode): a type-3 star through stq3 (L = y, E = x); stqx<k>: a split type-2 star
 # through stqs2 (H = HIGH zrl, L = y, E = x).  Both keep C and D.
 # (size) stqo<k> loads the star's y (L) and x (E) and calls the one shared dispatch stqoG (A = R_SS; stqt's operand
@@ -1329,16 +1342,15 @@ CP 0xFF
 JP Z,stq3
 LD D,A
 LD B,L
-JP stqoc_j
+JR stqoc_j
 """
-for _k in range(1,_NU):
+for _k in range(5):
     _RZSP+=f"""stqo{_k}:
 OR A
 JP Z,stqu{_k+1}
-LD HL,({_SY+_k})
+LD L,(IY+{_k})
 LD B,A
-LD A,({_SX+_k})
-LD E,A
+LD E,(IX+{21+_k})
 LD A,B
 CALL stqoG
 LD D,HIGH zsm2
@@ -1500,7 +1512,7 @@ LD A,(HL)
 INC H
 AND (HL)
 LD D,A
-JP rzsp_2
+JR rzsp_2
 ; types 1 and 3 (type 3: two rows, the second at +&800 unless the first is a character row's last)
 rzsp_t1x:
 BIT 7,D
@@ -1551,7 +1563,7 @@ LD A,H
 ADD A,8
 JP M,rzsp_2
 LD H,A
-JP stq_r2
+JR stq_r2
 ; the general path (20's zstrow) for the star in D (type) E (x) B (y); keeps BC
 rzsp_sl3:
 LD D,3
