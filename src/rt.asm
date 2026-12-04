@@ -317,6 +317,22 @@ zclv:
     RET
 zoscli:
     RET
+; cold UI set-ups with the value inline (hand-written sites: CALL zixc : DB n = LD A,n : LD (XC),A, zicol for COL):
+; A = n, flags kept, HL lost.  Plain CALLs (the runtime is always mapped; the byte is read from the caller's segment)
+zixc:
+    EX (SP),HL
+    LD A,(HL)
+    INC HL
+    EX (SP),HL
+    LD (0x10),A
+    RET
+zicol:
+    EX (SP),HL
+    LD A,(HL)
+    INC HL
+    EX (SP),HL
+    LD (0x11),A
+    RET
 ; drop one return address (6502 PLA:PLA), seeing through a far frame
 zdrop:
     EX AF,AF'

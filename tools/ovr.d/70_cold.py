@@ -7,14 +7,16 @@ refs['M'].add(0x2F1A)      # JSTGY (RESET)
 refs['B7c'].add(0x9886)    # QQ23_C (TT210)
 
 # ---- B7c TT22 (galactic chart), TT15 (cross-hairs), TT126/TT14/TT128 (range circle), 8842-8968
+# (TT22's tail, QQ19 from QQ9/QQ10 and COL = GREEN before TT15, is TT103's: TT66 left QQ11 = 64, so TT103's BMI
+# TT105 is not taken there; the gnum set-up TT224 did before its JSR gnum is gnum's own first five instructions)
 O('B7c',0x8842,0x8968,'''LD A,64
 @C LM_20B8
 LD A,16
 @C LM_2B0D
-LD A,255
-LD (17),A
-LD A,7
-LD (16),A
+CALL zicol
+DB 255
+CALL zixc
+DB 7
 @C LB7c_8D0D
 LD A,199
 @C LM_209D
@@ -32,8 +34,8 @@ LD E,H
 LD A,H
 OR 0x50
 LD (0x82),A
-LD A,15
-LD (17),A
+CALL zicol
+DB 15
 LD A,(0x5F)
 @C LB7c_86AD
 ADD A,0x18
@@ -43,16 +45,7 @@ LD A,(0x7D)
 INC A
 LD C,A
 JR NZ,cz22a
-LD A,(0xE1)
-@C LB7c_86AF
-LD (0x6D),A
-LD A,(0xE2)
-@C LB7c_86AD
-LD (0x6E),A
-LD A,4
-LD (0x6F),A
-LD A,0xAF
-LD (17),A
+@J  LB7c_8BB5
 LB7c_88A1:
 LD HL,129
 LD C,(HL)
@@ -126,8 +119,8 @@ LD HL,0x5A68
 LD (0x6D),HL
 LD A,16
 LD (0x6F),A
-LD A,0xAF
-LD (17),A
+CALL zicol
+DB 0xAF
 @C LB7c_88A1
 LD A,(0x0C41)
 @C LB7c_86AE
@@ -149,8 +142,8 @@ LD A,(0x0C36)
 LD (0x6E),A
 LD A,7
 LD (0x6F),A
-LD A,255
-LD (17),A
+CALL zicol
+DB 255
 @C LB7c_88A1
 LD A,(0x6E)
 ADD A,24
@@ -170,8 +163,8 @@ LD (0x5D),A
 INC C
 LD A,C
 LD (0x8C),A
-LD A,0xF0
-LD (17),A
+CALL zicol
+DB 0xF0
 @J LM_2199''')
 
 # ---- B7c TT16 (move the cross-hairs), TT103, TT123, TT105 (short-range chart cross-hairs), TT23 (short-range
@@ -199,8 +192,8 @@ LD A,(0x71)
 LD (0xE1),A
 LD (0x6D),A
 LB7c_8BB5:
-LD A,0xAF
-LD (17),A
+CALL zicol
+DB 0xAF
 LD A,(0x81)
 RLCA
 JR C,cz105
@@ -267,25 +260,25 @@ ADD A,90
 LD (0x6E),A
 LD A,8
 LD (0x6F),A
-LD A,0xAF
-LD (17),A
+CALL zicol
+DB 0xAF
 @J LB7c_88A1
 LB7c_8C33:
 LD A,128
 @C LM_20B8
 LD A,16
 @C LM_2B0D
-LD A,255
-LD (17),A
-LD A,7
-LD (16),A
+CALL zicol
+DB 255
+CALL zixc
+DB 7
 LD A,190
 @C LB7c_82D2
 @C LB7c_891F
 @C LB7c_8BB5
 @C LB7c_8D0D
-LD A,255
-LD (17),A
+CALL zicol
+DB 255
 XOR A
 LD (0x8E),A
 LD HL,0xB4
@@ -330,8 +323,8 @@ LB7c_8740:
 LB7c_8746:
 LD A,1
 @C LB7c_86DB
-LD A,9
-LD (16),A
+CALL zixc
+DB 9
 LD A,163
 @C LB7c_82D2
 @C LB7c_8733
@@ -496,11 +489,6 @@ LD A,0x2F
 LD A,0x3F
 @C LM_209D
 @C LM_21A2
-LD HL,0x7A
-LD (HL),0
-LD C,12
-LD L,6
-LD (HL),C
 @C LB7c_8A16
 JR C,cz4
 LD (0x0C),A
@@ -552,8 +540,8 @@ LB7c_8A11:
 LD A,0x89
 @J LM_21AB
 LB7c_8A16:
-LD A,0xF0
-LD (17),A
+CALL zicol
+DB 0xF0
 LD HL,0x7A
 LD (HL),0
 LD C,12
@@ -602,8 +590,8 @@ LD HL,6
 DEC (HL)
 JR NZ,czg3
 czgout:
-LD A,255
-LD (17),A
+CALL zicol
+DB 255
 LD A,(0x7A)
 INC A
 DEC A
@@ -634,8 +622,8 @@ JR cz2xx
 LB7c_8A95:
 LD A,4
 @C LB7c_86DB
-LD A,10
-LD (16),A
+CALL zixc
+DB 10
 LD A,205
 @C LM_209D
 LD A,206
@@ -758,8 +746,8 @@ LD A,0x73
 LB7c_8B69:
 LD A,8
 @C LB7c_86DB
-LD A,11
-LD (16),A
+CALL zixc
+DB 11
 LD A,164
 @C LB7c_8730
 @C LB7c_82D5
@@ -931,11 +919,11 @@ LD (0x4A),HL
 LD C,254
 LD A,C
 LD (0x4C),A
-LD A,15
-LD (17),A
+CALL zicol
+DB 15
 @C LM_20E5
-LD A,255
-LD (17),A
+CALL zicol
+DB 255
 RET
 czdk:
 LD A,205
@@ -958,8 +946,8 @@ LB7c_8311:
 LD A,8
 @C LB7c_86DB
 @C LB7c_8D18
-LD A,7
-LD (16),A
+CALL zixc
+DB 7
 LD A,126
 @C LB7c_82D2
 LD A,(0x87)
@@ -1107,8 +1095,8 @@ RET
 LB7c_83D5:
 czp2:
 @C LM_20EE
-LD A,6
-LD (16),A
+CALL zixc
+DB 6
 RET''')
 
 # ---- B7c HALL (hangar ships), HAS1, LL164 (hyperspace noise), LAUN, 8459-853C
@@ -1336,8 +1324,8 @@ POP HL
 LD A,H
 ADC A,208
 @C LM_209D
-LD A,14
-LD (16),A
+CALL zixc
+DB 14
 LD A,(0x6D)
 LD C,A
 LD HL,0+(LB7c_9886)
@@ -1424,8 +1412,8 @@ JR czt27
 LB7c_8F2C:
 LD A,16
 @C LB7c_86DB
-LD A,5
-LD (16),A
+CALL zixc
+DB 5
 LD A,167
 @C LB7c_82D2
 LD A,3
@@ -1480,8 +1468,8 @@ LD A,32
 @C LM_2B0D
 LD A,13
 @C LM_20B8
-LD A,240
-LD (17),A
+CALL zicol
+DB 240
 LD A,0
 LD (0x81),A
 LD A,96
@@ -1494,14 +1482,14 @@ LD A,C
 LD (0x13),A
 LD A,(0x85)
 @C LM_2151
-LD A,6
-LD (16),A
+CALL zixc
+DB 6
 LD A,30
 @C LM_20EE
 LD A,10
 @C LM_20A6
-LD A,6
-LD (16),A
+CALL zixc
+DB 6
 LD A,(LM_2F18)
 INC A
 DEC A
@@ -1516,13 +1504,13 @@ LD HL,LM_2F1C
 LD (HL),E
 LD A,20
 LD (0x12),A
-LD A,1
-LD (16),A
+CALL zixc
+DB 1
 POP HL
 LD A,H
 @C LB7c_8124
-LD A,7
-LD (16),A
+CALL zixc
+DB 7
 LD A,12
 @C LB7c_8124
 LD A,12
@@ -1711,8 +1699,8 @@ czen4:
 @J  LB7c_94C0''')
 
 # ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
-# (czfn takes HL across @C: the @J before it has one space, not a split point, so czfn stays in wfile's piece and
-# the @C is a plain CALL; a far call's thunk would load HL)
+# (czfn takes HL across @C: the @J before it has one space and czfn leaves by JR to the block's last RET, so there is
+# no split point and wfile, czfn and rfile stay one piece: the @C is a plain CALL; a far call's thunk would load HL)
 refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
 O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
 LD DE,0x087E
@@ -1752,7 +1740,7 @@ LD (DE),A
 INC DE
 DJNZ czfn6
 LD DE,7
-RET
+JR czfnr
 LB7c_9832:
 LD HL,0xA1
 LD DE,0+(LB7c_97DE+10)
@@ -1772,6 +1760,7 @@ LD C,A
 LD D,B
 LD E,255
 LD A,(0x087E)
+czfnr:
 RET''')
 
 # ---- B7c TT182 (short-range chart loop), TT81, TT111 (nearest system: warm, 0.2/iter in the gate, kept tight),
@@ -1885,8 +1874,8 @@ LD A,B
 LD E,0xFF
 @C LM_21DE
 LD E,0xFF
-LD A,0xFF
-LD (0x11),A
+CALL zicol
+DB 0xFF
 LB7c_8D02:
 @C LB7c_86EB
 LD HL,0x8E
@@ -2003,8 +1992,8 @@ LD A,(0x45)
 INC A
 DEC A
 RET NZ
-LD A,0xFF
-LD (0x11),A
+CALL zicol
+DB 0xFF
 @C LM_21F9
 @J M LB7c_8E29
 LD A,(0x81)
@@ -2036,8 +2025,8 @@ LD DE,0x0CA0
 LD BC,6
 LDIR
 POP DE
-LD A,7
-LD (0x10),A
+CALL zixc
+DB 7
 LD A,22
 LD (0x12),A
 LD A,B
@@ -2078,8 +2067,7 @@ O('B7c',0x8F75,0x915D,'''LD (0x70),A
 RET
 LB7c_8F78:
 @C LB7c_8E72
-LD BC,0x0CA0
-@C czqq2
+@C czqq3
 LB7c_8F99:
 @C LM_20AF
 LD (0x0C7A),A
@@ -2359,11 +2347,13 @@ LB7c_915A:
 
 # ---- B7c EQSHP (equip ship: the list, the purchase cascade et0..et11, pres/err), dn/dn2, eq, prx, qv (pick a
 # view), hm, refund, 915D-9367
+# et5..etB (items 6-11: BST, ESCP, BOMB, ENGY, DKCMP, GHYP) by one loop over czett (the flag's new value, its address
+# in page &0C): Y = 111 + item - 6 for pres, X = the flag (0, or &7F for the bomb) and Y = 118 into dn as the 6502.
 refs['B7c'].add(0x9367)    # PRXS_C
 O('B7c',0x915D,0x9367,'''LD A,32
 @C LB7c_86DB
-LD A,12
-LD (0x10),A
+CALL zixc
+DB 12
 LD A,207
 @C LB7c_8740
 LD A,185
@@ -2403,8 +2393,8 @@ ADD A,104
 LD A,(0x83)
 @C LB7c_92DC
 SCF
-LD A,25
-LD (0x10),A
+CALL zixc
+DB 25
 LD A,6
 @C LM_21C3
 LD A,(0x83)
@@ -2423,8 +2413,8 @@ LD A,127
 @J C LB7c_94C0
 DEC A
 PUSH AF
-LD A,2
-LD (0x10),A
+CALL zixc
+DB 2
 LD HL,0x12
 INC (HL)
 POP AF
@@ -2485,13 +2475,19 @@ LD A,0x8F
 @C LB7c_933B
 czet5:
 LD E,111
-CP 6
-JR NZ,czet6
-LD HL,0x0C5D
-LD C,(HL)
+PUSH BC
+LD HL,czett
+LD BC,0x0606
+czetl:
+CP C
+JR Z,czetm
+INC HL
+INC HL
+INC E
 INC C
-DEC C
-JR Z,czed9
+DJNZ czetl
+POP BC
+JR czet9
 czpres:
 LD HL,0x56
 LD (HL),E
@@ -2504,61 +2500,26 @@ LD A,31
 LB7c_9250:
 @C LB7c_92C4
 @J LB7c_94C0
-czed9:
-DEC (HL)
-czet6:
-INC E
-CP 7
-JR NZ,czet7
-LD HL,0x0C62
+czett:
+DB 0xFF,0x5D,0xFF,0x62,0x7F,0x5E,0x01,0x5F,0xFF,0x60,0xFF,0x61
+czetm:
+POP BC
 LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
-DEC (HL)
-czet7:
-INC E
-CP 8
-JR NZ,czet8
-LD HL,0x0C5E
-LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
-LD C,0x7F
-LD (HL),C
-czet8:
-INC E
-CP 9
-JR NZ,czeta
-LD HL,0x0C5F
-LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
+INC HL
+LD L,(HL)
+LD H,0x0C
 INC (HL)
-czeta:
-INC E
-CP 10
-JR NZ,czetb
-LD HL,0x0C60
-LD C,(HL)
-INC C
-DEC C
-JR NZ,czpres
 DEC (HL)
-czetb:
-INC E
-CP 11
-JR NZ,czet9
-LD HL,0x0C61
-LD C,(HL)
-INC C
-DEC C
 JR NZ,czpres
-DEC (HL)
+LD (HL),C
+CP 8
+JR Z,czetn
+LD C,B
+czetn:
+LD E,118
+OR A
+JR czet11
 czet9:
-INC E
 CP 12
 JR NZ,czet10
 @C LB7c_92E9
@@ -2612,8 +2573,8 @@ LD A,16
 LD E,A
 LD (0x12),A
 czqvl:
-LD A,12
-LD (0x10),A
+CALL zixc
+DB 12
 LD A,E
 ADD A,0x20
 @C LB7c_8740
@@ -2687,8 +2648,8 @@ for _a in (0x2F1E,0x2F13,0x2F55,0x374A,0x3749): refs['M'].add(_a)
 # ---- B7c MT26 (read a line: OSW0L..OSW06; the BIT-skip bytes become jumps), 95F4-9645 (RLINE's data stays)
 O('B7c',0x95F4,0x9645,'''LD A,(0x11)
 PUSH AF
-LD A,0xF0
-LD (0x11),A
+CALL zicol
+DB 0xF0
 LD E,8
 @C LM_2965
 @C LB7c_82D1
@@ -2744,7 +2705,7 @@ SCF
 cz26x:
 POP HL
 LD A,H
-LD (0x11),A
+LD (17),A
 RET''')
 
 # ---- B7c FILEPR, ZERO, CATS (catalogue), DELT (delete), SVE (disc menu), loading, SV1 (save), SVEX, 964A-976B.
@@ -3104,14 +3065,14 @@ LD A,B
 LD (LM_74C8),A
 RET
 LB7c_820C:
-LD A,6
-LD (0x10),A
+CALL zixc
+DB 6
 LD A,0xFF
 LD (LM_74C4),A
 RET
 LB7c_8217:
-LD A,1
-LD (0x10),A
+CALL zixc
+DB 1
 @J LM_20B8
 LB7c_821E:
 LD A,0x80
@@ -3281,8 +3242,8 @@ OR A
 LD A,0x1F
 LD (0x85),A
 @C LM_2151
-LD A,1
-LD (0x10),A
+CALL zixc
+DB 1
 LD (0xA3),A
 LD A,13
 @C LM_20B8
@@ -3349,8 +3310,8 @@ LB7c_864F:
 LD A,6
 czmt29:
 LD (0x12),A
-LD A,0xFF
-LD (0x11),A
+CALL zicol
+DB 0xFF
 @J LB7c_821E
 LB7c_865A:
 LD A,120
@@ -3387,8 +3348,8 @@ LD C,255
 LD SP,0x3E00
 @C LB7c_9412
 @C LM_2289
-LD A,3
-LD (0x10),A
+CALL zixc
+DB 3
 LD C,11
 LD A,6
 LD E,200
@@ -3408,7 +3369,6 @@ LD E,100
 @C LB7c_867C
 @C LB7c_8D18
 @C LB7c_8E72
-LD BC,0x5E
 @C czqq2
 LB7c_94C0:
 LD A,0xFF
@@ -3417,11 +3377,12 @@ LD A,0x88
 INC A
 DEC A
 @J LM_21AB
+czqq3:
+LD HL,0x0CA0
+DB 0x01
 czqq2:
-; (source in BC, not HL: a far call's thunk clobbers HL; LDIR leaves BC = 0 as before)
+LD HL,0x5E
 PUSH DE
-LD H,B
-LD L,C
 LD DE,0x0C9A
 LD BC,6
 LDIR
@@ -3620,8 +3581,8 @@ LB7c_86DB:
 LB7c_86E1:
 LD A,48
 @C LM_2B0D
-LD A,0xFF
-LD (0x11),A
+CALL zicol
+DB 0xFF
 RET''')
 
 # ==== B5d (the disc window): r_disc's tail, the row-replot setup and the K-mode (dirty row) code

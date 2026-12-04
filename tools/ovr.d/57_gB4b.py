@@ -41,8 +41,8 @@ LD A,(0x81)
 INC A
 DEC A
 RET NZ
-LD A,0xF0
-LD (0x11),A
+CALL zicol
+DB 0xF0
 LD HL,0x0C1F
 DEC (HL)
 DEC (HL)
@@ -143,10 +143,10 @@ LD A,(HL)
 LD (0xDD),A
 RET
 LB4_96A0:
-LD A,0xF0
-LD (0x11),A
-LD A,1
-LD (0x10),A
+CALL zicol
+DB 0xF0
+CALL zixc
+DB 1
 LD (0x12),A
 LD E,0
 LD A,3
