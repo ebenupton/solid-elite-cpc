@@ -2133,7 +2133,7 @@ O('B5d',0x815B,0x81CD,_patch('B5d',0x815B,0x81CD))
 
 # ---- row set-up: nothing uses the BBC row pointers any more; only RZ_Y
 O('B5',0x9600,0x9620,'LD A,E\nLD (23),A\nRET')
-O('B5',0xBD44,0xBD53)
+# (B5 BD44-BD53: inside 65_gB6B5's R_DISC2 override)
 # ---- r_bstore: Y = row (keeps X, Y)
 O('B5',0x9639,0x9660,f'''LD H,0x0E
 LD L,E
