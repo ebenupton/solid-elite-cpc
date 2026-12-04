@@ -208,37 +208,28 @@ zirq9:
 
 zvideo:
     LD HL,zcrtc
-    LD E,0
+    LD C,0
 zvid1:
-    LD BC,0xBC00
-    LD C,E
-    OUT (C),C
-    LD BC,0xBD00
+    LD B,0xBC
+    OUT (C),C           ; CRTC register C
+    INC B
     LD A,(HL)
     OUT (C),A
     INC HL
-    INC E
-    LD A,E
+    INC C
+    LD A,C
     CP 14
     JR NZ,zvid1
-    LD E,0
-    ; pens: 0 black 1 magenta(BBC col 2) 2 cyan (BBC col1) 3 yellow, hardware colours
+    ; HL = zpal. pens 0 black 1 magenta (BBC col 2) 2 cyan (BBC col 1) 3 yellow, hardware colours; border black
     LD BC,0x7F00
+zvid2:
     OUT (C),C
-    LD A,0x54
+    LD A,(HL)
     OUT (C),A
+    INC HL
     INC C
-    OUT (C),C
-    LD A,0x4D
-    OUT (C),A
-    INC C
-    OUT (C),C
-    LD A,0x53
-    OUT (C),A
-    INC C
-    OUT (C),C
-    LD A,0x4A
-    OUT (C),A
+    BIT 2,C
+    JR Z,zvid2
     LD C,0x10
     OUT (C),C
     LD A,0x54
@@ -246,14 +237,13 @@ zvid1:
     RET
 
 zcrtc: DB 63,32,42,0x8E,38,0,24,34,0,7,0,0,0x30,0
+zpal: DB 0x54,0x4D,0x53,0x4A
 ; kzirqc has missed vsync 8 times running (a frame has 6 interrupts, one of them in vsync): the chain has slipped.
 ; With interrupts off for long (the disc code, zdos, keeps them off for most of a second) it can stop in the
 ; dashboard setting (R4=14 R7=10: 120-line frames, in which no interrupt ever lands in vsync) or section A's (R7=255,
 ; no vsync at all) and the game would hang in WSCAN. Back to the boot frame (R4=38 R6=24 R7=34, 312 lines, as zstart):
 ; an interrupt lands in its vsync and kzirqc goes on as usual
 zirqrs:
-    XOR A
-    LD (zirqm),A
     LD BC,0xBC04
     OUT (C),C
     LD BC,0xBD26
@@ -268,7 +258,6 @@ zirqrs:
     OUT (C),C
     POP BC
     JP zirqx
-zirqm: DB 0
 ; zddf: bit b: f_discdirty (61_frame2's gz_dd) folded buffer b's old disc into DIRTY outside R_PRDYT..R_PRDYB; that
 ; buffer's next r_dmb (21_raster2's rzm) checks every row's dirty extent, as the 6502's does, and clears bit b
 zddf: DB 0
@@ -278,6 +267,7 @@ zrwst: DB 0
 ; ---- ACCCON.  The gate array RAM byte in force is (zsid) | (zxs), zxs = 1 or 3 (bit 1 = ACCCON X)
 zacc_tsb:
     PUSH AF
+kzatsb:
     LD HL,zaccv
     OR (HL)
     JR kzacs
@@ -287,6 +277,7 @@ zacc_sta:
     JR kzacs
 zacc_trb:
     PUSH AF
+kzatrb:
     CPL
     LD HL,zaccv
     AND (HL)
@@ -302,6 +293,8 @@ zacc_go:
 zacc_nc:
     POP AF
     RET
+; (link_tail.py: zacc_set<m>_x / zacc_clr<m>_x, PUSH AF : LD A,m : JR kzatsb / kzatrb)
+;@ZACCX
 kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in between maps (zsid)|(zxs),
     XOR (HL)            ; the new X early, which the OUT below repeats
     LD (HL),A
@@ -315,82 +308,6 @@ kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in 
     POP AF
     RET
 
-; BIT helper: HL -> M.  S=bit7 M, PV=bit6 M, Z=(A&M)==0, C kept, A kept
-; branch tree on carry, Z and bit 6; each leaf builds F = M7<<7 | Z<<6 | M6<<2 | C with LD A,2F' : RRA
-; (carry = M7 from ADD A,A). D is not touched (0 at every boundary, as before).
-zbit:
-    LD L,(HL)
-    LD H,A
-    JR C,kzbc
-    AND L
-    LD A,L
-    JR NZ,kzbn0
-    ADD A,A             ; carry = bit 7 of M, S = bit 6 of M
-    JP M,kzbv0
-    LD A,0x80
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbv0:
-    LD A,0x88
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbn0:
-    ADD A,A
-    JP M,kzbw0
-    LD A,0x00
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbw0:
-    LD A,0x08
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbc:
-    AND L
-    LD A,L
-    JR NZ,kzbn1
-    ADD A,A
-    JP M,kzbv1
-    LD A,0x82
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbv1:
-    LD A,0x8A
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbn1:
-    ADD A,A
-    JP M,kzbw1
-    LD A,0x02
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
-kzbw1:
-    LD A,0x0A
-    RRA
-    LD L,A
-    PUSH HL
-    POP AF
-    RET
 zclv:
     PUSH AF
     POP HL
@@ -576,13 +493,8 @@ dkitq2:
 zesg:
     LD H,0x0E
     LD A,E
-    ADD A,0xD0
-    LD L,A
-    LD (HL),0
-    ADD A,0x20
-    LD L,A
-    LD (HL),0
-    LD A,(0x27)
+    CALL zesg1
+zesg1:                  ; R_PXH/R_PYH of vertex A (&D0+A, &F0+A) = 0; A = (&27)
     ADD A,0xD0
     LD L,A
     LD (HL),0

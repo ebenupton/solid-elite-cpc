@@ -103,18 +103,18 @@ zcat2:
     JR C,zcat3
     PUSH BC
     PUSH HL
-    LD B,0
-    LD C,0
-    LD D,0
-    LD E,0
+    LD BC,0
+    LD D,B
+    LD E,B
     @C LM_2B19
     POP HL
     POP BC
 zcat3:
     DJNZ zcat2
     LD A,13
-    LD BC,0
-    LD DE,0
+    LD C,B
+    LD D,B
+    LD E,B
     @C LM_2B19
 zcat4:
     POP HL
@@ -122,7 +122,7 @@ zcat4:
     ADD HL,DE
     POP BC
     DJNZ zcat1
-    JR zdend2
+    RET
 zdnf:
     CALL zmotoff
     LD B,0
@@ -131,12 +131,9 @@ zdnf:
     LD HL,zdnfm
     LD (0xFD),HL
     @J  LM_2F56
-zdend:
+zdend:                  ; (B, C, D, E: DOSCLI's override zeroes them after @C zdos)
     CALL zmotoff
     EI
-zdend2:
-    LD BC,0
-    LD DE,0
     RET
 zdnfm: DB 214,70,105,108,101,32,110,111,116,32,102,111,117,110,100,0
 zname:                  ; znam := the name after ":d." (dir prefix kept), padded with spaces
@@ -294,24 +291,19 @@ zseek3:
     AND 0x20
     JR Z,zseek1
     RET
-zcmdrw:                 ; A = command: the eight-byte read/write command
-    CALL zfout
-    XOR A
-    CALL zfout
-    LD A,(ztrk)
-    CALL zfout
-    XOR A
-    CALL zfout
+zcmdrw:                 ; A = command: the nine-byte read/write command (zcb: ztrk and zsec are its bytes 2 and 4)
+    LD HL,zcb
+    LD (HL),A
     LD A,(zsec)
+    LD (zcb+6),A
+    LD E,9
+zcmd1:
+    LD A,(HL)
     CALL zfout
-    LD A,2
-    CALL zfout
-    LD A,(zsec)
-    CALL zfout
-    LD A,0x2A
-    CALL zfout
-    LD A,0xFF
-    JP zfout
+    INC HL
+    DEC E
+    JR NZ,zcmd1
+    RET
 zrd:
     LD A,0x46
     CALL zcmdrw
@@ -348,8 +340,9 @@ zwr1:
     JP zwr1
 zwr9:
     JP zfres
-ztrk: DB 0
-zsec: DB 0
+zcb: DB 0,0
+ztrk: DB 0,0
+zsec: DB 0,2,0,0x2A,0xFF
 zslot: DB 0
 znam: DS 16
 zbuf: DS 512

@@ -845,3 +845,33 @@ After merging master ea8cb9a: link.py code bytes 94136 -> 91631 (-2505), data 25
 59875 (master) -> 59824, live+POISON pass; cov sessions dj1 cr2 dd1 eq2 dm5 sv2 pm1 kc3 cr3 eq1 md1 mf1 IDENTICAL.
 B4+B7 compiled code before this round: 3205 6502 instructions, ~8.9K bytes (2.79 B/instr); after: 6 single
 instructions (17 bytes). Hand-written totals: A 2.47, B 2.13, C ~2.0 bytes per 6502 instruction reached.
+
+## Link layer, runtime and leftovers for size, 4 December 2026 (branch of 488f4b6, role gL)
+Base: master 488f4b6, gate POISON=0 59795, link.py code bytes 90220, segment free space 16994 bytes over 7 segments
+(ends of seg0..6 EC61 FD1B EE59 F744 F8A0 F8CE FD10), runtime 814 bytes free, fixed data 20955.
+| change | bytes | NOPs/iter | how measured |
+|---|---|---|---|
+| far calls: a cold target with ONE plain CALL/JP far site in a segment gets no G thunk: the site is LD HL,t : CALL/JP kzt<k>_<s> (the shared tail), 6 bytes, not 3 + 5 (254 sites); tails no longer need JR reach for those | -2 a site, ~-550 seg | ~0 (3 NOPs a call faster) | segment ends |
+| kzpart: thunk estimate 3/site (one site) or 5/thunk + 8 per target segment, not 10 per thunk (KZTH's 16K check) | layout | noise | |
+| segment data pads before page-aligned chunks filled with whole kzpart units (seg5: 185 + 23 bytes of pad) | -147 seg | 0 | segment ends |
+| @J -> JR: distance from the site itself (zj<n> labels, previous pass of the same run, +-110), not from the last L label (could be far before the site); a JR that still fails assembles as JP next pass (ZJNO), as an inlined far site inside a hand JR's span does (ZGBAD); link.py retries up to 3 passes | 0 | 0 | |
+| rt.asm: zbit (no caller: only x6z's compiled BIT used it) | -84 rt | 0 | runtime end |
+| rt.asm: zirqm (written, never read); zesg's two vertices by one tail (-10); zvideo's CRTC loop (OUT (C),C / INC B) and pens from a table (-18); zacc_set/clr<m>_x as PUSH AF : LD A,m : JR into zacc_tsb/trb (-3 each, a CALL/RET faster) | -48 rt | ~-0.5 | runtime end |
+| r_dq general boundary path (21_raster2 rze1-3, rzR1-3): one loop, IX = rzN+j (rzO = rzN-5), colours by swapping rzc0/rzc1 per step, rzeG shared by the loop and the right end | 425 -> 156 (-269) | 0 (0 in the gate) | listing rze0..rzf |
+| stq_mp: the 2 x 20 per-slot operand stores by two DJNZ loops over the (asserted) constant stride of stqu<k>/stqt<k> | 147 -> 51 (-96) | 0 (mode switch 0.0003/iter) | listing |
+| hzp_clA/hzp_clB: one hzp_clc (HL = the chain's table base) called from both | 206 -> 133 (-73) | ~0 (0.003/iter) | listing |
+| DVIDT: two restoring steps a pass of a D-counted loop (DEC D keeps the carry) | 112 -> 19 (-93) | ~+7 (0.22 calls x 32) | cb.py, annotation |
+| disc: zcmdrw sends nine bytes from zcb (ztrk/zsec live inside it); zcat's X/Y zeroing from B; zdend/zcat leave B-E to DOSCLI's override (zdos's only caller zeroes them) | 118 -> 82 (-36) | 0 | listing |
+Totals against 488f4b6: segment free space 16994 -> 18432 (+1438; seg ends EB32 E920 FC1A FA74 FB4A F616 FBB9),
+runtime free 814 -> 946 (+132), fixed data 20955 -> 20984 (+29, which data chunks land in fixed RAM moved with the layout):
+about -1540 bytes. link.py code bytes (cb.py, which counts each @C/@J as 3 and sees no thunks) 90220 -> 89763.
+Gate POISON=0 59795 -> 59801, live+POISON pass. Sessions IDENTICAL (own live masks): cr2 dm4 dd1 dm5 dj1 dm7 (all run
+r_dq's general path: rzq_g/rzp_gen/rze1 hundreds to thousands of times, cr2 and dm4 the k = 3 right end too; stq_mp,
+hzp_cl, zsave/zload, zesg), cr3 sv1 mf1. kc2 differs at iter 234 on this build AND on master 488f4b6 (not this work).
+No kept session runs zcat (the disc catalogue): its change (X/Y zeroing from B = 0, no exit zeroing) checked by reading.
+Far calls: 569 far call sites in segment code (296 through 112 shared G thunks, 254 inline LD HL,t : CALL/JP tail,
+19 through row-31 zd thunks): G thunks + tails + the inline sites' extra bytes = 1593 bytes, 2.8 bytes a site beyond a
+plain CALL (master: 2142 bytes over 577 sites, 3.7). zret/zfN/zd live in screen row 31, not in segments.
+Left: G thunks with two sites (5 + 2x3 vs 2x6 inline: no gain); tails, one per (segment, target segment), 8 bytes each,
+~28; a zfind/zsave shared walk saves ~5 bytes (not taken); zirq1/zirq5's CRTC writes as a table loop would cost
+~30 NOPs a frame; kz2n2/kz2n3 sharing a tail costs ~6 NOPs a frame for 8 bytes.
