@@ -548,3 +548,39 @@ three far calls to B5), r_disc's tail (pf5, r_dbm, pt, z9: direct LD HL,nn code,
 TIDY/TI3 (MULT12/TIS1/NORM calls), pf_craters/pf_one (calls), TT27/TT50 (text dispatch). Rewriting those by hand
 gains about 10-20% of their time, a few NOPs each; the larger costs there are far calls, which a relayout
 (tools/relayout.sh, after merging) can move but hand code cannot.
+## Hand-written code for size: far-call thunks, dead code, cold rewrites (4 December 2026, branch of e9b5a6c)
+All by hand (no compiled code reinstated). Bytes by cb.py "code bytes" deltas (lsize estimates) unless marked seg (the
+linked segments' ends, thunks included) or rt (runtime, fixed RAM); NOPs by annotation (gate counts, cnt.bin, times the
+cycle change) and by the gate total.
+| change | bytes | NOPs/iter | how measured |
+|---|---|---|---|
+| G<s>_<t> far-call thunks: LD HL,t : JR to a tail shared per (segment, target segment) (PUSH HL : LD HL,zret<s> : EX (SP),HL : JP zfN<k>), 5 bytes not 10; busy ones (farw weight >= ZGHOT 0.1 calls/iter) keep the 10-byte form; only thunks something calls are made (29 had no caller) | -2562 seg (570 x 10 -> 5 x 10 + 536 x 5 + 51 tails x 8) | +8 (gate, same layout, 60144 -> 60152); +9 a cold call | seg ends, gate |
+| zacc_set/clr<m>: one variant (through zacc_tsb/trb) for every segment | -80 rt | ~1.5 (ratio agent's count) | runtime free 656 -> 736 |
+| dead: F_INIT (B6 &B858, no caller); lz_next/lz_off (stardust, no caller) | -144, -13 | 0 | cb.py |
+| MVS5 (HAL5 only; 0 in the gate): one body for ships and planet (lzvs/lzvb test TYPE), one shared ADD (lzvadd) | ~-290 | 0 | cb.py |
+| MVEIT's four QQ11 <> 0 MVS5 copies (the leftovers pair, charts in flight; 0 in the gate) call the out-of-line MVS5 (@C LM_3E62, IX IY BC DE kept) | -1112 | 0 | cb.py; mf1 replay identical |
+| NORM depths 2-6 (0 in the gate): one dzSQT copy in a loop | ~-190 | 0 | cb.py |
+| f_sight's dirty-extent scan (fzsx/fzsy, 0.009/iter): one counted loop for both buffers, no per-group OR pass or handlers | -347 | ~2.7 | cb.py, annotation |
+| DIALS: changed bars drawn by two shared tails (czdl6, czdlE1) | -133 | ~0.4 | cb.py, annotation |
+| gclr (dashboard text clear) counted loop; gzp_dv2 counted (PUSH BC, DJNZ); LL5 (LB4_A7E1) four steps a CALL x2 | -234 | ~3.8 + 1 + 0.3 | cb.py, ratio agent's counts |
+| RRL1 glyph rows 1-6 in a loop (IXH) | -209 | ~9 | cb.py, annotation (0.29 calls/iter x 32) |
+| XX16 transpose: one copy (bzxt16) for LB4_A992 and LB4_AE96 | -31 | ~0.9 | cb.py |
+| planet zkCvi/zkCvd: LD HL,zcu+1 / INC HL (no same-page assertion: a relayout broke it) | +2 | ~1 | cb.py |
+Totals, merged with master 70b3fb0 against 70b3fb0 itself: segment content 110858 -> 105775 (-5083), fixed data
+21107 -> 21057 (-50), runtime free 656 -> 688 (+32): -5165 bytes. Gate POISON=0 59912 -> 59939 (+27), live+POISON
+pass. (Before that merge, on e9b5a6c: 60214 -> 60232.) (A duplicate LL21I entry in
+99_dead.py, AA61-AA74 after 63_data's AA61-AB74, briefly brought LL21T's 256 bytes back into fixed data: removed.)
+Sessions replayed identical on the build (state and both framebuffers, their live masks): mf1, kc2, dm4, sv1, md1, cr2.
+With PROFCNT, mf1/kc2/dm4 run every rewritten path: MVS5 (HAL5 and the QQ11 <> 0 calls; mf1 19845 calls, 5371 of them
+the planet's half steps), NORM's looped depths (dzqk2: 543-2382, so not dead), fzsx_c, both DIALS tails, LL5, gzp_dv2,
+gclr, RRL1's loop and the shared transpose.
+Left (hand-written, found, not taken):
+  - r_dq's general boundary path (22_raster3 rzld/rze0-3/rzR1-3/rzf/rzq/rzp, ~2K, 0 in the gate): rze1-3 and rzR1-2
+    are one template per boundary index (rzN+j, rzO+j, rzc0/rzc1 by parity): a loop over j saves ~200 B; needs a
+    session that reaches it (none checked)
+  - hzp_clA/hzp_clB (60_frame, 0.003/iter): the same 46-byte clipped-edge set-up twice, differing in the table base;
+    IYH/stack juggling makes a shared form fiddly (~80 B)
+  - DVIDT's 16 unrolled steps (0.22/iter): a loop costs ~14 NOPs for ~120 B (8.6 B/NOP: worth it at r = 5);
+    whether its first 8 steps are dead (A < |Q| at every caller) is unproven
+  - stq_mp (147 B of per-slot SMC stores, mode switch 0.0003/iter) and the per-dial colour/compare blocks of DIALS
+  - the disc RTX (815 B) is already plain; its zcat/zsave loops could share the 16-byte entry walk (~40 B)

@@ -233,6 +233,11 @@ SET 7,H
 LD ({y}),HL
 {e}:
 """
+# QQ11 <> 0 (a chart or other screen in flight: no gate iteration) needs the 6502's leftovers from the last pair:
+# the out-of-line MVS5 (40_logic LM_3E62, which makes them and tests TYPE for the planet's half steps itself) does
+# that pair, for size, instead of four inline copies; it uses IX and IY, and C and E are kept as the inline copy did
+def _mvs5call(x,y):
+    return f'PUSH BC\nPUSH DE\nPUSH IX\nPUSH IY\nLD C,{x}\nLD E,{y}\n@C LM_3E62\nPOP IY\nPOP IX\nPOP DE\nPOP BC\n'
 def _mvs5(rat,pairs,pl=False):
     # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11; the leftovers
     # are always made (one planet an iteration: smaller code)
@@ -258,7 +263,7 @@ LD ({rat}),A
         for x,y in pairs[:-1]: t+=_cv5(0x9C+x,0x9C+y,False,True)
         x,y=pairs[-1]
         # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
-        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5(0x9C+x,0x9C+y,False,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True,True)+f'g4s_pw{rat}:\n'
+        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5(0x9C+x,0x9C+y,False,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_mvs5call(x,y)+f'g4s_pw{rat}:\n'
         return t+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
@@ -283,7 +288,7 @@ LD ({rat}),A
     # LL9 rewrites them first
     for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5(0x9C+x,0x9C+y,False)
     x,y=pairs[-1]
-    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_cv5(0x9C+x,0x9C+y,True)+f'bzlw{rat}:\n'
+    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_mvs5call(x,y)+f'bzlw{rat}:\n'
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
@@ -1638,7 +1643,10 @@ LD C,L
 LD L,H
 LD H,0
 LD DE,0x0040
-'''+_sq*4+'LD L,C\n'+_sq*4+'''LD A,D
+CALL bzsq4
+LD L,C
+CALL bzsq4
+LD A,D
 LD (121),A
 XOR A
 LD (123),A
@@ -1647,6 +1655,12 @@ LD D,A
 LD E,A
 LD A,H
 LD C,A
+RET
+; four root steps (counted: LL5 runs well under 0.01 times an iteration); B = 0 after
+bzsq4:
+LD B,4
+bzsq4l:
+'''+_sq+'''DJNZ bzsq4l
 RET''')
 
 # NORM: XX15 = 96 * XX15 / |XX15|.  Squares from QS[2a]; the sum (R Q); LL5 and TIS2 x3 inline (local copy bznti).
@@ -1676,8 +1690,9 @@ LD A,E
 AND 0x80
 OR 0x60
 RET'''
-# NORM square root: E keeps the low byte of R Q; the normalisation is unrolled (dzqk<k> = k double shifts), each
-# depth with its own copy of the dzSQT guess + correction, so no shift counter; HL = 0 ends at dzqk7 with D = 0.
+# NORM square root: E keeps the low byte of R Q; depths 0 and 1 of the normalisation are unrolled (dzqk<k> = k double
+# shifts), each with its own copy of the dzSQT guess + correction; depths 2-6 (no gate iteration reaches them) share
+# one copy in a loop with the count in C (dzqkl/dzqkf), for size; after six, H = 0 gives D = 0.
 def _dzlk(s):
     return f'''LD B,H
 LD C,L
@@ -1758,11 +1773,31 @@ bzntz2:
 LD (0x4C),A
 LD D,0
 RET
-'''+''.join(f'dzqk{k}:\nADD HL,HL\nADD HL,HL\nLD A,H\nCP 64\nJR C,dzqk{k+1}\n'+_dzlk(k)+'SRL D\n'*k+'JP dzqr\n' for k in range(1,7))+'''dzqk7:
+'''+''.join(f'dzqk{k}:\nADD HL,HL\nADD HL,HL\nLD A,H\nCP 64\nJR C,dzqk{k+1}\n'+_dzlk(k)+'SRL D\n'*k+'JP dzqr\n' for k in range(1,2))+'''dzqk2:
+LD C,1
+dzqkl:
+INC C
+ADD HL,HL
+ADD HL,HL
+LD A,H
+CP 64
+JR NC,dzqkf
+LD A,C
+CP 6
+JR C,dzqkl
+LD A,H
 LD D,0
 OR A
 JP Z,dzqr
 INC D
+JP dzqr
+dzqkf:
+PUSH BC
+'''+_dzlk('L')+'''POP BC
+dzqks:
+SRL D
+DEC C
+JR NZ,dzqks
 JP dzqr
 dzSQT:
 '''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
@@ -1919,9 +1954,10 @@ _XX16T="LD HL,(38)\nLD DE,(42)\nLD (38),DE\nLD (42),HL\nLD HL,(40)\nLD DE,(48)\n
 # LL48G (H_LL42's gun vertex, F_GUN's Y = its offset in the vertex data): _XX16T loads DE, so Y (E) is kept in IXL
 # across it (it was lost: the loop then looked at another vertex, and a ship firing at us drew no beam unless E
 # came out of the transpose as the gun's offset by chance)
-O('B4',0xA992,0xA99A,'LD IXL,E\n'+_XX16T+'LD E,IXL\nJP LB4_AEB0')
+# one copy of the XX16 transpose (bzxt16), called from both sites: 43 bytes for 0.9 NOPs/iter
+O('B4',0xA992,0xA99A,'LD IXL,E\nCALL bzxt16\nLD E,IXL\nJP LB4_AEB0\nbzxt16:\n'+_XX16T+'RET')
 O('B4',0xA99A,0xAA61)                 # LL42M (no caller)
-O('B4',0xAE96,0xAE99,_XX16T)
+O('B4',0xAE96,0xAE99,'CALL bzxt16')
 
 # ---------------- LL48..LL50: vertex loop (explosions and the gun), LL61, LL62, LL70 ----------------
 # Per vertex: visibility, LL51 rotate, add the ship position (16-bit HL), z clamp, LL57S shift in registers,

@@ -1252,22 +1252,23 @@ SBC HL,DE
 LD (zcu+1),HL
 LD D,A
 JP zkCe
-; |a| < 1: the centres step by one pixel (zfp/zfq: JP C,zkCvi for a >= 0, JP NC,zkCvd for a < 0)
+; |a| < 1: the centres step by one pixel (zfp/zfq: JP C,zkCvi for a >= 0, JP NC,zkCvd for a < 0); full 16-bit
+; pointers (LD HL / INC HL), so zChi and zcu may sit anywhere (the old same-page assertion broke with layout shifts)
 zkCvi:
 LD HL,zChi+1
 INC (HL)
 JR Z,zkCvic
 zkCvir:
-LD L,LOW(zcu+1)
+LD HL,zcu+1
 LD A,(HL)
 DEC (HL)
 OR A
 JP NZ,zkCe
-INC L
+INC HL
 DEC (HL)
 JP zkCe
 zkCvic:
-INC L
+INC HL
 INC (HL)
 JR zkCvir
 zkCvd:
@@ -1277,14 +1278,14 @@ DEC (HL)
 OR A
 JR Z,zkCvdc
 zkCvdr:
-LD L,LOW(zcu+1)
+LD HL,zcu+1
 INC (HL)
 JP NZ,zkCe
-INC L
+INC HL
 INC (HL)
 JP zkCe
 zkCvdc:
-INC L
+INC HL
 DEC (HL)
 JR zkCvdr
 zdrop:
@@ -1885,7 +1886,7 @@ LD A,(0x0B)
 CP C
 RET
 {_ROWCODE}
-ASSERT HIGH(zChi+1)==HIGH(zcu+2) && HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
+ASSERT HIGH({_PCB})==HIGH({_PCB}+48) && zkb-zkbj-2<128 && zkb1-zkbj-2<128 && zkb0-zkbj-2<128 && zkdg-zkdj-2<128 && zkug-zkuj-2<128'''
 def _pfx(t):
     # the override's labels get a private prefix (z-names are shared with rt.asm)
     import re as _re

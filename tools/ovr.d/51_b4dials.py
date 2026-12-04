@@ -825,6 +825,39 @@ _DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_
 _DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nXOR A\n'
          +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
          +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
+# a changed bar is drawn by a shared tail (less than 0.05 draws an iteration): czdl6 for the six (6, 0, E) bars,
+# czdlE1 (threshold in A) for the (n, E, 1) ones; the rest keep their own
+_dlp=_re.compile(r'LD HL,(\d+)\nLD \(0x0A\),HL\nLD A,(\d+)\nLD \(0x0CC0\),A\nLD A,(\w+)\nLD \(0x0CBE\),A\nLD A,(\w+)\nLD \(0x0CBF\),A\nLD A,D\nPUSH DE\nCALL bzqdil\nPOP DE\n')
+def _dlr(m):
+    a,t,c0,c1=m.groups()
+    if (t,c0,c1)==('6','0','E'): return f'LD HL,{a}\nCALL czdl6\n'
+    if (c0,c1)==('E','1'): return f'LD HL,{a}\nLD A,{t}\nCALL czdlE1\n'
+    return m.group(0)
+_DIALS,_dln=_dlp.subn(_dlr,_DIALS)
+assert _DIALS.count('CALL czdl6')==6 and _DIALS.count('CALL czdlE1')==3, _dln
+_DIALS+='''czdl6:
+LD (0x0A),HL
+LD A,6
+LD (0x0CC0),A
+LD A,0
+LD (0x0CBE),A
+LD A,E
+LD (0x0CBF),A
+JR czdl_go
+czdlE1:
+LD (0x0A),HL
+LD (0x0CC0),A
+LD A,E
+LD (0x0CBE),A
+LD A,1
+LD (0x0CBF),A
+czdl_go:
+LD A,D
+PUSH DE
+CALL bzqdil
+POP DE
+RET
+'''
 O('B4',0x8D0C,0x8F82,_DIALS)
 O('B4',0x8FA2,0x9054)                 # DSEG (no caller)
 
