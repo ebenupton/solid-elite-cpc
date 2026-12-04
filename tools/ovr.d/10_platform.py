@@ -465,8 +465,9 @@ O('M',0x297C,0x2992,'@C zsn\nLD C,255\nLD A,8')
 # zxl) straight into the CPC screen: char rows 21-23, columns 1-62 of each of the 8 lines (the BBC skips the first
 # column of each even page and the last of each odd one), A = 0 stored.  Leaves SC = &7000, X = Y = 0 as the 6502;
 # carry untouched (INC H steps the line).
-O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\n'+'LD (HL),A\nINC L\n'*62
-  +'INC L\nJR Z,gclr_nx\nINC L\nJP gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJP NZ,gclr_ln\nLD (0x0A),A\nLD A,0x70\nLD (0x0B),A\nLD C,B\nLD E,B')
+# (a counted loop, not 62 stores in line: 3.8 NOPs/iter for 112 bytes; DEC C keeps the carry)
+O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\nLD C,62\ngclr_b:\nLD (HL),A\nINC L\nDEC C\nJR NZ,gclr_b\n'
+  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJP NZ,gclr_ln\nLD (0x0A),A\nLD A,0x70\nLD (0x0B),A\nLD C,B\nLD E,B')
 # Grind6 calls: the hottest compiled LDA #4 : TSB/TRB &FE34 sites in line (x6z ACCINL -> link.py @ACC): the frame's
 # back-buffer select (B6 860C) and the text plotter's (M 2B26/2BE3)
 ACCINL.update({('B6',0x860C),('M',0x2B26),('M',0x2BE3)})

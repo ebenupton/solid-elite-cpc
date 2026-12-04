@@ -3105,7 +3105,6 @@ _fzO('B6',0x9026,0x90AC,_FSH)
 # The 6502's step count guard is dead (a forward or backward walk from the top meets ymax within n - 1 steps).
 for _a in (0xAAC2,0x99C9,0x99CA,0x99CC): refs['B5'].add(_a)
 refs['M'].add(0x2595); refs['M'].add(0x22CB)
-_dv8='SLA D\nRLA\nCP C\nJR C,$+4\nSUB C\nINC D\n'*8
 def _hzedge(k):
     # k = 'A' (forward, r_ta = &1135 + y) or 'B' (backward, r_tb = &0F00 + y).  A = dy > 0, D = y0, E = cur, C = next
     if k=='A': tab='EX AF,AF\'\nLD A,D\nADD A,0x35\nLD L,A\nLD H,0x11\nEX AF,AF\'\n'
@@ -3638,7 +3637,8 @@ ADD A,C
 LD D,7
 RET
 ; A / C -> D = quotient, A = remainder (A >= C > 0); keeps B, E, HL
-; quotients 1..7 by unrolled subtraction, >= 8 (so C <= 31) by the restoring division at gzp_dv2
+; quotients 1..7 by unrolled subtraction, >= 8 (so C <= 31) by the restoring division at gzp_dv2 (counted: 1 NOP/iter
+; for 57 bytes)
 gzp_div:
 LD D,A
 SUB C
@@ -3658,7 +3658,18 @@ SUB C
 JR C,gzp_dq7
 gzp_dv2:
 XOR A
-{_dv8}RET
+PUSH BC
+LD B,8
+gzp_dv8:
+SLA D
+RLA
+CP C
+JR C,$+4
+SUB C
+INC D
+DJNZ gzp_dv8
+POP BC
+RET
 ; the old r7_e8c (gone upstream: its code is r_e8's clipped path): an edge starting above the window,
 ; Y = i0, X = RZ_T7 (= i1): r7_esgen, then T0 = S, T1 = dy, A = ea, X = eb. (r7_esgen is 16-bit: it reads R_PXH and
 ; R_PYH, which the native vertex set-up of an 8-bit polygon leaves as they were. zesg (src/rt.asm) zeroes those of

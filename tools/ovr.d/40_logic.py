@@ -2253,7 +2253,8 @@ def _rrl1_row(i):
     if i < 7:
         s += 'DEC L\nINC E\nLD A,H\nADD A,8\nLD H,A\n'
     return s
-O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+''.join(_rrl1_row(i) for i in range(8))+'LD B,0\nLD E,255\nLD D,B\nLD A,C')
+# rows 1-6 in a loop counted in IXH (row 7 sets IXH itself): 9 NOPs/iter for 200 bytes
+O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+_rrl1_row(0)+'LD IXH,6\nzrr_l:\n'+_rrl1_row(1)+'DEC IXH\nJR NZ,zrr_l\n'+_rrl1_row(7)+'LD B,0\nLD E,255\nLD D,B\nLD A,C')
 
 # ---- DVID4 (+DVID4z, DVdiv): (P R) = 256*A/Q. A >= Q: 8 restoring-division steps on (A P) = 2A, the
 # 6502's 8-bit compares and dropped ROL A carries included, P = quotient; then R from the remainder by
