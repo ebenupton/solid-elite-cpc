@@ -478,3 +478,31 @@ Left (data):
   - small unreferenced BBC bytes in gaps (f_zsv 50, r_bcols 23, KTRAN 17, f_nib 16, r_sbd 14 ...: ~150 B): needs a
     gap-drop list in x6z emit_gap
   - workspace overlap by lifetime (F_HW2, the second disc's spans R_S2*, F_DSX/Y): not looked at
+
+## Hot compiled code by hand, 4 December 2026 (tools/ovr.d/45_hot.py, label prefix h*)
+Compiled 6502 ranges that run at least 0.01 times per gate iteration, rewritten as hand Z80 for speed. Measured by
+annotation (profile ticks of the code under each range's 6502 labels, override text included, in NOPs/iter; PROF
+gate runs, POISON=0) against master e9b5a6c (gate 60214 POISON=0). Bytes: listing bytes of the same code.
+Note on the measurement: the compiled code is less wasteful than the 5.4 NOPs per 6502 instruction figure in the
+bytes-for-cycles entry suggests: that count took the first label group (up to 10 Z80 instructions) of every
+hand-written override as compiled. Without the overrides, compiled code at >= 0.01/iter is 8018 bytes and
+1918 NOPs/iter (4.0 NOPs per 6502 instruction executed, CALLs included). Its overhead is mostly INC/DEC flag
+pairs, CCF, PUSH AF/POP AF round AND/ORA to keep carry, LD HL,nn : ADD HL,BC for abs,X, and the 6502's own
+structure (dispatch chains, indexed copy loops, memory-resident shift loops); the wins below come from the last.
+  routine (6502 range)                                   bytes before  after   NOPs/it before  after
+  RDKEY (B4 BB71-BB80)                                         22        19          34.5      31.6
+  DOKEY..DK4 + BUMP2/REDU2 in line (B4 A496-A54E, 9553-9579)  317       274         104.6      87.0
+  MLOOP..FRCE + TT17's flight half and TT102's common case
+    in line (B4 A1B3-A1EC, 9E15-9E1E; TT102..TT107 A1EC-A2BA
+    left compiled for the other keys)                         350       380         191.3      88.8
+  r_disc t7..go (B5d 808C-80BA)                                60        43          72.9      51.5
+  TIDY's TIL1 loop as 8 stores (B4 A70A-A715)                  19        26          31.0       7.8
+  M% tail: SUNSC + one straight run MA18..MA66 (M 32E1-330F;
+    MA77..MA66 331A-3440 left compiled for the rare paths)    443       490         122.2      97.9
+  pxpat (M 2FA4-2FC2)                                          41        38          41.9      35.1
+  BPRNT tt35 copy (M 7437-7440)                                20        14          13.1       2.9
+  step 1 total                                               1272      1284         611.5     402.6
+Step 1: -209 NOPs/iter by annotation, +9 segment code bytes (cb.py 101619 -> 101628); gate 60214 -> 60107
+POISON=0, live+POISON pass. Found on the way: RDKEY's FILLKL is zfill (10_platform pops the 'RET' override and
+puts JP zfill there), the CPC keyboard scan whose state DKS5's zdks depends on: dropping the call stops the gate at
+iteration 1 (DKS5 key mismatch).
