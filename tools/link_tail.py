@@ -5,20 +5,34 @@ os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
 body=[]
 loadmap=[]
+def _dorder(cs):
+    """segment data first, from &C000 (page aligned): each page-offset aligned chunk where its pad is smallest, the pad
+    filled with unaligned chunks (largest first that fit), the remaining unaligned chunks after.  Sizes are csize's
+    (exact for data); the DS before each aligned chunk still makes the alignment whatever they are."""
+    al=[c for c in cs if isal(c)]; un=sorted([c for c in cs if not isal(c)],key=lambda c:-c.size)
+    out=[]; pos=0
+    while al:
+        c=min(al,key=lambda c:((c.paddr-pos)&255,-c.size)); al.remove(c)
+        gap=(c.paddr-pos)&255
+        for u in list(un):
+            if u.size<=gap: out.append(u); un.remove(u); gap-=u.size; pos+=u.size
+        pos+=gap; out.append(c); pos+=c.size
+    return out+un
 for k,sg in enumerate(segs):
     body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
     _b0=len(body)
+    for c in _dorder(segdata[k]):
+        if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
+        body+=conv(c.lines,k)
     for p in sg:
         curpiece[0]=p; body+=conv(p.lines,k)
     curpiece[0]=None
-    for c in segdata[k]:
-        if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
-        body+=conv(c.lines,k)
     # a local thunk pushes the return into zret<k> (which maps segment k back), so no saved config word
-    # Busy ones (farw/callw weight >= ZGHOT calls/iter) in full (10 bytes, 13 NOPs); the rest (most: cold code's far
+    # Busy ones (farw/callw weight >= ZGHOT calls/iter: 5 bytes buy 9 NOPs a call back, worth it at r = 5 bytes/NOP
+    # above ~0.1 calls/iter) in full (10 bytes, 13 NOPs); the rest (most: cold code's far
     # calls) are LD HL,t : JR to a tail shared by the thunks for one target segment (5 bytes, 22 NOPs), the tail in the
     # middle of a run of at most 40 thunks so every JR reaches it.
-    _gh=float(os.environ.get('ZGHOT','0.02'))
+    _gh=float(os.environ.get('ZGHOT','0.1'))
     _gc=collections.defaultdict(list)
     # (only the thunks something calls: a site the conversion asked for may have gone since, e.g. an override's
     # far @J that became a JR, so locfar can hold targets nothing in the segment uses)

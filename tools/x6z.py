@@ -877,7 +877,10 @@ def emit_map(mp):
         if prev_end is not None and it.addr>prev_end:
             gap=[x for x in range(prev_end,it.addr) if x in refs[mp]]
             if mp=='M' and prev_end<0x4000 and it.addr>=0x7000: gap=[]; prev_end=it.addr; flush()
-            if gap or it.addr-prev_end>=256 or it.kind=='D' or prevk=='D':
+            # (a gap between code and data that nothing references is the BBC's alignment padding, e.g. B4 &907D-&90FF
+            # before log: not emitted; a reference into it, even log-1,X's, puts its address in refs)
+            padonly=not gap and prevk=='I' and it.kind=='D' and it.addr-prev_end<256 and (mp,it.addr) not in DATAPAD
+            if (gap or it.addr-prev_end>=256 or it.kind=='D' or prevk=='D') and not padonly:
                 start('data',prev_end); emit_gap(g,mp,prev_end,it.addr)
                 for x in range(prev_end,it.addr): emitted.add(x)
         if it.kind=='D' and i not in skipbyte:
@@ -925,10 +928,13 @@ def emit_gap(g,mp,a,b):
         if (mp,x) in DATAPAD and x>a and x-1 not in cover[mp]:
             fl()
             for k in range(0,DATAPAD[(mp,x)],32): g.E('DB '+','.join(['0']*min(32,DATAPAD[(mp,x)]-k)))
+    nskip=0
     for x in range(a,b):
         pad(x)
-        if x in cover[mp]: fl(); wasc=True; continue
-        if wasc: wasc=False; g.o.append(f' DS ({x}-$)&255,0')
+        # bytes covered by code elsewhere keep their room (zeros), relative to the chunk: a DS to the BBC page
+        # offset (as before) padded up to 255 bytes when the chunk itself is not page-offset aligned
+        if x in cover[mp]: fl(); nskip+=1; continue
+        if nskip: g.o.append(f' DS {nskip},0'); nskip=0
         if (x in refs[mp] or x==a) and (mp,x) not in deflab:
             fl(); deflab.add((mp,x)); g.lab(f'L{mp}_{x:04X}')
         run.append(snapbyte(mp,x))

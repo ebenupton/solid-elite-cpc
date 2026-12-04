@@ -84,12 +84,21 @@ LD B,0
 LD D,B
 RET
 '''
+# zspan (r_spc) and zpb_s are cold-ish (0.3-0.4 calls/it, under 1 middle byte/it in the gate): their middle bytes by
+# a DJNZ loop (4 NOPs/byte and 11 NOPs/call slower, 112 bytes smaller each) instead of the 62-pair jump-in run; rzs,
+# the hot copy, keeps its run.  B = n + 1 (n = middle bytes, 0..62) patched into the LD B; the right mask page set after.
+def _spanloop(t,j):
+    a=f'AND 0xFC\nRRCA\nSUB 2\nLD ({j}+1),A\n'
+    b=f'{j}:\nJR $\n{_RUN}\nINC B\n'
+    assert t.count(a)==1 and t.count(b)==1,j
+    t=t.replace(a,f'AND 0xFC\nRRCA\nRRCA\nCPL\nAND 63\nINC A\nLD ({j}+1),A\n')
+    return t.replace(b,f'{j}:\nLD B,1\nJR {j}t\n{j}l:\nLD (HL),D\nINC L\n{j}t:\nDJNZ {j}l\nLD B,{_RM}\n')
 # r_spc: X = xl, R_XR, RZ_COL, RZ_Y
 O('B5',0x9762,0x9813,f'''LD A,(9)
 LD E,A
 LD A,(22)
 JP zspan
-{_SPAN.replace('SUB 2'+chr(10)+'LD (zspan_j+1),A','LD (zspan_j+1),A',1).replace('zspan_j:'+chr(10)+'JR $','zspan_j:'+chr(10)+'JR $'+chr(10)+'DW 0',1)}''')
+{_spanloop(_SPAN,'zspan_j')}''')
 # r_sbpoly: phase B reads R_PRBUF itself
 O('B5',0x9813,0x9840,'LD A,5\nLD (0xF4),A\nRET')
 
@@ -190,8 +199,8 @@ _ZPBS=_SPAN.replace('LD B,0\nLD D,B\nRET','RET')
 _ZPBS=_ZPBS[_ZPBS.index('zspan_1:'):]
 _ZPBS=_ZPBS.replace('zspan:\nLD D,A\nLD A,(23)\nLD L,A\n','')
 for _a,_b in (('zspan_1','zpb_s1'),('zspan_y','zpb_s'),('zspan_j','zpb_sj')): _ZPBS=_ZPBS.replace(_a,_b)
-assert _ZPBS.count('SUB 2\nLD (zpb_sj+1),A\n')==1 and _ZPBS.count('zpb_sj:\nJR $\n')==1 and 'zspan' not in _ZPBS
-_ZPBS=_ZPBS.replace('SUB 2\nLD (zpb_sj+1),A\n','LD (zpb_sj+1),A\n').replace('zpb_sj:\nJR $\n','zpb_sj:\nJR $\nDW 0\n')
+assert 'zspan' not in _ZPBS
+_ZPBS=_spanloop(_ZPBS,'zpb_sj')
 O('A',0x8000,0x81C8,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
 LD B,0
 LD D,0
@@ -1096,10 +1105,33 @@ LD D,(HL)
 INC HL
 LD (DE),A
 zse_e:
+SRL B
+JR NC,zse_f
+LD E,(HL)
+INC L
+LD D,(HL)
+INC HL
+LD (DE),A
+LD E,(HL)
+INC L
+LD D,(HL)
+INC HL
+LD (DE),A
+zse_f:
 INC B
 DEC B
 JR Z,zse_x
 zse_l:
+LD E,(HL)
+INC L
+LD D,(HL)
+INC HL
+LD (DE),A
+LD E,(HL)
+INC L
+LD D,(HL)
+INC HL
+LD (DE),A
 LD E,(HL)
 INC L
 LD D,(HL)

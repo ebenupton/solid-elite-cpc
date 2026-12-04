@@ -682,7 +682,7 @@ for _i in range(256):
     _hz[0xDD00-0xC000+_i]=0 if _m>=120 else (_i^128 if _i<128 else (-_i)&255)
     _hz[0xDE00-0xC000+_i]=0xFF if _m>=120 else 0 if _m>=96 else ((0x60-_i)&255 if _i<128 else _m+0x60+(1 if _m==0 else 0))
 snap['hazel']=bytes(_hz)
-for _a in (0xDB00,0xDC00,0xDD00,0xDE00): refs['HZ'].add(_a)
+for _a in (0xDB00,0xDC00): refs["HZ"].add(_a)   # (B4 MV40 reads these two pages; the stardust has its own copies, mzTL/mzXS/mzYS)
 # the stardust's own copies (after mzqc, page aligned): the HAZEL tables are shared with B4 code (50_b4 _TLB),
 # which would make them fixed data
 _TL='HIGH mzTL'

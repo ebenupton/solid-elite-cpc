@@ -108,3 +108,17 @@ PCPEEK=map:addr + PCPEEKIT + PCPEEKMEM, RWATCH=addr:from:to, ADUMP=it or from:to
 ADUMP=it or from:to: OUT/cpc.buf.<it>, both buffers in BBC layout; MEMDUMP=it: OUT/cpc.ram.<it>, all 128K),
 tools/snapat.py DIR ITER LABEL[:LEN] (both snapshots side by side), cmpagent.py ALL=1. Liveness masks (livemask.mjs) ignore the copies
 that getzp (disc commands) and F_FRAME (the renderer's zero page) make, and a byte never accessed again before the BBC run stops is dead (TAILSKIP, cmpagent's skip of the last iterations' state, is no longer needed).
+
+## Cold code rewritten for size (tools/ovr.d/70_cold.py)
+Code that runs under 0.01 times per gate iteration (most docked screens: chart, market, status, data on a system,
+hangar, new-system setup) is replaced by hand-written Z80 written for bytes, not cycles. Rules used there:
+- Keep A, X (C), Y (E), the carry and memory exactly as the 6502 leaves them at every call out, every RTS and every
+  fall-through or jump into compiled code. TT27/TT68/plf/pr2 and many B4 leaves read the carry: a 6502 AND/ORA under
+  a live carry is PUSH AF : AND n : LD L,A : POP AF : LD A,L, an SBC whose carry is read later is CPL : SCF : ADC A,(HL)
+  (6502 polarity), a zero test that must keep the carry is INC r : DEC r or INC (HL) : DEC (HL), PLA is POP HL : LD A,H.
+- S/Z are left exact where a later branch or the caller reads them (gnum's A = R with Z and carry, YESNO, TT123);
+  the callees here read no flags on entry (tools/live.py on the real target, not on the x4_ stub).
+- Calls and jumps that may cross a piece boundary are @C / @J (link.py splits an override after RET or JP followed by
+  a label, and kzpart may put the pieces in different segments); only JR/DJNZ (never split) and RET stay plain.
+  Conditional calls have no @ form: JR over an @C. Local labels: cz<routine><n>, unique across ovr.d and rt.asm.
+- Data labels the text uses (JSTGY, HANGFLAG, QQ23_C...) go in refs[...] so x6z emits them.

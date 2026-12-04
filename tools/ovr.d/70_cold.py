@@ -1,0 +1,1765 @@
+# Cold compiled ranges rewritten by hand for size (December 2026). Cold = under 0.01 executions per gate iteration
+# (build/fit cnt.bin, cf4d049) and modest in the cov session replays. Each block keeps the 6502's A, X (C), Y (E),
+# carry and memory at every entry, exit and call it makes; S/Z are exact where a later branch reads them (the
+# callees here read no flags on entry). Bytes before (compiled) and after are in NOTES.md.
+
+refs['M'].add(0x2F1A)      # JSTGY (RESET)
+refs['B7c'].add(0x9886)    # QQ23_C (TT210)
+
+# ---- B7c TT22 (galactic chart), TT15 (cross-hairs), TT126/TT14/TT128 (range circle), 8842-8968
+O('B7c',0x8842,0x8968,'''LD A,64
+@C LM_20B8
+LD A,16
+@C LM_2B0D
+LD A,255
+LD (17),A
+LD A,7
+LD (16),A
+@C LB7c_8D0D
+LD A,199
+@C LM_209D
+@C LB7c_82D9
+LD A,0x99
+@C LB7c_82DB
+@C LB7c_891F
+LD C,0
+cz22a:
+LD A,C
+LD (0x7D),A
+LD HL,(0x61)
+LD C,L
+LD E,H
+LD A,H
+OR 0x50
+LD (0x82),A
+LD A,15
+LD (17),A
+LD A,(0x5F)
+@C LB7c_86AD
+ADD A,0x18
+@C LM_2187
+@C LB7c_86EB
+LD A,(0x7D)
+INC A
+LD C,A
+JR NZ,cz22a
+LD A,(0xE1)
+@C LB7c_86AF
+LD (0x6D),A
+LD A,(0xE2)
+@C LB7c_86AD
+LD (0x6E),A
+LD A,4
+LD (0x6F),A
+LD A,0xAF
+LD (17),A
+LB7c_88A1:
+LD HL,129
+LD C,(HL)
+LD A,24
+BIT 7,C
+JR Z,cz15a
+XOR A
+cz15a:
+LD (0x72),A
+LD L,0x6D
+LD A,(HL)
+LD L,0x6F
+SUB (HL)
+BIT 7,C
+JR NZ,cz15b
+JR C,cz15c
+CP 2
+JR NC,cz15b
+cz15c:
+LD A,2
+cz15b:
+LD (0x4A),A
+LD L,0x6D
+LD A,(HL)
+LD L,0x6F
+ADD A,(HL)
+JR C,cz15d
+CP 254
+JR C,cz15e
+cz15d:
+LD A,254
+cz15e:
+LD (0x4C),A
+LD A,(0x6E)
+LD L,0x72
+ADD A,(HL)
+LD (0x4B),A
+@C LM_20E5
+LD HL,0x6E
+LD A,(HL)
+INC L
+SUB (HL)
+JR NC,cz15f
+XOR A
+cz15f:
+LD L,0x72
+ADD A,(HL)
+LD (0x4B),A
+LD L,0x6E
+LD A,(HL)
+INC L
+ADD A,(HL)
+LD L,0x72
+ADC A,(HL)
+CP 152
+JR C,cz15g
+LD L,129
+LD C,(HL)
+BIT 7,C
+JR NZ,cz15g
+LD A,152
+cz15g:
+LD (0x4D),A
+CCF
+LD A,(0x6D)
+LD (0x4A),A
+LD (0x4C),A
+@J LM_2190
+LB7c_8901:
+LD HL,0x5A68
+LD (0x6D),HL
+LD A,16
+LD (0x6F),A
+LD A,0xAF
+LD (17),A
+@C LB7c_88A1
+LD A,(0x0C41)
+@C LB7c_86AE
+LD (0x56),A
+JR cz14t
+LB7c_891F:
+LD A,(0x81)
+RLCA
+JR C,LB7c_8901
+LD A,(0x0C41)
+SRL A
+@C LB7c_86AD
+LD (0x56),A
+LD A,(0x0C35)
+@C LB7c_86AF
+LD (0x6D),A
+LD A,(0x0C36)
+@C LB7c_86AD
+LD (0x6E),A
+LD A,7
+LD (0x6F),A
+LD A,255
+LD (17),A
+@C LB7c_88A1
+LD A,(0x6E)
+ADD A,24
+LD (0x6E),A
+cz14t:
+LD HL,(0x6D)
+LD A,L
+LD (0x14),A
+LD A,H
+LD (0x22),A
+LD A,0
+LD (0x23),A
+LD (0x15),A
+LD C,1
+LD A,C
+LD (0x5D),A
+INC C
+LD A,C
+LD (0x8C),A
+LD A,0xF0
+LD (17),A
+@J LM_2199''')
+
+# ---- B7c TT16 (move the cross-hairs), TT103, TT123, TT105 (short-range chart cross-hairs), TT23 (short-range
+# chart), 8B8C-8C62 (falls into TT182)
+O('B7c',0x8B8C,0x8C62,'''LD A,C
+PUSH AF
+DEC E
+LD A,E
+CPL
+PUSH AF
+@C LM_295E
+@C LB7c_8BB5
+POP AF
+LD (0x70),A
+LD A,(0xE2)
+@C LB7c_8BD2
+LD A,(0x71)
+LD (0xE2),A
+LD (0x6E),A
+POP AF
+LD (0x70),A
+LD A,(0xE1)
+@C LB7c_8BD2
+LD A,(0x71)
+LD (0xE1),A
+LD (0x6D),A
+LB7c_8BB5:
+LD A,0xAF
+LD (17),A
+LD A,(0x81)
+RLCA
+JR C,cz105
+LD A,(0xE1)
+@C LB7c_86AF
+LD (0x6D),A
+LD A,(0xE2)
+@C LB7c_86AD
+LD (0x6E),A
+LD A,4
+LD (0x6F),A
+@J LB7c_88A1
+LB7c_8BD2:
+LD (0x71),A
+LD HL,0x70
+ADD A,(HL)
+LD C,(HL)
+INC C
+DEC C
+@J P cz123p
+RET NC
+LD (0x71),A
+RET
+cz123p:
+RET C
+LD (0x71),A
+RET
+cz105:
+LD A,(0xE1)
+LD HL,0x0C35
+SUB (HL)
+JR NC,cz105a
+NEG
+cz105a:
+CP 29
+CCF
+RET C
+LD A,(0xE1)
+SUB (HL)
+@J P cz105b
+CP 233
+CCF
+RET NC
+cz105b:
+ADD A,A
+ADD A,A
+ADD A,104
+@C LB7c_86AE
+LD (0x6D),A
+LD A,(0xE2)
+LD HL,0x0C36
+SUB (HL)
+JR NC,cz105c
+NEG
+cz105c:
+CP 35
+CCF
+RET C
+LD A,(0xE2)
+SUB (HL)
+ADD A,A
+ADD A,90
+@C LB7c_86AE
+LD (0x6E),A
+LD A,8
+LD (0x6F),A
+LD A,0xAF
+LD (17),A
+@J LB7c_88A1
+LB7c_8C33:
+LD A,128
+@C LM_20B8
+LD A,16
+@C LM_2B0D
+LD A,255
+LD (17),A
+LD A,7
+LD (16),A
+LD A,190
+@C LB7c_82D2
+@C LB7c_891F
+@C LB7c_8BB5
+@C LB7c_8D0D
+LD A,255
+LD (17),A
+XOR A
+LD (0x8E),A
+LD HL,0xB4
+LD C,24
+cz23l:
+LD (HL),A
+DEC L
+DEC C
+@J P cz23l''')
+
+# ---- B7c TT146 (distance), TT60/TTX69/spc (print helpers), TT25 (data on a system), 8718-8842 (to PDESC)
+# (TT27 and TT68 read the carry: it is kept as the 6502 has it at each call)
+O('B7c',0x8718,0x8842,'''LD HL,(0xDF)
+LD A,L
+INC H
+DEC H
+JR NZ,cz146a
+INC A
+DEC A
+JR NZ,cz146a
+LD HL,0x12
+INC (HL)
+RET
+cz146a:
+LD A,191
+@C LM_2175
+LD HL,(0xDF)
+LD C,L
+LD E,H
+SCF
+@C LB7c_8E7E
+LD A,195
+LB7c_8730:
+@C LM_209D
+LB7c_8733:
+LD HL,0x12
+INC (HL)
+@J LM_21BA
+LB7c_8740:
+@C LM_209D
+@J LB7c_8F0D
+LB7c_8746:
+LD A,1
+@C LB7c_86DB
+LD A,9
+LD (16),A
+LD A,163
+@C LB7c_82D2
+@C LB7c_8733
+@C LB7c_8718
+LD A,194
+@C LM_2175
+LD A,(0xD8)
+INC A
+SRL A
+CP 2
+JR Z,cz25a
+LD A,(0xD8)
+JR C,cz25b
+SUB 5
+cz25b:
+ADD A,170
+@C LM_209D
+cz25c:
+LD A,(0xD8)
+SRL A
+SRL A
+ADD A,168
+@C LB7c_8730
+LD A,162
+@C LM_2175
+LD A,(0xD9)
+ADD A,177
+@C LB7c_8730
+LD A,196
+@C LM_2175
+LD HL,0xDA
+LD C,(HL)
+INC C
+OR A
+@C LM_217E
+@C LB7c_8733
+LD A,192
+@C LM_2175
+LD HL,0xDB
+LD C,(HL)
+SCF
+@C LM_217E
+LD A,198
+@C LB7c_8730
+LD A,0x28
+@C LM_209D
+LD A,(0x62)
+BIT 7,A
+JR NZ,cz25d
+LD A,188
+@C LM_209D
+JR cz25e
+cz25a:
+LD A,173
+SCF
+@C LM_209D
+JR cz25c
+cz25d:
+LD A,(0x63)
+SRL A
+SRL A
+PUSH AF
+AND 7
+CP 3
+JR NC,cz25f
+ADD A,227
+@C LB7c_8740
+cz25f:
+POP AF
+SRL A
+SRL A
+SRL A
+CP 6
+JR NC,cz25g
+ADD A,230
+@C LB7c_8740
+cz25g:
+LD A,(0x61)
+LD HL,0x5F
+XOR (HL)
+AND 7
+LD (0x6D),A
+CP 6
+JR NC,cz25h
+ADD A,236
+@C LB7c_8740
+cz25h:
+LD A,(0x63)
+AND 3
+LD HL,0x6D
+ADD A,(HL)
+AND 7
+ADD A,242
+@C LM_209D
+cz25e:
+LD A,0x53
+@C LM_209D
+LD A,0x29
+@C LB7c_8730
+LD A,193
+@C LM_2175
+LD HL,(0xDD)
+LD C,L
+LD E,H
+@C LB7c_8E7D
+@C LB7c_8F0D
+LD HL,0x13
+LD (HL),0
+LD A,0x4D
+@C LM_209D
+LD A,226
+@C LB7c_8730
+LD A,250
+@C LM_2175
+LD A,(0x61)
+LD C,A
+LD A,(0x63)
+AND 15
+ADD A,11
+LD E,A
+@C LB7c_8E7E
+@C LB7c_8F0D
+LD A,0x6B
+@C LM_20A6
+LD A,0x6D
+@C LM_20A6
+@C LB7c_8733
+@J LB7c_853C''')
+
+# ---- B7c TT219 (buy cargo), gnum (number entry: returns A = R, Z and the carry as the 6502), TT208/TT210 (sell,
+# inventory), TT213, 8968-8B8C. A SBC whose carry is read is done as CPL : SCF : ADC (the 6502's carry polarity).
+O('B7c',0x8968,0x8B8C,'''LD A,2
+@C LB7c_86DB
+@C LB7c_8F23
+LD A,0x80
+LD (0x13),A
+XOR A
+LD (0x0C95),A
+cz220:
+@C LB7c_8E8F
+LD A,(0x0C93)
+OR A
+JR NZ,cz224
+JR cz222
+cz4:
+LD E,176
+czc:
+@C LB7c_8F0D
+LD A,E
+@C LB7c_8E85
+@C LB7c_92C4
+cz224:
+@C LM_20DC
+LD A,204
+@C LM_209D
+LD A,(0x0C95)
+ADD A,208
+@C LM_209D
+LD A,0x2F
+@C LM_209D
+@C LB7c_8F00
+LD A,0x3F
+@C LM_209D
+@C LM_21A2
+LD HL,0x7A
+LD (HL),0
+LD C,12
+LD L,6
+LD (HL),C
+@C LB7c_8A16
+JR C,cz4
+LD (0x0C),A
+@C LB7c_86B5
+LD E,206
+LD A,(0x7A)
+INC A
+DEC A
+JR Z,cz219a
+JR C,czc
+cz219a:
+LD A,(0x0C92)
+LD (0x79),A
+@C LB7c_914D
+@C LB7c_9105
+LD E,197
+JR NC,czc
+LD A,(0x0C95)
+LD E,A
+LD HL,0x0C4B
+ADD HL,DE
+LD A,(0x7A)
+ADD A,(HL)
+LD (HL),A
+LD HL,0x0C69
+ADD HL,DE
+LD A,(0x7A)
+CPL
+SCF
+ADC A,(HL)
+LD (HL),A
+LD A,(0x7A)
+INC A
+DEC A
+JR Z,cz222
+@C LB7c_92BC
+cz222:
+LD A,(0x0C95)
+ADD A,5
+@C LB7c_86D8
+LD A,0
+@C LB7c_86D5
+LD HL,0x0C95
+INC (HL)
+LD A,(HL)
+CP 17
+JP C,cz220
+LB7c_8A11:
+LD A,0x89
+@J LM_21AB
+LB7c_8A16:
+LD A,0xF0
+LD (17),A
+LD HL,0x7A
+LD (HL),0
+LD C,12
+LD L,6
+LD (HL),C
+czg3:
+@C LM_21B1
+LD HL,0x7A
+LD C,(HL)
+INC C
+DEC C
+JR NZ,czg2
+CP 0x59
+JR Z,czg1
+CP 0x4E
+JR Z,czg3n
+czg2:
+LD (0x79),A
+SUB 0x30
+CCF
+JR NC,czgout
+CP 10
+JR NC,LB7c_8A11
+LD (0x7B),A
+LD A,(0x7A)
+CP 26
+JR NC,czgk
+ADD A,A
+LD (0x7C),A
+ADD A,A
+ADD A,A
+LD HL,0x7C
+ADD A,(HL)
+DEC L
+ADD A,(HL)
+JR C,czgk
+LD (0x7A),A
+LD HL,0x0C93
+CP (HL)
+JR Z,czg6
+JR NC,czgk
+czg6:
+LD A,(0x79)
+@C LM_20A6
+LD HL,6
+DEC (HL)
+JR NZ,czg3
+czgout:
+LD A,255
+LD (17),A
+LD A,(0x7A)
+INC A
+DEC A
+RET
+czg1:
+@C LM_20A6
+LD A,(0x0C93)
+LD (0x7A),A
+JR czgout
+czg3n:
+@C LM_20A6
+LD HL,0x7A
+LD (HL),0
+JR czgout
+czgk:
+LD A,(0x79)
+@C LM_20A6
+SCF
+JR czgout
+cz2v4:
+@C LM_21A2
+LD A,176
+@C LB7c_8E85
+@C LB7c_92C4
+LD A,(0x0C95)
+LD E,A
+JR cz2xx
+LB7c_8A95:
+LD A,4
+@C LB7c_86DB
+LD A,10
+LD (16),A
+LD A,205
+@C LM_209D
+LD A,206
+@C LB7c_82D2
+@C LM_21A2
+LB7c_8AAB:
+LD E,0
+cz211:
+LD A,E
+LD (0x0C95),A
+cz2xx:
+LD HL,0x0C4B
+ADD HL,DE
+LD C,(HL)
+INC C
+DEC C
+JR Z,cz212
+LD A,E
+ADD A,A
+ADD A,A
+LD E,A
+LD HL,0+(LB7c_9886+1)
+ADD HL,DE
+LD A,(HL)
+LD (0x6E),A
+LD A,C
+PUSH AF
+@C LM_21BA
+LD A,(0x0C95)
+ADD A,208
+@C LM_209D
+LD A,14
+@C LB7c_86D5
+POP HL
+LD A,H
+LD C,A
+LD (0x0C93),A
+OR A
+@C LM_217E
+@C LB7c_8F00
+LD A,(0x81)
+CP 4
+JR NZ,cz212
+LD A,205
+SCF
+@C LM_209D
+LD A,206
+@C LB7c_8124
+@C LB7c_8A16
+JR Z,cz212
+JR C,cz2v4
+LD A,(0x0C95)
+LD C,255
+LD HL,0x13
+LD (HL),C
+@C LB7c_8E8F
+LD A,(0x0C95)
+LD E,A
+LD HL,0x0C4B
+ADD HL,DE
+LD A,(0x7A)
+CPL
+SCF
+ADC A,(HL)
+LD (HL),A
+LD A,(0x7A)
+LD (0x0C),A
+LD A,(0x0C92)
+LD (0x79),A
+@C LB7c_914D
+@C LB7c_912C
+XOR A
+LD (0x13),A
+cz212:
+LD A,(0x0C95)
+INC A
+LD E,A
+CP 17
+JP C,cz211
+LD A,(0x81)
+CP 4
+JR NZ,cz212b
+SCF
+@C LB7c_92C4
+@J  LB7c_8A11
+cz212b:
+CCF
+@C LM_21BA
+LD HL,(0x0C64)
+LD A,L
+INC H
+DEC H
+JR NZ,cz212c
+INC A
+DEC A
+JR NZ,cz212c
+RET
+cz212c:
+LD C,L
+LD E,H
+XOR A
+@C LM_21C3
+@C LM_20AF
+AND 3
+ADD A,111
+@C LB7c_8124
+LD A,198
+@C LB7c_8124
+LD A,(0x0C65)
+INC A
+DEC A
+JR NZ,cz212d
+LD HL,0x0C64
+LD C,(HL)
+DEC C
+RET Z
+cz212d:
+LD A,0x73
+@J LM_20A6
+LB7c_8B69:
+LD A,8
+@C LB7c_86DB
+LD A,11
+LD (16),A
+LD A,164
+@C LB7c_8730
+@C LB7c_82D5
+@C LM_21CC
+LD A,(0x0C4A)
+CP 26
+@J C LB7c_8AAB
+LD A,107
+SCF
+@C LM_209D
+@J  LB7c_8AAB''')
+
+# ---- B7c SOS1, SOLAR (new system: tribbles, sun and planet), YESNO, RESET, RES2 (reset the flight state),
+# 9383-9465. The carry is kept where NWSHP/NWSTARS/SPBLB... may read it (AND under a live carry: PUSH AF ... POP AF).
+O('B7c',0x9383,0x9465,'''@C LM_225C
+LD A,127
+LD (0xB9),A
+LD (0xBA),A
+LD A,(0x0C97)
+AND 2
+OR 0x80
+@J LM_2151
+LB7c_9396:
+LD A,(0x0C64)
+INC A
+DEC A
+JR Z,cz9nb
+LD A,0
+LD (0x0C4B),A
+LD (0x0C51),A
+@C LM_20AF
+PUSH AF
+AND 15
+LD L,A
+POP AF
+LD A,L
+LD HL,0x0C64
+ADC A,(HL)
+SET 2,A
+RLA
+LD (HL),A
+INC HL
+RL (HL)
+@J P cz9nb
+RR (HL)
+cz9nb:
+LD HL,0x0C68
+SRL (HL)
+@C LM_211B
+LD A,(0x5F)
+PUSH AF
+AND 3
+LD L,A
+POP AF
+LD A,L
+ADC A,3
+LD (0xA4),A
+RRA
+LD (0x9E),A
+LD (0xA1),A
+@C LB7c_9383
+LD A,(0x61)
+PUSH AF
+AND 7
+OR 0x81
+LD L,A
+POP AF
+LD A,L
+LD (0xA4),A
+LD A,(0x63)
+PUSH AF
+AND 3
+LD L,A
+POP AF
+LD A,L
+LD (0x9E),A
+LD (0x9D),A
+LD HL,0
+LD (0xB9),HL
+LD A,0x81
+@C LM_2151
+@J LM_22AD
+LB7c_93ED:
+@C LM_2265
+CP 0x59
+JR NZ,czyn1
+SCF
+RET
+czyn1:
+CP 0x4E
+JR NZ,LB7c_93ED
+RET
+LB7c_93FB:
+@C LB7c_9653
+LD HL,0x42
+LD B,7
+czrs1:
+LD (HL),A
+INC L
+DJNZ czrs1
+LD C,255
+LD A,C
+LD (LM_2F1A),A
+LD (0x87),A
+LD L,0xD5
+LD (HL),A
+INC L
+LD (HL),A
+INC L
+LD (HL),A
+LB7c_9412:
+LD A,20
+LD (0xE3),A
+LD C,255
+LD A,C
+LD (0x087E),A
+LD (0x097E),A
+LD (0x5B),A
+LD HL,0x0080
+LD (0x48),HL
+LD (0x73),HL
+LD A,L
+LD (0xC2),A
+LD L,H
+LD (0x42),HL
+ADD A,A
+LD (0x84),A
+LD A,3
+LD (0x75),A
+LD (0x86),A
+LD (0x47),A
+LD HL,0xBF00
+LD (0x98),HL
+LD A,(0x0850)
+INC A
+DEC A
+JR Z,czrs2
+@C LM_226E
+czrs2:
+LD A,(0x46)
+INC A
+DEC A
+JR Z,czrs3
+@C LM_2277
+czrs3:
+@C LM_2280
+@C LB7c_9653
+LD HL,0x0800
+LD (0x0C98),HL
+@J LM_211B''')
+
+# ---- B7c FLKB, NLIN3/NLIN4/NLIN/NLIN5 (title underline), STATUS (status screen), plf2, 82D1-83DD. The equipment
+# flags go through czq (INC (HL) : DEC (HL) tests a flag and keeps the carry plf's TT27 reads).
+O('B7c',0x82D1,0x83DD,'''RET
+LB7c_82D2:
+@C LM_209D
+LB7c_82D5:
+LD A,19
+JR cznl2
+LB7c_82D9:
+LD A,23
+LB7c_82DB:
+LD HL,0x12
+INC (HL)
+cznl2:
+LD H,A
+LD L,2
+LD (0x4A),HL
+LD C,254
+LD A,C
+LD (0x4C),A
+LD A,15
+LD (17),A
+@C LM_20E5
+LD A,255
+LD (17),A
+RET
+czdk:
+LD A,205
+@C LB7c_8124
+@C LM_2B17
+JR cz33b
+czs4:
+LD C,9
+CP 25
+JR NC,czs3
+DEC C
+CP 10
+JR NC,czs3
+DEC C
+CP 2
+JR NC,czs3
+DEC C
+JR czs3
+LB7c_8311:
+LD A,8
+@C LB7c_86DB
+@C LB7c_8D18
+LD A,7
+LD (16),A
+LD A,126
+@C LB7c_82D2
+LD A,(0x87)
+LD E,A
+INC E
+DEC E
+JR NZ,czdk
+LD A,(0x0870)
+LD E,A
+EX AF,AF'
+LD HL,0x0843
+ADD HL,DE
+EX AF,AF'
+LD C,(HL)
+INC C
+DEC C
+LD A,230
+JR Z,czst6
+LD A,(0xD7)
+LD E,A
+RLA
+LD A,230
+ADC A,1
+czst6:
+@C LM_20EE
+cz33b:
+LD A,125
+@C LB7c_8740
+LD A,(0x0C68)
+LD E,A
+INC E
+DEC E
+LD A,19
+JR Z,czst5
+LD A,E
+CP 50
+CCF
+LD A,19
+ADC A,1
+czst5:
+@C LM_20EE
+LD A,16
+@C LB7c_8740
+LD A,(0x0C7C)
+OR A
+JR NZ,czs4
+LD C,A
+LD A,(0x0C7B)
+SRL A
+SRL A
+czt:
+INC C
+SRL A
+JR NZ,czt
+czs3:
+LD A,C
+ADD A,21
+@C LM_20EE
+LD A,18
+@C czp2
+LD HL,0x0C62
+LD A,112
+@C czq
+LD HL,0x0C5D
+LD A,111
+@C czq
+LD HL,0x0C5C
+LD A,108
+@C czq
+LD A,113
+LD (0x8D),A
+czqv:
+LD E,A
+EX AF,AF'
+LD HL,0x0BED
+ADD HL,DE
+EX AF,AF'
+LD C,(HL)
+INC C
+DEC C
+JR Z,czqv1
+@C czp2
+czqv1:
+LD HL,0x8D
+INC (HL)
+LD A,(HL)
+CP 117
+CCF
+JR NC,czqv
+LD C,0
+czst:
+LD HL,0x8A
+LD (HL),C
+LD HL,0x0C44
+ADD HL,BC
+LD E,(HL)
+INC E
+DEC E
+JR Z,czst1
+LD A,C
+ADD A,96
+@C LB7c_8740
+LD A,(0x8A)
+LD C,A
+LD HL,0x0C44
+ADD HL,BC
+LD E,(HL)
+LD A,E
+LD L,104
+CP 0x8F
+JR Z,czl
+LD L,117
+CP 0x97
+JR Z,czl
+LD L,118
+CP 0x32
+JR Z,czl
+LD L,103
+czl:
+CP 0x32
+CCF
+LD A,L
+@C czp2
+czst1:
+LD HL,0x8A
+LD C,(HL)
+INC C
+BIT 2,C
+JR Z,czst
+CP A
+SCF
+RET
+czq:
+INC (HL)
+DEC (HL)
+RET Z
+LB7c_83D5:
+czp2:
+@C LM_20EE
+LD A,6
+LD (16),A
+RET''')
+
+# ---- B7c HALL (hangar ships), HAS1, LL164 (hyperspace noise), LAUN, 8459-853C
+refs['M'].add(0x2FC2)      # HANGFLAG
+O('B7c',0x8459,0x853C,'''LD A,0
+@C LM_2B0D
+LD A,0
+@C LM_20B8
+@C LM_2109
+@C LM_20AF
+@J P czha7
+AND 3
+LD (0x7C),A
+ADD A,A
+ADD A,A
+ADD A,A
+LD HL,0x7C
+ADD A,(HL)
+LD C,A
+LD E,3
+LD L,0x8B
+LD (HL),E
+czh8:
+EX AF,AF'
+LD HL,0+(LB7c_8435)
+ADD HL,BC
+EX AF,AF'
+LD A,(HL)
+LD (0x4C),A
+INC HL
+LD A,(HL)
+LD (0x4B),A
+INC HL
+LD A,(HL)
+LD (0x4A),A
+INC C
+INC C
+INC C
+LD E,255
+LD A,C
+PUSH AF
+@C LB7c_84B0
+POP HL
+LD A,H
+LD C,A
+LD HL,0x8B
+DEC (HL)
+JR NZ,czh8
+LD E,128
+JR czha9
+czha7:
+SRL A
+LD (0x4B),A
+@C LM_20AF
+LD (0x4A),A
+@C LM_20AF
+PUSH AF
+AND 3
+LD L,A
+POP AF
+LD A,L
+ADC A,17
+LD (0x4C),A
+@C LB7c_84B0
+LD E,0
+czha9:
+LD HL,LM_2FC2
+LD (HL),E
+@J LM_2112
+LB7c_84B0:
+@C LM_211B
+LD A,(0x4A)
+LD (0xA2),A
+SRL A
+LD HL,0x9E
+RR (HL)
+LD A,(0x4B)
+LD (0x9C),A
+SRL A
+LD A,1
+ADC A,0
+LD (0xA3),A
+LD A,128
+LD (0xA1),A
+LD (0x92),A
+LD A,11
+LD (0xBE),A
+@C LM_20AF
+LD (0x7D),A
+czh5:
+LD C,21
+LD E,9
+@C LM_2124
+LD C,23
+LD E,11
+@C LM_2124
+LD C,25
+LD E,13
+@C LM_2124
+LD HL,0x7D
+DEC (HL)
+JR NZ,czh5
+LD L,0x4C
+LD E,(HL)
+INC E
+DEC E
+RET Z
+LD A,E
+ADD A,A
+LD C,A
+LD HL,0+(LHZ_C000-2)
+ADD HL,BC
+LD A,(HL)
+LD (0x36),A
+INC HL
+LD A,(HL)
+LD (0x37),A
+OR A
+RET Z
+LD E,1
+LD HL,(0x36)
+ADD HL,DE
+LD A,(HL)
+LD (0x79),A
+INC HL
+INC E
+LD A,(HL)
+LD (0x7A),A
+@C LM_212D
+CCF
+LD A,100
+LD HL,0x79
+SBC A,(HL)
+SRL A
+LD (0x9F),A
+@C LM_2136
+@J LM_213F
+LB7c_851C:
+LD E,10
+@C LM_29C3
+LD E,11
+@C LM_29C3
+LD A,4
+LD (0x087A),A
+@C LM_2148
+LD HL,0x087A
+LD (HL),0
+RET
+LB7c_8532:
+LD E,8
+@C LM_29C3
+LD A,8
+@J LM_2148''')
+
+# ---- B7c galactic hyperspace tail (G1: the galaxy seeds rotated by RLC), zZ, jmp, pr6/pr5, prq, TT151 (one market
+# line), TT152 (units), TT162, TT163, TT167 (market prices), var, 8E2E-8F75
+O('B7c',0x8E2E,0x8F75,'''INC C
+LD A,C
+LD (0x0C61),A
+LD (0x0C68),A
+LD A,2
+@C LB7c_8E1B
+LD C,5
+LD HL,0x0C43
+INC (HL)
+LD A,(HL)
+AND 0xF7
+LD (HL),A
+LD HL,0x0C3C
+LD B,6
+czg1l:
+RLC (HL)
+DEC HL
+DJNZ czg1l
+LD C,255
+LD A,96
+LD (0xE1),A
+LD (0xE2),A
+@C LB7c_9058
+@C LB7c_8D18
+LD A,E
+LD HL,0x5E
+LD DE,0x0CA0
+LD BC,6
+LDIR
+LD E,A
+LD D,B
+LD HL,0
+LD (0xDF),HL
+LD A,116
+@C LM_220B
+LB7c_8E72:
+LD A,(0xE1)
+LD (0x0C35),A
+LD A,(0xE2)
+LD (0x0C36),A
+RET
+LB7c_8E7D:
+OR A
+LB7c_8E7E:
+LD A,5
+@J LM_21C3
+LB7c_8E83:
+LD A,202
+LB7c_8E85:
+@C LM_209D
+LD A,0x3F
+@J  czt27
+LB7c_8E8F:
+PUSH AF
+LD (0x71),A
+ADD A,A
+ADD A,A
+LD (0x6D),A
+LD A,(0x0873)
+INC A
+DEC A
+JR Z,czt151
+POP HL
+RET
+czt151:
+LD A,1
+@C LB7c_86D5
+POP HL
+LD A,H
+ADC A,208
+@C LM_209D
+LD A,14
+LD (16),A
+LD A,(0x6D)
+LD C,A
+LD HL,0+(LB7c_9886)
+ADD HL,BC
+INC HL
+LD A,(HL)
+LD (0x6E),A
+INC HL
+INC HL
+LD A,(0x0C7A)
+AND (HL)
+DEC HL
+DEC HL
+DEC HL
+ADD A,(HL)
+LD (0x0C92),A
+@C LB7c_8F00
+@C LB7c_8F5E
+LD A,(0x6E)
+BIT 7,A
+LD A,(0x0C92)
+LD HL,0x70
+JR NZ,czt155
+ADC A,(HL)
+JR czt156
+czt155:
+SUB (HL)
+czt156:
+LD (0x0C92),A
+LD (0x0C),A
+LD A,0
+@C LB7c_9150
+SCF
+@C LB7c_8E7E
+LD A,(0x71)
+LD E,A
+LD HL,0x0C69
+ADD HL,DE
+LD C,(HL)
+LD A,C
+LD (0x0C93),A
+LD A,5
+OR A
+INC C
+DEC C
+JR Z,czt172
+@C LM_2214
+JR LB7c_8F00
+czt172:
+LD A,25
+@C LB7c_86D5
+LD A,0x2D
+JR czt27
+LB7c_8F00:
+LD A,(0x6E)
+BIT 6,A
+JR NZ,czt52a
+BIT 5,A
+JR Z,czt160
+SCF
+JR czt161
+czt52a:
+SCF
+@C czt16a
+LB7c_8F0D:
+LD A,0x20
+czt27:
+@J LM_209D
+czt160:
+LD A,0x74
+@C LM_20A6
+JR NC,LB7c_8F0D
+czt161:
+LD A,0x6B
+@C LM_20A6
+czt16a:
+LD A,0x67
+@J LM_20A6
+LB7c_8F23:
+LD A,17
+@C LB7c_86D5
+LD A,255
+JR czt27
+LB7c_8F2C:
+LD A,16
+@C LB7c_86DB
+LD A,5
+LD (16),A
+LD A,167
+@C LB7c_82D2
+LD A,3
+LD (0x12),A
+@C LB7c_8F23
+LD A,6
+LD (0x12),A
+XOR A
+LD (0x0C95),A
+czt168:
+LD C,0x80
+LD HL,0x13
+LD (HL),C
+@C LB7c_8E8F
+LD HL,0x12
+INC (HL)
+LD HL,0x0C95
+INC (HL)
+LD A,(HL)
+CP 17
+JR C,czt168
+CCF
+RET
+LB7c_8F5E:
+LD A,(0x6E)
+AND 31
+LD (0x6F),A
+LD A,(0x0C94)
+LD E,A
+XOR A
+LD (0x0C79),A
+LD HL,0x6F
+czt153:
+DEC E
+@J M LB7c_8F75
+ADC A,(HL)
+JR czt153''')
+
+# ---- B7c TITLE (title screen), 94F1-9597. LDA VIA+&40 reads &38 on the CPC (x6z's hw()), so AND #&10 is never zero:
+# TL3 (DEC JSTK : RTS) is unreachable and the key loop always calls RDKEY with A = &10.
+refs['M'].add(0x2F18); refs['M'].add(0x2F1C)      # PATG, JSTK
+O('B7c',0x94F1,0x9597,'''LD HL,0x0C29
+LD (HL),E
+PUSH AF
+LD L,0x85
+LD H,0
+LD (HL),C
+@C LB7c_93FB
+@C LM_2289
+@C LM_211B
+LD A,32
+@C LM_2B0D
+LD A,13
+@C LM_20B8
+LD A,240
+LD (17),A
+LD A,0
+LD (0x81),A
+LD A,96
+LD (0xAA),A
+LD (0xA3),A
+LD HL,0x7F7F
+LD (0xB9),HL
+LD C,128
+LD A,C
+LD (0x13),A
+LD A,(0x85)
+@C LM_2151
+LD A,6
+LD (16),A
+LD A,30
+@C LM_20EE
+LD A,10
+@C LM_20A6
+LD A,6
+LD (16),A
+LD A,(LM_2F18)
+INC A
+DEC A
+JR Z,cztla
+LD A,13
+@C LB7c_8124
+cztla:
+LD E,0
+LD HL,0x75
+LD (HL),E
+LD HL,LM_2F1C
+LD (HL),E
+LD A,20
+LD (0x12),A
+LD A,1
+LD (16),A
+POP HL
+LD A,H
+@C LB7c_8124
+LD A,7
+LD (16),A
+LD A,12
+@C LB7c_8124
+LD A,12
+LD (0x8B),A
+LD A,5
+LD (0x84),A
+LD HL,LM_2F1C
+LD (HL),0
+cztl2:
+LD A,(0xA3)
+CP 1
+CCF
+JR Z,cztl1
+LD HL,0xA3
+DEC (HL)
+cztl1:
+@C LM_2163
+LD A,(0x0C29)
+LD C,A
+LD (0xA2),A
+LD A,0
+LD (0x9C),A
+LD (0x9F),A
+@C LM_2292
+LD HL,0x84
+DEC (HL)
+LD A,16
+@C LM_216C
+JR Z,cztl2
+RET''')
+
+# ---- B7c CHECK (commander checksum: a pointer walk), JAMESON/TRNME/TR1/GTNME (name copies by LDIR, which keeps the
+# carry; Y, X and the last byte loaded restored as the 6502 leaves them), 9597-95F4
+refs['M'].add(0x36F7); refs['M'].add(0x375C); refs['M'].add(0x36F2)
+refs['B7c'].add(0x976B); refs['B7c'].add(0x976C); refs['B7c'].add(0x9645)
+O('B7c',0x9597,0x95F4,'''LD C,73
+LD A,C
+OR A
+LD HL,0+(LM_36F7+80)
+czck1:
+ADC A,(HL)
+INC HL
+LD B,(HL)
+PUSH AF
+XOR B
+LD B,A
+POP AF
+LD A,B
+DEC HL
+DEC HL
+DEC C
+JR NZ,czck1
+LD B,0
+RET
+LB7c_95A5:
+LD A,C
+LD HL,0+(LM_375C)
+LD DE,0+(LM_36F7)
+LD BC,97
+LDIR
+LD C,A
+LD D,B
+LD E,7
+LD A,(LM_375C)
+LD HL,0+(LB7c_976C)
+LD (HL),E
+INC E
+DEC E
+RET
+LB7c_95B6:
+LD A,(LB7c_976B)
+LD (LB7c_976C),A
+LD A,E
+LD HL,0xA1
+LD DE,0+(LM_36F7)
+LD BC,8
+LDIR
+LD E,A
+LD D,B
+czgtr1:
+LD A,E
+LD HL,0+(LM_36F7)
+LD DE,0xA1
+LD BC,8
+LDIR
+LD E,A
+LD D,B
+LD A,(LM_36F7)
+DEC C
+RET
+LB7c_95D1:
+LD A,E
+LD HL,0+(LM_36F7-5)
+LD DE,0x9C
+LD BC,5
+LDIR
+LD E,A
+LD D,B
+DEC C
+LD A,7
+LD (0+(LB7c_9645+2)),A
+LD A,8
+@C LB7c_8124
+@C LB7c_95F4
+LD A,9
+LD (0+(LB7c_9645+2)),A
+LD A,E
+INC A
+DEC A
+JR Z,czgtr1
+LD HL,0+(LB7c_976B)
+LD (HL),E
+RET''')
+
+# ---- B7c DOENTRY (docking: hangar, then the mission checks), 8084-8106. BAY/BRIEF* read the carry: a CMP's carry
+# reaches them through czen4c (CCF) or an explicit SCF.
+O('B7c',0x8084,0x8106,'''@C LB7c_9412
+@C LB7c_8532
+LD A,0
+LD (0x75),A
+LD (0x0879),A
+LD (0x45),A
+LD A,255
+LD (0xD5),A
+LD (0xD6),A
+LD (0xD7),A
+@C LB7c_8459
+LD E,44
+@C LM_2965
+LD A,(0x0C34)
+BIT 0,A
+JR NZ,czen1
+BIT 1,A
+JR NZ,czen1
+LD A,(0x0C7C)
+INC A
+DEC A
+JR Z,czen4
+LD A,(0x0C43)
+SRL A
+JR NZ,czen4
+@J  LB7c_85CF
+czen1:
+AND 3
+CP 3
+JR NZ,czen2
+@J  LB7c_85BE
+czen2:
+LD A,(0x0C43)
+CP 2
+JR NZ,czen4c
+LD A,(0x0C34)
+AND 15
+CP 2
+JR NZ,czen3
+LD A,(0x0C7C)
+CP 5
+CCF
+JR NC,czen4
+@J  LB7c_8588
+czen3:
+CP 6
+JR NZ,czen5
+LD A,(0x0C35)
+CP 215
+JR NZ,czen4c
+LD A,(0x0C36)
+CP 84
+JR NZ,czen4c
+SCF
+@J  LB7c_859C
+czen5:
+CP 10
+JR NZ,czen4c
+LD A,(0x0C35)
+CP 63
+JR NZ,czen4c
+LD A,(0x0C36)
+CP 72
+JR NZ,czen4c
+SCF
+@J  LB7c_85AA
+czen4c:
+CCF
+czen4:
+@J  LB7c_94C0''')
+
+# ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
+refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
+O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
+LD DE,0x087E
+LD BC,77
+LDIR
+LD HL,0x08CA
+LD (HL),B
+LD DE,0x08CB
+LD BC,179
+LDIR
+LD HL,0+(LM_36F7)
+LD DE,0+(LB7c_97BE+10)
+LD B,7
+@C czfn
+@C LB7c_8040
+LD C,LOW(LB7c_97BE)
+LD E,HIGH(LB7c_97BE)
+@C LB7c_98E7
+@J  LB7c_8040
+czfn:
+LD A,(HL)
+CP 13
+JR Z,czfn4
+LD (DE),A
+INC HL
+INC DE
+DJNZ czfn
+czfn4:
+LD A,B
+OR A
+JR NZ,czfn5
+INC B
+czfn5:
+LD A,0x20
+czfn6:
+LD (DE),A
+INC DE
+DJNZ czfn6
+LD DE,7
+RET
+LB7c_9832:
+LD HL,0xA1
+LD DE,0+(LB7c_97DE+10)
+LD B,7
+@C czfn
+@C LB7c_8040
+LD C,LOW(LB7c_97DE)
+LD E,HIGH(LB7c_97DE)
+@C LB7c_98E7
+@C LB7c_8040
+LD A,C
+LD HL,0x087E
+LD DE,0x0791
+LD BC,77
+LDIR
+LD C,A
+LD D,B
+LD E,255
+LD A,(0x087E)
+RET''')

@@ -332,3 +332,149 @@ compiled ranges, hand-written dead bodies deleted where defined). Gate 60259 -> 
   R_PRBUF). Found with ADUMP=from:to on both sides (now a range) and the new cpca MEMDUMP=it (agent mode).
   Both sessions' own events now replay IDENTICAL (16000 and 12000 iterations, live masks); both configs rerun through
   session.sh PASS (the agent's path differs on the new build). Gate live+POISON pass (61942); POISON=0 60144 (was 60139).
+
+## Bytes-for-cycles price r, 4 December 2026 (master cf4d049, gate 60144 POISON=0)
+r = the bytes it costs to buy one NOP/iter of gate speed at the margin. A space change that costs c NOPs/iter is worth it
+when it saves more than r*c bytes. Measured by annotation: executions/iter (cnt.bin) times the per-execution NOP
+difference against a compact hand-written alternative, and profile ticks before and after where the change was built.
+Frontier of existing speed-for-space features, sorted by bytes/NOP (extra bytes over the compact form):
+  feature (compact alternative)                                   extra B   NOPs/it   B/NOP  how
+  f_bounds inline in f_discs (far call)                            <=0        41      <=0   0.96/it x 43
+  zwd_l/pz_zf8/zes_1/szw_j/rzs_j store runs (DJNZ loop, +4/byte)   60-126    100-300   0.2-0.9  bytes/it x 4
+  dzs2t, DVID4 by 20 (CALL DVID4)                                  128       ~180     0.7   2.01/it x ~90
+  mzqc stardust q-cache (log path every star)                      ~430      ~550     0.8   18.2 hits/it x ~30
+  MALW LDI x37 (LD BC,37 : LDIR)                                   69        62       1.1   1.55/it x 40
+  H_CIRC planet case inline (call)                                 54        41       1.3   0.96/it x 43
+  dzSQT sqrt guess / szpt / zpb_s own copy (vs far call to rzs)     184-256   130-150  1.3-1.8
+  szwx/szkx whole copies (CALL szw/szk)                            ~417      248      1.7
+  planet row-side _u copies (one copy + CALL)                      380       150-200  ~2.2
+  TIS2 inlined x3 in NORM; mzdc divide cache                       105-290   40-110   2.6
+  szq1c/2c/3c A/B copies                                           664       ~190     3.5
+  szkx_j/szwx_j/szk_j runs (loop)                                  120 each  24-42    3-5
+  szm1t (r_lm AND r_rm), szcol, szqx 4 pages + szyp                1024-1400 140-305  4-5.3
+  row-31 zd/zc thunks (G path; screen-hole bytes, not segment)     540       114      4.7
+  MALW tail made twice                                             126       23       5.5
+  dzmm1-32 specialised multipliers (shift-add loop)                ~1100     ~190     5.8
+  zsm2 star mask                                                   256+250p  65-90    6-8
+  star plot unroll stqu/stqo x20 (one copy, IX/IY loop)            ~1920     ~260     7.4
+  zpb_s 62-pair run (DJNZ loop)            [REMOVED, built]        114       14.5     7.9   profile
+  dzllt                                                            ~226      ~24      9-11
+  gzct f_col cache; gzsh_cr 8-vertex gather (IX loop)              165-1030  12-85    12-14
+  szilm/szirm (CPL); fzl_sql/sqh (abs + shared QS)                 512       35-36    14-20
+  gclr_sg 62-pair clear run (2-store DJNZ loop)                    ~112      ~3.8     ~30
+  MVS5 inline x16 (two subroutines)                                ~2870     ~170     ~17
+  hzsc 8-vertex scan unroll                                        ~150      ~7       ~20
+  zspan 62-pair run (DJNZ loop)            [REMOVED, built]        114       5.2      22    profile
+  fzgt_l/r font doubling (n*17 computed)                           ~740      22-30    25-33
+  gzp_dv2 8-step division (loop)                                   ~45       ~1       ~45
+  zacc_set/clr per-segment variants (low RAM; fold into _x thunks) 88        1.5      59
+  G<s>_<t> far thunks, all but the ~50 hottest (generic far call)  ~4640     ~10      ~460  estimate, not built
+  LB4_A7E1 2x 4-step division (cold)                               ~60       ~0.1     >300
+Cheapest speedups still available (hand-written): pz_ztd/ztu set H = D = &0E once, not per row (built: +13 B, -20.1
+NOPs, 0.65 B/NOP); star erase zse_l unrolled x4 (built: +24 B, -17.7 NOPs, 1.4 B/NOP); unroll x2 of the remaining
+DJNZ loops gzs_b2, fzfs_x, pz_zkb2, czCDvl10 (DVID3B2's shift, by computed entry) ~1.5-3 B/NOP, ~50 NOPs in all;
+zse_l full jump-in unroll ~3.5; hand rewrites of the remaining compiled warm/hot code: compiled code at >= 1/it is
+914 B and 1289 NOPs/it (5.4 NOPs per 6502 instruction, about 3x the BBC's 1.5), at 0.1-1/it 3534 B and 1103 NOPs,
+at 0.01-0.1/it 4326 B and 208 NOPs (6502-labelled runs of at most 10 Z80 instructions a label, vsync waits excluded).
+Hand Z80 runs these at roughly 1.5-2 NOPs and 2-2.5 bytes per 6502 instruction, so a rewrite SAVES both: about
+-0.5 B/NOP (hot), -1 (warm), -10 (0.01-0.1): ~1.3K NOPs and ~3K bytes on the table, the cheapest speed there is.
+r: the pool below 3 B/NOP is about 100 NOPs of loop work plus the ~1.3K NOPs of compiled-code rewrites (which pay
+in bytes too). Use r = 5 B/NOP for space changes now; 30 was too dear: every existing feature but zspan's run, fzgt,
+gclr_sg, gzp_dv2, the zacc variants, the cold G thunks and LB4_A7E1's division is under 20 B/NOP.
+Built here (gate 60144 POISON=0 = unchanged, live+POISON pass): zspan and zpb_s middle bytes by a DJNZ loop (-228 B,
++19.7 NOPs), zse_l x4 and the pz_ztd/ztu hoist (+37 B, -37.8 NOPs). Net -178 segment code bytes (106554 -> 106376),
+-18 NOPs by profile. Biggest remaining removal: the cold G thunks (~4.6K bytes for ~10 NOPs) through one generic
+far call; next the 950 bytes of alignment pad before zsm2/fzgt_l/fzl_sql/mzqc/szqx (0 NOPs) and fzgt_l/r (~740 B).
+## Cold compiled code rewritten by hand for size, 4 December 2026 (on master 7d23366)
+Twelve cold ranges of compiled B7c code (docked screens: chart, market, status, data on a system, hangar, title,
+new system, commander checksum, disc save/load) replaced by hand-written Z80 in tools/ovr.d/70_cold.py (rules in
+HACKING.md "Cold code rewritten for size"). Cold = under 0.01 executions per gate iteration (cnt.bin of the cf4d049
+gate run; the most-run range, TT151/var, peaks at 252 executions in 9937 iterations) and, from replays of all 36
+sessions/cov sessions on cf4d049 with PROFCNT, never inside a hot loop: these are UI screens run once per key press
+(TT22's 256-system loop is the busiest: ~1000 executions per chart draw, still a few ms). The rewrites are as fast or
+faster than the compiled code (profile ticks of the ranges 4.89 -> 4.27 NOPs/iter).
+Bytes (Z80 in the range, from the listings; 6502 instructions in brackets), compiled -> hand-written:
+  8718-8842 TT146/TT60/TTX69/spc/TT25 (138)   399 -> 336     8842-8968 TT22/TT15/TT126/TT14/TT128 (140)  378 -> 350
+  8968-8B8C TT219/gnum/TT208/TT210/TT213 (240) 704 -> 606    8B8C-8C62 TT16/TT103/TT123/TT105/TT23 (107)  261 -> 241
+  9383-9465 SOS1/SOLAR/YESNO/RESET/RES2 (103)  321 -> 268    82D1-83DD FLKB/NLIN*/STATUS/plf2 (127)       376 -> 321
+  8459-853C HALL/HAS1/LL164/LAUN (109)         325 -> 289    8E2E-8F75 G1/zZ/jmp/pr5/prq/TT151/TT152/TT162/TT163/TT167/var (146) 436 -> 367
+  94F1-9597 TITLE (75)                         220 -> 192    9597-95F4 CHECK/JAMESON/TRNME/GTNME (45)     158 -> 131
+  8084-8106 DOENTRY (55)                       152 -> 148    97F5-9866 wfile/rfile (52)                   145 -> 116
+  Total 1337 6502 instructions: 3875 -> 3365 bytes (2.90 -> 2.52 bytes per 6502 instruction); link.py "code bytes"
+  106376 -> 105760 (-616, its size estimate counts each @C/@J as 3). Gate 60135 NOPs/iter POISON=0 (master 60144),
+  live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers, own live masks): pt3 dd1 mk1 px3 kc3 md1
+  eq1 pn2 mf1 pm1 ps2 dj1 on the first eight ranges; pt3 dd1 mk1 pn1 px3 kc3 md1 dn1 eq1 pn2 pc1 tr1 pm1 py1 dj1 sv2
+  on all twelve.
+- Where the bytes went: the compiled code was already tight on these call-heavy screens (2.6-2.9 B/instruction;
+  a JSR, LDA #n or STA zp costs the same on both CPUs). The hand versions win on: carry-preserving forms only where the
+  callee really reads the carry (TT27/TT68/plf/pr2/NWSTARS/BAY do; x6z's liveness keeps it everywhere through the x4_
+  stubs), dropped INC A : DEC A flag materialisation, 16-bit stores (LD (nn),HL for adjacent pairs), H = 0 zero-page
+  addressing, pointer walks instead of base+index per byte, LDIR copies (JAMESON, TRNME, GTNME, wfile, rfile, zZ),
+  RLC (HL) for ASL A : ROL abs,X (G1), a shared name copier, and tests folded with the branch (YESNO, TT123, TT105).
+- Pitfalls met: JR range in long blocks (link.py's @J shortening measures from the nearest L label, which in a long
+  override can be far from the site: two backward loops are plain JP, safe only because no split point lies between);
+  duplicate local labels across blocks (sjasmplus error); a hand JR past 127 bytes. Calls and jumps that can cross a
+  piece boundary must be @C/@J (a plain CALL to a label in another kzpart piece lands in whatever segment is mapped).
+- Layout: one intermediate link failed master's planet ASSERT (HIGH(zChi+1)==HIGH(zcu+2) in 30_planet.py: the planet
+  piece moved onto a page boundary). The final layout passes; the assert is fragile against any size change elsewhere.
+- Not done / next: the rest of B7c (PDESC/BRIEF* 853C-864E, 965D-976B CATS/DELT/SVE, TT137/hyp 8D5A-8E2E, DETOK
+  8106-8240), the tactics/launch code in M 7xxx (BELL, TA*, TN*, HF8, PH2: carry and SMC-heavy), the B6 face code
+  (fsd*, R_FLARE) and the x4_/j4_ stub block M:20AF-22B6 (576 bytes: JSR to4 : JSR t : JMP to7 per stub; a shared
+  CALL helper + @J would save 3 bytes a stub if the helper sits in the stubs' segment). Expect ~15% on call-heavy UI
+  code, 25-35% on loop/copy code.
+
+
+## Data space (branch data, 4 December 2026)
+Inventory: every data run of build/out/elite.lst split at its labels and named by the nearest BBC label (the
+routines.tsv names), with its readers (code lines naming one of its labels) weighted by cnt.bin, and a read map:
+cpce RPROF=file counts memory reads (not M1) per (segment, address); the union of the gate and the 37 sessions/cov
+replays gives the bytes ever read (scratch scripts inv3.py / dataA_top.py in the session scratchpad; the method is
+easy to redo: inventory rows = lst data runs, reads = RPROF). 41.7K of data in all (with xt, im and the runtime's
+tables); 3.5K of it never read in the gate or any cov session. Top items at cf4d049 (bytes, place, gate byte reads
+per iteration, bytes read gate / all sessions):
+  xt tables zrl/zrh/zxc/zxd (+runtime vars)  1K+   xt     300/it   zxc/zxd only 82 of 256 read (pages &40-&7D, &C0-)
+  TKN1 (extended tokens)       2888 seg4   7.9/it  2866/2866  DETOK scans to token X: ~730 bytes a call, 0.011 calls/it
+  gzct (f_col cache, ramps 0-8) 1152 seg3  2.9/it   552/1152  derived from LT_P0..8 + LT_HL at link time
+  HAZEL &DB00-&DEFF            1024 seg2 111/it     306/342   MV40's QS pages; &DD00/&DE00 read by nobody (copies mzXS/mzYS)
+  szqx / szm1t                 1024 each seg6 111, 49/it      speed tables, keep (frontier)
+  QQ18 (standard tokens)        960 fix0   1.9/it   849/948
+  F_TM (text map), ZEL1 (font)  768 each fix0/fix4             workspace / font
+  RUTOK                         644 fix0   0/it     204/204
+  mzTL / mzXS (stardust)        512 each seg0 328, 39/it       mzTL = HAZEL &DB00/&DC00 again (duplicate, other segment)
+  QSL / QSH                     512 each fix0 133/it           quarter squares 0..511
+  fzl_sql/sqh, fzgt_l/r, szilm/szirm, dzllt   256-512 each     speed tables derived from QSL/QSH, n*17, r_lm/r_rm, a formula
+  LL21T 256, r_xo/r_jm 512, ylookup 256, LT_P0..8 + LT_RL/RH 594: dead or one cold reader
+  alignment pad in segments ~1300 (TKN1 228, B7 &B522 236, LL21T 109, B7 &B7F8 107, szqx 127, ...); fixed holes 605
+Savings taken (bf48f65; each gated POISON=0 and live+POISON; the text change also replayed on all cov sessions):
+  - leftover-refs gaps stop at the BBC's next label: B4 &BE64-&BF61 (after lv_k2), B6 &BC57-&BD22 (after F_SLV): 458 B
+  - HAZEL &DD00/&DE00 not emitted (nobody reads them): 512 B
+  - ylookup computed in HL5/PIXEL (LD A,E : RRCA x2 : AND &3E : ADD A,&40, cold): 256 B fixed
+  - r_xo/r_jm (no reader), LL21T + its builder LL21I (no caller), LT_P0..8 + LT_RL/RH (gzct is built from them): 1.6K
+  - TKN1 not page-offset aligned (compiled (V),Y only); unreferenced code-to-data gaps not emitted (B4 &907D-&90FF,
+    131 B before log); emit_gap's DS for covered bytes relative (was to the BBC page offset: up to 255 B, B4 &BE4B)
+  - segment data first from &C000, aligned chunks where their pad is least, pads filled with unaligned chunks
+    (link_tail _dorder); link lsize counts DS n exactly. Segment padding ~1300 -> ~250 (mzqc 14, zsm2 91, szqx 67,
+    zsrec0 58 are left, inside code pieces)
+  - fzgt_l/r: glyph lines double the font nibbles in registers (+8 NOPs a line, 2.5 lines/it in the gate): ~740 B
+  - fzl_sql/sqh: L_REC reads QSL/QSH at |a+-b| (JP P/NEG, 1.2 calls/it): ~600 B
+  - dzllt: LLT = v ASR 1 + v ASR 3 + v ASR 6 computed (~27 NOPs/it): 229 B
+  - szilm/szirm: r_lm/r_rm + CPL in szk/szkx (37 masks/it): 512 B
+Totals: segment bytes used (end of each segment before its zsid pad, thunks and pads included) 116419 -> 110922
+(-5497, of which master 7d23366's -178); fixed data 21951 -> 21038 and fixed holes 605 -> 1518 (-913 usable);
+runtime free 437 -> 600. Gate POISON=0 60144 -> 60209 (+65 measured; by annotation fzgt ~20, fzl ~33, dzllt ~27,
+szilm ~37 = ~117, the rest relayout); ~2.1K of the savings cost NOPs (~18 B/NOP), ~4.3K cost none.
+Tried and backed out: dropping R_SETBUF's unread r_sbh_* entries (B5 &B4C0-&B4C9, &B4CC-&B4D1) and so the BBC star
+tables r_s0a..r_s1k (64 B each, ~670 B, never read in gate or sessions): screen difference at gate iter 1662, so
+something still depends on them or on the layout there; not found yet.
+Left (data):
+  - HAZEL &DB00/&DC00 (512 B, seg2) = mzTL (seg0): one copy if MV40/czv and the stardust shared a segment, or mzTL in
+    fixed RAM (needs mzqc's page before it: mzqc is code)
+  - text: Huffman over TKN1+RUTOK saves ~670 B before the decoder (~120 B) and a token index (TKN1 is scanned in
+    flight: 7.9 bytes/it, so the index is needed to keep the gate cost down); QQ18 ~150 B. Hand-written DTEN/ex needed;
+    DETOK2 relies on V/Y being preserved across calls, X's exit value is DETOK2's
+  - gzct (1152 B): f_col by hand from LT_P (594 B back) and LT_HL: net ~500 B for ~40 NOPs (12 B/NOP)
+  - zsm2 (256 B + pad, 6-8 B/NOP); the in-code page pads above (~230 B) by hoisting those tables into data chunks
+  - unused parts of page tables: zxc/zxd 174 each, szpt 245 (11 entries read): needs link support for holes
+  - small unreferenced BBC bytes in gaps (f_zsv 50, r_bcols 23, KTRAN 17, f_nib 16, r_sbd 14 ...: ~150 B): needs a
+    gap-drop list in x6z emit_gap
+  - workspace overlap by lifetime (F_HW2, the second disc's spans R_S2*, F_DSX/Y): not looked at
