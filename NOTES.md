@@ -1096,7 +1096,15 @@ Built (bytes and NOPs/iter by annotation: PROF of master d6b6001 vs the final bu
 Totals: link.py code bytes 86271 -> 81771 (-4500), data 25269 (same); fixed data 21138 -> 20958 (layout); runtime free 946.
 Gate POISON=0 59869 -> 60186 (+317; by annotation +275, the rest layout and far-call mix), live+POISON pass.
 Sessions replayed IDENTICAL (own live masks) on the build before the last three rows (stars, MVS5, MVS4, dzmm, gzsh):
-cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2 pt3 pn2 dj1 kc2; on the final build: see the commit.
+cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2 pt3 pn2 dj1 kc2, and the same twelve again on the final build (b41e0b8); dm7 IDENTICAL
+on b41e0b8 (6000 iterations).
+After merging master e69983e (gD2 data grind): link.py code bytes 87349 (master) -> 82849 (-4500), data 21114 (same);
+gate POISON=0 59901 (master) -> 60261 (+360; 39 NOPs under 60,300), live+POISON pass. Sessions on the merged build: cr3 mk1
+pm1 IDENTICAL; dm7 DIFFERS: the replay desyncs and stops at iteration 1056 of 6000 (iteration 1055: ZP &75 = DELTA 0x15 vs
+0x13 and every ship's z low byte off by 2), while dm7 is IDENTICAL on master e69983e and on b41e0b8 alone. Not resolved:
+with the JR finding below it looks like a layout- or speed-sensitive fault that the combined layout exposes (the speed key's
+held-key count?); check dm7 before this goes into master. If NOPs are needed back, cheapest first: _varm runs (+13 NOPs,
+96 B), gzsh_cr loop (+16, 156 B), MVS5 planet pairs inline again (~+106, ~1000 B).
 - Found, not fixed (worth a look by whoever owns LL9 / NWSTARS): converting the three JPs "JP czfx", "JP czfnx" (50_b4's
   LL9 face loop at B4 AC9E) to JR, which changes no semantics, makes the gate diverge at iteration 648 (INWK+21/22 ->
   XX16 &24/&25 and a ship slot &C9A-&C9F wrong). "JP Z,czCDv12" alone is fine. Removing that split point changes the
