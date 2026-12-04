@@ -584,3 +584,53 @@ Left (hand-written, found, not taken):
     whether its first 8 steps are dead (A < |Q| at every caller) is unproven
   - stq_mp (147 B of per-slot SMC stores, mode switch 0.0003/iter) and the per-dial colour/compare blocks of DIALS
   - the disc RTX (815 B) is already plain; its zcat/zsave loops could share the 16-byte entry walk (~40 B)
+
+## B6 / B5 / A compiled code by hand, 4 December 2026 (64_gB6A.py, 65_gB6B5.py, 66_gB6S.py, 67_gB6F.py; prefixes gba gbr gbs gbf)
+Every compiled range left in the frame layer (B6), the shared raster (B5) and the polygon window (A) replaced by
+hand-written Z80 (three of the four files written by parallel agents on branches gB6_A, gB6_B5, gB6_S, merged here).
+Nothing compiled is left in B6 or A; in B5 only R_INIT's final RTS (BE3A: an override ending at BE3B would make
+x6z skip the 9925 block, which follows in the source at a lower address). Bytes from the listings (code under each
+range's 6502 labels; override text by its '; @ovr' marker), NOPs/iter by annotation from PROF gate runs, POISON=0,
+against 70b3fb0 (gate 59912).
+  B6 frame layer, hot/warm (67_gB6F)                       bytes before  after   NOPs/it before  after
+  f_setcol / f_line8 (8E41-8E6E)                                59        37           2.31      1.65
+  f_lines, f_sort, f_ships (8E73-8F37)                         287       226          24.03     19.16
+  f_ship to the face loop (8FC7-9026)                          131       103          20.56     17.17
+  f_proj0 / f_proj (9857-9892)                                  77        65          13.78     12.15
+  fsh_done, f_item, f_itemv, f_fins, ffi8 (90AC-921E, with
+    61_frame2's 920A T_POLY call)                              586       334          23.28     14.97
+  f_tchs, f_char1, f_eor (80F7-81B3)                           234       211           4.53      4.23
+  f_tmclr / f_tmst / f_tmget (81C1-81CF; f_cell's slots)        17        15           3.41      1.70
+  f_mark (81D1-8259)                                           158       150           5.70      3.96
+  f_delchar0, f_clrtext0, f_direct0 (8260-8305)                208       156           4.60      3.74
+  f_enter (878C-8837, with 61_frame2's head)                   236       176           8.65      6.24
+  F_CHAR..F_DIRECT, f_poly2, fpo_ld, f_enter2, f_sync,
+    f_dflush, fdl0 (AC09-AD66, with ACA5/ACDB)                 502       422          21.84     16.93
+  f_drule, f_b0new, f_unstar (AD71-AE5C)                       321       227          17.10     11.75
+  f_dots, f_lasers (92C2-9350)                                 221       161           2.24      2.01
+  F_LINE, F_CLOUD, F_SHPPT (9A5C-9AE8)                         221       172           1.00      0.85
+  f_behind / f_bdisc (96E8-9795)                               243       144          17.80      4.87
+  F_FRAME glue (84C4, 85E7, 85ED, 8612, 8627, 875D; the
+    flip wait excluded)                                        116       108          68.72     61.15
+  total 67_gB6F (1139 6502 instructions)                      3617      2707         239.6     182.5
+  B6 cold (66_gB6S): R_FLARE + fsd0 1261 -> 947, f_slot 192 -> 157, F_DSTAR 56 -> 50, hback rest 147 -> 128,
+    F_HANGAR/F_HANG0 46 -> 34, f_hback 18 -> 15, f_winding/f_smul (f_abs16 dead after f_behind) 198 -> ~86,
+    F_PDOT 76 -> 55, F_GUN/F_BOMB 74 -> 49, F_INIT empty (no caller; master's 99_dead too): 2187 -> ~1520
+  B5 (65_gB6B5): R_DISC2 (BABB-BDF1, its old patching head taken in; four base words copied per call instead of 20
+    patched operands) 1209 -> 950, R_RESETBUF 140 -> 83, R_INIT 95 -> 73, rl_mdq/rl_mdqa/rl_long 201 -> 131,
+    R_DOT + r_pclip + r_pm + r_dotg 230 -> 138, r_div8 47 -> 35, r_smx 40 -> 36, R_SPAN 35 -> 28, r_bcols 26 -> 25,
+    r_dp1 8 -> 8, B5DF 23 -> 20: 2054 -> 1527, 39.5 -> 28.7 NOPs/it
+  A (64_gB6A): r7_go8s 129 -> 76, r7_e16 443 -> 295, xok/r7_esgen/R_LINE/rl_gen 2111 -> 1151, rl_lpat 5 -> 0,
+    rl_line 152 -> 132: 2840 -> 1654, 75.0 -> 48.7 NOPs/it (SMC gone from A; rl_lstart/rl_lswap dead)
+Totals: about 10.7K of listing bytes -> 7.4K (B6 hot ~2.4, B6 cold ~2.0, B5 ~2.6, A ~1.8 bytes per 6502 instruction,
+against ~3.1 compiled); cb.py code bytes 101299 -> 97654 on 70b3fb0 (-3645), 98626 -> 95099 after merging master
+70c83ba (-3527). By annotation about -110 NOPs/iter (B6 -57, B5 -11, A -26, the rest relayout).
+Pitfalls found:
+  - x6z OPFIX/IMMFIX remap operands of compiled instructions: f_behind's F_PLZH/F_PLZL are &18FD/&18FE (61_frame2),
+    not B6 84A2/84A3; R_DISC2/r_smx read R_NDISCR through the relocated _NDR page (20_raster). The gate passed with
+    the wrong F_PLZ (planet always behind there); session tr1 caught it (a ship hidden behind the planet).
+  - zacc_set<m>/zacc_clr<m> keep A, F, BC, DE but clobber HL.
+  - an unconditional @J written with one space ('@J X') is neither a link.py split point nor a kzpart unit end; write
+    '@J  X' (units otherwise grow past KZLIM: NO ROOM).
+  - O labels for operand slots in hand text: 'DB opcode / Oxx_yyyy: / DW operand' (an indented 'EQU $+1' line does
+    not assemble); f_cell's 16-bit stores into f_tmst/f_tmld, F_HANGAR's into ff_lin's CALL, f_reset's into ff_stars.
