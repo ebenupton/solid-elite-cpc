@@ -667,7 +667,7 @@ link.py "code bytes" (cb.py): 101299 -> 99878 at 70b3fb0 (-1421); after merging 
 NOPs/iter by annotation (profile ticks of the code under these 6502 labels, gate POISON=0): 243.3 -> 214.8 (-28.5;
 the DELL1K vsync wait excluded). Gate POISON=0 59912 -> 59868 at 70b3fb0; 59926 merged (master 59918-59939);
 live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers, own live masks) on the merged build:
-mf1 dd1 s00252 dm7 cr2 mn1 pr1 pm1 py1 cr3 dn1 dj1 (chosen from the BBC coverage, bbc.pct, of these ranges: together
+mf1 dd1 s00252 dm7 cr2 mn1 pr1 pm1 py1 cr3 dn1 dj1 eq1 (all but eq1 chosen from the BBC coverage, bbc.pct, of these ranges: together
 they reach all of it that any kept session reaches).
 - The carry is the trap: DORND reads it (ROL A), and many paths hand it a carry left several routines back. Found by
   replay (cpca PCDUMP and replay_bbc.mjs PCPEEK at DORND, comparing the carry and RAND at each call): ST2 (STARS2's
