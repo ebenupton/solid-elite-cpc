@@ -486,13 +486,12 @@ XOR A
 LD (0x1134),A
 JP gzd22''')
 # (f_enter does not end the planet rows' keep: the BBC's F_DROK lives on through direct mode, and f_discspans reuses its rows when the key matches; clearing it here made the port rebuild them, and the first frame after a view change differed: session t_monkey iter 278)
-_gzO('B6',0x878C,0x878E,'LD A,64')
+# (B6 878C-878E, f_enter's head: now in 67_gB6F's 878C-8837)
 
 # R_POLY writes its edge tables over R_NDISCL/R_NDISCR: the planet rows' keep ends at every polygon
 _gzpi=''
-_gzO('B6',0x920A,0x920D,_gzpi+'@C LM_23A7')
-_gzO('B6',0xACA5,0xACA8,_gzpi+'@C LM_23A7')
-_gzO('B6',0xACDB,0xACDE,_gzpi+'@J  LM_23A7')
+# (B6 920A-920D, f_fins' T_POLY call: now inside 67_gB6F's 90AC-921E)
+# (B6 ACA5/ACDB, f_poly2's T_POLY calls: now in 67_gB6F's AC09-AD66)
 _gzO('B6',0xB473,0xB476,'LD (0x0FC8),A\n'+_gzpi)
 
 # ---- f_sight1 (B6 &937A-&93AE): the sight is gone (GSIGHT clear) and was drawn in this buffer: mark its box dirty

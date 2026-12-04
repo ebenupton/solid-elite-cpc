@@ -649,3 +649,146 @@ Lessons (both cost a failing replay set):
   SIGHT) read the carry too: LD A,0 not XOR A, INC A : DEC A not OR A, CCF after CP where the 6502 CMP's C flows on.
 - 57_gB4c.py's _O honours GBSKIP=start,start,... (hex 6502 starts) to leave blocks out: how the failures above were
   bisected (scratch var.sh: freeze the tree, link with GBSKIP, replay one session for N iterations).
+## Hand-written code for size: far-call thunks, dead code, cold rewrites (4 December 2026, branch of e9b5a6c)
+All by hand (no compiled code reinstated). Bytes by cb.py "code bytes" deltas (lsize estimates) unless marked seg (the
+linked segments' ends, thunks included) or rt (runtime, fixed RAM); NOPs by annotation (gate counts, cnt.bin, times the
+cycle change) and by the gate total.
+| change | bytes | NOPs/iter | how measured |
+|---|---|---|---|
+| G<s>_<t> far-call thunks: LD HL,t : JR to a tail shared per (segment, target segment) (PUSH HL : LD HL,zret<s> : EX (SP),HL : JP zfN<k>), 5 bytes not 10; busy ones (farw weight >= ZGHOT 0.1 calls/iter) keep the 10-byte form; only thunks something calls are made (29 had no caller) | -2562 seg (570 x 10 -> 5 x 10 + 536 x 5 + 51 tails x 8) | +8 (gate, same layout, 60144 -> 60152); +9 a cold call | seg ends, gate |
+| zacc_set/clr<m>: one variant (through zacc_tsb/trb) for every segment | -80 rt | ~1.5 (ratio agent's count) | runtime free 656 -> 736 |
+| dead: F_INIT (B6 &B858, no caller); lz_next/lz_off (stardust, no caller) | -144, -13 | 0 | cb.py |
+| MVS5 (HAL5 only; 0 in the gate): one body for ships and planet (lzvs/lzvb test TYPE), one shared ADD (lzvadd) | ~-290 | 0 | cb.py |
+| MVEIT's four QQ11 <> 0 MVS5 copies (the leftovers pair, charts in flight; 0 in the gate) call the out-of-line MVS5 (@C LM_3E62, IX IY BC DE kept) | -1112 | 0 | cb.py; mf1 replay identical |
+| NORM depths 2-6 (0 in the gate): one dzSQT copy in a loop | ~-190 | 0 | cb.py |
+| f_sight's dirty-extent scan (fzsx/fzsy, 0.009/iter): one counted loop for both buffers, no per-group OR pass or handlers | -347 | ~2.7 | cb.py, annotation |
+| DIALS: changed bars drawn by two shared tails (czdl6, czdlE1) | -133 | ~0.4 | cb.py, annotation |
+| gclr (dashboard text clear) counted loop; gzp_dv2 counted (PUSH BC, DJNZ); LL5 (LB4_A7E1) four steps a CALL x2 | -234 | ~3.8 + 1 + 0.3 | cb.py, ratio agent's counts |
+| RRL1 glyph rows 1-6 in a loop (IXH) | -209 | ~9 | cb.py, annotation (0.29 calls/iter x 32) |
+| XX16 transpose: one copy (bzxt16) for LB4_A992 and LB4_AE96 | -31 | ~0.9 | cb.py |
+| planet zkCvi/zkCvd: LD HL,zcu+1 / INC HL (no same-page assertion: a relayout broke it) | +2 | ~1 | cb.py |
+Totals, merged with master 70b3fb0 against 70b3fb0 itself: segment content 110858 -> 105775 (-5083), fixed data
+21107 -> 21057 (-50), runtime free 656 -> 688 (+32): -5165 bytes. Gate POISON=0 59912 -> 59939 (+27), live+POISON
+pass. (Before that merge, on e9b5a6c: 60214 -> 60232.) (A duplicate LL21I entry in
+99_dead.py, AA61-AA74 after 63_data's AA61-AB74, briefly brought LL21T's 256 bytes back into fixed data: removed.)
+Sessions replayed identical on the build (state and both framebuffers, their live masks): mf1, kc2, dm4, sv1, md1, cr2.
+With PROFCNT, mf1/kc2/dm4 run every rewritten path: MVS5 (HAL5 and the QQ11 <> 0 calls; mf1 19845 calls, 5371 of them
+the planet's half steps), NORM's looped depths (dzqk2: 543-2382, so not dead), fzsx_c, both DIALS tails, LL5, gzp_dv2,
+gclr, RRL1's loop and the shared transpose.
+Left (hand-written, found, not taken):
+  - r_dq's general boundary path (22_raster3 rzld/rze0-3/rzR1-3/rzf/rzq/rzp, ~2K, 0 in the gate): rze1-3 and rzR1-2
+    are one template per boundary index (rzN+j, rzO+j, rzc0/rzc1 by parity): a loop over j saves ~200 B; needs a
+    session that reaches it (none checked)
+  - hzp_clA/hzp_clB (60_frame, 0.003/iter): the same 46-byte clipped-edge set-up twice, differing in the table base;
+    IYH/stack juggling makes a shared form fiddly (~80 B)
+  - DVIDT's 16 unrolled steps (0.22/iter): a loop costs ~14 NOPs for ~120 B (8.6 B/NOP: worth it at r = 5);
+    whether its first 8 steps are dead (A < |Q| at every caller) is unproven
+  - stq_mp (147 B of per-slot SMC stores, mode switch 0.0003/iter) and the per-dial colour/compare blocks of DIALS
+  - the disc RTX (815 B) is already plain; its zcat/zsave loops could share the 16-byte entry walk (~40 B)
+
+
+## B7c and B5d finished by hand, 4 December 2026 (tools/ovr.d/70_cold.py, on master 70b3fb0)
+Every compiled range left in B7c (cold UI: charts, hyperspace, equip, market lines, missions, DETOK, disc menu, title)
+and B5d (the disc window: r_disc tail, the row replot, K mode) is now hand-written. A check (walk
+the items, skip overrides): no compiled 6502 instruction remains in either map. ovr.py's fnb override (B5d 8D3B-8D51)
+moved inside the new 8C3F-8D58 override. Bytes are Z80 under the 6502 labels of each range (listing; piece starts
+from the '; @ovr' markers, far-call thunks excluded); NOPs/iter from PROF runs of the POISON=0 gate, base = 70b3fb0.
+  range (6502 routines)                                         6502 ins  bytes before after  NOPs/it before after
+  B7c 8C62-8E29 TT182/TT81/TT111/readdistnce/dockEd/hyp/TTX111/wW   232        665    532       17.2   14.8
+  B7c 8F75-915D TT154/hyp1/GVL/GTHG/ptg/MJP/TT18/TT110/SUNLAU/
+                LCASH/MCASH/GCASH/bay                               221        645    493        0.5    0.4
+  B7c 915D-9367 EQSHP (et0..et11 cascade)/dn/eq/prx/qv/hm/refund    238        630    574        0.1    0.1
+  B7c 95F4-9645 MT26 (line input)                                    38        104     96        0      0
+  B7c 964A-976B FILEPR/ZERO/CATS/DELT/SVE/loading/SV1/SVEX          124        344    311        0.8    0.4
+  B7c 976D-97A6 GTDRV/LOD/LOR/ELT2F                                  26         67     66        0      0
+  B7c 8106-8138 MT27/MT28/DETOK3/DETOK/DTEN                          31         60     34        0.2    0.2
+  B7c 8148-8291 DTL2/DTEX/DETOK2/DT8/DTS/DT3/DTM/DT7/DT6/MT1..MT19/
+                VOWEL                                               166        473    338        3.7    2.6
+  B7c 853C-8687 PDESC/PD*/BRIEF*/DEBRIEF*/BRIS/PAUSE/MT23/MT29/PAS1/
+                PAUSE2/ping                                         145        452    364        0.6    0.5
+  B7c 9465-94F1 TT170/DEATH2/BR1/QU5/BAY/DFAULT                      62        182    162        0.2    0.1
+  B7c 83DD-8435 HME2..HME6                                           37        115    107        0      0
+  B7c 9866-9886 DKS3                                                 16         53     35        0      0
+  B7c 8028-805E (RTS) getzp                                          26         47     29        0      0
+  B7c 86AD-86EB SCALEY/tnpr/kg/DOXC/DOYC/TRADEMODE                   32         92     83        0.4    0.3
+  B5d 80FB-814D pf5/plain/s1/s2/alla/tail                            31         95     78       18.6   18.6
+  B5d 8150-815B r_dbm                                                 4         15     11       16.8   12.8
+  B5d 81CD-81E2 pt/m0 (r_bdn cleared by LDDR)                         9         30     29       22.4   18.5
+  B5d 8232-8242 z9 (+ r_dstars in line: 814D's 13.9 -> 0.8)           6         19     24       36.1   30.6
+  B5d 8C3F-8D58 r7_crep/rep/r7_rowrep/fnb                           113        333    262       22.6   18.4
+  B5d 8DB0-8DE5 krow/kp/r_kd3/r_kd1                                  20         62     59        0      0
+  B5d 8EF7-8F2F k_commit/k_kill/k_clear (LDIR)                       25         67     59        1.1    0.5
+  total                                                            1602       4550   3746      141.2  118.6
+Bytes per 6502 instruction 2.84 -> 2.34 (-804 bytes); -22.6 NOPs/iter by annotation; gate 59912 -> 59905 POISON=0,
+live+POISON pass. link.py "code bytes" (cb.py) 101299 -> 100336 (-963; it counts each @C/@J as 3).
+Sessions replayed IDENTICAL (state + both framebuffers, own live masks): dd1 eq1 eq2 dm4 on a first build (8C62-9367
+and the disc menu); on the full build pm1 px1 dd1 mk1 kc3 pt3 md1 pc1 pn1 tr1 pb1 dj1 eq1 sv2 dm5 py1 (16 sessions).
+- Method as in "Cold B7c screens by hand"; live.py's live_in of each callee (x4_ stubs resolved to their targets) decides
+  where the carry must be kept: DORND reads it (ROL), so it is exact on every path that can reach DORND (TT18, TT110,
+  hyp1/GVL, the mission fly-by into LL9B); TT66, CLYNS, CHPR, DASC, getzp do not read it. RTS live_out (callers) too:
+  hyR (8FD8) needs only Y. 6502 CMP-equal paths leave the carry set: SCF where DETOK (carry passthrough) follows.
+- DETOK keeps Y and V as PUSH DE / PUSH HL and the caller's A as PUSH AF (H on the way out); DTL2 keeps the last
+  character's carry in AF' across its pointer arithmetic to DTEX. The MT jump table (JMTB, DW of code labels: link
+  makes them thunks when far) is called through JP (HL), not DTM's self-modified CALL.
+- B5d: OB5d_81D7, OB5d_8DC3 and OB5d_8DCB are operand slots other code patches (high byte at +1): written as
+  'DB 0x21 / OB5d_xxxx: / DW base' (an 'X EQU $+1' line is indented by the override emitter and fails to assemble).
+  r7_crep drops its own R_PRCWB = 0 and DYZ >= DYA test: its one caller (20_raster's r_disc head) does both first.
+- Pitfalls: the QU5 hook (link_tail.py hk: LB7c_948B, the harness arms the commander patch there) must stay a label;
+  a long override's @J is shortened to JR from the previous link's label distances, which can be stale (one hand
+  JP instead); duplicate local labels (czqv1) across blocks.
+- What is left in my maps: nothing compiled. Further gains would come from sharing code between the hand blocks
+  (several screens repeat LD A,n : LD (XC),A : @C DETOK sequences) or from moving the disc/menu code to an overlay.
+
+## B6 / B5 / A compiled code by hand, 4 December 2026 (64_gB6A.py, 65_gB6B5.py, 66_gB6S.py, 67_gB6F.py; prefixes gba gbr gbs gbf)
+Every compiled range left in the frame layer (B6), the shared raster (B5) and the polygon window (A) replaced by
+hand-written Z80 (three of the four files written by parallel agents on branches gB6_A, gB6_B5, gB6_S, merged here).
+Nothing compiled is left in B6 or A; in B5 only R_INIT's final RTS (BE3A: an override ending at BE3B would make
+x6z skip the 9925 block, which follows in the source at a lower address). Bytes from the listings (code under each
+range's 6502 labels; override text by its '; @ovr' marker), NOPs/iter by annotation from PROF gate runs, POISON=0,
+against 70b3fb0 (gate 59912).
+  B6 frame layer, hot/warm (67_gB6F)                       bytes before  after   NOPs/it before  after
+  f_setcol / f_line8 (8E41-8E6E)                                59        37           2.31      1.65
+  f_lines, f_sort, f_ships (8E73-8F37)                         287       226          24.03     19.16
+  f_ship to the face loop (8FC7-9026)                          131       103          20.56     17.17
+  f_proj0 / f_proj (9857-9892)                                  77        65          13.78     12.15
+  fsh_done, f_item, f_itemv, f_fins, ffi8 (90AC-921E, with
+    61_frame2's 920A T_POLY call)                              586       334          23.28     14.97
+  f_tchs, f_char1, f_eor (80F7-81B3)                           234       211           4.53      4.23
+  f_tmclr / f_tmst / f_tmget (81C1-81CF; f_cell's slots)        17        15           3.41      1.70
+  f_mark (81D1-8259)                                           158       150           5.70      3.96
+  f_delchar0, f_clrtext0, f_direct0 (8260-8305)                208       156           4.60      3.74
+  f_enter (878C-8837, with 61_frame2's head)                   236       176           8.65      6.24
+  F_CHAR..F_DIRECT, f_poly2, fpo_ld, f_enter2, f_sync,
+    f_dflush, fdl0 (AC09-AD66, with ACA5/ACDB)                 502       422          21.84     16.93
+  f_drule, f_b0new, f_unstar (AD71-AE5C)                       321       227          17.10     11.75
+  f_dots, f_lasers (92C2-9350)                                 221       161           2.24      2.01
+  F_LINE, F_CLOUD, F_SHPPT (9A5C-9AE8)                         221       172           1.00      0.85
+  f_behind / f_bdisc (96E8-9795)                               243       144          17.80      4.87
+  F_FRAME glue (84C4, 85E7, 85ED, 8612, 8627, 875D; the
+    flip wait excluded)                                        116       108          68.72     61.15
+  total 67_gB6F (1139 6502 instructions)                      3617      2707         239.6     182.5
+  B6 cold (66_gB6S): R_FLARE + fsd0 1261 -> 947, f_slot 192 -> 157, F_DSTAR 56 -> 50, hback rest 147 -> 128,
+    F_HANGAR/F_HANG0 46 -> 34, f_hback 18 -> 15, f_winding/f_smul (f_abs16 dead after f_behind) 198 -> ~86,
+    F_PDOT 76 -> 55, F_GUN/F_BOMB 74 -> 49, F_INIT empty (no caller; master's 99_dead too): 2187 -> ~1520
+  B5 (65_gB6B5): R_DISC2 (BABB-BDF1, its old patching head taken in; four base words copied per call instead of 20
+    patched operands) 1209 -> 950, R_RESETBUF 140 -> 83, R_INIT 95 -> 73, rl_mdq/rl_mdqa/rl_long 201 -> 131,
+    R_DOT + r_pclip + r_pm + r_dotg 230 -> 138, r_div8 47 -> 35, r_smx 40 -> 36, R_SPAN 35 -> 28, r_bcols 26 -> 25,
+    r_dp1 8 -> 8, B5DF 23 -> 20: 2054 -> 1527, 39.5 -> 28.7 NOPs/it
+  A (64_gB6A): r7_go8s 129 -> 76, r7_e16 443 -> 295, xok/r7_esgen/R_LINE/rl_gen 2111 -> 1151, rl_lpat 5 -> 0,
+    rl_line 152 -> 132: 2840 -> 1654, 75.0 -> 48.7 NOPs/it (SMC gone from A; rl_lstart/rl_lswap dead)
+Totals: about 10.7K of listing bytes -> 7.4K (B6 hot ~2.4, B6 cold ~2.0, B5 ~2.6, A ~1.8 bytes per 6502 instruction,
+against ~3.1 compiled); cb.py code bytes 101299 -> 97654 on 70b3fb0 (-3645), 98626 -> 95099 after merging master
+70c83ba (-3527). By annotation about -95 NOPs/iter (B6 -57, B5 -11, A -26). Gate POISON=0 59939 after the merge,
+59875 after tools/relayout.sh (callw.txt refreshed: the rewrites dropped call-site labels); live+POISON pass both.
+Sessions replayed IDENTICAL (own live masks): B6 + B6-cold build: tr1 dd1 md1 eq1 sv2 mk1 pt3 kc3 dj1 pn2 sc1 dm5 cr2
+px3; final merged build (with A, B5, master): sv1 sc1 mn2 cr2 tr1 dd1 cs2 pm1 (plus each fork's own on its branch).
+Not run by any session or the gate: F_DSTAR, R_INIT (checked by reading).
+Pitfalls found:
+  - x6z OPFIX/IMMFIX remap operands of compiled instructions: f_behind's F_PLZH/F_PLZL are &18FD/&18FE (61_frame2),
+    not B6 84A2/84A3; R_DISC2/r_smx read R_NDISCR through the relocated _NDR page (20_raster). The gate passed with
+    the wrong F_PLZ (planet always behind there); session tr1 caught it (a ship hidden behind the planet).
+  - zacc_set<m>/zacc_clr<m> keep A, F, BC, DE but clobber HL.
+  - an unconditional @J written with one space ('@J X') is neither a link.py split point nor a kzpart unit end; write
+    '@J  X' (units otherwise grow past KZLIM: NO ROOM).
+  - O labels for operand slots in hand text: 'DB opcode / Oxx_yyyy: / DW operand' (an indented 'EQU $+1' line does
+    not assemble); f_cell's 16-bit stores into f_tmst/f_tmld, F_HANGAR's into ff_lin's CALL, f_reset's into ff_stars.
