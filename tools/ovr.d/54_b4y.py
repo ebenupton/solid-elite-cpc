@@ -397,7 +397,8 @@ O('B4',0x953C,0x9553)
 
 # DVIDT (A7CC-A7F3): (P+1 P) = (A P) / |Q| by 16 restoring steps (the dividend's sign bit dropped, as the 6502's
 # ASL P/ROL P+1 does); the quotient bits go in inverted (carry after CP/SUB) and are complemented at the end.
-# A = P OR T, X = 0, carry 0; Q = |Q| and T stored.
+# A = P OR T, X = 0, carry 0; Q = |Q| and T stored.  (size) The steps in a loop of 4 (D counts to 0; DEC keeps the
+# carry): 0.22 calls/iter, +16 NOPs a call, -80 bytes.
 O('B4',0xA785,0xA7AC,'''LD (13),A
 LD HL,121
 XOR (HL)
@@ -411,7 +412,11 @@ LD B,A
 LD HL,(12)
 ADD HL,HL
 XOR A
-'''+'RLA\nCP B\nJR C,$+3\nSUB B\nADC HL,HL\n'*16+'''LD A,L
+LD D,4
+dzdvt:
+'''+'RLA\nCP B\nJR C,$+3\nSUB B\nADC HL,HL\n'*4+'''DEC D
+JR NZ,dzdvt
+LD A,L
 CPL
 LD L,A
 LD A,H
@@ -928,52 +933,7 @@ DEC A
 DEC A
 LD (2174),A
 LB4_9DB0:
-RET
-LB4_9DB1:
-LD A,(212)
-INC A
-DEC A
-RET M
-LD HL,(64)
-LD (62),HL
-LD HL,0x0B3D
-LD E,191
-JR bwpl2b
-bwpl2a:
-LD A,(HL)
-INC A
-DEC A
-JR NZ,bwpl2ca
-bwpl2na:
-DEC HL
-DEC E
-bwpl2b:
-LD A,(HL)
-INC A
-DEC A
-JR NZ,bwpl2cb
-bwpl2nb:
-DEC HL
-DEC E
-JR NZ,bwpl2a
-DEC E
-LD HL,212
-LD (HL),E
-RET
-bwpl2ca:
-@C LM_3822
-EX AF,AF'
-LD HL,0x0A7E
-ADD HL,DE
-EX AF,AF'
-JR bwpl2na
-bwpl2cb:
-@C LM_3822
-EX AF,AF'
-LD HL,0x0A7E
-ADD HL,DE
-EX AF,AF'
-JR bwpl2nb''')
+RET''')
 
 # CHKON/PL31 (9E2C-9E69, with the RTS stubs PLS3/4/5): carry set = off screen.  X = K4 - K (low) when PL31 gets
 # that far, as the 6502; Y kept.

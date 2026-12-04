@@ -165,6 +165,19 @@ JR NZ,{p}
 OR H
 JP {z}
 {n}:
+CALL czCVneg{'A' if sgn=='AF' else sgn}
+{z}:
+LD H,A
+"""
+# the rare negative-result tails of _cv5sub, shared by every inline MVS5 copy (0.2/iter: +8 NOPs a call)
+def _cv5neg():
+    t=''
+    for sgn in ('B','AF'):
+        if sgn=='AF':
+            ts="EX AF,AF'\nXOR 0x80\nLD (0x7C),A\nXOR 0x80\nEX AF,AF'\n"; gb="EX AF,AF'"
+        else:
+            ts=f'LD A,{sgn}\nAND 0x80\nXOR 0x80\nLD (0x7C),A\n'; gb=f'LD A,{sgn}\nAND 0x80'
+        t+=f"""czCVneg{'A' if sgn=='AF' else sgn}:
 {ts}XOR A
 SUB L
 LD L,A
@@ -174,9 +187,9 @@ LD H,A
 {gb}
 XOR 0x80
 OR H
-{z}:
-LD H,A
+RET
 """
+    return t
 def _cv5(x,y,last,pl=False):
     # MVS5 inline: x' = x(1-1/512) + y/16 (sign ^ RAT2), y' = y(1-1/512) - x/16 (M's ADD rules, a tie takes
     # the term's sign).  t = (x ^ y ^ RAT2) & &80 = 0: x' is a same-sign add, y' a magnitude subtract; t = &80
@@ -238,7 +251,7 @@ LD ({y}),HL
 # that pair, for size, instead of four inline copies; it uses IX and IY, and C and E are kept as the inline copy did
 def _mvs5call(x,y):
     return f'PUSH BC\nPUSH DE\nPUSH IX\nPUSH IY\nLD C,{x}\nLD E,{y}\n@C LM_3E62\nPOP IY\nPOP IX\nPOP DE\nPOP BC\n'
-def _mvs5(rat,pairs,pl=False):
+def _mvs5(rat,pairs,pl=False,ool=False):
     # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11; the leftovers
     # are always made (one planet an iteration: smaller code)
     if pl:
@@ -284,6 +297,8 @@ LD A,L
 SBC A,0
 LD ({rat}),A
 """
+    # ool (size): all three pairs by the out-of-line MVS5 (ships' pitch group, RAT2 = 186's, 0.04/iter)
+    if ool: return t+''.join(_mvs5call(x,y) for x,y in pairs)+'LD B,0\nLD D,0\n'
     # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
     # LL9 rewrites them first
     for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5(0x9C+x,0x9C+y,False)
@@ -1035,7 +1050,7 @@ JP P,bzhsp9
 {_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
 {_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
 bzhsp9:
-{_mvs5(186,((15,9),(17,11),(19,13))).replace('{done}','bzMV8')}bzMV8:
+{_mvs5(186,((15,9),(17,11),(19,13)),ool=True).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
 ;
 LD A,(0xBB)
@@ -1350,7 +1365,35 @@ ALIGN 64,0
 dzm24t:
 ASSERT HIGH(dzm24t)==HIGH(dzm24t+63)
 '''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
-    for m in range(1,33):
+    # m >= 16 (0.13/iter of ~6): one shift-add loop for size (+~50 NOPs a call), A = the bits below m's leading one,
+    # then a sentinel one (shifted out last), the code kept in A' while the product is shifted and added
+    for m in range(16,33):
+        t+=f'dzmm{m}:\nLD A,{4 if m==32 else ((m&15)<<4)|8}\nJR dzmmG\n'
+    t+="""dzmmG:
+LD H,B
+LD L,C
+LD E,IYL
+LD D,0
+dzmmGl:
+ADD A,A
+RET Z
+EX AF,AF'
+ADD HL,HL
+RL E
+RL D
+EX AF,AF'
+JR NC,dzmmGl
+EX AF,AF'
+ADD HL,BC
+LD A,E
+ADC A,IYL
+LD E,A
+JR NC,$+3
+INC D
+EX AF,AF'
+JR dzmmGl
+"""
+    for m in range(1,16):
         t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
         bits=bin(m)[3:]; first=True
         for b in bits:
@@ -1627,7 +1670,7 @@ LD D,0
 RET
 '''
     return t
-_MVBODY+='\n'+_czv4()
+_MVBODY+='\n'+_czv4()+_cv5neg()
 
 
 # ---------------- leaf maths of the ship pipeline ----------------
@@ -1876,19 +1919,19 @@ LD {rh},A
 LD {rl},A
 {s}:
 '''
-_t=_lg(0x4A,'B','C')+_lg(0x4C,'D','E')+'EXX\n'+_lg(0x4E,'B','C')+'EXX\n'
-for _i in range(3):
-    _b=0x24+6*_i; n1=_u('n'); r1=_u('r'); s1=_u('s'); n2=_u('n'); o2=_u('o')
-    _t+=f'''LD A,({_b})
-{_fm('B','C')}LD IXL,A
-LD A,(0x4B)
-LD HL,{_b+1}
+_t=_lg(0x4A,'B','C')+_lg(0x4C,'D','E')+'EXX\n'+_lg(0x4E,'B','C')+'LD DE,0x24\nEXX\nLD HL,0x50\n'
+# (size) the three rows in one loop: DE' walks the XX16 row (0x24 + 6i ..), the pushed HL the XX12 pair (0x50 + 2i)
+# (0.12 calls/iter, ~25 NOPs a row more, ~280 bytes less)
+_rd='EXX\nLD A,(DE)\nINC DE\nEXX\n'
+n1=_u('n'); r1=_u('r'); s1=_u('s'); n2=_u('n'); o2=_u('o')
+_t+=f'''bzll51:
+PUSH HL
+{_rd}{_fm('B','C')}LD IXL,A
+{_rd}LD HL,0x4B
 XOR (HL)
 LD IXH,A
-LD A,({_b+2})
-{_fm('D','E')}LD IYL,A
-LD A,(0x4D)
-LD HL,{_b+3}
+{_rd}{_fm('D','E')}LD IYL,A
+{_rd}LD HL,0x4D
 XOR (HL)
 XOR IXH
 JP M,{n1}
@@ -1909,12 +1952,12 @@ JR {s1}
 {r1}:
 LD IXL,A
 {s1}:
-LD A,({_b+4})
 EXX
+LD A,(DE)
+INC DE
 {_fm('B','C')}EXX
 LD IYL,A
-LD A,(0x4F)
-LD HL,{_b+5}
+{_rd}LD HL,0x4F
 XOR (HL)
 XOR IXH
 JP M,{n2}
@@ -1932,9 +1975,15 @@ XOR 0x80
 LD IXH,A
 LD A,L
 {o2}:
-LD ({0x50+2*_i}),A
+POP HL
+LD (HL),A
+INC L
 LD A,IXH
-LD ({0x51+2*_i}),A
+LD (HL),A
+INC L
+LD A,L
+CP 0x56
+JP NZ,bzll51
 '''
 O('B4',0xA865,0xA8E6,_t+'''LD A,IXL
 LD (122),A
@@ -2823,7 +2872,8 @@ LD A,IYH
 LD (0x7F),A
 LD A,E
 PUSH DE
-{_XX16T}POP DE
+CALL bzxt16
+POP DE
 @J  LB4_B298
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').

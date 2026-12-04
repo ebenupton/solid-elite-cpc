@@ -2055,7 +2055,7 @@ O('M',0x2FA0,0x2FA4,"LD A,250\nLD (17),A")
 # (M 234C-237F, 23BA-2440, 2453-2466)
 for _a in (0x22BB,0x22BC,0x22BD,0x22CC,0x22CD,0x22CE,0x22CF,0x22D0,0x22D1,0x22D2,0x2466,0x2467,0x2551,0x25C4,0x25C6): refs['M'].add(_a)
 _nztk(0x23BA,0x23D5,0x85,'LM_247F','LA_8A48')
-_nztr(0x2453,0x2466,5,['LB5_BDF5'])
+O('M',0x2453,0x2466)        # (no caller left)
 O('M',0x23D5,0x240C,"""LD L,A
 LD A,5
 LD (244),A
@@ -3496,19 +3496,7 @@ SCF
 CCF
 @J  LM_26E4
 gmhp1:
-@J  LB4_98B9
-LM_2F3E:
-LD (LM_2F54),A
-CALL gmqg
-JR NZ,gmhdd
-CALL zdrop
-LD A,(LM_2F54)
-@J  LM_26D1
-gmhdd:
-LD A,(LM_2F54)
-INC A
-DEC A
-RET''')
+@J  LB4_98B9''')
 O('M',0x2F56,0x2F79,'''LD A,(LM_2F55)
 LD C,A
 LD SP,(zspsave)
@@ -3540,8 +3528,12 @@ O('M',0x74CA,0x74CF,'LD A,12\nJR LM_74CF\nLM_74CD:\nLD A,(OM_74CD)')
 # ---- to7/to4 (the ROM-bank byte &F4, A and flags kept), TTX66M, and the bank stubs STUBS7 (M 1F1E-2097: to7, a B7c
 # routine, to4) and STUBS4 (M 209D-22B6: to4, a B4/M routine, to7). JAMESON's and TT170's stubs (2064, 2091) have no
 # caller left (70_cold calls the B7c routines directly): not emitted.
+# A calling stub is CALL gmto<bk>x : @J t (6 bytes, was @C to<bk> : @C t : @J to<other>, 9): gmto<bk>x maps bank bk and
+# leaves the other bank's setter (to4/to7) as t's return address, so t's RET maps it back and returns to the stub's
+# caller (A, F, BC, DE kept throughout; a t that drops its return address skips the remap, as the 6502's would).
 def _stub(a,t,bk,j=False):
-    return f"LM_{a:04X}:\n@C LM_{'1F1E' if bk==7 else '1F2A'}\n"+(f"@J  {t}\n" if j else f"@C {t}\n@J  LM_{'1F2A' if bk==7 else '1F1E'}\n")
+    if j: return f"LM_{a:04X}:\n@C LM_{'1F1E' if bk==7 else '1F2A'}\n@J  {t}\n"
+    return f"LM_{a:04X}:\nCALL gmto{bk}x\n@J  {t}\n"
 _s7=[(0x1F4A,'LB7c_8040'),(0x1F53,'LB7c_993B'),(0x1F5C,'LB7c_96B7'),(0x1F65,'LB7c_86B0'),(0x1F6E,'LB7c_8084'),
      (0x1F77,'LB7c_912C'),(0x1F80,'LB7c_9412'),(0x1F89,'LB7c_86F1'),(0x1F92,'LB7c_86D5'),(0x1F9B,'LB7c_8FD9'),
      (0x1FA4,'LB7c_8311'),(0x1FAD,'LB7c_8842'),(0x1FB6,'LB7c_8C33'),(0x1FBF,'LB7c_8D18'),(0x1FC8,'LB7c_8746'),
@@ -3557,7 +3549,7 @@ _s4=[(0x209D,'LB4_9747'),(0x20A6,'LM_74CF'),(0x20AF,'LB4_A03B'),(0x20B8,'LB4_B9F
      (0x2151,'LB4_9BA2'),(0x215A,'LB4_A8EC'),(0x2163,'LB4_B59D'),(0x216C,'LB4_BB72'),(0x2175,'LB4_9742'),
      (0x217E,'LM_7400'),(0x2187,'LB4_8951'),(0x2190,'LB4_823F'),(0x2199,'LB4_9D0D'),(0x21A2,'LB4_963B'),
      (0x21AB,'LB4_A1DF',1),(0x21B1,'LB4_A5B8'),(0x21BA,'LB4_9637'),(0x21C3,'LM_7404'),(0x21CC,'LB4_9713'),
-     (0x21D5,'LB4_99F7'),(0x21DE,'LB4_9CE4'),(0x21E7,'LM_7DD9'),(0x21F0,'LB4_9640'),(0x21F9,'LB4_BB4C'),
+    (0x21DE,'LB4_9CE4'),(0x21E7,'LM_7DD9'),(0x21F0,'LB4_9640'),(0x21F9,'LB4_BB4C'),
      (0x2202,'LB4_96A0'),(0x220B,'LB4_A5DC'),(0x2214,'LM_7402'),(0x221D,'LB4_A019'),(0x2226,'LB4_B99D'),
      (0x222F,'LB4_8C49'),(0x2238,'LB4_A2D2'),(0x2241,'LM_7B6C'),(0x224A,'LB4_9B5B'),(0x2253,'LM_7E11'),
      (0x225C,'LB4_9FE8'),(0x2265,'LB4_A5BA'),(0x226E,'LB4_8B7C'),(0x2277,'LB4_BB80'),(0x2280,'LB4_99C2'),
@@ -3565,10 +3557,19 @@ _s4=[(0x209D,'LB4_9747'),(0x20A6,'LM_74CF'),(0x20AF,'LB4_A03B'),(0x20B8,'LB4_B9F
 O('M',0x1F1E,0x2097,'''LD HL,244
 LD (HL),7
 RET
+gmto4x:
+LD HL,LM_1F1E
+EX (SP),HL
+PUSH HL
 LM_1F2A:
 LD HL,244
 LD (HL),4
 RET
+gmto7x:
+LD HL,LM_1F2A
+EX (SP),HL
+PUSH HL
+JP LM_1F1E
 LM_1F36:
 LD A,(244)
 PUSH AF

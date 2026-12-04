@@ -2169,36 +2169,6 @@ LD HL,0xFFFF
 LD D,H
 LD E,L
 RET
-zf16s:
-CALL zfdivs
-JP zfclamp
-zfdivs:
-LD A,C
-ADD A,LOW(LB7_B54E+3)
-LD L,A
-LD A,E
-ADD A,LOW(LB7_B54E+3)
-LD E,A
-LD H,HIGH(LB7_B54E+3)
-LD D,H
-LD A,(DE)
-OR (HL)
-JR NZ,zfsbig
-LD A,E
-DEC L
-LD B,(HL)
-DEC L
-LD D,(HL)
-DEC L
-LD E,(HL)
-LD L,A
-DEC L
-LD C,(HL)
-DEC L
-LD A,(HL)
-DEC L
-LD L,(HL)
-LD H,A
 zfas:
 LD A,C
 CALL zfnormv
@@ -2211,21 +2181,6 @@ LD (pzv_vs+3),A
 LD A,B
 LD B,C
 JP zfuu
-zfsbig:
-LD A,E
-LD B,(HL)
-DEC L
-LD D,(HL)
-DEC L
-LD E,(HL)
-LD L,A
-LD C,(HL)
-DEC L
-LD A,(HL)
-DEC L
-LD L,(HL)
-LD H,A
-JR zfas
 zfdivr:
 LD A,C
 ADD A,LOW(LB7_B54E+3)
