@@ -792,3 +792,7 @@ Pitfalls found:
     '@J  X' (units otherwise grow past KZLIM: NO ROOM).
   - O labels for operand slots in hand text: 'DB opcode / Oxx_yyyy: / DW operand' (an indented 'EQU $+1' line does
     not assemble); f_cell's 16-bit stores into f_tmst/f_tmld, F_HANGAR's into ff_lin's CALL, f_reset's into ff_stars.
+After merging master ea8cb9a: link.py code bytes 94136 -> 91631 (-2505), data 25345 -> 25269 (-76); gate POISON=0
+59875 (master) -> 59824, live+POISON pass; cov sessions dj1 cr2 dd1 eq2 dm5 sv2 pm1 kc3 cr3 eq1 md1 mf1 IDENTICAL.
+B4+B7 compiled code before this round: 3205 6502 instructions, ~8.9K bytes (2.79 B/instr); after: 6 single
+instructions (17 bytes). Hand-written totals: A 2.47, B 2.13, C ~2.0 bytes per 6502 instruction reached.
