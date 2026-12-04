@@ -7,6 +7,7 @@ body=[]
 loadmap=[]
 for k,sg in enumerate(segs):
     body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
+    _b0=len(body)
     for p in sg:
         curpiece[0]=p; body+=conv(p.lines,k)
     curpiece[0]=None
@@ -14,7 +15,25 @@ for k,sg in enumerate(segs):
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
     # a local thunk pushes the return into zret<k> (which maps segment k back), so no saved config word
-    for t_ in sorted(locfar[k]): body+=[f'G{k}_{t_}:',f'  LD HL,zret{k}','  PUSH HL',f'  LD HL,{t_}',f'  JP zfN{owner_of[t_].seg}']
+    # Busy ones (farw/callw weight >= ZGHOT calls/iter) in full (10 bytes, 13 NOPs); the rest (most: cold code's far
+    # calls) are LD HL,t : JR to a tail shared by the thunks for one target segment (5 bytes, 22 NOPs), the tail in the
+    # middle of a run of at most 40 thunks so every JR reaches it.
+    _gh=float(os.environ.get('ZGHOT','0.02'))
+    _gc=collections.defaultdict(list)
+    # (only the thunks something calls: a site the conversion asked for may have gone since, e.g. an override's
+    # far @J that became a JR, so locfar can hold targets nothing in the segment uses)
+    _gu=set(re.findall(rf'\bG{k}_(\w+)',' '.join(body[_b0:])))
+    for t_ in sorted(t_ for t_ in locfar[k] if t_ in _gu):
+        if _zdw.get((k,t_),0)>=_gh: body+=[f'G{k}_{t_}:',f'  LD HL,zret{k}','  PUSH HL',f'  LD HL,{t_}',f'  JP zfN{owner_of[t_].seg}']
+        else: _gc[owner_of[t_].seg].append(t_)
+    for s_ in sorted(_gc):
+        _l=_gc[s_]
+        for j_ in range(0,len(_l),40):
+            _r=_l[j_:j_+40]; _tl=f'kzg{k}_{s_}_{j_}'
+            for i_,t_ in enumerate(_r):
+                if i_==(len(_r)+1)//2: body+=[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
+                body+=[f'G{k}_{t_}:',f'  LD HL,{t_}',f'  JR {_tl}']
+            if len(_r)==1: body+=[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
     # zsid: the segment's own config bits at its last byte (the configuration in force = (zsid) | (zxs))
     body+=[' ASSERT $<=0xFFFF',' DS 0xFFFF-$,0',f' DB {segbits(k)}']
     loadmap.append(f'seg{k}.bin {4+4*k+3} 0')

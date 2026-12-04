@@ -1676,8 +1676,9 @@ LD A,E
 AND 0x80
 OR 0x60
 RET'''
-# NORM square root: E keeps the low byte of R Q; the normalisation is unrolled (dzqk<k> = k double shifts), each
-# depth with its own copy of the dzSQT guess + correction, so no shift counter; HL = 0 ends at dzqk7 with D = 0.
+# NORM square root: E keeps the low byte of R Q; depths 0 and 1 of the normalisation are unrolled (dzqk<k> = k double
+# shifts), each with its own copy of the dzSQT guess + correction; depths 2-6 (no gate iteration reaches them) share
+# one copy in a loop with the count in C (dzqkl/dzqkf), for size; after six, H = 0 gives D = 0.
 def _dzlk(s):
     return f'''LD B,H
 LD C,L
@@ -1758,11 +1759,31 @@ bzntz2:
 LD (0x4C),A
 LD D,0
 RET
-'''+''.join(f'dzqk{k}:\nADD HL,HL\nADD HL,HL\nLD A,H\nCP 64\nJR C,dzqk{k+1}\n'+_dzlk(k)+'SRL D\n'*k+'JP dzqr\n' for k in range(1,7))+'''dzqk7:
+'''+''.join(f'dzqk{k}:\nADD HL,HL\nADD HL,HL\nLD A,H\nCP 64\nJR C,dzqk{k+1}\n'+_dzlk(k)+'SRL D\n'*k+'JP dzqr\n' for k in range(1,2))+'''dzqk2:
+LD C,1
+dzqkl:
+INC C
+ADD HL,HL
+ADD HL,HL
+LD A,H
+CP 64
+JR NC,dzqkf
+LD A,C
+CP 6
+JR C,dzqkl
+LD A,H
 LD D,0
 OR A
 JP Z,dzqr
 INC D
+JP dzqr
+dzqkf:
+PUSH BC
+'''+_dzlk('L')+'''POP BC
+dzqks:
+SRL D
+DEC C
+JR NZ,dzqks
 JP dzqr
 dzSQT:
 '''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))

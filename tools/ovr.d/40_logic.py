@@ -1085,13 +1085,6 @@ DEC IXL
 DEC A
 JP NZ,lz_body'''
 _exit='''JR lz_xx
-lz_next:
-DEC IYL
-DEC IXL
-LD A,IXL
-CP 0xA0
-JP NZ,lz_body
-JR lz_xx
 lz_kst:
 JP lz_ks
 lz_kct:
@@ -1159,9 +1152,6 @@ AND 128
 mz_a0y1:
 LD D,A
 JP mz_a0r
-lz_off:
-LD (IY+0),0
-JP lz_next
 lz_kc:
 OR A
 JR lz_kk
@@ -1930,79 +1920,9 @@ SUB H
 OR E
 LD H,A
 {t}d:'''
-def _mvsbase(pl=False):
-    # (H L) -= |H| >> 1 (planet, TYPE bit 7: >> 3), never borrowing through the sign
-    sh='AND 0x78\nRRCA\nRRCA\nRRCA' if pl else 'AND 127\nRRA'
-    return f'''LD A,H
-{sh}
-LD B,A
-LD A,L
-SUB B
-LD L,A
-JR NC,$+3
-DEC H'''
-def _mvsbody(pl):
-    # terms |v|/16 (planet |v|/32: upstream's half steps, b4c11a0/deb6a50)
-    t='p' if pl else ''
-    sl='ADD HL,HL\nADD HL,HL\nADD HL,HL' if pl else 'ADD HL,HL\nADD HL,HL\nADD HL,HL\nADD HL,HL'
-    sh='RLCA\nRLCA\nRLCA\nAND 3' if pl else 'RRCA\nRRCA\nRRCA\nRRCA\nAND 7'
-    return f'''LD H,(IY+1)
-LD L,(IY+0)
-LD B,H
-{sl}
-LD A,H
-LD (12),A
-LD A,B
-{sh}
-LD C,A
-LD A,(146)
-XOR B
-CPL
-AND 128
-OR C
-LD (6),A
-LD H,(IX+1)
-LD L,(IX+0)
-LD B,H
-{sl}
-LD E,H
-LD A,B
-{sh}
-LD D,A
-LD A,(146)
-XOR B
-AND 128
-LD C,A
-LD H,(IY+1)
-LD L,(IY+0)
-{_mvsbase(pl)}
-LD A,C
-{_mvsadd('lzv1'+t)}
-LD (IY+0),L
-LD (IY+1),H
-LD (86),HL
-LD H,(IX+1)
-LD L,(IX+0)
-{_mvsbase(pl)}
-LD (122),HL
-LD A,(12)
-LD E,A
-LD A,(6)
-LD C,A
-AND 127
-LD D,A
-LD A,C
-{_mvsadd('lzv2'+t)}
-LD (IX+0),L
-LD (IX+1),H
-LD A,(121)
-LD C,A
-LD A,IXL
-SUB 156
-LD E,A
-LD B,0
-LD D,B
-RET'''
+# One body for ships and the planet (MVS5's only caller is HAL5, the hangar: no gate iteration runs it), for size:
+# lzvs and lzvb test TYPE bit 7 themselves (planet: terms |v|/32 and base |v|/4096, upstream's half steps,
+# b4c11a0/deb6a50; else |v|/16 and |v|/512), and both ADDs share lzvadd.
 O('M',0x3E2E,0x3F6E,f'''LM_3E62:
 LD IX,0
 LD IY,0
@@ -2013,12 +1933,97 @@ LD IYL,A
 LD A,E
 ADD A,156
 LD IXL,A
+LD H,(IY+1)
+LD L,(IY+0)
+CALL lzvs
+LD C,A
+LD A,H
+LD (12),A
+LD A,(146)
+XOR B
+CPL
+AND 128
+OR C
+LD (6),A
+LD H,(IX+1)
+LD L,(IX+0)
+CALL lzvs
+LD D,A
+LD E,H
+LD A,(146)
+XOR B
+AND 128
+LD C,A
+LD H,(IY+1)
+LD L,(IY+0)
+CALL lzvb
+LD A,C
+CALL lzvadd
+LD (IY+0),L
+LD (IY+1),H
+LD (86),HL
+LD H,(IX+1)
+LD L,(IX+0)
+CALL lzvb
+LD (122),HL
+LD A,(12)
+LD E,A
+LD A,(6)
+LD C,A
+AND 127
+LD D,A
+LD A,C
+CALL lzvadd
+LD (IX+0),L
+LD (IX+1),H
+LD A,(121)
+LD C,A
+LD A,IXL
+SUB 156
+LD E,A
+LD B,0
+LD D,B
+RET
+lzvs:
+LD B,H
+ADD HL,HL
+ADD HL,HL
+ADD HL,HL
 LD A,(0x85)
 OR A
-JP M,lzvpl
-{_mvsbody(False)}
-lzvpl:
-{_mvsbody(True)}''')
+LD A,B
+RES 7,A
+JP P,lzvsh
+SRL A
+JR lzvs1
+lzvsh:
+ADD HL,HL
+lzvs1:
+SRL A
+SRL A
+SRL A
+SRL A
+RET
+lzvb:
+LD A,(0x85)
+OR A
+LD A,H
+RES 7,A
+JP P,lzvb1
+SRL A
+SRL A
+lzvb1:
+SRL A
+LD B,A
+LD A,L
+SUB B
+LD L,A
+RET NC
+DEC H
+RET
+lzvadd:
+{_mvsadd('lzva')}
+RET''')
 
 O('M',0x3B8B,0x3BBC)            # mlbz mlbr mlbk stlb: reached only from the native STL1
 # ---- STARS (the view dispatch): as compiled (X = VIEW-1 for STARS2, carry kept), and the side views clear R_STARPLOT's
