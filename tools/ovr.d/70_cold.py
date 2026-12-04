@@ -912,7 +912,8 @@ LD (0x0C98),HL
 @J LM_211B''')
 
 # ---- B7c FLKB, NLIN3/NLIN4/NLIN/NLIN5 (title underline), STATUS (status screen), plf2, 82D1-83DD. The equipment
-# flags go through czq (INC (HL) : DEC (HL) tests a flag and keeps the carry plf's TT27 reads).
+# flags go through czq (INC (HL) : DEC (HL) tests a flag and keeps the carry plf's TT27 reads); HL carries the
+# flag's address into it, so the calls are plain CALLs (same segment: a far call's thunk clobbers HL).
 O('B7c',0x82D1,0x83DD,'''RET
 LB7c_82D2:
 @C LM_209D
@@ -1022,13 +1023,13 @@ LD A,18
 @C czp2
 LD HL,0x0C62
 LD A,112
-@C czq
+CALL czq
 LD HL,0x0C5D
 LD A,111
-@C czq
+CALL czq
 LD HL,0x0C5C
 LD A,108
-@C czq
+CALL czq
 LD A,113
 LD (0x8D),A
 czqv:
