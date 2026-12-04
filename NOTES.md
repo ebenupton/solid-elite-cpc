@@ -707,6 +707,8 @@ and by the POISON=0 gate total.
   Q come from the nibbles with AND/ADD A,A/RRCA; each row is LD A,(BC) / XOR (HL) / AND &F0 / EX DE,HL / XOR (HL) /
   EX DE,HL / LD (row),A with B = D = H = HIGH Q.  The hangar's generic f_col (LB6_9249, its own packed words) reads
   the interleaved Q too (4i + r offsets).
+- Checked: gate POISON=0 59891 and live+POISON pass; all 36 sessions/cov replays IDENTICAL on this build (the hangar's
+  f_col tables are read in 32 of them, Q in all).
 - Pitfall: the first version shared one subroutine between f_ship's face loop and LB6_922F through @C: the
   partitioner put it in another segment and the far call clobbered HL (the entry pointer): screen difference at gate
   iteration 1295.  Pass nothing in HL across an @C.
