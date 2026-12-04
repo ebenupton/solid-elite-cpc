@@ -385,3 +385,58 @@ Built here (gate 60144 POISON=0 = unchanged, live+POISON pass): zspan and zpb_s 
 +19.7 NOPs), zse_l x4 and the pz_ztd/ztu hoist (+37 B, -37.8 NOPs). Net -178 segment code bytes (106554 -> 106376),
 -18 NOPs by profile. Biggest remaining removal: the cold G thunks (~4.6K bytes for ~10 NOPs) through one generic
 far call; next the 950 bytes of alignment pad before zsm2/fzgt_l/fzl_sql/mzqc/szqx (0 NOPs) and fzgt_l/r (~740 B).
+
+## Data space (branch data, 4 December 2026)
+Inventory: every data run of build/out/elite.lst split at its labels and named by the nearest BBC label (the
+routines.tsv names), with its readers (code lines naming one of its labels) weighted by cnt.bin, and a read map:
+cpce RPROF=file counts memory reads (not M1) per (segment, address); the union of the gate and the 37 sessions/cov
+replays gives the bytes ever read (scratch scripts inv3.py / dataA_top.py in the session scratchpad; the method is
+easy to redo: inventory rows = lst data runs, reads = RPROF). 41.7K of data in all (with xt, im and the runtime's
+tables); 3.5K of it never read in the gate or any cov session. Top items at cf4d049 (bytes, place, gate byte reads
+per iteration, bytes read gate / all sessions):
+  xt tables zrl/zrh/zxc/zxd (+runtime vars)  1K+   xt     300/it   zxc/zxd only 82 of 256 read (pages &40-&7D, &C0-)
+  TKN1 (extended tokens)       2888 seg4   7.9/it  2866/2866  DETOK scans to token X: ~730 bytes a call, 0.011 calls/it
+  gzct (f_col cache, ramps 0-8) 1152 seg3  2.9/it   552/1152  derived from LT_P0..8 + LT_HL at link time
+  HAZEL &DB00-&DEFF            1024 seg2 111/it     306/342   MV40's QS pages; &DD00/&DE00 read by nobody (copies mzXS/mzYS)
+  szqx / szm1t                 1024 each seg6 111, 49/it      speed tables, keep (frontier)
+  QQ18 (standard tokens)        960 fix0   1.9/it   849/948
+  F_TM (text map), ZEL1 (font)  768 each fix0/fix4             workspace / font
+  RUTOK                         644 fix0   0/it     204/204
+  mzTL / mzXS (stardust)        512 each seg0 328, 39/it       mzTL = HAZEL &DB00/&DC00 again (duplicate, other segment)
+  QSL / QSH                     512 each fix0 133/it           quarter squares 0..511
+  fzl_sql/sqh, fzgt_l/r, szilm/szirm, dzllt   256-512 each     speed tables derived from QSL/QSH, n*17, r_lm/r_rm, a formula
+  LL21T 256, r_xo/r_jm 512, ylookup 256, LT_P0..8 + LT_RL/RH 594: dead or one cold reader
+  alignment pad in segments ~1300 (TKN1 228, B7 &B522 236, LL21T 109, B7 &B7F8 107, szqx 127, ...); fixed holes 605
+Savings taken (bf48f65; each gated POISON=0 and live+POISON; the text change also replayed on all cov sessions):
+  - leftover-refs gaps stop at the BBC's next label: B4 &BE64-&BF61 (after lv_k2), B6 &BC57-&BD22 (after F_SLV): 458 B
+  - HAZEL &DD00/&DE00 not emitted (nobody reads them): 512 B
+  - ylookup computed in HL5/PIXEL (LD A,E : RRCA x2 : AND &3E : ADD A,&40, cold): 256 B fixed
+  - r_xo/r_jm (no reader), LL21T + its builder LL21I (no caller), LT_P0..8 + LT_RL/RH (gzct is built from them): 1.6K
+  - TKN1 not page-offset aligned (compiled (V),Y only); unreferenced code-to-data gaps not emitted (B4 &907D-&90FF,
+    131 B before log); emit_gap's DS for covered bytes relative (was to the BBC page offset: up to 255 B, B4 &BE4B)
+  - segment data first from &C000, aligned chunks where their pad is least, pads filled with unaligned chunks
+    (link_tail _dorder); link lsize counts DS n exactly. Segment padding ~1300 -> ~250 (mzqc 14, zsm2 91, szqx 67,
+    zsrec0 58 are left, inside code pieces)
+  - fzgt_l/r: glyph lines double the font nibbles in registers (+8 NOPs a line, 2.5 lines/it in the gate): ~740 B
+  - fzl_sql/sqh: L_REC reads QSL/QSH at |a+-b| (JP P/NEG, 1.2 calls/it): ~600 B
+  - dzllt: LLT = v ASR 1 + v ASR 3 + v ASR 6 computed (~27 NOPs/it): 229 B
+  - szilm/szirm: r_lm/r_rm + CPL in szk/szkx (37 masks/it): 512 B
+Totals: segment bytes used (end of each segment before its zsid pad, thunks and pads included) 116419 -> 110922
+(-5497, of which master 7d23366's -178); fixed data 21951 -> 21038 and fixed holes 605 -> 1518 (-913 usable);
+runtime free 437 -> 600. Gate POISON=0 60144 -> 60209 (+65 measured; by annotation fzgt ~20, fzl ~33, dzllt ~27,
+szilm ~37 = ~117, the rest relayout); ~2.1K of the savings cost NOPs (~18 B/NOP), ~4.3K cost none.
+Tried and backed out: dropping R_SETBUF's unread r_sbh_* entries (B5 &B4C0-&B4C9, &B4CC-&B4D1) and so the BBC star
+tables r_s0a..r_s1k (64 B each, ~670 B, never read in gate or sessions): screen difference at gate iter 1662, so
+something still depends on them or on the layout there; not found yet.
+Left (data):
+  - HAZEL &DB00/&DC00 (512 B, seg2) = mzTL (seg0): one copy if MV40/czv and the stardust shared a segment, or mzTL in
+    fixed RAM (needs mzqc's page before it: mzqc is code)
+  - text: Huffman over TKN1+RUTOK saves ~670 B before the decoder (~120 B) and a token index (TKN1 is scanned in
+    flight: 7.9 bytes/it, so the index is needed to keep the gate cost down); QQ18 ~150 B. Hand-written DTEN/ex needed;
+    DETOK2 relies on V/Y being preserved across calls, X's exit value is DETOK2's
+  - gzct (1152 B): f_col by hand from LT_P (594 B back) and LT_HL: net ~500 B for ~40 NOPs (12 B/NOP)
+  - zsm2 (256 B + pad, 6-8 B/NOP); the in-code page pads above (~230 B) by hoisting those tables into data chunks
+  - unused parts of page tables: zxc/zxd 174 each, szpt 245 (11 entries read): needs link support for holes
+  - small unreferenced BBC bytes in gaps (f_zsv 50, r_bcols 23, KTRAN 17, f_nib 16, r_sbd 14 ...: ~150 B): needs a
+    gap-drop list in x6z emit_gap
+  - workspace overlap by lifetime (F_HW2, the second disc's spans R_S2*, F_DSX/Y): not looked at
