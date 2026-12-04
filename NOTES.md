@@ -1093,3 +1093,23 @@ the TT22 change gives the same 59890), live+POISON pass.
 - Found on the way: master d6b6001's czqq2 takes HL across @C. With the TT22 change the partition moved czqq2 away from
   hyp1 and the gate diverged at iteration 648 (QQ2 copied from a code address: WLOG=C9A showed the LDIR source). The
   same bug was fixed on master meanwhile (e69983e, source in BC); this version is a byte shorter.
+Step 2 (after merging master e69983e): cold set-ups with the value inline, by two runtime helpers (src/rt.asm, always
+mapped, so a plain CALL from any segment reads the byte from the caller's segment): CALL zixc : DB n replaces
+LD A,n : LD (XC),A and CALL zicol : DB n replaces LD A,n : LD (COL),A (A = n and the flags as before; HL lost: every
+site checked dead, the next HL use is a load, a far @C/@J or RET). 48 sites (70_cold 41, 57_gB4a 4, 57_gB4b 3); the
+6502 YC/QQ17 stores (6 and 8 sites) and LD HL,YC : INC (HL) (7) do not pay for a helper.
+| change | bytes (cb.py) | NOPs/iter |
+|---|---|---|
+| zixc/zicol inline-byte set-ups, 48 sites | -48 (runtime +16: 2466 bytes free before) | 0 (gate unchanged) |
+Totals: cb.py code bytes 87349 (master e69983e) -> 87232 (-117: step 1 -69 after the merge, step 2 -48), data 21114
+(same); runtime +16 (2450 free). Gate POISON=0 59901 = master e69983e's 59901 (built here), live+POISON pass.
+Sessions replayed IDENTICAL (state + both framebuffers, own live masks) on the final build: eq1 eq2 pr1 dd1 mk1 px1 md1
+pt3 dm5 dj1 kc3 cr2 sv2 pc1 pn1 py1 (EQSHP purchases, charts, buy/sell, disc save/load, status, title, flight messages,
+hyperspace countdown); eq2 md1 pr1 also on the step-1 build.
+What is left / why the yield is small: the cold UI code was already written for size, and its repetition is mostly
+argument-computing code between calls, not data. The table forms that remain (print-script walker ~50 net, TT102 key
+table ~10, STATUS flag table ~14 with exact XX4/carry/Y) each save less than the risk of reproducing TT27's carry and Y
+per call is worth. Inline-value helpers in rt pay only for targets with >= ~9 sites (XC, COL); a call target with the
+token inline needs a far-callable entry per target (an F_ thunk in rt, 6 bytes), which only DETOK (14 sites) and TT27
+(13) would just repay. The larger remaining cold-code gain is structural (disc overlays for the docked screens), not
+tables.

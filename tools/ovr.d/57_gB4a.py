@@ -831,10 +831,10 @@ LD HL,0x81
 LD (HL),D
 @C LB4_8C62
 @C LB4_999C
-LD A,0xFF
-LD (0x11),A
-LD A,12
-LD (0x10),A
+CALL zicol
+DB 0xFF
+CALL zixc
+DB 12
 LD (0x12),A
 LD A,146
 @C LB4_97EA
@@ -1043,8 +1043,8 @@ cz4f2:
 LD HL,0x087C
 LD (HL),C
 PUSH AF
-LD A,0x0F
-LD (0x11),A
+CALL zicol
+DB 0x0F
 LD A,(0x0C81)
 OR A
 @C LB4_A62B
@@ -1059,8 +1059,8 @@ JR Z,cz4f3
 cz4f3:
 LD A,21
 LD (0x12),A
-LD A,0x0F
-LD (0x11),A
+CALL zicol
+DB 0x0F
 LD C,B
 LD A,B
 LD (0x13),A
