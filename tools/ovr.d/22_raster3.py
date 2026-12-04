@@ -1810,7 +1810,7 @@ assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==4,_tzt.count('LD A,C\nRRCA\nR
 def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
 def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szm1t:\n'+''.join('DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16))+'\n' for k in range(4) for r in range(16))+'szcol:\nDS 512,0\n'+'szilm:\n'+''.join('DB '+','.join(str(255^_szlm(x)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szirm:\n'+''.join('DB '+','.join(str(255^_szrm(x)) for x in range(16*r,16*r+16))+'\n' for r in range(16))
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szm1t:\n'+''.join('DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16))+'\n' for k in range(4) for r in range(16))+'szcol:\nDS 512,0\n'
 # ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
 # read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
 # row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
@@ -1819,11 +1819,9 @@ CPL
 AND (HL)
 LD (HL),A
 '''
-# the two-byte and run paths' masks from the inverted tables szilm / szirm (NOT r_lm, NOT r_rm): no CPL
-_SZKI=f'''LD A,(BC)
-AND (HL)
-LD (HL),A
-'''
+# the two-byte and run paths' masks: r_lm / r_rm (fixed, B5 &9E00/&9F00) and CPL (inverted copies szilm/szirm were
+# 1 NOP a mask faster: 512 bytes for ~37 NOPs/it, dropped for space)
+assert all(snapbyte('B5',0x9E00+x)==_szlm(x) and snapbyte('B5',0x9F00+x)==_szrm(x) for x in range(256)), 'r_lm/r_rm'
 _SZK=f'''szk_1:
 ADD A,HIGH(szm1t)
 LD B,A
@@ -1841,24 +1839,24 @@ JR NC,szk_1
 szk_m:
 CP 0xFC
 JR C,szk_r
-LD B,HIGH(szilm)
-{_SZKI}INC L
-LD B,HIGH(szirm)
+LD B,HIGH(LB5_9E00)
+{_SZKM}INC L
+LD B,HIGH(LB5_9F00)
 LD C,E
-{_SZKI}RET
+{_SZKM}RET
 szk_r:
 RRCA
 AND 0x7E
 LD (szk_j+1),A
-LD B,HIGH(szilm)
-{_SZKI}INC L
+LD B,HIGH(LB5_9E00)
+{_SZKM}INC L
 XOR A
 szk_j:
 JR $
 '''+'LD (HL),A\nINC L\n'*63+f'''szk_l:
-LD B,HIGH(szirm)
+LD B,HIGH(LB5_9F00)
 LD C,E
-{_SZKI}RET
+{_SZKM}RET
 '''
 _szk_i=_SZK.index('szk:\n'); _szk_j=_SZK.index('LD A,C\nOR 3\nSUB E\n'); _szk_k=_SZK.index('szk_r:\n')
 _SZKX=(_SZK[:_szk_i]+'szk:\n'+_SZK[_szk_j:_szk_k]).replace('szk','szkx').replace('RET\n',_SZWX_EXIT)+_SZK[_szk_k:].replace('szk_','szkx_').replace('RET\n',_SZWX_EXIT)
