@@ -691,3 +691,47 @@ Pitfalls found:
     '@J  X' (units otherwise grow past KZLIM: NO ROOM).
   - O labels for operand slots in hand text: 'DB opcode / Oxx_yyyy: / DW operand' (an indented 'EQU $+1' line does
     not assemble); f_cell's 16-bit stores into f_tmst/f_tmld, F_HANGAR's into ff_lin's CALL, f_reset's into ff_stars.
+
+## Data grind gD2, 4 December 2026 (branch of ea8cb9a: tools/ovr.d/63_data.py, 40_logic, 50_b4, 11_disc; x6z/link)
+Read map: cpce RPROF union of the gate and all 36 sessions/cov replays on the ea8cb9a build (scratch gD2/rmap.py:
+lst data runs split at labels; 2,120 bytes never read, mostly blueprints/face lists of ships no session meets and
+the second disc's spans R_S2*), a write map (cpce WPROF, gate's first 60 s), and a label-use check of every range
+dropped.  Base: cb.py 94136 + 25345 = 119481; link: fixed data 20981, segments 101390 (sum of "fixed data .. segs"),
+fixed holes 1575, runtime free 802; gate POISON=0 59854.
+
+| item | how | cb.py bytes | other |
+|---|---|---|---|
+| star records r_s0y..r_s1b, r_s1k, r_s0k (B5 run-page tails, 11 x 64 + 2 x 48) and r_sbh_* (&B4C2-&B4D1) | DROP | -776 | fixed |
+| HAZEL &DB00/&DC00 (MV40/czv4's products) | read mzTL instead; mzqc+mzTL now one page-aligned fixed XDATA chunk | -512 (data -512; code -770, data +770) | segments -1280, fixed +768 |
+| F_SR's tail emitted twice (B6 &B8AE-&B8E9) | DROP | -60 | |
+| zbuf (disc sector buffer, 512, RTX) | EQU F_HW/F_HW2 (dead in direct mode: f_enter2 zeroes f_hwr/f_hw2r) | 0 (RTX not in cb.py) | segment -512 |
+| FC_DETTAB's eleven empty detail lists | one kept, LALIAS | -20 | |
+| unread BBC bytes: f_zsv 50, r_ov tail 25, pads 23+13+13+12+12+11+11+9+4+4+4+3+2, KTRAN 17, f_nib 16, r_sbh_bdx1/2/bdn 10, SPMASK 12, PXCL 8, otab 6, msbpars 5, TWOS 4, TENS 4, l7_off 3, lv_defh 3, f_cxh 3 | DROP | -257 | |
+| total | | 117848 (-1633) | segments 99650 (-1740), fixed data 20228 (-753), fixed holes 2328, runtime free 2318 |
+
+Total footprint (segments + fixed data) 122371 -> 119878 (-2493).  Gate POISON=0 59854 -> 59843 (no cost).
+
+New link support: DROP(mp,a,b) (x6z GAPDROP: BBC bytes, SKIP workspace or data items, never emitted, labels
+included, so a use left anywhere fails the assembly; an empty override O() keeps the label: r_sbh_bdx0 &B2EF,
+read by 20_raster, came out at a random address that way, gate iteration 64); XDATA (an override's own data chunk,
+fixed when no L/O label uses it); LALIAS (a label's uses become another's); XASSERT (assembler ASSERTs from ovr.d).
+
+Why the first data round's star-table drop failed (iteration 1662 then, iteration 0 here): two latent layout bugs,
+neither in the dropped bytes, both shown by any change of the fixed layout:
+1. a zero-size chunk placed at a real chunk's address and emitted after it: DS st-$ went negative, sjasmplus moved $
+   back but kept writing the binary forward, so the following fixed data (UNIV, LM_3808, ...) sat 5 bytes off its
+   labels.  Now: zero-size chunks sort first, and link_tail fails on "Negative BLOCK".
+2. R_S2R0 (B5d &8F40) and R_S2R1 (B5 &BF40) were unaligned chunks, but R_SETBUF patches only their users' high
+   byte, so the two must share a low byte: they did by luck (both xx00).  Now aligned, and asserted with R_S2L0/L1.
+
+Looked at and left:
+- vertex lists shared by Cobra Mk III/_P (168), Python/_P (66), asteroid/rock hermit (54): 288 bytes, but vertices
+  are inline after the header (XX0+20) and XX0 has ~20 readers (LL9, F_GUN, ...), and cpce compares ZP pointers into
+  the blueprints by BBC offset: not worth it here.  Edges/faces are already shared (negative offsets).
+- FC_*_F: no identical tables, overlap packing would save 16 bytes.
+- zxc/zxd: every page is a possible zxl pointer target in some layout (fixed RAM at &02-&3F and &80-&BE), so their
+  "unused" entries are layout-dependent: no holes.
+- workspace by lifetime: only direct-mode-only buffer is zbuf (done).  Buffer 1's raster state and F_HW/F_HW2 are
+  dead in direct mode, nothing else docked-only needs room; STLZV/mzqc caches persist across docking (tags emptied
+  only by BEGIN).
+- R_S2L0/L1/R0/R1 (768) never read in any session or the gate (no two-disc frame), but they are the game's.

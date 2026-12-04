@@ -372,6 +372,16 @@ OV={}          # (map,addr) -> (endaddr, text)
 # (map,addr) -> n: a 6502 buffer that runs on over the code after it (the BBC's F_SR overlays F_INIT, run once):
 # the data that ends at addr gets n zero bytes more, so link.py packs nothing there (see emit_gap)
 DATAPAD={}
+# (map,addr) of BBC bytes in gaps (SKIP workspace, padding) that nothing in the port reads or writes: never emitted
+# (emit_gap and the leftover-refs pass skip them; a label still used there fails the assembly). ovr.d: DROP(mp,a,b)
+GAPDROP=set()
+# data chunks written by overrides (mp, addr, text): link.py makes each a data chunk of its own (addr's low byte = its
+# page offset, as for BBC data: 0 = page aligned); with no L/O label users it is fixed data, seen by every segment
+XDATA=[]
+LALIAS={}   # label -> label (link.py rewrites every use)
+XASSERT=[]  # assembler ASSERT expressions appended to the build (ovr.d)
+def DROP(mp,a,b):
+    for x in range(a,b): GAPDROP.add((mp,x))
 BITN=set()     # (map,addr) of BIT abs/zp items whose Z and V the overrides declare dead (x6z then tests N only, no zbit)
 ACCINL=set()   # (map,addr) of LDA #m : TSB/TRB &FE34 TSB/TRB items to compile in line (link.py @ACC), hot sites only
 HWOPS=[]
@@ -883,6 +893,10 @@ def emit_map(mp):
             if (gap or it.addr-prev_end>=256 or it.kind=='D' or prevk=='D') and not padonly:
                 start('data',prev_end); emit_gap(g,mp,prev_end,it.addr)
                 for x in range(prev_end,it.addr): emitted.add(x)
+        if it.kind=='D' and all((mp,x) in GAPDROP for x in range(it.addr,it.end)):
+            # a dropped data item: no bytes and no label (a use left anywhere fails the assembly)
+            for x in range(it.addr,it.end): emitted.add(x)
+            prev_end=it.end; k+=1; continue
         if it.kind=='D' and i not in skipbyte:
             start('data',it.addr)
             emit_data(g,mp,it)
@@ -934,6 +948,10 @@ def emit_gap(g,mp,a,b):
         # bytes covered by code elsewhere keep their room (zeros), relative to the chunk: a DS to the BBC page
         # offset (as before) padded up to 255 bytes when the chunk itself is not page-offset aligned
         if x in cover[mp]: fl(); nskip+=1; continue
+        if (mp,x) in GAPDROP:
+            fl()
+            if nskip: g.o.append(f' DS {nskip},0'); nskip=0
+            continue
         if nskip: g.o.append(f' DS {nskip},0'); nskip=0
         if (x in refs[mp] or x==a) and (mp,x) not in deflab:
             fl(); deflab.add((mp,x)); g.lab(f'L{mp}_{x:04X}')

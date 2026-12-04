@@ -912,7 +912,9 @@ LD (0x0C98),HL
 @J LM_211B''')
 
 # ---- B7c FLKB, NLIN3/NLIN4/NLIN/NLIN5 (title underline), STATUS (status screen), plf2, 82D1-83DD. The equipment
-# flags go through czq (INC (HL) : DEC (HL) tests a flag and keeps the carry plf's TT27 reads).
+# flags are tested by INC (HL) : DEC (HL) (keeps the carry plf's TT27 reads), in line: they went through a shared czq
+# reached by @C with HL = the flag, which a far call (HL = target) clobbers when a relayout splits them (gD2: the
+# status screen listed equipment the commander lacked)
 O('B7c',0x82D1,0x83DD,'''RET
 LB7c_82D2:
 @C LM_209D
@@ -1021,14 +1023,26 @@ ADD A,21
 LD A,18
 @C czp2
 LD HL,0x0C62
+INC (HL)
+DEC (HL)
 LD A,112
-@C czq
+JR Z,czqs1
+@C czp2
+czqs1:
 LD HL,0x0C5D
+INC (HL)
+DEC (HL)
 LD A,111
-@C czq
+JR Z,czqs2
+@C czp2
+czqs2:
 LD HL,0x0C5C
+INC (HL)
+DEC (HL)
 LD A,108
-@C czq
+JR Z,czqs3
+@C czp2
+czqs3:
 LD A,113
 LD (0x8D),A
 czqv:
@@ -1092,10 +1106,6 @@ JR Z,czst
 CP A
 SCF
 RET
-czq:
-INC (HL)
-DEC (HL)
-RET Z
 LB7c_83D5:
 czp2:
 @C LM_20EE
@@ -1703,6 +1713,7 @@ czen4:
 @J  LB7c_94C0''')
 
 # ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
+# (czfn takes HL: plain CALLs, which bind it to its callers' segment; an @C may be a far call, whose thunk clobbers HL)
 refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
 O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
 LD DE,0x087E
@@ -1716,7 +1727,7 @@ LDIR
 LD HL,0+(LM_36F7)
 LD DE,0+(LB7c_97BE+10)
 LD B,7
-@C czfn
+CALL czfn
 @C LB7c_8040
 LD C,LOW(LB7c_97BE)
 LD E,HIGH(LB7c_97BE)
@@ -1747,7 +1758,7 @@ LB7c_9832:
 LD HL,0xA1
 LD DE,0+(LB7c_97DE+10)
 LD B,7
-@C czfn
+CALL czfn
 @C LB7c_8040
 LD C,LOW(LB7c_97DE)
 LD E,HIGH(LB7c_97DE)
@@ -2068,7 +2079,7 @@ O('B7c',0x8F75,0x915D,'''LD (0x70),A
 RET
 LB7c_8F78:
 @C LB7c_8E72
-LD HL,0x0CA0
+LD BC,0x0CA0
 @C czqq2
 LB7c_8F99:
 @C LM_20AF
@@ -3398,7 +3409,7 @@ LD E,100
 @C LB7c_867C
 @C LB7c_8D18
 @C LB7c_8E72
-LD HL,0x5E
+LD BC,0x5E
 @C czqq2
 LB7c_94C0:
 LD A,0xFF
@@ -3408,7 +3419,10 @@ INC A
 DEC A
 @J LM_21AB
 czqq2:
+; (source in BC, not HL: a far call's thunk clobbers HL; LDIR leaves BC = 0 as before)
 PUSH DE
+LD H,B
+LD L,C
 LD DE,0x0C9A
 LD BC,6
 LDIR

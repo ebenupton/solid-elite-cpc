@@ -682,7 +682,7 @@ for _i in range(256):
     _hz[0xDD00-0xC000+_i]=0 if _m>=120 else (_i^128 if _i<128 else (-_i)&255)
     _hz[0xDE00-0xC000+_i]=0xFF if _m>=120 else 0 if _m>=96 else ((0x60-_i)&255 if _i<128 else _m+0x60+(1 if _m==0 else 0))
 snap['hazel']=bytes(_hz)
-for _a in (0xDB00,0xDC00): refs["HZ"].add(_a)   # (B4 MV40 reads these two pages; the stardust has its own copies, mzTL/mzXS/mzYS)
+# (HAZEL &DB00/&DC00, the same products, are not emitted: MV40 and czv4 (50_b4) read mzTL, below)
 # the stardust's own copies (after mzqc, page aligned): the HAZEL tables are shared with B4 code (50_b4 _TLB),
 # which would make them fixed data
 _TL='HIGH mzTL'
@@ -690,7 +690,10 @@ _XS='HIGH mzXS'
 def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for i in range(0,len(b),32))
 # the private mzYS: off = &FE (HAZEL's 0), kill = &FF, so one CP &C0 tests both (valid y is 1..191)
 _mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
-_mzdat='mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])+'mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)
+_mzdat='mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)
+# mzqc (the divide cache, run-time) and mzTL (the products, read by MV40/czv4 in B4 too): one page-aligned fixed
+# data chunk, seen from every segment, so HAZEL &DB00/&DC00 (the same products) need not be emitted
+XDATA.append(('XD',0xBC00,'mzqc:'+chr(10)+'DS 256,0'+chr(10)+'mzTL:'+chr(10)+_db(_hz[0xDB00-0xC000:0xDD00-0xC000])))
 assert _qs4(192)<0x10000
 def _mac(t):
     # DE += A*B (A = m 0..127, B = k 0..63) from the symmetric table. Clobbers A C H L.
@@ -1503,8 +1506,6 @@ RET
 mzdc:
 DS 256,0
 ALIGN 256,0
-mzqc:
-DS 256,0
  ASSERT HIGH(mzqc)+1==HIGH(mzTL)
 '''+_mzdat
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which

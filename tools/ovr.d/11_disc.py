@@ -1,5 +1,8 @@
 # Disc: DOSCLI's SAVE / LOAD / CAT / DELETE strings handled natively (uPD765), commanders in a reserved area of the disc:
 # track 39 sector C1 = directory (32 entries x 16 bytes: flag, 15 name bytes), entry n's data at track 38-n/9, sector C1+n%9.
+# zbuf (the sector buffer, 512 bytes) is the frame layer's half-width tables F_HW/F_HW2 (B6 &B604-&B803, fixed data):
+# a disc command runs in direct mode, and the first record-mode frame after it (f_enter2, 67_gB6F) forgets them
+# (f_hwr = f_hw2r = 0), as the BBC's f_enter does after using them as its buffer.
 RTX.append(r'''
 zdos:
     DI
@@ -352,9 +355,10 @@ ztrk: DB 0
 zsec: DB 0
 zslot: DB 0
 znam: DS 16
-zbuf: DS 512
+zbuf EQU LB6_B604
 ''')
 refs['M'].add(0x22C8)
+refs['B6'].add(0xB604)   # (zbuf)
 # DOSCLI: copy the command somewhere every segment can see, then the native handler
 O('B7c',0x98E7,0x993B,'''LD A,0x80
 LD (LM_22C8),A
