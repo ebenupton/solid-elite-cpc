@@ -650,6 +650,8 @@ RET''')
 
 # ---- NWSTARS, WPSHPS, FLFLLS, DET1 (the CRTC blank is not needed), SHD, DENGY. NWSTARS keeps the carry DORND
 # chains through from its caller (INC/DEC for the QQ11 test, SET 3 for ORA #8; IX for the three star tables). SHD falls into DENGY.
+# WPSHPS keeps the carry too (INC/DEC for the slot test, ADD HL and the AND #&A7 inside EX AF,AF'): RES2 -> WPSHPS
+# -> ZERO -> ZINF hands it on, and the mis-jump's MJP -> GTHG -> Ze -> DORND reads it (session kc2).
 O('B4',0x9998,0x9A15,'''LD A,(0x81)
 INC A
 DEC A
@@ -680,9 +682,12 @@ LB4_99C2:
 LD C,0
 gbn2:
 LD HL,0x0841
+EX AF,AF'
 ADD HL,BC
+EX AF,AF'
 LD A,(HL)
-OR A
+INC A
+DEC A
 JR Z,gbn4
 JP M,gbn3
 LD (0x85),A
@@ -699,10 +704,12 @@ LD A,(0x7D)
 LD C,A
 LD HL,(0x38)
 LD DE,31
+EX AF,AF'
 ADD HL,DE
 LD A,(HL)
 AND 0xA7
 LD (HL),A
+EX AF,AF'
 gbn3:
 INC C
 JR NZ,gbn2

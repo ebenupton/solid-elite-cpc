@@ -875,3 +875,19 @@ plain CALL (master: 2142 bytes over 577 sites, 3.7). zret/zfN/zd live in screen 
 Left: G thunks with two sites (5 + 2x3 vs 2x6 inline: no gain); tails, one per (segment, target segment), 8 bytes each,
 ~28; a zfind/zsave shared walk saves ~5 bytes (not taken); zirq1/zirq5's CRTC writes as a table loop would cost
 ~30 NOPs a frame; kz2n2/kz2n3 sharing a tail costs ~6 NOPs a frame for 8 bytes.
+
+## kc2 regression: WPSHPS lost the carry for the mis-jump's DORND, 4 December 2026 (role fK, on master 4fb1b22)
+Kept session cov/kc2 (docked keys) replayed IDENTICAL on ea8cb9a and 540dcca (map M by hand: screens as the BBC at 400
+iterations) and differed from 488f4b6 (gB4 merge) on: screen at iter 234 (two dust pixels in other places), state at
+234 RAND+1..3 and the SX/SY/SZ tables. GBSKIP bisect did not link (compiled B4 back = NO ROOM), so found directly:
+BBC PCPEEK at DORND (4:a03b) vs cpca PCDUMP at LB4_A03B (cfg 21) showed the same RAND into iter 234 and the first
+differing DORND call entered with carry 1 on the BBC, 0 on the CPC, from Ze (ret a01f) <- GTHG (8fdc) <- MJP1. Iter 234
+is a mis-jump: TT18 -> DORND >= &FD -> MJP: TT66, LL164, RES2, STY, then GTHG with RES2's carry, set by its ASL A
+(&80 -> 0) and handed on through WPSHPS (no ships: LDA &0841,X : BEQ keeps it), ZERO and ZINF, into Ze's DORND.
+57_gB4b's WPSHPS tested the slot with OR A, and its ADD HL,BC (slot pointer), ADD HL,DE and AND #&A7 (the AND of
+byte 31) also changed the carry the 6502 keeps. Fix: INC A : DEC A for the test (S still right for JP M), the ADDs and
+the AND inside EX AF,AF' (A after the AND is dead: the loop reloads it, FLFLLS sets A = 0). +6 bytes, cold (WPSHPS
+runs at launch/hyperspace/death only): gate NOPs unchanged.
+Sessions on the fixed build, own live masks, all IDENTICAL: kc2 (8000), kc3 eq1 pb1 sv1 px1 tr1 (8000), cs2 dn1 mk1
+(12000). Gate POISON=0 59801 (unchanged), live+POISON pass. GRIND_BRIEF pitfall extended (ADD HL / AND break the
+carry chain as well as OR A, and the chain can run through unrelated routines).
