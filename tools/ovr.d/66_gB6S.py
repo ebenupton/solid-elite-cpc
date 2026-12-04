@@ -791,7 +791,7 @@ LD C,0xFF
 @J LB6_875D''')
 
 # ---- F_INIT (B6 B858): no caller in the port (the CPC's start-up does its work); F_SR's pad (61_frame2) stays
-O('B6',0xB858,0xB8AE,'')
+# (empty: master's 99_dead.py lists it too)
 
 # ---- f_abs16 (B6 979D): A = high byte (sign), fz_t = low: C clear and A = |value| when it is < 256, else C set and
 # A = the high byte of |value| (fz_t its low byte, fz_u = the high byte complemented, when negative).
