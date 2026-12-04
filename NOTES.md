@@ -584,7 +584,7 @@ from the '; @ovr' markers, far-call thunks excluded); NOPs/iter from PROF runs o
 Bytes per 6502 instruction 2.84 -> 2.34 (-804 bytes); -22.6 NOPs/iter by annotation; gate 59912 -> 59905 POISON=0,
 live+POISON pass. link.py "code bytes" (cb.py) 101299 -> 100336 (-963; it counts each @C/@J as 3).
 Sessions replayed IDENTICAL (state + both framebuffers, own live masks): dd1 eq1 eq2 dm4 on a first build (8C62-9367
-and the disc menu); on the full build dd1 mk1 pm1 px1 pt3 pc1 (more in the commit messages).
+and the disc menu); on the full build pm1 px1 dd1 mk1 kc3 pt3 md1 pc1 pn1 tr1 pb1 dj1 eq1 sv2 dm5 py1 (16 sessions).
 - Method as in "Cold B7c screens by hand"; live.py's live_in of each callee (x4_ stubs resolved to their targets) decides
   where the carry must be kept: DORND reads it (ROL), so it is exact on every path that can reach DORND (TT18, TT110,
   hyp1/GVL, the mission fly-by into LL9B); TT66, CLYNS, CHPR, DASC, getzp do not read it. RTS live_out (callers) too:
