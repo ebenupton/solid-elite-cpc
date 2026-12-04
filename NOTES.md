@@ -385,3 +385,40 @@ Built here (gate 60144 POISON=0 = unchanged, live+POISON pass): zspan and zpb_s 
 +19.7 NOPs), zse_l x4 and the pz_ztd/ztu hoist (+37 B, -37.8 NOPs). Net -178 segment code bytes (106554 -> 106376),
 -18 NOPs by profile. Biggest remaining removal: the cold G thunks (~4.6K bytes for ~10 NOPs) through one generic
 far call; next the 950 bytes of alignment pad before zsm2/fzgt_l/fzl_sql/mzqc/szqx (0 NOPs) and fzgt_l/r (~740 B).
+## Cold compiled code rewritten by hand for size, 4 December 2026 (on master 7d23366)
+Twelve cold ranges of compiled B7c code (docked screens: chart, market, status, data on a system, hangar, title,
+new system, commander checksum, disc save/load) replaced by hand-written Z80 in tools/ovr.d/70_cold.py (rules in
+HACKING.md "Cold code rewritten for size"). Cold = under 0.01 executions per gate iteration (cnt.bin of the cf4d049
+gate run; the most-run range, TT151/var, peaks at 252 executions in 9937 iterations) and, from replays of all 36
+sessions/cov sessions on cf4d049 with PROFCNT, never inside a hot loop: these are UI screens run once per key press
+(TT22's 256-system loop is the busiest: ~1000 executions per chart draw, still a few ms). The rewrites are as fast or
+faster than the compiled code (profile ticks of the ranges 4.89 -> 4.27 NOPs/iter).
+Bytes (Z80 in the range, from the listings; 6502 instructions in brackets), compiled -> hand-written:
+  8718-8842 TT146/TT60/TTX69/spc/TT25 (138)   399 -> 336     8842-8968 TT22/TT15/TT126/TT14/TT128 (140)  378 -> 350
+  8968-8B8C TT219/gnum/TT208/TT210/TT213 (240) 704 -> 606    8B8C-8C62 TT16/TT103/TT123/TT105/TT23 (107)  261 -> 241
+  9383-9465 SOS1/SOLAR/YESNO/RESET/RES2 (103)  321 -> 268    82D1-83DD FLKB/NLIN*/STATUS/plf2 (127)       376 -> 321
+  8459-853C HALL/HAS1/LL164/LAUN (109)         325 -> 289    8E2E-8F75 G1/zZ/jmp/pr5/prq/TT151/TT152/TT162/TT163/TT167/var (146) 436 -> 367
+  94F1-9597 TITLE (75)                         220 -> 192    9597-95F4 CHECK/JAMESON/TRNME/GTNME (45)     158 -> 131
+  8084-8106 DOENTRY (55)                       152 -> 148    97F5-9866 wfile/rfile (52)                   145 -> 116
+  Total 1337 6502 instructions: 3875 -> 3365 bytes (2.90 -> 2.52 bytes per 6502 instruction); link.py "code bytes"
+  106376 -> 105760 (-616, its size estimate counts each @C/@J as 3). Gate 60135 NOPs/iter POISON=0 (master 60144),
+  live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers, own live masks): pt3 dd1 mk1 px3 kc3 md1
+  eq1 pn2 mf1 pm1 ps2 dj1 on the first eight ranges; pt3 dd1 mk1 pn1 px3 kc3 md1 dn1 eq1 pn2 pc1 tr1 pm1 py1 dj1 sv2
+  on all twelve.
+- Where the bytes went: the compiled code was already tight on these call-heavy screens (2.6-2.9 B/instruction;
+  a JSR, LDA #n or STA zp costs the same on both CPUs). The hand versions win on: carry-preserving forms only where the
+  callee really reads the carry (TT27/TT68/plf/pr2/NWSTARS/BAY do; x6z's liveness keeps it everywhere through the x4_
+  stubs), dropped INC A : DEC A flag materialisation, 16-bit stores (LD (nn),HL for adjacent pairs), H = 0 zero-page
+  addressing, pointer walks instead of base+index per byte, LDIR copies (JAMESON, TRNME, GTNME, wfile, rfile, zZ),
+  RLC (HL) for ASL A : ROL abs,X (G1), a shared name copier, and tests folded with the branch (YESNO, TT123, TT105).
+- Pitfalls met: JR range in long blocks (link.py's @J shortening measures from the nearest L label, which in a long
+  override can be far from the site: two backward loops are plain JP, safe only because no split point lies between);
+  duplicate local labels across blocks (sjasmplus error); a hand JR past 127 bytes. Calls and jumps that can cross a
+  piece boundary must be @C/@J (a plain CALL to a label in another kzpart piece lands in whatever segment is mapped).
+- Layout: one intermediate link failed master's planet ASSERT (HIGH(zChi+1)==HIGH(zcu+2) in 30_planet.py: the planet
+  piece moved onto a page boundary). The final layout passes; the assert is fragile against any size change elsewhere.
+- Not done / next: the rest of B7c (PDESC/BRIEF* 853C-864E, 965D-976B CATS/DELT/SVE, TT137/hyp 8D5A-8E2E, DETOK
+  8106-8240), the tactics/launch code in M 7xxx (BELL, TA*, TN*, HF8, PH2: carry and SMC-heavy), the B6 face code
+  (fsd*, R_FLARE) and the x4_/j4_ stub block M:20AF-22B6 (576 bytes: JSR to4 : JSR t : JMP to7 per stub; a shared
+  CALL helper + @J would save 3 bytes a stub if the helper sits in the stubs' segment). Expect ~15% on call-heavy UI
+  code, 25-35% on loop/copy code.
