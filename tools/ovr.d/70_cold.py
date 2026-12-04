@@ -912,9 +912,7 @@ LD (0x0C98),HL
 @J LM_211B''')
 
 # ---- B7c FLKB, NLIN3/NLIN4/NLIN/NLIN5 (title underline), STATUS (status screen), plf2, 82D1-83DD. The equipment
-# flags are tested by INC (HL) : DEC (HL) (keeps the carry plf's TT27 reads), in line: they went through a shared czq
-# reached by @C with HL = the flag, which a far call (HL = target) clobbers when a relayout splits them (gD2: the
-# status screen listed equipment the commander lacked)
+# flags are tested in line (LD A,(flag) : INC A : DEC A keeps the carry plf's TT27 reads; czq took HL across a far @C).
 O('B7c',0x82D1,0x83DD,'''RET
 LB7c_82D2:
 @C LM_209D
@@ -1022,27 +1020,27 @@ ADD A,21
 @C LM_20EE
 LD A,18
 @C czp2
-LD HL,0x0C62
-INC (HL)
-DEC (HL)
+LD A,(0x0C62)
+INC A
+DEC A
 LD A,112
-JR Z,czqs1
+JR Z,czqT1
 @C czp2
-czqs1:
-LD HL,0x0C5D
-INC (HL)
-DEC (HL)
+czqT1:
+LD A,(0x0C5D)
+INC A
+DEC A
 LD A,111
-JR Z,czqs2
+JR Z,czqT2
 @C czp2
-czqs2:
-LD HL,0x0C5C
-INC (HL)
-DEC (HL)
+czqT2:
+LD A,(0x0C5C)
+INC A
+DEC A
 LD A,108
-JR Z,czqs3
+JR Z,czqT3
 @C czp2
-czqs3:
+czqT3:
 LD A,113
 LD (0x8D),A
 czqv:
@@ -1713,7 +1711,8 @@ czen4:
 @J  LB7c_94C0''')
 
 # ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
-# (czfn takes HL: plain CALLs, which bind it to its callers' segment; an @C may be a far call, whose thunk clobbers HL)
+# (czfn takes HL across @C: the @J before it has one space, not a split point, so czfn stays in wfile's piece and
+# the @C is a plain CALL; a far call's thunk would load HL)
 refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
 O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
 LD DE,0x087E
@@ -1732,7 +1731,7 @@ CALL czfn
 LD C,LOW(LB7c_97BE)
 LD E,HIGH(LB7c_97BE)
 @C LB7c_98E7
-@J  LB7c_8040
+@J LB7c_8040
 czfn:
 LD A,(HL)
 CP 13

@@ -520,9 +520,10 @@ def _kz_search():
         if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
         if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
     _useg[:]=_kzbest[1]
-# far thunks (10 bytes per distinct far target of a segment) are not in the unit sizes: estimate them and
-# search again with tighter limits if a segment would overflow its 16K window
-_KFR=_kc.defaultdict(set)
+# far thunks are not in the unit sizes: estimate them and search again with tighter limits if a segment would
+# overflow its 16K window.  link_tail.py: a target with one (unconditional) far site in a segment costs 3 bytes more
+# at the site (LD HL,t : CALL tail), with more sites a 5-byte G thunk; 8 bytes of shared tail per target segment
+_KFR=_kc.defaultdict(_kc.Counter)
 _FRE=re.compile(r'^\s*(?:@C\s+(\S+)|@J\s+(?:\w+\s+)?(\S+)|(?:CALL|JP)\s+(?:\w+,)?@F(\w+)@)\s*$')
 for _ui,_u in enumerate(_units):
     for _p in _u:
@@ -530,7 +531,7 @@ for _ui,_u in enumerate(_units):
             _m=_FRE.match(_l)
             if _m:
                 _t=_m[1] or _m[2] or _m[3]
-                if _lab2u.get(_t) is not None and _lab2u[_t]!=_ui: _KFR[_ui].add(_t)
+                if _lab2u.get(_t) is not None and _lab2u[_t]!=_ui: _KFR[_ui][_t]+=1
 def _kz_full():
     code=[0]*_NS
     for ui,s in enumerate(_useg): code[s]+=_usz[ui]
@@ -541,12 +542,12 @@ def _kz_full():
         if len(ss)==1 and k not in _dfix:
             s=next(iter(ss))
             if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size
-    th=[set() for _ in range(_NS)]
+    th=[_kc.Counter() for _ in range(_NS)]
     for ui,ts in _KFR.items():
         s=_useg[ui]
-        for t in ts:
-            if _useg[_lab2u[t]]!=s: th[s].add(t)
-    return [f[s]+10*len(th[s]) for s in range(_NS)]
+        for t,n in ts.items():
+            if _useg[_lab2u[t]]!=s: th[s][t]+=n
+    return [f[s]+sum(3 if n==1 else 5 for n in th[s].values())+8*len({_useg[_lab2u[t]] for t in th[s]}) for s in range(_NS)]
 for _try in range(6):
     _kz_search()
     _full=_kz_full(); _ov=max(_full)-(16384-64)

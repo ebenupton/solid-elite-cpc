@@ -397,7 +397,8 @@ O('B4',0x953C,0x9553)
 
 # DVIDT (A7CC-A7F3): (P+1 P) = (A P) / |Q| by 16 restoring steps (the dividend's sign bit dropped, as the 6502's
 # ASL P/ROL P+1 does); the quotient bits go in inverted (carry after CP/SUB) and are complemented at the end.
-# A = P OR T, X = 0, carry 0; Q = |Q| and T stored.
+# A = P OR T, X = 0, carry 0; Q = |Q| and T stored.  Two steps a pass of a D-counted loop (DEC D keeps the
+# carry for the next RLA): 19 bytes, not 112, for ~32 NOPs a call (0.22 calls/iter).
 O('B4',0xA785,0xA7AC,'''LD (13),A
 LD HL,121
 XOR (HL)
@@ -411,7 +412,11 @@ LD B,A
 LD HL,(12)
 ADD HL,HL
 XOR A
-'''+'RLA\nCP B\nJR C,$+3\nSUB B\nADC HL,HL\n'*16+'''LD A,L
+LD D,8
+dvidt1:
+'''+'RLA\nCP B\nJR C,$+3\nSUB B\nADC HL,HL\n'*2+'''DEC D
+JR NZ,dvidt1
+LD A,L
 CPL
 LD L,A
 LD A,H

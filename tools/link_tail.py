@@ -1,30 +1,54 @@
 OUT=ROOT+'build/out/'
+_jn[0]=0      # zj<n> site labels of near @J (link.py conv): numbered afresh every pass
 segbits=lambda k:0xC0|(k<<3)
 assert len(segs)<=8, 'more than 8 code segments: segbits(8) wraps onto segment 0'
 os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
 body=[]
 loadmap=[]
-def _dorder(cs):
+def _dorder(cs,us=()):
     """segment data first, from &C000 (page aligned): each page-offset aligned chunk where its pad is smallest, the pad
-    filled with unaligned chunks (largest first that fit), the remaining unaligned chunks after.  Sizes are csize's
-    (exact for data); the DS before each aligned chunk still makes the alignment whatever they are."""
+    filled with unaligned chunks (largest first that fit), then with whole code units (us: (size estimate, pieces),
+    largest first that fit), the remaining unaligned chunks after.  Sizes are csize's (exact for data); the DS before
+    each aligned chunk still makes the alignment whatever they are.  Returns (order, units placed)."""
     al=[c for c in cs if isal(c)]; un=sorted([c for c in cs if not isal(c)],key=lambda c:-c.size)
+    uf=sorted(us,key=lambda u:-u[0]); used=[]
     out=[]; pos=0
     while al:
         c=min(al,key=lambda c:((c.paddr-pos)&255,-c.size)); al.remove(c)
         gap=(c.paddr-pos)&255
         for u in list(un):
             if u.size<=gap: out.append(u); un.remove(u); gap-=u.size; pos+=u.size
+        for u in list(uf):
+            if u[0]<=gap: out.append(u[1]); uf.remove(u); used.append(id(u[1])); gap-=u[0]; pos+=u[0]
         pos+=gap; out.append(c); pos+=c.size
-    return out+un
+    return out+un,used
+def _units_of(sg):
+    """whole partition units of a segment's pieces, in order: (size estimate with room for far-call growth, pieces)"""
+    us=[]
+    for p in sg:
+        if us and UNIT_OF.get(id(p))==UNIT_OF.get(id(us[-1][1][-1])) and UNIT_OF.get(id(p)) is not None: us[-1][1].append(p)
+        else: us.append([0,[p]])
+    out=[]
+    for u in us:
+        L=[l for p in u[1] for l in p.lines]
+        if any(re.match(r'\s*(DS |ALIGN )',l) for l in L): continue      # (alignment inside: keep it where it is)
+        out.append((sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4,u[1]))
+    return out
 for k,sg in enumerate(segs):
     body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
     _b0=len(body)
-    for c in _dorder(segdata[k]):
+    # code units may fill the pads before page-aligned data (one unit = pieces that fall through into each other)
+    _us=_units_of(sg); _ord,_uused=_dorder(segdata[k],_us)
+    for c in _ord:
+        if isinstance(c,list):
+            for p in c: curpiece[0]=p; body+=conv(p.lines,k)
+            continue
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
+    _uset={id(p) for u in _us if id(u[1]) in _uused for p in u[1]}
     for p in sg:
+        if id(p) in _uset: continue
         curpiece[0]=p; body+=conv(p.lines,k)
     curpiece[0]=None
     # a local thunk pushes the return into zret<k> (which maps segment k back), so no saved config word
@@ -36,7 +60,23 @@ for k,sg in enumerate(segs):
     _gc=collections.defaultdict(list)
     # (only the thunks something calls: a site the conversion asked for may have gone since, e.g. an override's
     # far @J that became a JR, so locfar can hold targets nothing in the segment uses)
-    _gu=set(re.findall(rf'\bG{k}_(\w+)',' '.join(body[_b0:])))
+    _gn=collections.Counter(re.findall(rf'\bG{k}_(\w+)',' '.join(body[_b0:])))
+    # a cold target with one far site in this segment, a plain CALL or JP: LD HL,t : CALL/JP kzt<k>_<s> at the
+    # site (6 bytes, not 3 + a 5-byte thunk; 3 NOPs faster, no JR)
+    # (not between a JR/DJNZ and its target where an earlier pass found the JR out of range: ZGBAD, link.py)
+    _gre=re.compile(rf'^\s*(CALL|JP)\s+G{k}_(\w+)\s*$'); _kzt=set()
+    _lix={body[i_][:-1]:i_ for i_ in range(_b0,len(body)) if body[i_].endswith(':') and not body[i_].startswith(' ')}
+    _noin=set(); _pl_=None
+    for i_ in range(_b0,len(body)):
+        if body[i_].endswith(':') and not body[i_].startswith(' '): _pl_=body[i_][:-1]; continue
+        m_=_JRT.match(body[i_])
+        if m_ and (m_[1],_pl_) in ZGBAD and m_[1] in _lix:
+            a_,b_=sorted((i_,_lix[m_[1]])); _noin.update(range(a_,b_+1))
+    for i_ in range(_b0,len(body)):
+        m_=_gre.match(body[i_])
+        if m_ and i_ not in _noin and _gn[m_[2]]==1 and _zdw.get((k,m_[2]),0)<float(os.environ.get('ZGHOT','0.1')) and not os.environ.get('ZGNOINL'):
+            s_=owner_of[m_[2]].seg; _kzt.add(s_); body[i_]=f'  LD HL,{m_[2]}\n  {m_[1]} kzt{k}_{s_}'; del _gn[m_[2]]
+    _gu=set(_gn)
     for t_ in sorted(t_ for t_ in locfar[k] if t_ in _gu):
         if _zdw.get((k,t_),0)>=_gh: body+=[f'G{k}_{t_}:',f'  LD HL,zret{k}','  PUSH HL',f'  LD HL,{t_}',f'  JP zfN{owner_of[t_].seg}']
         else: _gc[owner_of[t_].seg].append(t_)
@@ -45,9 +85,10 @@ for k,sg in enumerate(segs):
         for j_ in range(0,len(_l),40):
             _r=_l[j_:j_+40]; _tl=f'kzg{k}_{s_}_{j_}'
             for i_,t_ in enumerate(_r):
-                if i_==(len(_r)+1)//2: body+=[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
+                if i_==(len(_r)+1)//2: body+=([f'kzt{k}_{s_}:'] if j_==0 and s_ in _kzt else [])+[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
                 body+=[f'G{k}_{t_}:',f'  LD HL,{t_}',f'  JR {_tl}']
-            if len(_r)==1: body+=[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
+            if len(_r)==1: body+=([f'kzt{k}_{s_}:'] if j_==0 and s_ in _kzt else [])+[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
+    for s_ in sorted(_kzt-set(_gc)): body+=[f'kzt{k}_{s_}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
     # zsid: the segment's own config bits at its last byte (the configuration in force = (zsid) | (zxs))
     body+=[' ASSERT $<=0xFFFF',' DS 0xFFFF-$,0',f' DB {segbits(k)}']
     loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
@@ -145,18 +186,20 @@ for s_ in sorted({s_ for s_,k_ in ZWP}):
 # zacc_set<m>_<k> / zacc_clr<m>_<k> (link.py): ACCCON |= m / &= ~m for code in segment k; with X (bit 2) in m, zxs and
 # the gate array too, with the segment's constant config byte (entry: PUSH BC : LD BC,&7F00+cfg : JR to a tail shared
 # by the mask; B and C saved, C' may be live).  A, F kept.  _x: any segment (fixed code), through zacc_tsb/trb.
+_zaccx=[]
 for op_,m_ in sorted({(o,m) for o,m,k in ZACCV}):
     ks=sorted(k for o,m,k in ZACCV if (o,m)==(op_,m_))
     t_=f'kzac_{op_}{m_}'
     for k_ in ks:
         n_=f'zacc_{op_}{m_}_{k_ if k_>=0 else "x"}'
-        if k_<0: thunks+=[f'{n_}:','  PUSH AF',f'  LD A,{m_}',f'  CALL zacc_{"tsb" if op_=="set" else "trb"}','  POP AF','  RET']
+        if k_<0: _zaccx+=[f'{n_}:','  PUSH AF',f'  LD A,{m_}',f'  JR kzat{"sb" if op_=="set" else "rb"}']    # (zacc_tsb/trb after their PUSH AF: rt.asm ;@ZACCX)
         elif m_&4: thunks+=[f'{n_}:','  PUSH BC',f'  LD BC,0x7F00+{segbits(k_)|(3 if op_=="set" else 1)}',f'  JR {t_}']
         else: thunks+=[f'{n_}:',f'  JR {t_}']
     if any(k>=0 for k in ks):
         thunks+=[f'{t_}:','  LD HL,zaccv']+[f'  {"SET" if op_=="set" else "RES"} {b},(HL)' for b in range(8) if m_>>b&1]
         if m_&4: thunks+=['  INC HL',f'  LD (HL),{3 if op_=="set" else 1}','  OUT (C),C','  POP BC']
         thunks+=['  RET']
+assert rt.count(';@ZACCX')==1; rt=rt.replace(';@ZACCX','\n'.join(_zaccx))
 thunks+=[f'zrets EQU {ZRETS}']
 thunks+=[f'zretn EQU {len(segs)}']
 body+=[f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']
@@ -201,6 +244,21 @@ open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
 r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
 print((r.stdout+r.stderr)[-900:])
 if 'Negative BLOCK' in r.stdout+r.stderr: print(' error: a DS moved the PC backwards (overlapping chunks: the binary no longer matches the listing)'); sys.exit(1)
+# JR/DJNZ out of range (an inlined far site, LD HL,t : CALL kzt, grew the code under it): note (target, the label
+# before the JR) in ZGBAD so that the next pass keeps G thunks there, and ask link.py for another pass
+ZGRETRY=False
+_srcl=src.split('\n')
+for _l in (r.stdout+r.stderr).split('\n'):
+    _m=re.search(r'elite\.asm\((\d+)\): error: \[(?:JR|DJNZ)\]',_l)
+    if not _m: continue
+    _n=int(_m[1])-1; _mm=_JRT.match(_srcl[_n]); _j=_n-1
+    _zj=re.match(r'(zj\d+):$',_srcl[_n-1])
+    if _zj:
+        if _zj[1] not in ZJNO: ZJNO.add(_zj[1]); ZGRETRY=True
+        continue
+    while _j>=0 and not (_srcl[_j].endswith(':') and not _srcl[_j].startswith(' ')): _j-=1
+    if _mm and _j>=0 and (_mm[1],_srcl[_j][:-1]) not in ZGBAD: ZGBAD.add((_mm[1],_srcl[_j][:-1])); ZGRETRY=True
+if ZGRETRY: print('ZGBAD',sorted(ZGBAD),'ZJNO',sorted(ZJNO))
 for _l in (r.stdout+r.stderr).split('\n'):
     if PREV and 'error' in _l.lower(): print(' error:',_l)
 print([ (l) for l in open(OUT+'elite.asm').read().split('\n') if 'OB4_B705' in l])

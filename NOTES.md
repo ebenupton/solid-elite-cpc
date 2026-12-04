@@ -548,6 +548,107 @@ three far calls to B5), r_disc's tail (pf5, r_dbm, pt, z9: direct LD HL,nn code,
 TIDY/TI3 (MULT12/TIS1/NORM calls), pf_craters/pf_one (calls), TT27/TT50 (text dispatch). Rewriting those by hand
 gains about 10-20% of their time, a few NOPs each; the larger costs there are far calls, which a relayout
 (tools/relayout.sh, after merging) can move but hand code cannot.
+
+## gB4 part B: compiled B4 9400-9DA7 by hand, 4 December 2026 (tools/ovr.d/57_gB4b.py, labels gb*)
+Every compiled range left in B4 9400-9DA7 replaced by hand Z80 (size; TT27/TT50/PL2/CIRCLE's loop also for speed).
+Bytes are listing bytes of the code (before: compiled, under the range's 6502 labels; after: the override's lines),
+NOPs/iter by annotation (PROF, gate POISON=0) against master 70b3fb0.
+  range (routines)                                             bytes before  after   NOPs/it before  after
+  9400-9407 DV42/DV41                                                11        11          0.0       0.0
+  9579-95BF ARCTAN (no caller left: dead, empty override)        }  931       672         31.6      20.8
+  95BF-9809 LASLI/las/GINF/TT24/ee3/ypl/TT62/cmn/cpl/tal/fwl/     }
+            csh/plf/TT67-69/TT68/TT73/TT27/TT43/TT51w/ex
+  9819-9834 TT50                                                   49        28         12.6       8.4
+  9848-9992 EX2/DOEXP/PTCLS/PTCLR/EXS1 (explosion cloud)          480       375          0.0       0.0
+  9998-9A15 NWSTARS/WPSHPS/FLFLLS/DET1/SHD/DENGY                  183       149          3.4       3.0
+  9B00-9B37 OOPS                                                   85        72          0.0       0.0
+  9B4A-9C51 SUNUP/NWSPS/NWSHP/ABORT                               358       287          1.6       0.7
+  9C8E-9C99 PL2 (WPLS is an RTS: RET C)                            13         9         11.5       9.5
+  9CE1-9CEC PLF3M3/SUN                                             11         8          0.0       0.0
+  9CEF-9D6A RTS2/CIRCLE/CIRCLE2/PLL3                              161       118         18.7      15.9
+  9D6D-9DA7 WPL1/WP2 (non-space view line list)                    80        70          0.0       0.0
+  total (845 6502 instructions, ARCTAN's 31 incl.)               2362      1799         79.4      58.4
+Segment code bytes (cb.py) 101299 -> 100653 (-646); gate POISON=0 59912 -> 59899.
+2.80 -> 2.13 bytes per 6502 instruction (2.21 leaving out ARCTAN's 31 dropped instructions).
+Notes:
+- TT27: codes 0-9 keep the 6502's carry through the DEX chain (EX AF,AF' around a CP 10 that sends codes >= 10
+  straight to the character tests); BIT QQ17 as BIT 6,(HL); QQ17's bit 6 set/clear as SET/RES on (HL).
+- NWSTARS: the carry DORND chains on comes from its caller through pxpat; the QQ11 test must keep it (INC A : DEC A,
+  not OR A: OR A changed RAND and the star field at gate iteration 648). SHD falls into DENGY (shield up, energy down).
+- ARCTAN's head (9579-9591) and its AR1/ARS1 far thunks were unreachable: the whole routine is dead.
+- Call-site labels kept for callw.txt edges: LB4_9790 (TT26), LB4_9822 (TT27), LB4_9D16/9D3F (FMLTU2), LB4_9D5E (BLINE).
+- Gate POISON=0 and live+POISON pass; cov sessions cr2 cr3 dn1 eq1 md1 mf1 mk1 mn1 replay IDENTICAL (they cover
+  every routine here but the next line's).
+- Never reached in the gate or any cov session (checked by eye only): las (LASLI2's non-space laser lines), CIRCLE
+  after H_CIRC's QQ11/GFORCE return, WPL1/WP2, TT49w.
+
+## B4 by hand, fork gB4a, 4 December 2026 (tools/ovr.d/57_gB4a.py, local labels cz4*)
+Compiled B4 ranges replaced by hand Z80: game loop tail and spawning (TT17afterall .. KILLSHP .. ZINF, msblob, me2,
+Ze, DORND, MTT4, TT100 .. mt3), TT102's key dispatch and LABEL_3/HME1/TT107/T95/BAD, FAROF2/MAS4/DEATH, WARP,
+FREEZE/DOVOL, TT217, MESS/mes9, OUCH, TIDY. Cold paths written for bytes; TT100's frame path, DORND (0.19/it),
+LABEL_3's flight case and TIDY (0.22/it, its copies in line: a shared copy loop cost +20 NOPs/it) for bytes and
+cycles. Carry kept exactly wherever a reader exists: DORND reads it, so every path into Ze/ZINF/DORND/GTHG keeps
+the 6502's carry (PUSH AF round AND/OR, CCF after CP, SCF where the 6502 CMP left C = 1); TT27 reads it (MESS);
+the screen stubs from TT102 get the CMP's carry (SCF); FAROF2 returns it in 6502 polarity. Measured against
+master 70b3fb0 (bytes of the code under the range's labels plus its cz4 locals; NOPs/iter by PROF annotation,
+gate POISON=0):
+  range (6502 instructions)                              bytes before  after   NOPs/it before  after
+  9E1E-A1B3 TT17afterall .. mt3 (444)                         1353      1052          42.3     38.7
+  A1EC-A2DE TT102 .. BAD (107)                                 312       275           5.4      4.0
+  A2E0-A37D FAROF2, MAS4, DEATH (74)                           211       199           0.0      0.0
+  A43B-A496 WARP (37)                                          127       106           0.0      0.0
+  A54E-A70A FREEZE .. TIDY (202)                               592       502          52.1     48.3
+  total (864)                                                 2595      2134          99.8     91.0
+  2.99 -> 2.47 bytes per 6502 instruction; link.py code bytes 101299 -> 100752 (-547, its @C/@J estimate);
+  gate 59912 -> 59892 POISON=0, live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers):
+  cr2 cr3 dd1 eq1 mk1 kc3 cs2 dn1 (before the TIDY copy change), cr2 dd1 mf1 kc2 (after it).
+Found on the way (NOT fixed here, outside this range set): an @C may be a far call through a G/zc thunk, which
+loads HL, so a hand routine that takes an argument in HL across @C works only while caller and callee share a
+segment. 70_cold.py's czq (STATUS's equipment lines: LD HL,flag : LD A,token : @C czq) broke under this file's
+layout (czq landed in another segment: "Fuel Scoops" listed at gate iteration 0, SCREEN differs); the gate and
+replays above were run with czq's three call sites rewritten as LD A,(flag) : INC A : DEC A : LD A,token :
+JR Z : @C czp2 (patch kept out of this commit). 70_cold's czfn (wfile/rfile, HL and DE arguments) and
+10_platform's zsn (PUSH HL first) have the same shape.
+
+## gB4 part C and integration, 4 December 2026 (tools/ovr.d/57_gB4c.py, labels gc*/gk*)
+The rest of B4's compiled ranges, and B7's (Meridian), by hand; forks A (57_gB4a) and B (57_gB4b) merged here.
+Bytes: before = the compiled code (and BBC tables) under the range's 6502 labels in master 70b3fb0's listing;
+after = the override's own listing bytes (inline DB tables included; link expands a far @C to 3-6 bytes).
+  range (routines)                                                   bytes before  after   max exec/iter (gate)
+  B4 B298-B59D LL72/SPLV/S_SHIP/SHAND (shdj/shdk computed)/LL118..LL129
+               CLIP/LL145 (registers: 16-bit HL/DE, quotient by RL E:RL D)/LSCLR   1093    ~700        0.12
+  B4 8851-890B HLOIN + TWFL/TWFR: straight into the CPC row (zrl/zrh)          390     133        0.09
+  B4 894E-89B2 PIXEL/PX2/PXOFF: H_DOT's test in line, CPC row, two rows by H+-8  220      91        0.01
+  B4 8B5D-8CD1 ECBLB/SPBLB (bitmaps as row pairs, CPC rows 232-239), MSBAR
+               (rows 241-245), TTX66/BOX/BOS*, CLYNS head                       500     328        0.11
+  B4 8CF2-8CFA CLYNS tail                                                        10       8        0.00
+  B4 B901-BA44 PLUT (sign list; one swap routine), LQ/LOOK1/SIGHT, TT66        491     349        0.00
+  B4 AE99-AEB0, AB92-ABBD, A7BF-A7E1, A8E6-A8F8, BC05-BC16, BB5F-BB71,
+     BB80-BBC3 (LL9 tail, EE51 caller, SHPPT, LL9F/LL9B, ls_fix, ZEKTRAN,
+     ECMOF/SFRMIS/EXNO2/EXNO3/EXNO)                                             288     256        0.11
+  B7 B997-BA01 pf_beach/pf_gc/pf_one/pf_craters/pf_size + pfs_c                126      97        0.59
+  B7 B605-B7F8 k_pre/k_settle/zone: SMC operands -> five words (k_setbuf7's
+               OB7_ names alias gc_kdl/gc_kdr), spans straight into the CPC row  730     526        0 (cov only)
+63_data's two ylookup sites (886D, 895E) are inside the HLOIN/PIXEL overrides now.
+Totals for the three files against 70b3fb0: link.py code bytes 101299 -> 98794 (-2505: A -547, B -646, C ~-1312),
+data bytes 25345 -> 25269 (-76: shdj/shdk, TWFL/TWFR, ECBT/SPBT, dmscol/dmsmask, sightcol, pfs_c as code or gone).
+Gate POISON=0 59912 -> 59875 (master's later relayout not included), live+POISON pass. cov sessions dj1 cr2 dd1
+eq2 dm5 sv2 pm1 py1 kc3 dn1 cr3 eq1 md1 mk1 mf1 cs2 replay IDENTICAL on the merged build (coverage of each range
+from PROFCNT replays of all cov sessions on 70b3fb0: every range above runs in several of them).
+What is left compiled in B4/B7: single instructions between overrides (B4 8915 JSR MU8K : BRA, 8929 RTS, AB74,
+AE93, BB4C) where an override saves nothing.
+Lessons (both cost a failing replay set):
+- An @C may become a far call through a thunk that loads HL: never pass an argument in HL across @C, even to a
+  local routine (link may split the override and kzpart put the pieces in different segments). PLUT's swap routine
+  and CLIP's LL120/LL123 took HL: the gate passed (same segment) and 9 of 10 sessions failed. 70_cold's czq had
+  the same shape (fork A's fix applied here: flags tested in line); czfn is kept in wfile's piece by making the
+  @J before it a non-split point (one space: '@J  ' with two spaces is a split point).
+- zacc_set<m>/zacc_clr<m> clobber HL: compute the screen pointer after the call (MSBAR looped for ever).
+- DORND's carry: the EE51 caller (AB92) reaches DORND with the 6502's carry (EE51's exit; the CPY #6 before each
+  later call): CP 6 : CCF, and EX AF,AF' round the pointer arithmetic. TT27 (TT66, CLYNS) and NWSTARS (LQ, via
+  SIGHT) read the carry too: LD A,0 not XOR A, INC A : DEC A not OR A, CCF after CP where the 6502 CMP's C flows on.
+- 57_gB4c.py's _O honours GBSKIP=start,start,... (hex 6502 starts) to leave blocks out: how the failures above were
+  bisected (scratch var.sh: freeze the tree, link with GBSKIP, replay one session for N iterations).
 ## Hand-written code for size: far-call thunks, dead code, cold rewrites (4 December 2026, branch of e9b5a6c)
 All by hand (no compiled code reinstated). Bytes by cb.py "code bytes" deltas (lsize estimates) unless marked seg (the
 linked segments' ends, thunks included) or rt (runtime, fixed RAM); NOPs by annotation (gate counts, cnt.bin, times the
@@ -793,3 +894,101 @@ with this layout the calls went far and status printed "Fuel Scoops" uncommanded
 Left: one shared tree for all three tables would drop zqsym (~50 B) but binds DETOK's and ex's segments; groups of
 2 for QQ18 cost +50 B for a ~30% faster ex (_QGB in 73_gD2qq).
 Sessions: all 36 sessions/cov (s36f has no files) replayed IDENTICAL on the final build.
+## M by hand, 4 December 2026 (tools/ovr.d/72_gM.py, label prefix gm)
+Every compiled range left in map M (8365 bytes, 2821 6502 instructions at 70b3fb0; 10 ranges were already partly
+hand-written by 40_logic/43_logic4/45_hot) replaced by hand-written Z80: tactics and missiles (TACTICS, TA*, TN*,
+HITCH's sum, FRS1/FRMIS/ANGRY, SFS1, SESCP), the escape pod, the docking computer (DOCKIT tail, PH1/2/3, VCSUB/TAS1,
+TAS4/6/7, DCS1), hyperspace rings (HFS1/2), stardust (STARS2, STARS6, STARS1's slow tails, FLIP), the main-loop tails
+(MA77..MA66, ISDK/scoop, laser hits/BURN, MAC1 bounty, SPIN, BOMB), BLINE, the quarter-square multiplies (MULTS,
+MULTU/MU11, FMLTU2, MULT12, MUT1, TIS1), number and buffered text (BPRNT/TT11/TT37, TT26's DA path), NOISE, the
+frame/raster bank trampolines and hooks (T_*, tk_*, G_*, H_*, gback, RR4), NEWBRK, and the bank stubs (STUBS7/STUBS4,
+to4/to7: LD HL,&F4 : LD (HL),n keeps A and F). JAMESON's and TT170's STUBS7 entries, mlqh, and two orphan RTSs
+(2BFF, 2F9E) had no caller left: not emitted (99_dead.py). Bytes (listing, code under each range, far-call expansions
+included; 6502 instructions in brackets), compiled -> hand:
+  7599-78A9 BELL/ESCAPE/TACTICS/DOCKIT (375) 1138 -> 960    7A1C-7CB2 HITCH tail/FRS1/SFS1/HFS/STARS2 (327) 978 -> 837
+  3C80-3DD2 STARS6/MAS1/MAS2/MAS3 (155)       542 -> 447    209D-22B6 STUBS4 (179)                      537 -> 537
+  78AD-7A09 PH1-3/VCSUB/TAS4/6/7 (169)        525 -> 411    2838-2974 H_STAR..BEEP glue (161)           482 -> 378
+  330F-345B MA77..MA66/SPIN (148)             436 -> 381    1F1E-2097 to7/to4/TTX66M/STUBS7 (137)       367 -> 339
+  3822-38DE BLINE/FLIP (90)                   304 -> 233    2468-2551 tk_y/tk_line/T_KFRAME (98)        289 -> 241
+  3179-3223 ISDK/scoop/collision (82)         255 -> 219    74F8-7598 TT26 DA path (79)                 220 -> 210
+  7DFC-7E67 MU1/MLU1-3/MULTU/FMLTU2 (56)      153 ->  98    2553-25C4 T_KOFF..k_setbuf7 (46)            151 -> 131
+  23BA-2440 T_LINE/T_DOT/T_GAME (53)          151 -> 105    3BEE-3C5B STC1/KILL1 (51)                   148 -> 140
+  2698-2738 G_SHIP..G_SHPPT (62)              146 -> 116    25C9-2647 G_CHAR/H_CHAR/H_DEL (63)          143 -> 142
+  3229-3292 MA47/BURN (48)                    137 -> 133    3603-366D BOMB* (48)                        136 -> 128
+  29B3-2A19 ELASNO/LASNO/NOISE (46)           133 -> 119    7D88-7DD7 MLS2/MLS1/MULTS (42)              118 ->  84
+  2765-27BB G_DSTAR/G_HANG0/G_HLL9 (44)       115 ->  90    32A0-32CC MAC1 bounty/KS1S (20)              83 ->  47
+  25 smaller ranges (226 instructions)        643 -> 596
+  Total 2805 6502 instructions: 8330 -> 7122 bytes (2.97 -> 2.54 bytes per 6502 instruction).
+link.py "code bytes" (cb.py): 101299 -> 99878 at 70b3fb0 (-1421); after merging master f86dc68: 97663 -> 96252 (-1411).
+NOPs/iter by annotation (profile ticks of the code under these 6502 labels, gate POISON=0): 243.3 -> 214.8 (-28.5;
+the DELL1K vsync wait excluded). Gate POISON=0 59912 -> 59868 at 70b3fb0; 59926 merged (master 59918-59939);
+live+POISON pass. Sessions replayed IDENTICAL (state + both framebuffers, own live masks) on the merged build:
+mf1 dd1 s00252 dm7 cr2 mn1 pr1 pm1 py1 cr3 dn1 dj1 eq1 (all but eq1 chosen from the BBC coverage, bbc.pct, of these ranges: together
+they reach all of it that any kept session reaches).
+- The carry is the trap: DORND reads it (ROL A), and many paths hand it a carry left several routines back. Found by
+  replay (cpca PCDUMP and replay_bbc.mjs PCPEEK at DORND, comparing the carry and RAND at each call): ST2 (STARS2's
+  EOR tail) must keep PIXEL2's carry because M%'s exit carry reaches the main loop's DORND at B4 A092 when MCNT wraps
+  (hframe restores M%'s flags); TA64's DORND takes VCSUB's carry over the K3 OR test (AF' here), so TAS1 must exit
+  with MVT3's carry; MA47's MSAR/LAS zero tests hand HITCH's carry to LL9's explosion DORND (INC/DEC, not OR A);
+  SPIN/SPIN2 return DORND's or SFS1's carry, which BURN's next SPIN reads. Every 6502 CMP whose carry survives is
+  CP + CCF here; AND/ORA under a live carry are RES/SET, BIT, PUSH AF..POP AF or EX AF,AF'.
+- A is live into callees more often than it looks: CLIP2 is entered with A = XX15+5 (BLINE's STZ SWAP must not touch
+  A); tk_y passes A = Y to k_kill (TYA:TAX); SPIN's TYA (A = Y, not DORND's value) before AND (XX0).
+- Opcode slots stay as DB &21 / DW target (hstp/hsop, stle/stlm: pxpat and STARS1 patch the opcode); SMC writes into
+  B7's k_pd operands use lab('B7',a) so x6z emits the O labels (a hand write alone does not create them).
+- Pitfalls: @J shortened to JR from stale label distances (two plain JPs); plain JP/CALL bind kzpart units, which is
+  what BPRNT's PHP..PLP loop and TT26's pushed X/Y need (a far @J frame would sit on the pushed bytes).
+- What is left in M: nothing compiled. The stubs are as small as their template allows (CALL to4 / CALL t / JP to7);
+  45_hot's M% hot path still clears the carry it would hand to the main loop's DORND on its QQ11 <> 0 exit (exact
+  only by coincidence: MCNT = 1 there, where the 6502's last CMP leaves it clear too).
+
+After merging master ea8cb9a: link.py code bytes 94136 -> 91631 (-2505), data 25345 -> 25269 (-76); gate POISON=0
+59875 (master) -> 59824, live+POISON pass; cov sessions dj1 cr2 dd1 eq2 dm5 sv2 pm1 kc3 cr3 eq1 md1 mf1 IDENTICAL.
+B4+B7 compiled code before this round: 3205 6502 instructions, ~8.9K bytes (2.79 B/instr); after: 6 single
+instructions (17 bytes). Hand-written totals: A 2.47, B 2.13, C ~2.0 bytes per 6502 instruction reached.
+
+## Link layer, runtime and leftovers for size, 4 December 2026 (branch of 488f4b6, role gL)
+Base: master 488f4b6, gate POISON=0 59795, link.py code bytes 90220, segment free space 16994 bytes over 7 segments
+(ends of seg0..6 EC61 FD1B EE59 F744 F8A0 F8CE FD10), runtime 814 bytes free, fixed data 20955.
+| change | bytes | NOPs/iter | how measured |
+|---|---|---|---|
+| far calls: a cold target with ONE plain CALL/JP far site in a segment gets no G thunk: the site is LD HL,t : CALL/JP kzt<k>_<s> (the shared tail), 6 bytes, not 3 + 5 (254 sites); tails no longer need JR reach for those | -2 a site, ~-550 seg | ~0 (3 NOPs a call faster) | segment ends |
+| kzpart: thunk estimate 3/site (one site) or 5/thunk + 8 per target segment, not 10 per thunk (KZTH's 16K check) | layout | noise | |
+| segment data pads before page-aligned chunks filled with whole kzpart units (seg5: 185 + 23 bytes of pad) | -147 seg | 0 | segment ends |
+| @J -> JR: distance from the site itself (zj<n> labels, previous pass of the same run, +-110), not from the last L label (could be far before the site); a JR that still fails assembles as JP next pass (ZJNO), as an inlined far site inside a hand JR's span does (ZGBAD); link.py retries up to 3 passes | 0 | 0 | |
+| rt.asm: zbit (no caller: only x6z's compiled BIT used it) | -84 rt | 0 | runtime end |
+| rt.asm: zirqm (written, never read); zesg's two vertices by one tail (-10); zvideo's CRTC loop (OUT (C),C / INC B) and pens from a table (-18); zacc_set/clr<m>_x as PUSH AF : LD A,m : JR into zacc_tsb/trb (-3 each, a CALL/RET faster) | -48 rt | ~-0.5 | runtime end |
+| r_dq general boundary path (21_raster2 rze1-3, rzR1-3): one loop, IX = rzN+j (rzO = rzN-5), colours by swapping rzc0/rzc1 per step, rzeG shared by the loop and the right end | 425 -> 156 (-269) | 0 (0 in the gate) | listing rze0..rzf |
+| stq_mp: the 2 x 20 per-slot operand stores by two DJNZ loops over the (asserted) constant stride of stqu<k>/stqt<k> | 147 -> 51 (-96) | 0 (mode switch 0.0003/iter) | listing |
+| hzp_clA/hzp_clB: one hzp_clc (HL = the chain's table base) called from both | 206 -> 133 (-73) | ~0 (0.003/iter) | listing |
+| DVIDT: two restoring steps a pass of a D-counted loop (DEC D keeps the carry) | 112 -> 19 (-93) | ~+7 (0.22 calls x 32) | cb.py, annotation |
+| disc: zcmdrw sends nine bytes from zcb (ztrk/zsec live inside it); zcat's X/Y zeroing from B; zdend/zcat leave B-E to DOSCLI's override (zdos's only caller zeroes them) | 118 -> 82 (-36) | 0 | listing |
+Totals against 488f4b6: segment free space 16994 -> 18432 (+1438; seg ends EB32 E920 FC1A FA74 FB4A F616 FBB9),
+runtime free 814 -> 946 (+132), fixed data 20955 -> 20984 (+29, which data chunks land in fixed RAM moved with the layout):
+about -1540 bytes. link.py code bytes (cb.py, which counts each @C/@J as 3 and sees no thunks) 90220 -> 89763.
+Gate POISON=0 59795 -> 59801, live+POISON pass. Sessions IDENTICAL (own live masks): cr2 dm4 dd1 dm5 dj1 dm7 (all run
+r_dq's general path: rzq_g/rzp_gen/rze1 hundreds to thousands of times, cr2 and dm4 the k = 3 right end too; stq_mp,
+hzp_cl, zsave/zload, zesg), cr3 sv1 mf1. kc2 differs at iter 234 on this build AND on master 488f4b6 (not this work).
+No kept session runs zcat (the disc catalogue): its change (X/Y zeroing from B = 0, no exit zeroing) checked by reading.
+Far calls: 569 far call sites in segment code (296 through 112 shared G thunks, 254 inline LD HL,t : CALL/JP tail,
+19 through row-31 zd thunks): G thunks + tails + the inline sites' extra bytes = 1593 bytes, 2.8 bytes a site beyond a
+plain CALL (master: 2142 bytes over 577 sites, 3.7). zret/zfN/zd live in screen row 31, not in segments.
+Left: G thunks with two sites (5 + 2x3 vs 2x6 inline: no gain); tails, one per (segment, target segment), 8 bytes each,
+~28; a zfind/zsave shared walk saves ~5 bytes (not taken); zirq1/zirq5's CRTC writes as a table loop would cost
+~30 NOPs a frame; kz2n2/kz2n3 sharing a tail costs ~6 NOPs a frame for 8 bytes.
+
+## kc2 regression: WPSHPS lost the carry for the mis-jump's DORND, 4 December 2026 (role fK, on master 4fb1b22)
+Kept session cov/kc2 (docked keys) replayed IDENTICAL on ea8cb9a and 540dcca (map M by hand: screens as the BBC at 400
+iterations) and differed from 488f4b6 (gB4 merge) on: screen at iter 234 (two dust pixels in other places), state at
+234 RAND+1..3 and the SX/SY/SZ tables. GBSKIP bisect did not link (compiled B4 back = NO ROOM), so found directly:
+BBC PCPEEK at DORND (4:a03b) vs cpca PCDUMP at LB4_A03B (cfg 21) showed the same RAND into iter 234 and the first
+differing DORND call entered with carry 1 on the BBC, 0 on the CPC, from Ze (ret a01f) <- GTHG (8fdc) <- MJP1. Iter 234
+is a mis-jump: TT18 -> DORND >= &FD -> MJP: TT66, LL164, RES2, STY, then GTHG with RES2's carry, set by its ASL A
+(&80 -> 0) and handed on through WPSHPS (no ships: LDA &0841,X : BEQ keeps it), ZERO and ZINF, into Ze's DORND.
+57_gB4b's WPSHPS tested the slot with OR A, and its ADD HL,BC (slot pointer), ADD HL,DE and AND #&A7 (the AND of
+byte 31) also changed the carry the 6502 keeps. Fix: INC A : DEC A for the test (S still right for JP M), the ADDs and
+the AND inside EX AF,AF' (A after the AND is dead: the loop reloads it, FLFLLS sets A = 0). +6 bytes, cold (WPSHPS
+runs at launch/hyperspace/death only): gate NOPs unchanged.
+Sessions on the fixed build, own live masks, all IDENTICAL: kc2 (8000), kc3 eq1 pb1 sv1 px1 tr1 (8000), cs2 dn1 mk1
+(12000). Gate POISON=0 59801 (unchanged), live+POISON pass. GRIND_BRIEF pitfall extended (ADD HL / AND break the
+carry chain as well as OR A, and the chain can run through unrelated routines).

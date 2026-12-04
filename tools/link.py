@@ -468,8 +468,12 @@ def conv(lines,src):
             t=p[-1]; cond=p[1] if len(p)==3 else None
             f=far_loc(t,src)
             if f==t:
+                # JR when the previous pass (same run) had the target within reach of this very site: zj<n> marks
+                # each near @J (numbered in conversion order, the same every pass); the code only shrinks from one
+                # pass to the next (JPs become JRs), and a JR that still fails to assemble is a JP next pass (ZJNO)
+                _jn[0]+=1; jl=f'zj{_jn[0]}'; out.append(jl+':')
                 j='JP'
-                if (cond in('Z','NZ','C','NC',None)) and PREV and curl[0] in PREV and t in PREV and t in owner_of and owner_of[t].seg==src and -100<PREV[t]-PREV[curl[0]]<100: j='JR'
+                if (cond in('Z','NZ','C','NC',None)) and jl in PREV and jl not in ZJNO and t in PREV and t in owner_of and owner_of[t].seg==src and -110<PREV[t]-PREV[jl]-2<110: j='JR'
                 out.append(f'  {j} {cond},{t}' if cond else f'  {j} {t}')
             elif src>=0 and (src,t) in ZDP:
                 out.append(f'  JP {cond},{ZDP[(src,t)]}' if cond else f'  JP {ZDP[(src,t)]}')
@@ -587,6 +591,7 @@ for sk,w in _zcw.most_common():
     if w>=0.25 and len(ZDP)+len(ZCP)<ZTN: ZCP[sk]=f'zc{sk[0]}_{sk[1]}'
 print('ZDP',{v:round(_zdw[k],2) for k,v in ZDP.items()}); print('ZCP',{v:round(_zcw[k],2) for k,v in ZCP.items()})
 PREV={}
+ZGBAD=set(); ZJNO=set(); _jn=[0]; _JRT=re.compile(r'^\s*(?:JR|DJNZ)\s+(?:\w+,)?(\w+)\s*$')
 SMC16BAD=[]
 ZACCV=set()
 exec(open(ROOT+'tools/link_tail.py').read())
@@ -594,6 +599,11 @@ print('pass1 ok')
 PREV=dict(sym)
 far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
+for _zp in range(3):
+    if not ZGRETRY: break
+    print('pass again (ZGBAD)'); PREV=dict(sym)
+    far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
+    exec(open(ROOT+'tools/link_tail.py').read())
 # fail loudly: the gate must not run on a partial layout
 _bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
 if SMC16BAD: print('SMC16 cross-segment 16-bit code stores (no zfw for them):',SMC16BAD[:5])

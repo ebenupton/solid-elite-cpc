@@ -81,6 +81,15 @@ print('gD2 QQ18: escape at',_qth,'symbols',len(_qsyms),'stream',len(_qst),'index
 refs['HZ'].discard(0xD371)
 O('HZ',0xD371,0xD731)
 OV.pop(('B4',0x9809),None)
+# master's hand-written TT27 family (57_gB4b, B4 95BF-9809) carries its own ex (97DA-9809, with TT51 at 9809 and
+# TT50 at 9819 for the plain QQ18): cut it at 97DA, where this ex starts, and send its jumps to ex (JR LB4_97EA, a
+# label now in another override) through @J
+if ('B4',0x95BF) in OV:
+    _e,_t=OV[('B4',0x95BF)]; assert _e==0x9809 and 'LB4_97DA:' in _t
+    _t=_t[:_t.index('LB4_97DA:')].replace('JR LB4_97EA\n','@J  LB4_97EA\n')
+    assert 'LB4_97EA' in _t and 'JR LB4_97EA' not in _t
+    OV[('B4',0x95BF)]=(0x97DA,_t)
+OV.pop(('B4',0x9819),None)
 O('B4',0x97DA,0x9848,'''LB4_97E8:
 CCF
 SBC A,160
