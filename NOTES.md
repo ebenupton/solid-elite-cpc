@@ -584,3 +584,56 @@ Left (hand-written, found, not taken):
     whether its first 8 steps are dead (A < |Q| at every caller) is unproven
   - stq_mp (147 B of per-slot SMC stores, mode switch 0.0003/iter) and the per-dial colour/compare blocks of DIALS
   - the disc RTX (815 B) is already plain; its zcat/zsave loops could share the 16-byte entry walk (~40 B)
+
+
+## B7c and B5d finished by hand, 4 December 2026 (tools/ovr.d/70_cold.py, on master 70b3fb0)
+Every compiled range left in B7c (cold UI: charts, hyperspace, equip, market lines, missions, DETOK, disc menu, title)
+and B5d (the disc window: r_disc tail, the row replot, K mode) is now hand-written. A check (walk
+the items, skip overrides): no compiled 6502 instruction remains in either map. ovr.py's fnb override (B5d 8D3B-8D51)
+moved inside the new 8C3F-8D58 override. Bytes are Z80 under the 6502 labels of each range (listing; piece starts
+from the '; @ovr' markers, far-call thunks excluded); NOPs/iter from PROF runs of the POISON=0 gate, base = 70b3fb0.
+  range (6502 routines)                                         6502 ins  bytes before after  NOPs/it before after
+  B7c 8C62-8E29 TT182/TT81/TT111/readdistnce/dockEd/hyp/TTX111/wW   232        665    532       17.2   14.8
+  B7c 8F75-915D TT154/hyp1/GVL/GTHG/ptg/MJP/TT18/TT110/SUNLAU/
+                LCASH/MCASH/GCASH/bay                               221        645    493        0.5    0.4
+  B7c 915D-9367 EQSHP (et0..et11 cascade)/dn/eq/prx/qv/hm/refund    238        630    574        0.1    0.1
+  B7c 95F4-9645 MT26 (line input)                                    38        104     96        0      0
+  B7c 964A-976B FILEPR/ZERO/CATS/DELT/SVE/loading/SV1/SVEX          124        344    311        0.8    0.4
+  B7c 976D-97A6 GTDRV/LOD/LOR/ELT2F                                  26         67     66        0      0
+  B7c 8106-8138 MT27/MT28/DETOK3/DETOK/DTEN                          31         60     34        0.2    0.2
+  B7c 8148-8291 DTL2/DTEX/DETOK2/DT8/DTS/DT3/DTM/DT7/DT6/MT1..MT19/
+                VOWEL                                               166        473    338        3.7    2.6
+  B7c 853C-8687 PDESC/PD*/BRIEF*/DEBRIEF*/BRIS/PAUSE/MT23/MT29/PAS1/
+                PAUSE2/ping                                         145        452    364        0.6    0.5
+  B7c 9465-94F1 TT170/DEATH2/BR1/QU5/BAY/DFAULT                      62        182    162        0.2    0.1
+  B7c 83DD-8435 HME2..HME6                                           37        115    107        0      0
+  B7c 9866-9886 DKS3                                                 16         53     35        0      0
+  B7c 8028-805E (RTS) getzp                                          26         47     29        0      0
+  B7c 86AD-86EB SCALEY/tnpr/kg/DOXC/DOYC/TRADEMODE                   32         92     83        0.4    0.3
+  B5d 80FB-814D pf5/plain/s1/s2/alla/tail                            31         95     78       18.6   18.6
+  B5d 8150-815B r_dbm                                                 4         15     11       16.8   12.8
+  B5d 81CD-81E2 pt/m0 (r_bdn cleared by LDDR)                         9         30     29       22.4   18.5
+  B5d 8232-8242 z9 (+ r_dstars in line: 814D's 13.9 -> 0.8)           6         19     24       36.1   30.6
+  B5d 8C3F-8D58 r7_crep/rep/r7_rowrep/fnb                           113        333    262       22.6   18.4
+  B5d 8DB0-8DE5 krow/kp/r_kd3/r_kd1                                  20         62     59        0      0
+  B5d 8EF7-8F2F k_commit/k_kill/k_clear (LDIR)                       25         67     59        1.1    0.5
+  total                                                            1602       4550   3746      141.2  118.6
+Bytes per 6502 instruction 2.84 -> 2.34 (-804 bytes); -22.6 NOPs/iter by annotation; gate 59912 -> 59905 POISON=0,
+live+POISON pass. link.py "code bytes" (cb.py) 101299 -> 100336 (-963; it counts each @C/@J as 3).
+Sessions replayed IDENTICAL (state + both framebuffers, own live masks): dd1 eq1 eq2 dm4 on a first build (8C62-9367
+and the disc menu); on the full build pm1 px1 dd1 mk1 kc3 pt3 md1 pc1 pn1 tr1 pb1 dj1 eq1 sv2 dm5 py1 (16 sessions).
+- Method as in "Cold B7c screens by hand"; live.py's live_in of each callee (x4_ stubs resolved to their targets) decides
+  where the carry must be kept: DORND reads it (ROL), so it is exact on every path that can reach DORND (TT18, TT110,
+  hyp1/GVL, the mission fly-by into LL9B); TT66, CLYNS, CHPR, DASC, getzp do not read it. RTS live_out (callers) too:
+  hyR (8FD8) needs only Y. 6502 CMP-equal paths leave the carry set: SCF where DETOK (carry passthrough) follows.
+- DETOK keeps Y and V as PUSH DE / PUSH HL and the caller's A as PUSH AF (H on the way out); DTL2 keeps the last
+  character's carry in AF' across its pointer arithmetic to DTEX. The MT jump table (JMTB, DW of code labels: link
+  makes them thunks when far) is called through JP (HL), not DTM's self-modified CALL.
+- B5d: OB5d_81D7, OB5d_8DC3 and OB5d_8DCB are operand slots other code patches (high byte at +1): written as
+  'DB 0x21 / OB5d_xxxx: / DW base' (an 'X EQU $+1' line is indented by the override emitter and fails to assemble).
+  r7_crep drops its own R_PRCWB = 0 and DYZ >= DYA test: its one caller (20_raster's r_disc head) does both first.
+- Pitfalls: the QU5 hook (link_tail.py hk: LB7c_948B, the harness arms the commander patch there) must stay a label;
+  a long override's @J is shortened to JR from the previous link's label distances, which can be stale (one hand
+  JP instead); duplicate local labels (czqv1) across blocks.
+- What is left in my maps: nothing compiled. Further gains would come from sharing code between the hand blocks
+  (several screens repeat LD A,n : LD (XC),A : @C DETOK sequences) or from moving the disc/menu code to an overlay.
