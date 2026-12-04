@@ -624,7 +624,8 @@ against 70b3fb0 (gate 59912).
     rl_line 152 -> 132: 2840 -> 1654, 75.0 -> 48.7 NOPs/it (SMC gone from A; rl_lstart/rl_lswap dead)
 Totals: about 10.7K of listing bytes -> 7.4K (B6 hot ~2.4, B6 cold ~2.0, B5 ~2.6, A ~1.8 bytes per 6502 instruction,
 against ~3.1 compiled); cb.py code bytes 101299 -> 97654 on 70b3fb0 (-3645), 98626 -> 95099 after merging master
-70c83ba (-3527). By annotation about -110 NOPs/iter (B6 -57, B5 -11, A -26, the rest relayout).
+70c83ba (-3527). By annotation about -95 NOPs/iter (B6 -57, B5 -11, A -26). Gate POISON=0 59939 after the merge,
+59875 after tools/relayout.sh (callw.txt refreshed: the rewrites dropped call-site labels); live+POISON pass both.
 Pitfalls found:
   - x6z OPFIX/IMMFIX remap operands of compiled instructions: f_behind's F_PLZH/F_PLZL are &18FD/&18FE (61_frame2),
     not B6 84A2/84A3; R_DISC2/r_smx read R_NDISCR through the relocated _NDR page (20_raster). The gate passed with
