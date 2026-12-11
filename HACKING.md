@@ -85,6 +85,10 @@ tables: zrl/zrh at &3A00/&3B00 are the only xt tables). Two banks: X bit of ACCC
   only. They hold read-only data (link.py SCRH1: the Huffman text streams zhst, zqst, 3415 of 3584 bytes), read with
   bank 1 mapped for one instruction (rt.asm zh1r; zh1t turns a linear offset into an address). cpce stops with
   HOLEWRITE on any write there with bank 1 at &4000.
+- Runtime room: the global far thunks F_<t> (6 bytes each; how many depends on the partition) go into a low-RAM hole
+  or else into the runtime, which must end by RTLIM.  If the runtime overflows (NO ROOM runtime), link.py links
+  itself again keeping that many more bytes free above the runtime before it packs fixed code (KZFRES, up to 3
+  times; link.log shows "linking again with KZFRES n" and "KZFRES: kept n bytes").
 - Far calls: @C/@J to a hot target become CALL/JP zd<s>_<t> (direct) or LD HL,t : CALL/JP zc<s>_<k> (pair); the
   rest go through G<s>_<t>. HL is clobbered (as before); A, F, BC, DE kept; BC' and AF' as before. Check with tools/farcheck.py (below).
 - ACCCON: CALL zacc_set<m> / zacc_clr<m> (m = the TSB/TRB mask, e.g. 4) from any segment's code (hand-written too)

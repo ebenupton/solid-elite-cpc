@@ -742,6 +742,18 @@ def conv(lines,src):
 # fixed code and segment data into the fixed holes (gW: _fixcode, _dataspill above), before the row-31 thunk
 # weights, which see only segment code
 PREV={}; ZJNO=set(); _jn=[0]; ZDP={}; ZCP={}; ZACCV=set(); SMC16BAD=[]
+# (shipsB6) room for the runtime's growth: the global far thunks F_<t> (6 bytes each, link_tail.py) go into the largest
+# hole left in [RTLIM, &2C00], else into the runtime, which must end by RTLIM.  Their number depends on the partition
+# (which segments a DW table's code targets land in) and is known only after link_tail's first pass, but _fixcode and
+# _dataspill below fill every hole they can: a partition that needed more thunks than the runtime's spare bytes failed
+# with NO ROOM runtime.  KZFRES = bytes kept free at the bottom of the low code area (just above the runtime, so RTLIM
+# rises by them); 0 normally, set by the retry at the end of this file (link.py re-runs itself with the overflow added).
+_FRES=int(os.environ.get('KZFRES','0'))
+if _FRES:
+    _rf=[f for f in free if f[2]==RTAREA and f[0]==AREAS[RTAREA][0]]
+    if _rf and _rf[0][1]-_rf[0][0]>=_FRES: _rf[0][0]+=_FRES
+    else: print('KZFRES: no hole at the bottom of the low code area for',_FRES,'bytes')
+    print('KZFRES: kept',_FRES,'bytes above the runtime')
 _fixcode(free)
 _dataspill(free)
 for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))
@@ -789,6 +801,13 @@ for _zp in range(3):
     exec(open(ROOT+'tools/link_tail.py').read())
 # fail loudly: the gate must not run on a partial layout
 _bad=[l for l in open(OUT+'elite.lst') if 'error' in l]
+# (shipsB6) the runtime overflowed (NO ROOM runtime, e.g. a partition needing more global far thunks than it had room
+# for): link again with that many more bytes kept free above it (KZFRES, before _fixcode above), at most 3 times
+if 'zrtend' in sym and sym['zrtend']>RTLIM and int(os.environ.get('KZFRESN','0'))<3:
+    os.environ['KZFRES']=str(_FRES+sym['zrtend']-RTLIM)
+    os.environ['KZFRESN']=str(int(os.environ.get('KZFRESN','0'))+1)
+    print('runtime overflow by',sym['zrtend']-RTLIM,'bytes: linking again with KZFRES',os.environ['KZFRES']); sys.stdout.flush()
+    os.execv(sys.executable,[sys.executable,os.path.abspath(__file__)])   # (link.py takes no arguments; sys.argv is x6z's)
 if SMC16BAD: print('SMC16 cross-segment 16-bit code stores (no zfw for them):',SMC16BAD[:5])
 if _bad or SMC16BAD or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
     print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))

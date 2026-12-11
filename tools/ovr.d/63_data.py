@@ -73,7 +73,14 @@ for _r in (('B6',0xB804,0xB836),   # f_zsv: F_FRAME's keep of &06-&27 and FZ's &
 
 # R_SETBUF patches the high bytes only: each per-buffer pair shares its low byte (link.py's isal keeps R_S2R0/R_S2R1
 # aligned; this checks the result)
-XASSERT.append('LOW(LB5d_8F40)==LOW(LB5_BF40) && LOW(LB5_9A40)==LOW(LB5_9B40)')
+XASSERT.append('LOW(LB5d_8F40)==LOW(LB5_BF40)')
+# (shipsB6) R_S2L0 / R_S2L1 (B5 &9A40 / &9B40) are read only through 65_gB6B5's gbr_bt words (R_DISC2), so they need
+# not share a low byte or be 256 apart: the free 64 bytes between them (&9B00-&9B3F, emitted as zeros) go, and R_S2L1
+# with them (it is 65_gB6B5's XDATA gbr_s2l1 now: dropping only the gap would shift LB5_9B40 off its BBC address,
+# and link.py's _dssplit then keeps the whole chunk from &99C9 uncut, DS runs and all: +186 data bytes).  The BBC
+# R_DISC2's high-byte table (&BDF1-&BDF4: r_s2l's and r_s2r's pages per buffer) has no reader in the port.
+DROP('B5',0x9B00,0x9C00)
+DROP('B5',0xBDF1,0xBDF5)
 
 # (gW) LB7_BF00 (B7 &BF00, a 256-byte gap chunk: R_NDISCR, 20_raster.py) is indexed by disc row, 0..191: its last 64
 # bytes are never read or written (cpce RPROF/WPROF, gate and all sessions/cov), so they are not emitted
