@@ -52,10 +52,25 @@ PUSH DE
 CALL bzqdil
 POP DE
 czCQn1:
-LD A,(71)
+LD HL,(71)
+LD A,L
+gm1a:
+CP 0
+JR NZ,gm1s
+LD A,H
+gm1b:
+CP 0
+g4s_drm1:
+JR Z,czCQn5
+gm1s:
+LD A,L
+LD (gm1a+1),A
+LD A,H
+LD (gm1b+1),A
+LD A,L
 SRL A
 LD B,A
-LD A,(72)
+LD A,H
 OR A
 LD A,15
 JP M,czCQdr1
@@ -78,14 +93,28 @@ LD (0x0A),HL
 LD A,D
 CALL bzqdil2
 czCQn5:
-LD A,(67)
+LD HL,(0x42)
+LD A,L
+gm2a:
+CP 0
+JR NZ,gm2s
+LD A,H
+gm2b:
+CP 0
+g4s_drm2:
+JR Z,czCQn7
+gm2s:
+LD A,L
+LD (gm2a+1),A
+LD A,H
+LD (gm2b+1),A
 OR A
 JR Z,czCQdp1
 ADD A,A
 DEC A
 czCQdp1:
 LD B,A
-LD A,(0x42)
+LD A,L
 OR A
 LD A,15
 JP M,czCQdp2
@@ -137,6 +166,10 @@ czCQn7:
 czqe2:
 LD E,0
 LD A,(0xD7)
+gen:
+CP 0
+JP Z,czCQn21
+LD (gen+1),A
 SRL A
 CP 32
 JR C,czCQw1
@@ -480,7 +513,7 @@ czCQn45z:
 LD BC,5
 LD D,B
 LD A,4
-@J  LB4_9A15
+@J  czCYcomp
 bzqdxi:
 LD HL,(0x0A)
 LD A,H
@@ -815,16 +848,34 @@ def _g4bar(m):
     if 'LD A,E' in body:
         _g4dj.append((i,nxt)); jr=f'g4s_dj{i}:\nJR Z,{nxt}\n'
     else: jr=f'JR Z,{nxt}\n'
-    return f'{m.group(1)}LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{jr}{body}'
+    # (size) the colour/length check after a changed length is dropped: bzqdil makes the same test itself (an
+    # unchanged bar is not redrawn); only g4s_dfix's full passes (the flash colour E changed) pay for it
+    return f'{m.group(1)}LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{jr}'
 _DIALS,_g4n=_g4pat.subn(_g4bar,_DIALS)
 assert _g4n==11 and len(_g4dj)==9, (_g4n,_g4dj)
+# (warm) each bar's source byte is cached in its own CP operand (gr<i>): an unchanged source skips the bar before
+# its shifts, clamp and DILQ compare (9 NOPs, was 18-24, 1/iter for each of the ten bars).  Sound because DILQ =
+# length(cached source) after every pass: a changed source updates the cache and then takes the length path.
+# g4s_dfix's full passes turn these JRs off too (g4s_dr<i>), as the first pass does for the unset caches.
+_g4dr=[]
+_rawpat=_re.compile(r'LD A,\((\w+)\)\n((?:SRL A\n)*)CP 33\nJR C,(czCQk\d+)\nLD A,32\n\3:\nLD D,A\nLD HL,LB4_8F82\+(\d+)\nCP \(HL\)\n(g4s_dj\d+:\n)?JR Z,(czCQn\d+)\n')
+def _raw(m):
+    src,srl,k,i,dj,nxt=m.groups(); i=int(i)
+    _g4dr.append((i,nxt))
+    return (f'LD A,({src})\ngr{i}:\nCP 0\ng4s_dr{i}:\nJR Z,{nxt}\nLD (gr{i}+1),A\n{srl}CP 33\nJR C,{k}\nLD A,32\n{k}:\n'
+            f'LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{dj or ""}JR Z,{nxt}\n')
+_DIALS,_rn=_rawpat.subn(_raw,_DIALS)
+assert _rn==10, _rn
+# the roll and pitch markers likewise: (ALP1 ALP2) and (BET2 BET1) cached in their CP operands (gm1/gm2), 16 NOPs
+# when unchanged (was ~37); their JRs are turned off with the bars' for the first pass
+_g4dr+=[('m1','czCQn5'),('m2','czCQn7')]
 _g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
 assert _DIALS.count(_g4o)==1
 # (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
 _DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
-_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nXOR A\n'
-         +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dfr:\nLD (HL),E\n'
-         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
+_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nLD A,(0xD7)\nCPL\nLD (gen+1),A\nXOR A\n'
+         +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+''.join(f'LD (g4s_dr{i}+1),A\n' for i,n in _g4dr)+'RET\ng4s_dfr:\nLD (HL),E\n'
+         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+''.join(f'LD A,{n}-g4s_dr{i}-2\nLD (g4s_dr{i}+1),A\n' for i,n in _g4dr)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
 # a changed bar is drawn by a shared tail (less than 0.05 draws an iteration): czdl6 for the six (6, 0, E) bars,
 # czdlE1 (threshold in A) for the (n, E, 1) ones; the rest keep their own
 _dlp=_re.compile(r'LD HL,(\d+)\nLD \(0x0A\),HL\nLD A,(\d+)\nLD \(0x0CC0\),A\nLD A,(\w+)\nLD \(0x0CBE\),A\nLD A,(\w+)\nLD \(0x0CBF\),A\nLD A,D\nPUSH DE\nCALL bzqdil\nPOP DE\n')
@@ -832,9 +883,10 @@ def _dlr(m):
     a,t,c0,c1=m.groups()
     if (t,c0,c1)==('6','0','E'): return f'LD HL,{a}\nCALL czdl6\n'
     if (c0,c1)==('E','1'): return f'LD HL,{a}\nLD A,{t}\nCALL czdlE1\n'
+    if c0==c1 and c0!='E': return f'LD HL,{a}\nLD A,{t}\nLD B,{c0}\nCALL czdlK\n'
     return m.group(0)
 _DIALS,_dln=_dlp.subn(_dlr,_DIALS)
-assert _DIALS.count('CALL czdl6')==6 and _DIALS.count('CALL czdlE1')==3, _dln
+assert _DIALS.count('CALL czdl6')==6 and _DIALS.count('CALL czdlE1')==3 and _DIALS.count('CALL czdlK')==2, _dln
 _DIALS+='''czdl6:
 LD (0x0A),HL
 LD A,6
@@ -842,6 +894,13 @@ LD (0x0CC0),A
 LD A,0
 LD (0x0CBE),A
 LD A,E
+LD (0x0CBF),A
+JR czdl_go
+czdlK:
+LD (0x0A),HL
+LD (0x0CC0),A
+LD A,B
+LD (0x0CBE),A
 LD (0x0CBF),A
 JR czdl_go
 czdlE1:
@@ -866,7 +925,7 @@ O('B4',0x8FA2,0x9054)                 # DSEG (no caller)
 # both XORs cancel and only DOT's leftovers are produced (X1 Y1 COL from the triple, SC/SCH X Y AF cached).
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
-O('B4',0x9A15,0x9A32,"@J  czCYcomp")
+O("B4",0x9A15,0x9A32)
 O('B4',0x9A84,0x9AF9,'''czCYcfl:
 LD A,0
 OR A

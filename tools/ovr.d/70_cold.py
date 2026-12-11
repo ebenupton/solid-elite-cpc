@@ -1706,7 +1706,7 @@ LD B,7
 CALL czfn
 LD C,LOW(LB7c_97BE)
 LD E,HIGH(LB7c_97BE)
-@J czosc
+JP czosc
 czfn:
 LD A,(HL)
 CP 13
@@ -1735,7 +1735,7 @@ LD B,7
 CALL czfn
 LD C,LOW(LB7c_97DE)
 LD E,HIGH(LB7c_97DE)
-@C czosc
+CALL czosc
 LD A,C
 LD HL,0x087E
 LD DE,0x0791
@@ -2715,7 +2715,7 @@ LD (LM_2F13),A
 LD (0x10),A
 LD C,LOW(LB7c_97A6)
 LD E,HIGH(LB7c_97A6)
-@C czosc
+CALL czosc
 LD HL,LM_2F13
 LD (HL),B
 OR A
@@ -2739,7 +2739,7 @@ LDIR
 LD D,B
 LD C,LOW(LB7c_97AC)
 LD E,HIGH(LB7c_97AC)
-@C czosc
+CALL czosc
 LB7c_96B7:
 LD (zspsave),SP
 LD HL,LM_2F55
@@ -2834,13 +2834,17 @@ cz96x9:
 @C LB7c_94C9
 OR A
 RET
+; (warm, merge fix) czosc and DOSCLI (LB7c_98E7) are reached by plain CALL/JP: DOSCLI reads the OSCLI string
+; through (E C), an address in its callers' segment (the LB7c_97A6.. blocks), so all of them must share one segment;
+; with far calls it read another segment's bytes there whenever the layout split them (sc1: LOAD failed, 'not a
+; commander file', an extra RDKEY)
 czosc:
 PUSH BC
 PUSH DE
 @C LB7c_8040
 POP DE
 POP BC
-@C LB7c_98E7
+CALL LB7c_98E7
 @J  LB7c_8040''')
 
 # ---- B7c GTDRV (drive number), LOD, LOR, ELT2F, 976D-97A6

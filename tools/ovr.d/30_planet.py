@@ -21,6 +21,7 @@ _Z=dict(zlt=0x10,tk=0x10,zltn=0x18,zlo=0x19,zhi=0x1A,zbd=0x1B,zbu=0x1C,zfd=0x1D,
 # HL = R_NDN + L.  The row is only ever in L (the NDX3 address, &1AC0 + L, is made with L kept on the stack).
 def _zpn(n,E,ENC):
     nx='LD A,L\nADD A,0xC0\nLD L,A\nLD A,0x1A\nADC A,0\nLD H,A'
+    nxa=f'LD A,L\nADD A,0xC0\nLD L,A\nJR NC,zpx{{k}}{n}\nINC H\nzpx{{k}}{n}:'   # the same with H = &1A already
     return f'''zpn{n}:
 CP 4
 JR NC,zpn2{n}
@@ -51,14 +52,14 @@ LD H,0x1A
 LD A,E
 CP (HL)
 JR C,zp3m{n}
-{nx}
+{nxa.format(k='a')}
 LD (HL),E
 {E}
 zp3m{n}:
 LD A,(HL)
 PUSH HL
 PUSH AF
-{nx}
+{nxa.format(k='b')}
 POP AF
 LD (HL),A
 POP HL
@@ -1511,15 +1512,13 @@ PUSH DE
 LD A,L
 ADD A,0xC0
 LD L,A
-LD A,0x1A
-ADC A,0
-LD H,A
+JR NC,$+3
+INC H
 LD A,E
 ADD A,0xC0
 LD E,A
-LD A,0x1A
-ADC A,0
-LD D,A
+JR NC,$+3
+INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
@@ -1592,15 +1591,13 @@ PUSH DE
 LD A,L
 ADD A,0xC0
 LD L,A
-LD A,0x1A
-ADC A,0
-LD H,A
+JR NC,$+3
+INC H
 LD A,E
 ADD A,0xC0
 LD E,A
-LD A,0x1A
-ADC A,0
-LD D,A
+JR NC,$+3
+INC D
 LD A,(HL)
 ADD A,C
 LD (DE),A
@@ -2750,10 +2747,7 @@ LD C,A
 zc1:
 LD A,E
 LD ({_h(0xB549)}),A
-LD A,C
-LD ({_h(0xB54A)}),A
-LD A,B
-LD ({_h(0xB54B)}),A
+LD ({_h(0xB54A)}),BC
 LD BC,({_h(0xB523)})
 CALL pc_abdfq
 LD ({_h(0xB54E)}),HL
