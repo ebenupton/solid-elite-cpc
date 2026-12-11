@@ -111,30 +111,10 @@ gzft9:
 # ---- F_PLANET (B6 &8442-&849C): record the planet (TYPE even) or the sun.  (Grind6 rows) F_PLZH/L live at
 # &18FD/&18FE (free low RAM; the compiled readers in f_bounds through OPFIX) so H_CIRC can do this in line
 OPFIX[('B6',0x96FA)]='0x18FD'; OPFIX[('B6',0x9700)]='0x18FE'
-_gzO('B6',0x8469,0x84A2,'''LD A,(0x85)
-RRA
-JP C,LB6_84A4
-LD HL,(0x14)
-LD (LB6_80BB),HL
-LD HL,(0x22)
-LD (LB6_80BD),HL
-LD A,(0x56)
-LD (LB6_80BF),A
-LD A,(0x85)
-LD (LB6_80C0),A
-LD A,(0xA4)
-OR A
-JR Z,$+4
-LD A,0xFF
-LD HL,0xA3
-OR (HL)
-LD (0x18FD),A
-LD A,(0xA2)
-LD (0x18FE),A
-LD A,0xFF
-LD (LB6_80BA),A
-OR A
-RET''')
+# (raster) F_PLANET's planet case is dead here: H_CIRC (60_frame) records the planet in line, and the only caller
+# left, G_PLANET (M &2712), comes from H_SUN, reached from SUN in the space view only (QQ11 = 0), and SUN only from
+# PLANET's JMP SUN for TYPE 129 (odd) or from the short-range chart (QQ11 <> 0: H_SUN skips): always the sun's case
+_gzO('B6',0x8469,0x84A2,'''JP LB6_84A4''')
 _gzO('B6',0x84A4,0x84C4,f'''LD HL,(0x14)
 LD (0x1DDF),HL
 LD HL,(0x22)
@@ -440,7 +420,6 @@ JR C,gzd27
 LD H,0x0F
 LD L,E
 LD (HL),0xFF
-LD L,E
 LD H,HIGH(LB7_BF00)
 LD (HL),0
 INC E
@@ -456,7 +435,6 @@ INC E
 LD H,0x0F
 LD L,E
 LD (HL),0xFF
-LD L,E
 LD H,HIGH(LB7_BF00)
 LD (HL),0
 JR gzd2a

@@ -447,31 +447,18 @@ LD A,L
 SUB H
 RET Z
 JR C,fzr3
+; (raster) the tails shared with fzr_a / fzr_b (JR to them)
 EXX
 LD A,E
 EXX
 LD C,A
-LD A,(0x1134)
-INC A
-LD (fzgt_e+1),A
-LD (fzft_e+1),A
-LD A,0x2C
-CALL fzt_dir
-LD A,C
-JR fzt_go
+JR fzr_at
 fzr3:
 EXX
 LD A,D
 EXX
 LD C,A
-LD A,(0x1133)
-DEC A
-LD (fzgt_e+1),A
-LD (fzft_e+1),A
-LD A,0x2D
-CALL fzt_dir
-LD A,C
-JR fzt_go
+JR fzr_bt
 fzr_a:
 LD A,(0x1133)
 LD C,A
@@ -485,6 +472,7 @@ ADC A,H
 SUB L
 LD H,A
 EX DE,HL
+fzr_at:
 LD A,(0x1134)
 INC A
 LD (fzgt_e+1),A
@@ -504,6 +492,7 @@ ADC A,H
 SUB L
 LD H,A
 EX DE,HL
+fzr_bt:
 LD A,(0x1133)
 DEC A
 LD (fzgt_e+1),A
@@ -855,50 +844,30 @@ JR Z,gzt_g3
 LD (HL),A
 
 LD (gzt_d10),A
-LD (gzt_d11),A
-LD (gzt_d12),A
-LD (gzt_d13),A
 LD (gzt_d14),A
 SUB 0x20
 LD (gzt_d20),A
-LD (gzt_d21),A
-LD (gzt_d22),A
-LD (gzt_d23),A
 LD (gzt_d24),A
 gzt_g3:
 POP HL
 LD A,(DE)
+; (raster) one loop for the four classes: the class body by gzt_j's patched JR (9 bytes a body: 9 * class), the
+; class's threshold in gzt_t (was four copies of the loop: ~60 bytes for ~2 NOPs/iter, 0.3 tail rows/iter)
 gzt_disp:
 PUSH HL
 CALL gzd_calc
 POP HL
 JR C,gzt_pe
+LD A,(gzv_t)
+LD (gzt_t+1),A
 LD A,IYL
-DEC A
-JR Z,gzt_d1
-DEC A
-JR Z,gzt_d2
-DEC A
-JR Z,gzt_d3
-LD A,(gzv_t)
-LD (gzt_t0+1),A
+ADD A,A
+ADD A,A
+ADD A,A
+ADD A,IYL
+LD (gzt_j+1),A
 LD A,IYH
-JR gzt_p0
-gzt_d1:
-LD A,(gzv_t)
-LD (gzt_t1+1),A
-LD A,IYH
-JR gzt_p1
-gzt_d2:
-LD A,(gzv_t)
-LD (gzt_t2+1),A
-LD A,IYH
-JR gzt_p2
-gzt_d3:
-LD A,(gzv_t)
-LD (gzt_t3+1),A
-LD A,IYH
-JR gzt_p3
+JR gzt_j
 gzt_pe:
 XOR A
 LD (HL),A
@@ -911,11 +880,13 @@ INC C
 DEC IXL
 JR NZ,gzt_pe
 RET
-gzt_b0:
+gzt_b:
 LD A,(DE)
-gzt_t0:
+gzt_t:
 CP 0
-JP C,gzt_disp
+JR C,gzt_disp
+gzt_j:
+JR gzt_p0
 gzt_p0:
 gzt_c1a:
 ADD A,0
@@ -924,19 +895,7 @@ CPL
 gzt_c2a:
 ADD A,0
 LD (BC),A
-INC DE
-gzt_d10:
-INC L
-gzt_d20:
-INC C
-DEC IXL
-JR NZ,gzt_b0
-RET
-gzt_b1:
-LD A,(DE)
-gzt_t1:
-CP 0
-JP C,gzt_disp
+JR gzt_n
 gzt_p1:
 NEG
 gzt_c1b:
@@ -944,19 +903,7 @@ ADD A,0
 LD (BC),A
 gzt_cr1:
 LD (HL),0
-INC DE
-gzt_d11:
-INC L
-gzt_d21:
-INC C
-DEC IXL
-JR NZ,gzt_b1
-RET
-gzt_b2:
-LD A,(DE)
-gzt_t2:
-CP 0
-JP C,gzt_disp
+JR gzt_n
 gzt_p2:
 gzt_c1c:
 ADD A,0
@@ -964,33 +911,24 @@ LD (HL),A
 gzt_cl2:
 LD A,0
 LD (BC),A
-INC DE
-gzt_d12:
-INC L
-gzt_d22:
-INC C
-DEC IXL
-JR NZ,gzt_b2
-RET
-gzt_b3:
-LD A,(DE)
-gzt_t3:
-CP 0
-JP C,gzt_disp
+NOP
+JR gzt_n
 gzt_p3:
 gzt_cr3:
 LD (HL),0
 gzt_cl3:
 LD A,0
 LD (BC),A
+gzt_n:
 INC DE
-gzt_d13:
+gzt_d10:
 INC L
-gzt_d23:
+gzt_d20:
 INC C
 DEC IXL
-JR NZ,gzt_b3
+JR NZ,gzt_b
 RET
+ ASSERT gzt_p1-gzt_p0==9 && gzt_p2-gzt_p1==9 && gzt_p3-gzt_p2==9
 fzgt_e:
 DW 0
 fzgt_d1:
@@ -1636,13 +1574,6 @@ LD C,A
 LD B,0
 LD D,B
 RET
-fzt_padc:
-NOP
-NOP
-NOP
-NOP
-NOP
-NOP
 fzgk_x:
 LD A,E
 OR A
@@ -1930,7 +1861,9 @@ LD L,A
 _qs=[snapbyte('M',0x7000+n)+256*snapbyte('M',0x7200+n) for n in range(129)]
 assert all(_qs[n]==n*n//4 for n in range(129)), 'QSL/QSH'
 def _setb(src):
-    return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
+    # (raster) the b patches by fzl_sb (HL = the three bytes): 18 bytes less for ~3 NOPs/iter (0.12 L_REC/iter)
+    return f'LD HL,{src}\nCALL fzl_sb\n'
+_fzlsb='fzl_sb:\n'+'INC HL\n'.join(f'LD A,(HL)\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))+'RET\n'
 def _axis(ax,off):
     # (size) fzl_ax: the three halved INWK high bytes from HL (stride 2) into fzl_h+1..3, then the dot and r32
     return f'LD HL,{0x9C+off}\nCALL fzl_ax\nLD (fzl_ls+{ax}),A\n'
@@ -2041,7 +1974,7 @@ OR (HL)
 JR fzl_f5
 fzl_dot:
 {_term(0)}{_term(1)}{_term(2)}RET
-fzl_r32:
+{_fzlsb}fzl_r32:
 LD HL,16
 ADD HL,DE
 ADD HL,HL
@@ -2514,44 +2447,45 @@ LD D,B
 RET
 ; (raster) _GZFC once, called from here and f_ship's face loop (B6: one segment, plain CALL)
 gzfc:
-{_GZFC}RET
+{_GZFC.replace('LD A,HIGH(LB6_A804)'+chr(10),'gzfc_h:'+chr(10)+'LD A,HIGH(LB6_A804)'+chr(10),1)}RET
 LB6_9249:
+; (raster) the hangar's f_col (its own tables, LB6_BC1F/BC21) through gzfc's four rows: a, b, c as low bytes of
+; pointers into Q (one page: LB6_A804, 68 bytes), C = c, L = a, E = b (was IX/IY + 4 copies of the row)
 LD HL,(OB6_9249)
 ADD HL,BC
 LD D,(HL)
 LD HL,(OB6_9252)
 ADD HL,BC
 LD E,(HL)
+LD A,E
+AND 31
+ADD A,A
+ADD A,A
+ADD A,LOW(LB6_A804)
+LD L,A
 LD A,D
 AND 0xFC
+ADD A,LOW(LB6_A804)
 LD C,A
-LD IY,LB6_A804
-ADD IY,BC
 LD A,E
 RLCA
 RLCA
 RLCA
 AND 7
-LD C,A
+LD E,A
 LD A,D
 AND 3
 ADD A,A
 ADD A,A
 ADD A,A
-OR C
+OR E
 ADD A,A
 ADD A,A
-LD C,A
-LD IX,LB6_A804
-ADD IX,BC
-LD A,E
-AND 31
-ADD A,A
-ADD A,A
-LD C,A
-LD HL,LB6_A804
-ADD HL,BC
-{_crow(0,6)}{_crow(1,7)}{_crow(2,0x0FC9)}{_crow(3,0x0FCA)}LD D,B
+ADD A,LOW(LB6_A804)
+LD E,A
+CALL gzfc_h
+LD B,0
+LD D,B
 RET
 OB6_9249:
 DW 0

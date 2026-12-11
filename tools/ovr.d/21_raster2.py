@@ -2087,7 +2087,26 @@ LD B,0
 CALL rz2
 JR {p}_nx
 {gd}'''
-O('B5d',0x8846,0x88B2,'; zrl via zspan\n'+_rzl(0)+'LB5d_8870:\n'+_rzl(1)+_dum('OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E'))
+# (raster) r_dla and r_dlb as one loop: r_dla (LB5d_8846) skips r_dlb's dirty check by rzl1_jj's patched JR (+3 NOPs a
+# row either way; r_dla 0.14 rows/iter, r_dlb ~0); one IXH page slot (szv_ix) instead of two
+def _rzlm():
+    t=_rzl(1)
+    a=f'''CP C
+RET C
+RET Z
+LD (rzl1_e+1),A
+'''
+    assert t.startswith(a)
+    t=t[len(a):]
+    i=t.index('rzl1_lp:\nLD B,0\n')
+    j=t.index('JR NZ,rzl1_gd\n',i)+len('JR NZ,rzl1_gd\n')
+    return ('''LD L,rzl1_nd-rzl1_jj-2
+JR rzl1_go
+LB5d_8870:
+LD L,0
+rzl1_go:
+'''+a+'LD A,L\nLD (rzl1_jj+1),A\n'+t[:i]+'rzl1_lp:\nrzl1_jj:\nJR $+2\n'+t[i+len('rzl1_lp:\n'):j]+'rzl1_nd:\n'+t[j:])
+O('B5d',0x8846,0x88B2,'; zrl via zspan\n'+_rzlm()+_dum('OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E'))
 
 # ---- R_SETBUF: 20_raster.py's operand patching, then this file's per-buffer slots
 def _rzsetbuf():

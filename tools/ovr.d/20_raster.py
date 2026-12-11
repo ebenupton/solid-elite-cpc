@@ -214,99 +214,88 @@ DW 0
 # ---- lines
 O('A',_A('rl_lpat','A'),_A('rl_line','A'),'LD A,C\nLD (LB5_B0E1),A\nRET')
 refs['B5'].add(0xB0E1)
-def _lx(n,up):
-    # x major, x increasing; up: rows decrease
-    step=f'''DEC IX
-LD A,H
-SUB 8
-LD H,A
-AND 0x38
-CP 0x38
-JR NZ,zl{n}r
-LD A,H
-ADD A,0x40
-LD H,A
-LD A,L
-SUB 64
-LD L,A
-JR NC,zl{n}r
-DEC H
-''' if up else f'''INC IX
-LD A,H
-ADD A,8
-LD H,A
-AND 0x38
-JR NZ,zl{n}r
-LD A,H
-SUB 0x40
-LD H,A
-LD A,L
-ADD A,64
-LD L,A
-JR NC,zl{n}r
-INC H
-'''
-    return f'''zl{n}:
+# (raster) the four line loops as two: x major up/down (zlx) and y major left/right (zly), the direction's bytes
+# patched per line (0.03 lines/iter): zly's INC/DEC IYL, RRC/RLC D, INC/DEC L; zlx's INC/DEC IX, the row step +-8,
+# the wrap test (CP 0: down's AND 0x38 has set Z already; CP 0x38 up) and the 64-byte wrap as L + (+-64), then
+# H + carry + (&C0 down: -&40; &3F up: +&40 - 1)
+_LX='''zlx:
 LD A,(0x21)
 ADD A,B
-LD (zl{n}p+1),A
-zl{n}row:
-zl{n}p:
+LD (zlx_p+1),A
+zlx_row:
+zlx_p:
 LD A,0
 SUB B
 CP (IX-96)
-JR NC,zl{n}lp
+JR NC,zlx_lp
 LD (IX-96),A
-zl{n}lp:
+zlx_lp:
 LD A,C
 XOR (HL)
 AND D
 XOR (HL)
 LD (HL),A
-DJNZ zl{n}nx
-LD A,(zl{n}p+1)
+DJNZ zlx_nx
+LD A,(zlx_p+1)
 DEC A
 SUB B
 CP (IX+96)
 JP C,zl_end
 LD (IX+96),A
 JP zl_end
-zl{n}nx:
+zlx_nx:
 LD A,E
-zl{n}a:
+zlx_a:
 ADD A,0
 LD E,A
-JR C,zl{n}y
+JR C,zlx_y
 RRC D
-JR NC,zl{n}lp
+JR NC,zlx_lp
 INC L
-JP zl{n}lp
-zl{n}y:
-zl{n}b:
+JP zlx_lp
+zlx_y:
+zlx_b:
 SUB 0
 LD E,A
-LD A,(zl{n}p+1)
+LD A,(zlx_p+1)
 DEC A
 SUB B
 CP (IX+96)
-JR C,zl{n}q
+JR C,zlx_q
 LD (IX+96),A
-zl{n}q:
+zlx_q:
 LD A,C
-zl{n}x:
+zlx_x:
 XOR 0
 LD C,A
-{step}zl{n}r:
+zlx_ix:
+INC IX
+LD A,H
+zlx_s8:
+ADD A,8
+LD H,A
+AND 0x38
+zlx_cp:
+CP 0
+JR NZ,zlx_r
+LD A,L
+zlx_ls:
+ADD A,64
+LD L,A
+LD A,H
+zlx_hs:
+ADC A,0xC0
+LD H,A
+zlx_r:
 RRC D
-JP NC,zl{n}row
+JP NC,zlx_row
 INC L
-JP zl{n}row
+JP zlx_row
 '''
-def _ly(n,left):
-    return f'''zl{n}:
+_LY='''zly:
 LD A,(0x21)
 LD IYL,A
-zl{n}lp:
+zly_lp:
 LD A,C
 XOR (HL)
 AND D
@@ -314,54 +303,55 @@ XOR (HL)
 LD (HL),A
 LD A,IYL
 CP (IX-96)
-JR NC,zl{n}1
+JR NC,zly1
 LD (IX-96),A
-zl{n}1:
+zly1:
 CP (IX+96)
-JR C,zl{n}2
+JR C,zly2
 LD (IX+96),A
-zl{n}2:
-DJNZ zl{n}nx
+zly2:
+DJNZ zly_nx
 JP zl_end
-zl{n}nx:
+zly_nx:
 INC IX
 LD A,H
 ADD A,8
 LD H,A
 AND 0x38
-JR NZ,zl{n}r
+JR NZ,zly_r
 LD A,H
 SUB 0x40
 LD H,A
 LD A,L
 ADD A,64
 LD L,A
-JR NC,zl{n}r
+JR NC,zly_r
 INC H
-zl{n}r:
+zly_r:
 LD A,C
-zl{n}x:
+zly_x:
 XOR 0
 LD C,A
 LD A,E
-zl{n}a:
+zly_a:
 ADD A,0
 LD E,A
-JR NC,zl{n}lp
-zl{n}b:
+JR NC,zly_lp
+zly_b:
 SUB 0
 LD E,A
-{'DEC IYL' if left else 'INC IYL'}
-{'RLC D' if left else 'RRC D'}
-JR NC,zl{n}lp
-{'DEC L' if left else 'INC L'}
-JP zl{n}lp
+zly_i:
+INC IYL
+zly_rr:
+RRC D
+JR NC,zly_lp
+zly_l:
+INC L
+JP zly_lp
 '''
-_smc=''
-for n in range(4):
-    _smc+=f'LD (zl{n}a+1),A\n'
-_smcb=''.join(f'LD (zl{n}b+1),A\n' for n in range(4))
-_smcx=''.join(f'LD (zl{n}x+1),A\n' for n in range(4))
+_smc='LD (zlx_a+1),A\nLD (zly_a+1),A\n'
+_smcb='LD (zlx_b+1),A\nLD (zly_b+1),A\n'
+_smcx='LD (zlx_x+1),A\nLD (zly_x+1),A\n'
 O('A',_A('rl_lgo','A'),0x8FE2,f'''LD A,(0x19)
 LD E,A
 LD A,(LB5_99C9)
@@ -409,18 +399,49 @@ LD E,A
 LD A,(0x1E)
 LD B,A
 LD A,(0x22)
-OR A
-JR Z,zl0
+CP 2
+JR NC,zl_23
 DEC A
-JR Z,zl1
-DEC A
-JP Z,zl2
-JP zl3
+LD A,0x0A
+JR Z,zl_01a
+LD A,0x02
+zl_01a:
+LD (zly_rr+1),A
+LD A,0x2C
+JR Z,zl_01b
+INC A
+zl_01b:
+LD (zly_i+1),A
+LD (zly_l),A
+JP zly
+zl_23:
+SUB 3
+LD E,A
+AND 0x08
+XOR 0x23
+LD (zlx_ix+1),A
+LD A,E
+AND 0xF0
+XOR 0x08
+LD (zlx_s8+1),A
+LD A,E
+AND 0x38
+LD (zlx_cp+1),A
+LD A,E
+AND 0x80
+XOR 0x40
+LD (zlx_ls+1),A
+LD A,E
+XOR 0xC0
+LD (zlx_hs+1),A
+LD A,(0x1C)
+LD E,A
+JP zlx
 zl_end:
 LD B,0
 LD D,B
 RET
-{_ly(0,True)}{_ly(1,False)}{_lx(2,True)}{_lx(3,False)}''')
+{_LY}{_LX}''')
 
 # ---- two-colour discs: r_dmb, r_dq, r_dpe, strips, r_dpst.  C = row, B = 0.  IX = sr ptr + 96: (IX-96) = R_DISCR[row],
 # (IX+96) = R_DISCL[row].  IYL, IYH = r_wmin, r_wmax of the row (zput, zdq, r_dpst).
