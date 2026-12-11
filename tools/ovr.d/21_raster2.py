@@ -721,7 +721,7 @@ LD E,A
 LD L,C
 {_bdn()}LD D,(HL)
 CP D
-JP NZ,rzp_df
+JR NZ,rzp_df
 ADD A,A
 JR NZ,rzp_sc
 LD A,C
@@ -746,14 +746,6 @@ JP rz2
 rzp_sc:
 RRCA
 LD B,0
-CP 1
-JR NZ,rzp_sg
-LD (rzok),A
-LD (rznk),A
-XOR A
-LD (rzfm),A
-LD A,E
-JP rzf
 rzp_sg:
 LD IYH,A
 PUSH DE
@@ -817,36 +809,6 @@ LD (rzok),HL
 LD A,(IX+0x60)
 INC A
 JP Z,rzp_oe
-LD A,D
-OR E
-AND 2
-JR NZ,rzp_gen
-LD A,E
-XOR D
-RLA
-JR NC,rzp_fs
-LD A,(rzok)
-LD HL,rznk
-CP (HL)
-JR C,rzp_fi
-LD A,(HL)
-OR A
-JR NZ,rzp_gen
-LD A,2
-LD (rzfm),A
-LD A,E
-XOR 0x80
-JP rzf
-rzp_fi:
-LD A,1
-LD (rzfm),A
-LD A,E
-JP rzf
-rzp_fs:
-XOR A
-LD (rzfm),A
-LD A,E
-JP rzf
 rzp_gen:
 PUSH DE
 CALL rzld
@@ -966,9 +928,9 @@ LD C,A
 LD B,0
 LD A,(rznk)
 OR A
-JP Z,rzpst
+JR Z,rzpst
 CALL rzldc
-JP rzpst
+JR rzpst
 ; rzld: the ends, and the boundaries per rzok/rznk (no padding); C = row, B = 0
 rzld:
 LD A,(IX+0x60)
@@ -995,157 +957,7 @@ OR A
 RET Z
 rzldc:
 {_ldc()}RET
-{_RZCOL}{_RZPUT}{_RZE}; rzf: strips with at most one boundary each side after the virtual one (k = 1), in registers:
-; B = ol, C = nl, D = ob, E = nb, H = oe, L = ne.  A = colour byte (bit 7), C = row, B = 0 on entry.
-rzf:
-CALL rzcol
-LD HL,{_NDX[0]}
-ADD HL,BC
-LD E,(HL)
-{_bdx(0,'LD D,(HL)')}LD (HL),E
-LD L,C
-LD H,HIGH({_NDR})
-LD A,(HL)
-INC A
-LD L,A
-LD B,0x0F
-LD A,(BC)
-LD C,A
-LD B,(IX+0x60)
-LD A,(IX-0x60)
-INC A
-LD H,A
-LD A,(rzok)
-OR A
-JR NZ,rzf_1
-LD D,H
-rzf_1:
-LD A,(rznk)
-OR A
-JR NZ,rzf_2
-LD E,L
-rzf_2:
-LD A,(rzfm)
-DEC A
-JR NZ,rzf_3
-LD D,B
-JR rzf_go
-rzf_3:
-DEC A
-JR NZ,rzf_go
-LD E,C
-rzf_go:
-EXX
-LD DE,0xFF00
-EXX
-LD A,C
-CP B
-JR Z,rzf_e1
-JR C,rzf_e0l
-PUSH HL
-PUSH DE
-PUSH BC
-LD E,C
-DEC E
-LD C,B
-LD D,0
-CALL rzput
-POP BC
-POP DE
-POP HL
-JR rzf_e1
-rzf_e0l:
-LD A,B
-CP E
-JR C,rzf_a
-LD A,E
-rzf_a:
-CP C
-JR Z,rzf_e1
-PUSH HL
-PUSH DE
-PUSH BC
-DEC A
-LD E,A
-LD A,(rzc0)
-LD D,A
-CALL rzput
-POP BC
-POP DE
-POP HL
-rzf_e1:
-LD A,E
-CP D
-JR Z,rzf_r
-JR C,rzf_e1l
-LD A,D
-CP C
-JR NC,rzf_b
-LD A,C
-rzf_b:
-CP E
-JR NC,rzf_r
-PUSH HL
-PUSH DE
-PUSH BC
-LD C,A
-DEC E
-LD A,(rzc0)
-LD D,A
-CALL rzput
-POP BC
-POP DE
-POP HL
-JR rzf_r
-rzf_e1l:
-LD A,D
-CP L
-JR C,rzf_c
-LD A,L
-rzf_c:
-CP E
-JR Z,rzf_r
-PUSH HL
-PUSH DE
-PUSH BC
-DEC A
-LD C,E
-LD E,A
-LD A,(rzc1)
-LD D,A
-CALL rzput
-POP BC
-POP DE
-POP HL
-rzf_r:
-LD A,L
-CP H
-JP Z,rzpst
-JR C,rzf_rl
-LD A,H
-CP E
-JR NC,rzf_d
-LD A,E
-rzf_d:
-CP L
-JP NC,rzpst
-LD C,A
-LD E,L
-DEC E
-LD A,(rzc1)
-LD D,A
-CALL rzput
-JP rzpst
-rzf_rl:
-LD C,L
-LD E,H
-DEC E
-LD D,0
-CALL rzput
-JP rzpst
-rzfm:
-DB 0
-rzok:
+{_RZCOL}{_RZPUT}{_RZE}rzok:
 DB 0
 rznk:
 DB 0
@@ -2182,7 +1994,9 @@ LD A,({_gcA})
 LD H,A
 LD A,({_gcB})
 XOR H
-{''.join(f'LD (rzsg_x{i}+1),A{chr(10)}' for i in range(4))}XOR H
+LD (rzsg_x0+1),A
+LD (rzsg_x3+1),A
+XOR H
 LD D,A
 LD B,0x0E
 LD A,(BC)
@@ -2193,7 +2007,20 @@ rzsg_c:
 RRCA
 LD IYH,A
 JP Z,rzsg_last
-{_sgb(0).split(chr(10),3)[3]}{''.join(_sgb(i) for i in range(1,4))}rzsg_last:
+; (raster) boundaries 0..2 (page-aligned tables &1800/&1900/&1A00) by one loop, the page in rzsg_pg; IYH counts
+; the boundaries down (block i ran when the count was >= i+1); boundary 3 (&1AC0) as before
+LD A,0x18
+LD (rzsg_pg+1),A
+rzsg_lp:
+rzsg_pg:
+{_sgb(0).split(chr(10),3)[3]}DEC IYH
+JP Z,rzsg_last
+LD HL,rzsg_pg+1
+LD A,(HL)
+INC (HL)
+CP 0x1A
+JR NZ,rzsg_lp
+{_sgb(3).split(chr(10),3)[3]}rzsg_last:
 LD A,D
 LD (22),A
 LD C,E
@@ -2275,7 +2102,26 @@ LD B,0
 CALL rz2
 JR {p}_nx
 {gd}'''
-O('B5d',0x8846,0x88B2,'; zrl via zspan\n'+_rzl(0)+'LB5d_8870:\n'+_rzl(1)+_dum('OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E'))
+# (raster) r_dla and r_dlb as one loop: r_dla (LB5d_8846) skips r_dlb's dirty check by rzl1_jj's patched JR (+3 NOPs a
+# row either way; r_dla 0.14 rows/iter, r_dlb ~0); one IXH page slot (szv_ix) instead of two
+def _rzlm():
+    t=_rzl(1)
+    a=f'''CP C
+RET C
+RET Z
+LD (rzl1_e+1),A
+'''
+    assert t.startswith(a)
+    t=t[len(a):]
+    i=t.index('rzl1_lp:\nLD B,0\n')
+    j=t.index('JR NZ,rzl1_gd\n',i)+len('JR NZ,rzl1_gd\n')
+    return ('''LD L,rzl1_nd-rzl1_jj-2
+JR rzl1_go
+LB5d_8870:
+LD L,0
+rzl1_go:
+'''+a+'LD A,L\nLD (rzl1_jj+1),A\n'+t[:i]+'rzl1_lp:\nrzl1_jj:\nJR $+2\n'+t[i+len('rzl1_lp:\n'):j]+'rzl1_nd:\n'+t[j:])
+O('B5d',0x8846,0x88B2,'; zrl via zspan\n'+_rzlm()+_dum('OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E'))
 
 # ---- R_SETBUF: 20_raster.py's operand patching, then this file's per-buffer slots
 def _rzsetbuf():

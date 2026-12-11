@@ -407,7 +407,7 @@ LD A,(fzv_cy+1)
 OR A
 JR Z,fzr1
 JP M,fzr_a
-JP fzr_b
+JR fzr_b
 fzr1:
 LD A,(0x1133)
 LD C,A
@@ -447,31 +447,18 @@ LD A,L
 SUB H
 RET Z
 JR C,fzr3
+; (raster) the tails shared with fzr_a / fzr_b (JR to them)
 EXX
 LD A,E
 EXX
 LD C,A
-LD A,(0x1134)
-INC A
-LD (fzgt_e+1),A
-LD (fzft_e+1),A
-LD A,0x2C
-CALL fzt_dir
-LD A,C
-JR fzt_go
+JR fzr_at
 fzr3:
 EXX
 LD A,D
 EXX
 LD C,A
-LD A,(0x1133)
-DEC A
-LD (fzgt_e+1),A
-LD (fzft_e+1),A
-LD A,0x2D
-CALL fzt_dir
-LD A,C
-JR fzt_go
+JR fzr_bt
 fzr_a:
 LD A,(0x1133)
 LD C,A
@@ -485,6 +472,7 @@ ADC A,H
 SUB L
 LD H,A
 EX DE,HL
+fzr_at:
 LD A,(0x1134)
 INC A
 LD (fzgt_e+1),A
@@ -504,6 +492,7 @@ ADC A,H
 SUB L
 LD H,A
 EX DE,HL
+fzr_bt:
 LD A,(0x1133)
 DEC A
 LD (fzgt_e+1),A
@@ -855,50 +844,30 @@ JR Z,gzt_g3
 LD (HL),A
 
 LD (gzt_d10),A
-LD (gzt_d11),A
-LD (gzt_d12),A
-LD (gzt_d13),A
 LD (gzt_d14),A
 SUB 0x20
 LD (gzt_d20),A
-LD (gzt_d21),A
-LD (gzt_d22),A
-LD (gzt_d23),A
 LD (gzt_d24),A
 gzt_g3:
 POP HL
 LD A,(DE)
+; (raster) one loop for the four classes: the class body by gzt_j's patched JR (9 bytes a body: 9 * class), the
+; class's threshold in gzt_t (was four copies of the loop: ~60 bytes for ~2 NOPs/iter, 0.3 tail rows/iter)
 gzt_disp:
 PUSH HL
 CALL gzd_calc
 POP HL
 JR C,gzt_pe
+LD A,(gzv_t)
+LD (gzt_t+1),A
 LD A,IYL
-DEC A
-JR Z,gzt_d1
-DEC A
-JR Z,gzt_d2
-DEC A
-JR Z,gzt_d3
-LD A,(gzv_t)
-LD (gzt_t0+1),A
+ADD A,A
+ADD A,A
+ADD A,A
+ADD A,IYL
+LD (gzt_j+1),A
 LD A,IYH
-JR gzt_p0
-gzt_d1:
-LD A,(gzv_t)
-LD (gzt_t1+1),A
-LD A,IYH
-JR gzt_p1
-gzt_d2:
-LD A,(gzv_t)
-LD (gzt_t2+1),A
-LD A,IYH
-JR gzt_p2
-gzt_d3:
-LD A,(gzv_t)
-LD (gzt_t3+1),A
-LD A,IYH
-JR gzt_p3
+JR gzt_j
 gzt_pe:
 XOR A
 LD (HL),A
@@ -911,11 +880,13 @@ INC C
 DEC IXL
 JR NZ,gzt_pe
 RET
-gzt_b0:
+gzt_b:
 LD A,(DE)
-gzt_t0:
+gzt_t:
 CP 0
-JP C,gzt_disp
+JR C,gzt_disp
+gzt_j:
+JR gzt_p0
 gzt_p0:
 gzt_c1a:
 ADD A,0
@@ -924,19 +895,7 @@ CPL
 gzt_c2a:
 ADD A,0
 LD (BC),A
-INC DE
-gzt_d10:
-INC L
-gzt_d20:
-INC C
-DEC IXL
-JR NZ,gzt_b0
-RET
-gzt_b1:
-LD A,(DE)
-gzt_t1:
-CP 0
-JP C,gzt_disp
+JR gzt_n
 gzt_p1:
 NEG
 gzt_c1b:
@@ -944,19 +903,7 @@ ADD A,0
 LD (BC),A
 gzt_cr1:
 LD (HL),0
-INC DE
-gzt_d11:
-INC L
-gzt_d21:
-INC C
-DEC IXL
-JR NZ,gzt_b1
-RET
-gzt_b2:
-LD A,(DE)
-gzt_t2:
-CP 0
-JP C,gzt_disp
+JR gzt_n
 gzt_p2:
 gzt_c1c:
 ADD A,0
@@ -964,33 +911,24 @@ LD (HL),A
 gzt_cl2:
 LD A,0
 LD (BC),A
-INC DE
-gzt_d12:
-INC L
-gzt_d22:
-INC C
-DEC IXL
-JR NZ,gzt_b2
-RET
-gzt_b3:
-LD A,(DE)
-gzt_t3:
-CP 0
-JP C,gzt_disp
+NOP
+JR gzt_n
 gzt_p3:
 gzt_cr3:
 LD (HL),0
 gzt_cl3:
 LD A,0
 LD (BC),A
+gzt_n:
 INC DE
-gzt_d13:
+gzt_d10:
 INC L
-gzt_d23:
+gzt_d20:
 INC C
 DEC IXL
-JR NZ,gzt_b3
+JR NZ,gzt_b
 RET
+ ASSERT gzt_p1-gzt_p0==9 && gzt_p2-gzt_p1==9 && gzt_p3-gzt_p2==9
 fzgt_e:
 DW 0
 fzgt_d1:
@@ -1460,43 +1398,12 @@ ADD A,0xB5
 LD E,A
 JR NC,$+3
 INC D
+; (raster) the 8 lines ORed by fzt_or8 (0.014 rows/iter: was three unrolled copies, one for row 9 crossing a page)
 LD H,0x1D
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
+CALL fzt_or8
 LD IXH,A
 EX DE,HL
-ASSERT LOW(0x12B5)==LOW(0x15B5)
-LD A,C
-CP 9
-JP Z,fzt2d9
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
+CALL fzt_or8
 fzt2d8:
 LD IXL,A
 OR IXH
@@ -1613,36 +1520,20 @@ CALL fzt_glyph
 POP DE
 POP HL
 JR fzt28
-fzt2d9:
-LD A,(HL)
-INC HL
+fzt_or8:
+XOR A
+LD B,8
+fzt_o8l:
 OR (HL)
 INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-JP fzt2d8
+DJNZ fzt_o8l
+RET
 fzt2x:
 LD A,(0xDE)
 LD C,A
 LD B,0
 LD D,B
 RET
-fzt_padc:
-NOP
-NOP
-NOP
-NOP
-NOP
-NOP
 fzgk_x:
 LD A,E
 OR A
@@ -1713,7 +1604,8 @@ LD D,A
 LD A,C
 AND 0xF8
 LD E,A
-JP gzgu_8
+LD IXL,8
+JP gzgu
 fzgk_km:
 PUSH BC
 PUSH DE
@@ -1866,224 +1758,7 @@ JR NZ,fzgm
 LD B,0
 LD D,B
 RET
-; Grind4: the usual 8 lines unrolled
-gzgu_8:
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_0
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_0:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_1
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_1:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_2
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_2:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_3
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_3:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_4
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_4:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_5
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_5:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_6
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_6:
-LD A,H
-ADD A,8
-LD H,A
-LD A,(DE)
-INC E
-OR A
-JR Z,gzg8_7
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-OR (HL)
-LD (HL),A
-DEC L
-gzg8_7:
-LD B,0
-LD D,B
-RET
+; (raster) the usual 8 lines by gzgu's loop too (IXL = 8): was unrolled, ~210 bytes for ~20 NOPs/iter
 fzv_gm:
 DB 0
 fzv_rp:
@@ -2146,7 +1821,9 @@ LD L,A
 _qs=[snapbyte('M',0x7000+n)+256*snapbyte('M',0x7200+n) for n in range(129)]
 assert all(_qs[n]==n*n//4 for n in range(129)), 'QSL/QSH'
 def _setb(src):
-    return ''.join(f'LD A,({src}+{k})\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))
+    # (raster) the b patches by fzl_sb (HL = the three bytes): 18 bytes less for ~3 NOPs/iter (0.12 L_REC/iter)
+    return f'LD HL,{src}\nCALL fzl_sb\n'
+_fzlsb='fzl_sb:\n'+'INC HL\n'.join(f'LD A,(HL)\nLD (fzl_p{k}+1),A\nLD (fzl_m{k}+1),A\n' for k in range(3))+'RET\n'
 def _axis(ax,off):
     # (size) fzl_ax: the three halved INWK high bytes from HL (stride 2) into fzl_h+1..3, then the dot and r32
     return f'LD HL,{0x9C+off}\nCALL fzl_ax\nLD (fzl_ls+{ax}),A\n'
@@ -2257,7 +1934,7 @@ OR (HL)
 JR fzl_f5
 fzl_dot:
 {_term(0)}{_term(1)}{_term(2)}RET
-fzl_r32:
+{_fzlsb}fzl_r32:
 LD HL,16
 ADD HL,DE
 ADD HL,HL
@@ -2673,9 +2350,8 @@ def _crow(r,dst):
 def _grow(r,dst):
     # B = D = H = HIGH Q; C = c's pointer, L = a's, E = b's
     return f'LD A,(BC)\nXOR (HL)\nAND 0xF0\nEX DE,HL\nXOR (HL)\nEX DE,HL\nLD ({dst}),A\n'+('INC C\nINC E\nINC L\n' if r<3 else '')
-# HL = a ramp entry (even address) -> R_COLE, R_COLO, R_COL2, R_COL3; A = R_COL3; BC DE HL clobbered.  In line in
-# f_ship's face loop and in LB6_922F (a shared subroutine would be a far call, which clobbers HL, wherever the
-# partitioner puts the two apart)
+# HL = a ramp entry (even address) -> R_COLE, R_COLO, R_COL2, R_COL3; A = R_COL3; BC DE HL clobbered.  (raster) One
+# copy, gzfc, CALLed (plain CALL: B6 is one segment) from f_ship's face loop and LB6_922F (+8 NOPs a face, 0.7/iter)
 _GZFC='''LD A,(HL)
 INC L
 LD E,(HL)
@@ -2725,46 +2401,51 @@ OR L
 LD L,A
 LD DE,LB6_A848
 ADD HL,DE
-{_GZFC}POP BC
+CALL gzfc
+POP BC
 LD D,B
 RET
+; (raster) _GZFC once, called from here and f_ship's face loop (B6: one segment, plain CALL)
+gzfc:
+{_GZFC.replace('LD A,HIGH(LB6_A804)'+chr(10),'gzfc_h:'+chr(10)+'LD A,HIGH(LB6_A804)'+chr(10),1)}RET
 LB6_9249:
+; (raster) the hangar's f_col (its own tables, LB6_BC1F/BC21) through gzfc's four rows: a, b, c as low bytes of
+; pointers into Q (one page: LB6_A804, 68 bytes), C = c, L = a, E = b (was IX/IY + 4 copies of the row)
 LD HL,(OB6_9249)
 ADD HL,BC
 LD D,(HL)
 LD HL,(OB6_9252)
 ADD HL,BC
 LD E,(HL)
+LD A,E
+AND 31
+ADD A,A
+ADD A,A
+ADD A,LOW(LB6_A804)
+LD L,A
 LD A,D
 AND 0xFC
+ADD A,LOW(LB6_A804)
 LD C,A
-LD IY,LB6_A804
-ADD IY,BC
 LD A,E
 RLCA
 RLCA
 RLCA
 AND 7
-LD C,A
+LD E,A
 LD A,D
 AND 3
 ADD A,A
 ADD A,A
 ADD A,A
-OR C
+OR E
 ADD A,A
 ADD A,A
-LD C,A
-LD IX,LB6_A804
-ADD IX,BC
-LD A,E
-AND 31
-ADD A,A
-ADD A,A
-LD C,A
-LD HL,LB6_A804
-ADD HL,BC
-{_crow(0,6)}{_crow(1,7)}{_crow(2,0x0FC9)}{_crow(3,0x0FCA)}LD D,B
+ADD A,LOW(LB6_A804)
+LD E,A
+CALL gzfc_h
+LD B,0
+LD D,B
 RET
 OB6_9249:
 DW 0
@@ -2848,7 +2529,8 @@ LD L,A
 LD BC,LB6_A848
 ADD HL,BC
 PUSH DE
-'''+_GZFC+'''POP DE
+CALL gzfc
+POP DE
 gzsh_cr:
 LD A,(0xDF)
 LD B,A
@@ -3341,7 +3023,7 @@ LD D,A
 JR gzp_ca
 hzp_eA:
 CALL hzp_e
-JP NZ,gzp_ca
+JR NZ,gzp_ca
 ; ---- chain B: backward from the top vertex into r_tb
 hzp_cbs:
 LD HL,0x0F00
@@ -3371,7 +3053,7 @@ LD D,A
 JR gzp_cb
 hzp_eB:
 CALL hzp_e
-JP NZ,gzp_cb
+JR NZ,gzp_cb
 JP LA_8439
 ;-
 hzp_tw:

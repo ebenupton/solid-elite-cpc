@@ -51,30 +51,14 @@ LD D,B
 RET''')
 
 # ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
-# (its entry, the R_WR/R_WL test, has no caller in the port: the code from gzwc2 on is entered there)
-_gzO('B6',0x95F2,0x9618,'''gzwc2:
-gzwc_dr:
-LD HL,0x12B5
-ADD HL,DE
-LD A,(HL)
-OR A
-JR Z,gzwc8
-CP B
-JR C,gzwc8
+# (raster) no caller in the port at all (f_sight's two uses are native in 60_frame's fzsg): only its two operand
+# words are left, this buffer's R_DIRTYR / R_DIRTYL bases (f_bufpatch writes their high bytes; gz_mdy and f_flt read
+# them at gzwc_dr+1 / gzwc_dl+1), overlapped: gzwc_dl = gzwc_dr + 2
+_gzO('B6',0x95F2,0x9618,'''gzwc_dr:
+DB 0,0xB5
 gzwc_dl:
-LD HL,0x11F5
-ADD HL,DE
-LD A,C
-CP (HL)
-JR NC,gzwc9
-gzwc8:
-LD B,0
-OR A
-RET
-gzwc9:
-LD B,0
-SCF
-RET''')
+DB 0x12
+DW 0x11F5''')
 
 # ---- f_flt (B6 &B190-&B1C8): the sun's flare (T_FLARE with this buffer's dirty tables), then f_text2
 _gzO('B6',0xB37B,0xB3B3,'''LD A,(LM_22C3)
@@ -111,30 +95,10 @@ gzft9:
 # ---- F_PLANET (B6 &8442-&849C): record the planet (TYPE even) or the sun.  (Grind6 rows) F_PLZH/L live at
 # &18FD/&18FE (free low RAM; the compiled readers in f_bounds through OPFIX) so H_CIRC can do this in line
 OPFIX[('B6',0x96FA)]='0x18FD'; OPFIX[('B6',0x9700)]='0x18FE'
-_gzO('B6',0x8469,0x84A2,'''LD A,(0x85)
-RRA
-JP C,LB6_84A4
-LD HL,(0x14)
-LD (LB6_80BB),HL
-LD HL,(0x22)
-LD (LB6_80BD),HL
-LD A,(0x56)
-LD (LB6_80BF),A
-LD A,(0x85)
-LD (LB6_80C0),A
-LD A,(0xA4)
-OR A
-JR Z,$+4
-LD A,0xFF
-LD HL,0xA3
-OR (HL)
-LD (0x18FD),A
-LD A,(0xA2)
-LD (0x18FE),A
-LD A,0xFF
-LD (LB6_80BA),A
-OR A
-RET''')
+# (raster) F_PLANET's planet case is dead here: H_CIRC (60_frame) records the planet in line, and the only caller
+# left, G_PLANET (M &2712), comes from H_SUN, reached from SUN in the space view only (QQ11 = 0), and SUN only from
+# PLANET's JMP SUN for TYPE 129 (odd) or from the short-range chart (QQ11 <> 0: H_SUN skips): always the sun's case
+_gzO('B6',0x8469,0x84A2,'''JP LB6_84A4''')
 _gzO('B6',0x84A4,0x84C4,f'''LD HL,(0x14)
 LD (0x1DDF),HL
 LD HL,(0x22)
@@ -440,7 +404,6 @@ JR C,gzd27
 LD H,0x0F
 LD L,E
 LD (HL),0xFF
-LD L,E
 LD H,HIGH(LB7_BF00)
 LD (HL),0
 INC E
@@ -456,7 +419,6 @@ INC E
 LD H,0x0F
 LD L,E
 LD (HL),0xFF
-LD L,E
 LD H,HIGH(LB7_BF00)
 LD (HL),0
 JR gzd2a
@@ -484,7 +446,7 @@ LD A,0xFF
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-JP gzd22''')
+JR gzd22''')
 # (f_enter does not end the planet rows' keep: the BBC's F_DROK lives on through direct mode, and f_discspans reuses its rows when the key matches; clearing it here made the port rebuild them, and the first frame after a view change differed: session t_monkey iter 278)
 # (B6 878C-878E, f_enter's head: now in 67_gB6F's 878C-8837)
 
