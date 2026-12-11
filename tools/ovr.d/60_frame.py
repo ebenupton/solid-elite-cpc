@@ -1022,17 +1022,6 @@ fzv_r:
 DB 0
 fzv_tab:
 DW 0
-; (layout: never executed; these references keep this build's segment partition, which matters only because
-; the stardust's stq table code is layout sensitive on this base: other partitions put it across a page and
-; iteration 0 fails or iteration 62 hangs in stqcy9/rzsp_ps; grind5/platform fixes that)
-LD HL,(LB6_80BB)
-LD HL,(LB6_80BD)
-LD A,(LB6_80BF)
-LD (0xD2),HL
-LD (0xD4),HL
-LD (0xE0),HL
-LD (0xDF),A
-DS 110
 '''
 _fzO('B6',0x8915,0x8D64,_DS)
 

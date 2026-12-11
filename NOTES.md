@@ -1322,3 +1322,26 @@ held-key count?); check dm7 before this goes into master. If NOPs are needed bac
 Left (priced): the store runs as one shared run (~4 B/NOP); MVS4's same-sign MAC as a call (+8 NOPs x 28/iter: ~4.5);
 czv4az/bz -0 fix blocks as a loop (~6, small); LL9's per-face sign-add blocks (bzf/bzs/bzd, parameterised); the planet
 (30-32) and raster (22) cores are loops already; the headroom left is ~110 NOPs under 60,300.
+## Data size, 11 December 2026 (role data, on master b057d9c)
+Read map: cpce RPROF of the gate and all 36 sessions/cov replays on b057d9c (all IDENTICAL), unioned per byte; data
+runs by label with the bytes read (scratch data_tools/inv.py, union.py); movable code blocks (blocks.py, compchk.py: a
+label after an unconditional transfer up to the next one, no JR in or out).  Base: cb.py 79229 + 20796 = 100025;
+segment bytes used (elite.lst: each segment's end before its zsid pad; scratch segfill.py) 78295; fixed data 19909;
+gate POISON=0 60247.
+| item | how | cb.py | real |
+|---|---|---|---|
+| 60_frame's layout pad after fzv_tab (never-executed loads + DS 110, kept for an old stq layout bug) | removed | -130 | -130 |
+| zkinv (DKS5's 128-byte inverse of zkmap) | zdks scans zkmap with CPIR (first match, as the inverse held); SHIFT and CTRL, the keys DKS5 tests most (all 33K reads in the sessions), at once | -128 | -128 |
+| mzXS/mzYS (512, an ALIGN 256 in 40_logic's code: 106 bytes of pad at b057d9c) | XDATA LX_0500: the link fills its pad | 0 | -106 (layout) |
+| zxc/zxd (zxl's page tables, 512 bytes at &3800) | computed in zxl: screen page a = page - &40 gives (a:b) >> 3 + (&40 + (b AND 7) * 8) * 256, as the tables did; +4 NOPs a screen zxl (0.4/it in the gate); ZES1 likewise; &3800-&39FF is fixed RAM (AREAS) | (xt) | -512 fixed |
+| szpt (256 bytes, 11 entries read: BDN/NDN are 0..4 OR bit 7, or &40 OR bit 7), szyp and szcol rows 192..255 | 22_raster3's table block reordered (szqx, szpt, szyp, szcol last) and its unread entries hold 14 small routines of the same raster code (moved whole, ;- lines stop link.py splitting the block there; each hole's end asserted); szcol's second page ends at row 191 | -428 | -428 |
+| szm1t (szw_1/szk_1's masks, 4 pages, page 0 = r_lm) | r_lm + szm1t's pages 1..3 one fixed chunk (XDATA at B5 &9E00's place); r_rm is its own chunk, so the r_lm -> r_rm steps (INC B/H) load its page: +1 NOP each, ~5.3 NOPs/it (rzs) | -245 | -245 |
+| link.py _dataspill | never spills a data chunk naming segment code (each DW of a code label became a 6-byte global far thunk in the runtime: B7c &8291's 29 entries overflowed it) | | |
+Totals: cb.py 100025 -> 99272 (-753); segment bytes used 78295 -> 76727 (-1568, relayout included); fixed data
+19909 -> 20038 in 512 more fixed RAM (still full: fixed code fills it); gate POISON=0 60250 (+3; zxl ~+4 and the
+rzs/zpb r_rm loads ~+5 by count, the rest layout), live+POISON pass; farcheck 0 findings (670 far sites), --all 0
+(1283); all 36 sessions/cov replays IDENTICAL.
+Pitfall (cost a gate run): r_rm = r_lm + 256 was assumed by more than an INC B right after LD B,HIGH(r_lm): _SPAN's
+zspan_1 and the step after its middle-byte run (rzs, zpb_s, zspan) take B from the caller.  Found with a cpce read
+watch on szm1t's pages 1..3 (scratch data_cpce/cpce.c, RWATCH=lo:hi prints each new pc reading there): only szw_1,
+szwx_1, szk_1 and szkx_1 may.  And: cpce without ELITE_ROOT runs /Users/ebenupton/elite_cpc/'s build, not this tree's.

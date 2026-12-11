@@ -311,7 +311,7 @@ RTMIN=0x2300     # (gW: was &2480; the runtime ends near &2250, so 176 bytes of 
 STKFLOOR=0x3D40  # (gW) the stack (from &3E00 down) never goes below this; the 64 bytes under it are fixed RAM
 KZSCR=0xBF00     # scratch page: zxl sends BBC &C000-&FFFF pointers here (fixed bank 2, never code)
 RTAREA=6         # AREAS index of the low code area (runtime below, data top-down above)
-AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3800,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F42,0x4000,[]],[RTMIN,0x2C00,[]],[0x3C00,STKFLOOR,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
+AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3A00,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[]],[0x2C00,0x2F40,[]],[0x3F42,0x4000,[]],[RTMIN,0x2C00,[]],[0x3C00,STKFLOOR,[]],[0x3E00,0x3EFE,[]]]   # (rebase: &1E00-&1EFF is STLZT, live BBC state)
 # gW (fixed RAM audit, cpce RPROF/WPROF over the gate and all sessions/cov): more fixed areas, data or code
 #  - the KZSCR page (&BF00): zxl sends &C000+ pointers there, which never happens in a good run (cpce ZXLHI is a gate
 #    failure), so the page is fixed data like the rest of bank 2 (above: AREAS[0] runs to &C000)
@@ -573,6 +573,9 @@ def _dataspill(free_):
     n=0; b=0
     for c in sorted([c for k in range(len(segdata)) for c in segdata[k]],key=lambda c:-c.size):
         if c.size==0: continue
+        # (data role) not a table of segment code addresses (a DW of a code label): in fixed RAM each entry would
+        # become a global far thunk (6 bytes in the runtime: B7c &8291's 29 entries overflowed it once)
+        if any(o_ is not None and o_.kind=='code' and o_.seg is not None for l in c.lines if not l.endswith(':') for o_ in map(owner_of.get,LRE.findall(l))): continue
         best=None
         for f in free_:
             st=_fitin(c,f[0],f[1],f[2]==RTAREA)
