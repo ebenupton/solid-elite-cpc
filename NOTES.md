@@ -1323,8 +1323,9 @@ Left (priced): the store runs as one shared run (~4 B/NOP); MVS4's same-sign MAC
 czv4az/bz -0 fix blocks as a loop (~6, small); LL9's per-face sign-add blocks (bzf/bzs/bzd, parameterised); the planet
 (30-32) and raster (22) cores are loops already; the headroom left is ~110 NOPs under 60,300.
 ## Speed headroom, 11 December 2026 (role speed, on master b057d9c)
-Gate POISON=0 60247 -> 59911 (-336; 389 NOPs under 60,300), live+POISON pass, farcheck 0 / --all 0 at every step;
-cb.py code 79229 -> 79046 (-183), data 20796 (same).  Every change saves bytes as well as cycles (no B/NOP trade).
+Gate POISON=0 60247 -> 59893 (-354; 407 NOPs under 60,300), live+POISON pass, farcheck 0 / --all 0 at every step;
+cb.py code 79229 -> 79051 (-178), data 20796 (same).  Every change but the last saves bytes as well as cycles; the
+last costs 5 bytes for 18 NOPs.
 Method: flight-only profiles (cpce PROFFLIGHT=1 with PROF/PROFCNT: ticks only between consecutive TT100s, so the
 sum is the gate's NOPs/iter; the old full-run profile carries ~3% title/launch time, e.g. WSCAN's 390 NOPs), per
 instruction annotation of elite.lst, and a dead-store census (cpce DSTORE=prefix, below).
@@ -1341,6 +1342,7 @@ instruction annotation of elite.lst, and a dead-store census (cpce DSTORE=prefix
 | dzm24 takes A = 2m: the callers' ADD A,A of \|rat\| is also their zero test (was AND 0x7F), no ADD A,A in dzm24 | -13 |
 | czv4 heads: LD A,(rat) : LD C,A : AND 0x7F : ... : XOR C (sign) instead of reloading the rate | -17 |
 | bzmt1 takes HL = the sign byte (callers LD HL,co+2): no INC L : INC L | -6 |
+| sz1_cf (the raster's no-clip head) moved in front of tzl, falling into it (no JP tzl, 11.5x/iter); szjc becomes a patched JP NZ (sz1_c / sz1_cf address: +1 NOP when not taken, 17x/iter); its exits through local trampolines (tz_d2f, tz_d1) | -18 (+5 bytes) |
 Measured, not reducible: the frame wait (gbf_f2, LM_22B8) is 486 NOPs/iter in flight, all in ~5% of iterations
 (light ones whose logic finishes before the previous flip; waits up to a frame).  Far calls ~300 NOPs/iter in all
 (the 1/iter frame-level ones).  tools/relayout.sh on this tree overflows the runtime (NO ROOM, -82 bytes); on master
@@ -1352,7 +1354,8 @@ overwritten before any read or dead (gate mask) at the next snapshot, prefix.r =
 dead in the gate may still be read in other views (e.g. RAT2 (146) by LM_3E62 for QQ11 <> 0; Q (121) by LL5 once
 in 10000 iterations).  Remaining 100%-dead stores not taken (state or subroutine results, need a reader audit):
 COL (0x11) x3, LAS (90), LSP (93), RAT2 (146) x5, 0x0CC7/0x0CCC/0x0CC5 (scanner), T1 (6), T (124), P+1 (13).
-Left (priced): sz1_cf's JP tzl (szjc as a patched JP NZ into a copy before tzl: ~-17, layout risk); the planet
+Left (priced): the planet
 pairs reordered so x' feeds the next pair (~-12); zCj as patched JR (~-5); dzm24 through two tables 256 apart
-(LD L,A : LD H,P : LD A,(HL) : INC H : LD H,(HL): ~-21 for ~+32 bytes); empty interrupt handlers by I-register
-vector pages (~-9).
+(LD L,A : LD H,P : LD A,(HL) : INC H : LD H,(HL): ~-21 for ~+32 bytes; tried as an XDATA chunk at page offset 2
+indexed by L = 2m: the link put the chunk in another segment than dzm24, WILD), empty interrupt handlers by
+I-register vector pages (~-9, needs free words at xxFF in fixed RAM).

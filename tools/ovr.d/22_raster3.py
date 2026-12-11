@@ -1702,7 +1702,21 @@ CP L
 JP C,sz1_d
 '''
 assert _TZ1.count(_tzh_old)==1 and _SZM.count('sz1_c:\nJP tzl\nsz1_d:\n')==1
-_TZ1=_TZ1.replace(_tzh_old,'tzl:\n')
+# sz1_cf (the no-clip head, 11.5x/iter) sits right before tzl and falls into it (no JP tzl): szjc is a patched
+# JP NZ (1 NOP more when not taken, 17x/iter; 3 less a sz1_cf pass)
+_TZ1=_TZ1.replace(_tzh_old,'''tz_d2f:
+JP tzl_1
+sz1_cf:
+LD H,(IX-0x60)
+LD A,E
+CP H
+JR Z,tz_d2f
+LD L,B
+CP D
+JR C,tz_d1
+LD A,H
+tzl:
+''')
 # (Grind4) no 'old empty' test (or < ol) before tzl: an empty old span (ol = 255, or = 0) fails tzl's disjoint tests
 # (or < nl, nr < ol) unless nl = 0 and nr = 255, where tzl's two strips write exactly sz1_on's span and WL/WR.
 # The three bytes it took are NOPs after the JP (szcae's alignment).
@@ -1766,20 +1780,7 @@ _SZM=_szt
 # makes sz1_d's first two bytes (LD A,D : CP) a JR over its clamps to sz1_f (LD A,D : CP put back otherwise).
 RWS_FAST=0x18FF     # fixed RAM (free low RAM after R_NDX0): 1 = the disc rows are inside CL..CR (60_frame fzfast)
 assert _SZM.count('CP B\nJR NZ,sz1_c\n')==1 and _SZM.count('LD H,A\nJP tzr\n')==1 and _SZM.count('JP tzl_1\nsz1_dt:\n')==1
-_SZM=_SZM.replace('CP B\nJR NZ,sz1_c\n','CP B\nszjc:\nJR NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
-_SZM=_SZM.replace('JP tzl_1\nsz1_dt:\n','''JP tzl_1
-sz1_cf:
-LD H,(IX-0x60)
-LD A,E
-CP H
-JR Z,tz_d2
-LD L,B
-CP D
-JR C,sz1_dt
-LD A,H
-JP tzl
-sz1_dt:
-''')
+_SZM=_SZM.replace('CP B\nJR NZ,sz1_c\n','CP B\nszjc:\nJP NZ,sz1_c\n').replace('LD H,A\nJP tzr\n','LD H,A\nszjr:\nJP tzr\n')
 _SZMT=(_RZM[:_i0]+_SZM+_RZM[_i1:]).replace('CALL rzm0_lp','CALL szm_go').replace('(rzm0_e+1)','(szm_e+1)')
 _SZMT=_SZMT.replace('LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\nLD (sz_cl+1),A\nLD (sz_cl2+1),A\n')
 _SZMT=_SZMT.replace('LD A,(11)\nLD (rz2_cr+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\nLD (sz_cr+1),A\n')
@@ -1791,18 +1792,19 @@ assert 'tzr_cr+1' in _SZMT
 _SZMT=_SZMT.replace('LD (tzl_cr+1),A\n',f'''LD (tzl_cr+1),A
 LD A,({RWS_FAST})
 OR A
-LD A,sz1_c-szjc-2
+LD HL,sz1_c
+JR Z,$+5
+LD HL,sz1_cf
+LD (szjc+1),HL
 LD HL,tzr
-JR Z,$+7
-LD A,sz1_cf-szjc-2
+JR Z,$+5
 LD HL,tzrf
-LD (szjc+1),A
 LD (szjr+1),HL
 LD HL,0xFE7A
 JR Z,$+5
 LD HL,0x18+256*(sz1_f-sz1_d-2)
 LD (sz1_d),HL
-ASSERT sz1_cf-szjc-2<128 && sz1_f-sz1_d-2<128
+ASSERT sz1_f-sz1_d-2<128
 ''',1)
 # peephole: L = row already (an _ndx's LD L,C / LD A,(HL)) before an _bdx's LD H / LD L,C
 _tzt=_re.sub(r'(LD L,C\nLD A,\(HL\)\n)(rzx\d+:\nLD H,[^\n]+\n)LD L,C\n',r'\1\2','; zrl via zspan\n'+_SZMT+_SZQ+_SZW+_SZWX+_dum(*_RZOLD))
