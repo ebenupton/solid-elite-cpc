@@ -8,7 +8,7 @@ body=[]
 loadmap=[]
 class _AU:
     """(data role) a code unit that starts with an alignment (its first line DS (-$)&255,0 or ALIGN 64,0: 22_raster3's
-    table block, 50_b4's dzm24t): placed by _dorder like aligned data, where its pad is least (the pad filled as theirs)"""
+    table block, 50_b4's dzm24t (ALIGN 256: link.py sizes it as 2, not as a DS's 255)): placed by _dorder like aligned data, where its pad is least (the pad filled as theirs)"""
     def __init__(s,size,pieces,amask): s.size=size; s.pieces=pieces; s.paddr=0; s.amask=amask
 def _dorder(cs,us=(),au=()):
     """segment data first, from &C000 (page aligned): each page-offset aligned chunk where its pad is smallest, the pad
@@ -33,7 +33,7 @@ def _units_of(sg):
     us=[]
     def _al(p):     # a piece whose first instruction is an alignment
         t=[l.strip() for l in p.lines if l.strip() and not l.strip().endswith(':') and not l.strip().startswith(';')][:1]
-        return bool(t) and t[0] in ('DS (-$)&255,0','ALIGN 64,0')
+        return bool(t) and t[0] in ('DS (-$)&255,0','ALIGN 64,0','ALIGN 256,0')
     for p in sg:
         # (an aligned piece after an unconditional end starts its own unit, which ends at its own first unconditional end)
         cut=us and _kz_uncond(us[-1][1][-1]) and (_al(p) or _al(us[-1][1][0]))
@@ -43,8 +43,8 @@ def _units_of(sg):
     for u in us:
         L=[l for p in u[1] for l in p.lines]
         t0=[l.strip() for l in L if l.strip() and not l.strip().endswith(':') and not l.strip().startswith(';')][:1]
-        if t0 and t0[0] in ('DS (-$)&255,0','ALIGN 64,0') and not any(re.match(r'\s*(ALIGN |DS \(-)',l) for l in L[L.index(next(l for l in L if l.strip()==t0[0]))+1:]):
-            au.append(_AU(sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4-lsize(t0[0]),u[1],255 if t0[0][0]=='D' else 63)); continue
+        if t0 and t0[0] in ('DS (-$)&255,0','ALIGN 64,0','ALIGN 256,0') and not any(re.match(r'\s*(ALIGN |DS \(-)',l) for l in L[L.index(next(l for l in L if l.strip()==t0[0]))+1:]):
+            au.append(_AU(sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4-lsize(t0[0]),u[1],63 if t0[0]=='ALIGN 64,0' else 255)); continue
         if any(re.match(r'\s*(DS |ALIGN )',l) for l in L): continue      # (alignment inside: keep it where it is)
         out.append((sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4,u[1]))
     return out,au

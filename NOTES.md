@@ -1451,6 +1451,14 @@ instruction annotation of elite.lst, and a dead-store census (cpce DSTORE=prefix
 | czv4 heads: LD A,(rat) : LD C,A : AND 0x7F : ... : XOR C (sign) instead of reloading the rate | -17 |
 | bzmt1 takes HL = the sign byte (callers LD HL,co+2): no INC L : INC L | -6 |
 | sz1_cf (the raster's no-clip head) moved in front of tzl, falling into it (no JP tzl, 11.5x/iter); szjc becomes a patched JP NZ (sz1_c / sz1_cf address: +1 NOP when not taken, 17x/iter); its exits through local trampolines (tz_d2f, tz_d1) | -18 (+5 bytes) |
+Round 2 (master 60566f7, hot code only): gate POISON=0 59891 -> 59852 (-39), cb.py code 76056 -> 76057 (+1).  Tried and
+rejected: r_wclear by PUSH with interrupts off (~180 NOPs; -15 at the gate) desyncs every cov replay at its title
+(iteration 11-900: 'want K got M'): probably the late interrupts moving the frame count the title waits on.  Keep DI windows
+short; T_STARERASE's (~110 typical) and zm1_inf's (~170) replay IDENTICAL.
+| change | NOPs/iter | bytes |
+|---|---|---|
+| dzm24's table at page offset 2 (its unit starts ALIGN 256,0 : DB 0,0; link_tail places it like the other aligned units, pad filled; link.py sizes ALIGN 256 as 2, not as a DS's 255), so L = 2m indexes it with no ADD A,LOW | -14 (with the next) | +1 |
+| czmadd, negative target: the sign bit rides through msub (DE = &8000 + \|t\| - p: bit 7 set iff \|t\| >= p; &8000 -> +0; else -DE AND &7FFF): no RES 7,D / SET 7,D, 10 NOPs a hot exit instead of 14 (6.7x/iter) | -25 | 0 |
 Measured, not reducible: the frame wait (gbf_f2, LM_22B8) is 486 NOPs/iter in flight, all in ~5% of iterations
 (light ones whose logic finishes before the previous flip; waits up to a frame).  Far calls ~300 NOPs/iter in all
 (the 1/iter frame-level ones).  tools/relayout.sh on this tree overflows the runtime (NO ROOM, -82 bytes); on master
@@ -1464,8 +1472,7 @@ in 10000 iterations).  Remaining 100%-dead stores not taken (state or subroutine
 COL (0x11) x3, LAS (90), LSP (93), RAT2 (146) x5, 0x0CC7/0x0CCC/0x0CC5 (scanner), T1 (6), T (124), P+1 (13).
 Left (priced): the planet
 pairs reordered so x' feeds the next pair (~-12); zCj as patched JR (~-5); dzm24 through two tables 256 apart
-(LD L,A : LD H,P : LD A,(HL) : INC H : LD H,(HL): ~-21 for ~+32 bytes; tried as an XDATA chunk at page offset 2
-indexed by L = 2m: the link put the chunk in another segment than dzm24, WILD), empty interrupt handlers by
+(done another way in round 2: page offset 2 inside its own aligned unit; an XDATA chunk landed in another segment), empty interrupt handlers by
 I-register vector pages (~-9, needs free words at xxFF in fixed RAM).
 
 ## Warm flight code for size, 11 December 2026 (role warm, on master b057d9c)
