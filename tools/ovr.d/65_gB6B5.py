@@ -89,8 +89,7 @@ CP (HL)
 JR C,gbr_c7
 LD (HL),A
 gbr_c7:
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 gbr_lp:
 LD H,0x0F
 LD L,C
@@ -166,8 +165,7 @@ LD A,C
 LD (LB5_ABC2),A
 CALL gbr_row
 gbr_ny:
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 JR gbr_nx
 gbr_wo:
 LD A,(LB5_ABD2)
@@ -286,9 +284,7 @@ LD L,C
 LD A,(HL)
 OR A
 JR NZ,gbr_gn
-LD A,(0x20)
-LD HL,0x24
-CP (HL)
+CALL gbr_k20
 JR Z,gbr_q2
 JR C,gbr_q1
 DEC A
@@ -337,8 +333,7 @@ gbr_q7:
 LD A,D
 @C LB5d_8491
 gbr_q6:
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 LD A,(0x23)
 LD H,0x10
 LD L,C
@@ -363,9 +358,7 @@ JP gbr_wn
 gbr_gn:
 XOR A
 LD (LB5_ABC0),A
-LD A,(0x20)
-LD HL,0x24
-CP (HL)
+CALL gbr_k20
 JR Z,gbr_b2
 JR C,gbr_b2
 DEC A
@@ -373,9 +366,7 @@ LD C,A
 LD A,(HL)
 CALL gbr_put
 gbr_b2:
-LD A,(0x25)
-LD HL,0x21
-CP (HL)
+CALL gbr_k25
 JR Z,gbr_b3
 JR C,gbr_b3
 LD C,A
@@ -385,8 +376,7 @@ CALL gbr_put
 gbr_b3:
 LD A,(LB5_ABC1)
 LD (LB5_ABC0),A
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 LD H,0x1D
 LD L,C
 LD A,(HL)
@@ -411,17 +401,13 @@ CP (HL)
 JR Z,gbr_g6
 JR C,gbr_g6
 gbr_h0:
-LD A,(0x20)
-LD HL,0x24
-CP (HL)
+CALL gbr_k20
 JR NC,gbr_h1
 LD C,(HL)
 DEC C
 CALL gbr_put
 gbr_h1:
-LD A,(0x25)
-LD HL,0x21
-CP (HL)
+CALL gbr_k25
 JR NC,gbr_fin
 INC A
 LD C,(HL)
@@ -429,9 +415,7 @@ CALL gbr_put
 JR gbr_fin
 gbr_g6:
 LD (0x26),A
-LD A,(0x20)
-LD HL,0x24
-CP (HL)
+CALL gbr_k20
 JR NC,gbr_g7
 LD (0x26),A
 LD A,(HL)
@@ -441,9 +425,7 @@ CP (HL)
 JR C,gbr_g7
 LD (HL),A
 gbr_g7:
-LD A,(0x25)
-LD HL,0x21
-CP (HL)
+CALL gbr_k25
 JR NC,gbr_g9
 INC A
 LD L,0x26
@@ -463,8 +445,7 @@ gbr_fin:
 LD A,(0x1E)
 OR A
 RET Z
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 LD H,0x1D
 LD L,C
 LD A,(HL)
@@ -505,12 +486,10 @@ gbr_d2s:
 LD A,(LM_22CB)
 OR A
 JP P,gbr_s1
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 @C LB5d_8F15
 gbr_s1:
-LD A,(LB5_ABC2)
-LD C,A
+CALL gbr_cy
 LD (0x17),A
 RRA
 LD A,(6)
@@ -589,6 +568,21 @@ LB5_BDC7:
 LD (0x16),A
 LB5_BDBE:
 @J  LB5_9762
+; d_a1 (A) against d_a0 (HL = &24); d_b0 against d_b1 (HL = &21); C = d_y (A too)
+gbr_k20:
+LD A,(0x20)
+LD HL,0x24
+CP (HL)
+RET
+gbr_k25:
+LD A,(0x25)
+LD HL,0x21
+CP (HL)
+RET
+gbr_cy:
+LD A,(LB5_ABC2)
+LD C,A
+RET
 gbr_bt:
 DW LB5_9A40,LB5d_8F40,0x1435,0x1375,LB5_9B40,LB5_BF40,0x1735,0x1675
 gbr_s2l:

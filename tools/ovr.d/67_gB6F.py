@@ -329,12 +329,6 @@ DEC A
 LD (LB6_8FC5),A
 JR NZ,gbf_f1
 RET
-gbf_lo:
-LD HL,(0xD4)
-INC HL
-LD A,(HL)
-AND 15
-JR gbf_lv
 gbf_hi:
 LD HL,(0xD4)
 INC HL
@@ -343,8 +337,13 @@ RRCA
 RRCA
 RRCA
 RRCA
-AND 15
+JR gbf_lv
+gbf_lo:
+LD HL,(0xD4)
+INC HL
+LD A,(HL)
 gbf_lv:
+AND 15
 LD HL,(0xD6)
 ADD A,L
 LD L,A
@@ -382,34 +381,28 @@ JR gbf_i8
 gbf_i3:
 LD DE,0x0FC0
 LD HL,0x0EC0
+; vertex 0's and then 1's four bytes (&0EC0+k, +&10, +&20, +&30): L steps by 16 until it wraps
 gbf_i4:
 LD A,(HL)
 LD (DE),A
 INC E
-SET 4,L
-LD A,(HL)
-LD (DE),A
-INC E
-RES 4,L
 LD A,L
-XOR 0x20
+ADD A,16
 LD L,A
-AND 0x20
-JR NZ,gbf_i4
-INC L
-BIT 1,L
-JR Z,gbf_i4
+JR NC,gbf_i4
+ADD A,0xC1
+LD L,A
+CP 0xC2
+JR C,gbf_i4
 LD D,B
 @C LM_23BA
 gbf_i8:
 LD HL,(0xD4)
-PUSH HL
 INC HL
 INC HL
 INC HL
 LD A,(HL)
-ADD A,4
-POP HL
+INC HL
 ADD A,L
 LD L,A
 JR NC,$+3

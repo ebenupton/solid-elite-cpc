@@ -416,8 +416,9 @@ CP 2
 RET C
 CP 254
 RET NC
-LD (0x08),A
-LD (0x09),A
+LD L,A
+LD H,A
+LD (0x08),HL
 LD E,A
 CALL gbs_col
 LD A,E
@@ -750,16 +751,17 @@ JR NZ,gbs_hb3
 @J  LB6_8E6E
 ; fh_rect: the polygon (fz_t, A), (fz_u, A), (fz_u, Y), (fz_t, Y), on into B473's R_PN = 4 and T_POLY
 gbs_rect:
-LD (0x0EE0),A
-LD (0x0EE1),A
-LD A,E
-LD (0x0EE2),A
-LD (0x0EE3),A
-LD A,(0xE0)
-LD (0x0EC0),A
+LD H,A
+LD L,A
+LD (0x0EE0),HL
+LD H,E
+LD L,E
+LD (0x0EE2),HL
+LD HL,(0xE0)
+LD (0x0EC0),HL
+LD A,L
 LD (0x0EC3),A
-LD A,(0xE1)
-LD (0x0EC1),A
+LD A,H
 LD (0x0EC2),A
 LD A,4''')
 O('B6',0xB476,0xB479,'@J LM_23A7')
@@ -862,9 +864,8 @@ LD HL,(0x14)
 PUSH HL
 LD HL,(0x16)
 PUSH HL
-LD A,0xFF
-LD (0x06),A
-LD (0x07),A
+LD HL,0xFFFF
+LD (0x06),HL
 LD A,(LM_22BC)
 LD (0x0C),A
 LD A,(LM_22BB)

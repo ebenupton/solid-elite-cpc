@@ -263,36 +263,7 @@ qzo0:
 OR A
 RET''')
 
-# ---- B7c DTL1 (DETOK's search for token X): scan for the X-th terminator, then V and Y as the 6502 leaves them
-O('B7c',0x8138,0x8148,'''PUSH AF
-PUSH BC
-LD HL,(0x3A)
-ADD HL,DE
-LD D,C
-LD BC,0
-LD A,0x57
-qzd1:
-CPIR
-DEC D
-JR NZ,qzd1
-POP BC
-LD C,D
-LD DE,(0x3A)
-SCF
-SBC HL,DE
-LD E,L
-LD A,(0x3B)
-ADD A,H
-LD (0x3B),A
-LD D,0
-POP AF
-JR C,qzd4
-XOR A
-JR qzd5
-qzd4:
-XOR A
-SCF
-qzd5:''')
+# (B7c DTL1, 8138-8148, is inside 72_gD2text's 8106-8148 DETOK override, which pops it: its text here went)
 
 # ---- pf_tilt and pft_add: pcv from INWK vectors (registers: IXL f, IXH x, IYH y, IYL k2; r in DE)
 for _a in (0xB5A7,0xB5A8,0xB5A9,0xB5AA,0xB5AB,0xB5AC,0xB5AF,0xB5B0,0xBA9A): refs['B7'].add(_a)

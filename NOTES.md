@@ -1600,6 +1600,30 @@ only in sv1, f_winding and F_DSTAR in none of those replayed.
 | ztslow's row loop (zqd1.. / zqu1.., ~100 bytes each, identical but the row step) as one, patched the same way | -112 | +1.6 |
 | JP -> JR where in range (zk_dl/zkX/zkc/zslow, zf_0, the rowside's zput/zflip x 2 sides); pz_zvnr0's RLA (A = 0, carry clear: a no-op); 32_planet3's two OR A before SBC (carry already clear) and vztc21's dead LD B,0 | -19 | ~-7 |
 | carry-clear OR A / SCF no-ops, H = 0 partial loads, dead LD D,B (64_gB6A x8, 67_gB6F x3, 65_gB6B5 x2, 66_gB6S x7) and the flare's ring/disc radius load hoisted (one load of fl_rad, the ring bit kept in E) | -30 | 0 (cold) |
-Round 1 (commit below): cb.py 75032 -> 74588 (-444), data 21860 (same); segs 74231 -> 73626 (-605); gate POISON=0
-59651 (+30: g1, the first two rows alone, gave 59617; the partition changed with the rest, by annotation every row
-but the three +x saves cycles), live+POISON pass; farcheck 0 findings (619 far sites), --all 0 (1315).
+Round 1 (da6b88a): cb.py 75032 -> 74588 (-444), data 21860 (same); segs 74231 -> 73626 (-605); gate POISON=0 59651
+(base 59621; g1, the first two rows alone, gave 59617: the partition changed with the rest), live+POISON pass;
+farcheck 0 findings (619 far sites), --all 0 (1315).  By annotation (flight PROF of base and round 1, NOPs/iter by
+file): 30_planet 8548 -> 8551, 31_planet2 886 -> 883, 32_planet3 1651 -> 1648, 64/65/66 same, 67_gB6F 689 -> 685
+(the frame wait): about -6 in all; the +30 at the gate is the layout's far calls.  Sessions replayed IDENTICAL (own
+live masks, round 1's build): pt3 tr1 sv1 dm7 cs2 mf1 sv2 cr2 pn2 px3 dm5 kc2 sc1 dd1 md1 mn1 (16; sv1 runs the
+ztslow loop, the zpn3 stub, R_DISC2 and the flare).
+| round 2 | cb.py bytes | NOPs/iter |
+|---|---|---|
+| 67_gB6F items: gbf_lo/gbf_hi share LD A,(HL) : AND 15; gbf_i8 steps by INC HL, not PUSH/ADD 4/POP; gbf_i4 (a line item's two vertices into &0FC0..7) as a loop, L += 16 until it wraps | -14 | ~+0.1 |
+| 66_gB6S: fh_rect's eight stores as four (LD (nn),HL); F_PDOT's R_COLE/R_COLO by LD (6),HL; fl_dcol's fl_n/fl_m likewise | -10 | 0 (cold) |
+| 65_gB6B5 R_DISC2: d_a1-d_a0 / d_b0-d_b1 compares and C = d_y as three subroutines (gbr_k20 x4, gbr_k25 x3, gbr_cy x7) | -14 | 0 (cold; sv1) |
+| 31_planet2's B7c DTL1 text: 72_gD2text's DETOK override (8106-8148) contains and pops it; the text went | 0 | 0 |
+Round 2: cb.py 74588 -> 74550 (-38), segs 73626 -> 73668 (+42: seg5 packs 41 bytes worse); gate POISON=0 59649, live+POISON pass,
+farcheck 0 (619) / --all 0 (1315); sessions replayed IDENTICAL on its build: tr1 sv1 dm7 eq2 kc2 dd1 cs2 cr2
+(hangar, particles, flare, R_DISC2 in sv1, items).
+Layout lottery (link.py / link_tail.py, not changed): the global far thunks F_<t> (6 bytes each; their number depends
+on which segments a data table's DW targets land in, e.g. B7c LB7c_8291's DETOK jump table -> 57_gB4b's LB4_9747,
+LM_74CF, LM_74CD) go into the largest hole left in [RTLIM, &2C00], else into the runtime, which has 16-22 bytes
+spare.  The fixed-code packer leaves no hole in the layouts of this branch (base: 7 thunks in a hole at &2400), so
+whenever kzpart picks the partition that separates that table from those targets (8 thunks) the link fails with NO
+ROOM (-22).  Hit three times here: (1) dropping 63_data's B5 &9B00-&9B3F gap between R_S2L0 and R_S2L1 (64 bytes, read
+only through gbr_bt's words now) and the unread &BDF1-&BDF4 high-byte table; (2) 67_gB6F's XX3 copy in gbf_iv and
+fpo_ld (gbf_pl) as L/E += 16 loops (-24 bytes); each alone flips the partition.  That partition's segs are 284 bytes
+smaller ([2327, 9596, 14670, 15751, 14411, 1475, 15195] against [3009, 11118, 12133, 14979, 14599, 2496, 15335]), so
+the 22 bytes are worth finding: a link that keeps 6 x (far thunk count) free before packing fixed code would take
+both (the edits are ready: scratch shipsB6_t/67_next.py, and the two DROPs with the XASSERT's 9A40/9B40 half removed).
