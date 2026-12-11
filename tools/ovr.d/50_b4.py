@@ -472,6 +472,15 @@ DEC D
 JR Z,bzdd9
 DEC E
 JP P,bzddu
+CALL bzrow
+JR bzddl
+bzddu:
+LD A,H
+SUB 8
+LD H,A
+JR bzddl
+; up a character row (Y = E back to 7, SCH -= 2 in BBC layout, the CPC address up a row)
+bzrow:
 LD E,7
 LD A,(0x0B)
 SUB 2
@@ -483,12 +492,7 @@ LD A,H
 SBC A,0
 ADD A,0x38
 LD H,A
-JR bzddl
-bzddu:
-LD A,H
-SUB 8
-LD H,A
-JR bzddl
+RET
 bzdd9:
 LD A,(0x0CC6)
 OR A
@@ -520,17 +524,7 @@ JR Z,bzsu9
 bzsup:
 DEC E
 JP P,bzsu1
-LD E,7
-LD A,(0x0B)
-SUB 2
-LD (0x0B),A
-LD A,L
-SUB 64
-LD L,A
-LD A,H
-SBC A,0
-ADD A,0x38
-LD H,A
+CALL bzrow
 JR bzsu2
 bzsu1:
 LD A,H
@@ -860,7 +854,7 @@ JR Z,bzMV3c
 bzMV3:
 LD A,H
 OR A
-@J M LB4_B83A
+@J M bzmv40
 LD A,(0xBC)
 OR A
 @J P bzMV30
@@ -1205,7 +1199,7 @@ RET
 ''' + _SCAN
 
 # MV40 (planet and sun move, B416-B4DD) with local copies of 40_logic's native MULT3 and MVT3 (same segment).
-O('B4',0xB83A,0xB901,'@J  bzmv40')
+O('B4',0xB83A,0xB901)
 # ---- MV40 (planet and sun move) redesigned: 24-bit x 7-bit products accumulated in DE from the symmetric
 # quarter-square table at HZ &DB00 (lo) / &DC00 (hi), H = its page throughout; m = |ALPHA| or |BETA| (<= 32) in B.
 # K (product) is K3:K2:K1 = D:E:C with its sign in IXH, K0 in IXL.  Only INWK and K2+1..3 (148-150, read back)
@@ -1315,28 +1309,19 @@ XOR 0x80
 LD D,A
 JP {z}
 {g}:
-LD D,A
-XOR A
-SUB C
-LD C,A
-LD A,0
-SBC A,E
-LD E,A
-LD A,0
-SBC A,D
-AND 0x7F
-OR IXH
-LD D,A
+CALL czneg3
 {z}:
 '''
-def _czstep(rat,src,flip,coord,k0=False,a_src2=False):
+def _czstep(rat,src,flip,coord,k0=False,a_src2=False,direct=False):
     # B = |rat|; K = |src| * B with sign IXH = ((src+2) ^ rat ^ flip) & 0x80, then (if coord) MVT3 with coord.
     # rat = 0 gives K = 0, sign 0, so MVT3 returns the coordinate unchanged: load it instead.
     # a_src2: A holds (src+2) on entry (saves its reload).
     z=_czl('s'); d=_czl('e')
     if coord is not None:
-        zc=f'LD A,({coord})\nLD C,A\nLD A,({coord+1})\nLD E,A\nLD A,({coord+2})\nLD D,A\n'+('XOR A\nLD IXL,A\n' if k0 else '')
+        zc=f'LD A,({coord})\nLD C,A\nLD DE,({coord+1})\n'+('XOR A\nLD IXL,A\n' if k0 else '')
         tail=_czmvt3(coord)
+        if direct:   # MVT3's inner exits jump straight to JP {d}'s target, not to the JP (the text is used whole)
+            _zl=tail.rstrip('\n').split('\n')[-1][:-1]; tail=tail.replace(f'JP {_zl}\n',f'JP {d}\n')
     else:
         zc='LD IXH,A\nLD C,A\nLD D,A\nLD E,A\n'+('LD IXL,A\n' if k0 else '')
         tail=''
@@ -1459,7 +1444,7 @@ RET
 # Steps 2 and 3 both use rat (0x42): if step 2 takes its zero path (A=0) so does step 3, and step 2's zero path
 # only reloads 0xA2..A4 into C,E,D and stores them back unchanged, so jump straight to step 3's zero path.  On the
 # nonzero path step 3's rat test always fails and its src bytes are already in C,E,D.  _czl call order is kept.
-_c1=_czstep(0x86,0x9C,True,0x9F)
+_c1=_czstep(0x86,0x9C,True,0x9F,direct=True)
 _c2=_czstep(0x42,148,False,0xA2)
 _c3z=_czl('s'); _c3e=_czl('e')
 _i=_c2.index('JP Z,')+5; _j=_c2.index('\n',_i)
@@ -1469,10 +1454,7 @@ bzmv40:
 LD H,{_TLB}
 {_c1}LD A,C
 LD (148),A
-LD A,E
-LD (149),A
-LD A,D
-LD (150),A
+LD (149),DE
 {_c2}LD L,C
 LD H,E
 LD (0xA2),HL
@@ -1737,6 +1719,23 @@ RET
 '''
     return t
 _MVBODY+='\n'+_czv4()+_cv5neg()+_czmadd()
+# MVT3's rare borrow (0.15/iter over its three copies): D:E:C = -(A:E:C) as a magnitude, with the sign IXH
+_MVBODY+='''
+czneg3:
+LD D,A
+XOR A
+SUB C
+LD C,A
+LD A,0
+SBC A,E
+LD E,A
+LD A,0
+SBC A,D
+AND 0x7F
+OR IXH
+LD D,A
+RET
+'''
 
 
 # ---------------- leaf maths of the ship pipeline ----------------
@@ -3027,35 +3026,48 @@ LD A,L
 '''
 def _cp(pairs): return ''.join(f'LD A,({s})\nLD ({d}),A\n' for d,s in pairs)
 def _ovl(rq,qa,sa,sq):
-    """one LL38 of LL94 on memory operands: R = reg rq, S = (sq), Q = (qa), sign (sa); overflow -> bzfov"""
-    n=_u('n'); s=_u('s')
+    """one LL38 of LL94 on memory operands: R = IYH, S = (sq), Q = (qa), sign (sa) -> A, S in IXH; overflow -> bzfov
+    (the body is the subroutine bzovl, 0.2 calls/iter x 3: bzfov drops its return address)"""
+    assert rq=='IYH'
     return f'''LD A,({sq})
 LD IXH,A
 LD A,({qa})
 LD B,A
 LD A,({sa})
+CALL bzovl
+'''
+_OVLB='''bzovl:
 XOR IXH
-JP M,{n}
+JP M,bzovn
 LD A,B
-ADD A,{rq}
+ADD A,IYH
 JP C,bzfov
-JR {s}
-{n}:
-LD A,{rq}
+RET
+bzovn:
+LD A,IYH
 SUB B
-JR NC,{s}
+RET NC
 NEG
 LD B,A
 LD A,IXH
 XOR 0x80
 LD IXH,A
 LD A,B
-{s}:
+RET
 '''
 O('B4',0xAC9E,0xAE93,f'''LD A,C
 LD (0x7F),A
-{_cp(((0x4F,0x6C),(0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A)))}@C LB4_A865
-{_cp(((0x64,0x50),(0x66,0x51),(0x67,0x52),(0x69,0x53),(0x6A,0x54),(0x6C,0x55)))}LD HL,(0x36)
+CALL bzcp6
+@C LB4_A865
+LD A,(0x50)
+LD (0x64),A
+LD HL,(0x51)
+LD (0x66),HL
+LD HL,(0x53)
+LD (0x69),HL
+LD A,(0x55)
+LD (0x6C),A
+LD HL,(0x36)
 PUSH HL
 LD DE,4
 ADD HL,DE
@@ -3313,18 +3325,7 @@ LD (0x52),A
 INC BC
 LD A,(BC)
 LD (0x54),A
-LD A,(100)
-LD (74),A
-LD A,(102)
-LD (75),A
-LD A,(103)
-LD (76),A
-LD A,(105)
-LD (77),A
-LD A,(106)
-LD (78),A
-LD A,(108)
-LD (79),A
+CALL bzcp6
 czfx1:
 EXX
 LD A,L
@@ -3402,8 +3403,24 @@ LD A,(0x7F)
 LD C,A
 CP 4
 JR C,bzf92
-{_cp(((0x4A,0x64),(0x4B,0x66),(0x4C,0x67),(0x4D,0x69),(0x4E,0x6A),(0x4F,0x6C)))}JP bzf89
-bzfov:
+CALL bzcp6
+JP bzf89
+; XX15..XX15+5 = XX12 (LL9's head, the face loop's last visible face and its XX17 < 4 path)
+bzcp6:
+LD A,(0x64)
+LD (0x4A),A
+LD HL,(0x66)
+LD (0x4B),HL
+LD HL,(0x69)
+LD (0x4D),HL
+LD A,(0x6C)
+LD (0x4F),A
+RET
+; FMLTU A*B/256 for the face loop's XX17 < 4 path (0.2 faces/iter x 3)
+bzfmlb:
+{fml('B')}RET
+{_OVLB}bzfov:
+POP HL
 LD HL,0x64
 SRL (HL)
 LD L,0x6A
@@ -3458,7 +3475,8 @@ LD (12),A
 LD A,(0x50)
 LD B,A
 LD A,(0x4A)
-{fml('B')}LD IXL,A
+CALL bzfmlb
+LD IXL,A
 LD A,(0x51)
 LD HL,0x4B
 XOR (HL)
@@ -3466,7 +3484,8 @@ LD IXH,A
 LD A,(0x52)
 LD B,A
 LD A,(0x4C)
-{fml('B')}LD B,A
+CALL bzfmlb
+LD B,A
 LD A,(0x53)
 LD HL,0x4D
 XOR (HL)
@@ -3475,7 +3494,8 @@ XOR IXH
 LD A,(0x54)
 LD B,A
 LD A,(0x4E)
-{fml('B')}LD B,A
+CALL bzfmlb
+LD B,A
 LD (121),A
 LD A,IXL
 LD (124),A

@@ -2754,10 +2754,7 @@ LD C,A
 zc1:
 LD A,E
 LD ({_h(0xB549)}),A
-LD A,C
-LD ({_h(0xB54A)}),A
-LD A,B
-LD ({_h(0xB54B)}),A
+LD ({_h(0xB54A)}),BC
 LD BC,({_h(0xB523)})
 CALL pc_abdfq
 LD ({_h(0xB54E)}),HL

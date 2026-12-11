@@ -480,7 +480,7 @@ czCQn45z:
 LD BC,5
 LD D,B
 LD A,4
-@J  LB4_9A15
+@J  czCYcomp
 bzqdxi:
 LD HL,(0x0A)
 LD A,H
@@ -866,7 +866,7 @@ O('B4',0x8FA2,0x9054)                 # DSEG (no caller)
 # both XORs cancel and only DOT's leftovers are produced (X1 Y1 COL from the triple, SC/SCH X Y AF cached).
 # Otherwise the old dot is drawn first (COMX/COMY/COMC briefly put back), then the new one, and the cache updated.
 # DOT's X1/Y1 writes before the compass sums are dead (TAS2 rewrites XX15), so the deferral is invisible.
-O('B4',0x9A15,0x9A32,"@J  czCYcomp")
+O("B4",0x9A15,0x9A32)
 O('B4',0x9A84,0x9AF9,'''czCYcfl:
 LD A,0
 OR A

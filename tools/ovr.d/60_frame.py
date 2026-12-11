@@ -3689,8 +3689,7 @@ XOR A
 LD (0xBB),A
 LD A,LOW(@FLB4_AE96@)
 LD C,HIGH(@FLB4_AE96@)
-CALL @FLM_240C@
-RET'''
+JP @FLM_240C@'''
 _fzO('B6',0x9892,0x995E,_FPJ)
 
 # ---- F_SHIP (B6 &82EE-&8406): record the ship: INWK 0-8, XX16/XX0 into F_RP (12 apart), the levels' list

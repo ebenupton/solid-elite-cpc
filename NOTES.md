@@ -1322,3 +1322,27 @@ held-key count?); check dm7 before this goes into master. If NOPs are needed bac
 Left (priced): the store runs as one shared run (~4 B/NOP); MVS4's same-sign MAC as a call (+8 NOPs x 28/iter: ~4.5);
 czv4az/bz -0 fix blocks as a loop (~6, small); LL9's per-face sign-add blocks (bzf/bzs/bzd, parameterised); the planet
 (30-32) and raster (22) cores are loops already; the headroom left is ~110 NOPs under 60,300.
+
+## Warm flight code for size, 11 December 2026 (role warm, on master b057d9c)
+Target: segment code run ~0.01-10 times per gate iteration, by hand, with almost no cycle headroom (gate 60,247
+POISON=0 against 60,300): cycle-neutral or cycle-saving cuts first, any cycle cost paid in the same branch. Fresh
+PROF/PROFCNT of b057d9c; tools in the warm_ scratch dirs (per-instruction heat, warm-band runs, JP-to-JP / CALL-RET /
+pair-move peepholes, "free" tail merges: a repeat entered only by its label, so its jumps can go to another copy).
+What the survey found: the warm band is ground thin.  Exact repeats left are ~200 bytes of small idioms; "free"
+merges ~130 bytes; the remaining fat is unrolled or macro-repeated code priced at 5-15 B/NOP (planet tilt's triple
+unroll, the dials' per-bar heads, raster store runs: those are hot code's), and cold paths inside speed-written
+routines (22_raster3's rzq/rzp/rzput, 0.9K never run in the gate: raster, left to the hot side).
+| change (cb.py code bytes, in order) | bytes | NOPs/iter (annotation) |
+|---|---|---|
+| LOIN's X-major loops (54_b4y): the four unrolled phases (SMC masks) of each of up/down as one loop, the mask rotating in B (RRC B, phase 3's carry steps the byte); phase 3 keeps the 6502's order (S and y step before the count test); DOWN's R = 0 first step (SCF : ADC) a separate entry; masks/entries helpers gone | -230 | +7.0 (~2 pixels/iter) |
+| jumps to jumps (zero bytes): bzMV3's @J M LB4_B83A -> bzmv40 (2.0/iter), czCQn45z's @J LB4_9A15 -> czCYcomp, MV40's MVT3 exits JP straight to cze2 (_czstep direct=), RDKEY's @C LB4_BAD5 -> zfill; the two 6502 stubs emptied | -6 | -14 |
+| dzcpc (54_b4y DOT) = bzqcpd (51_b4dials), same segment: one copy (raw CALL binds the units) | -31 | 0 |
+| WPLS (B4 9DB1, 54_b4y): no caller in the port (PL2 and PLF3M3 treat it as an RTS): dropped | -63 | 0 |
+| f_proj's CALL @FLM_240C@ : RET -> JP | -1 | -0.8 |
+| LL9 face loop (50_b4): XX15 = XX12 copy shared by LL9's head, the last-visible-face exit (czfxf) and the XX17 < 4 path (bzcp6, word moves); FMLTU x3 and LL94's LL38 x3 of the XX17 < 4 path as subroutines bzfmlb / bzovl (bzfov drops the return address) | -185 | +6.7 (0.2 faces/iter) |
+| byte pairs through A as 16-bit moves: MV40 (LD (149),DE; MVT3's zero path LD DE,(x)), pc_circ's PM_SY/PM_INV (LD (..),BC), pf_hold's B5A0 copy and zero test (LD HL : LD (..),HL : LD A,L : OR H) | -27 | -12 |
+| MVT3's rare borrow (3 copies, 0.15/iter) as czneg3; DOT's two @ACC clr tails as one (dzdtx); SCAN's row-up step bzrow (2 copies, 0.15/iter); LOIN's two log ratios as dzlg | -66 | +2.5 |
+Totals: cb.py code 79229 -> 78613 (-616), data 20796 (same).  Gate POISON=0 60247 -> 60214 (-33), live+POISON pass;
+farcheck 0 findings in both modes.  Sessions replayed IDENTICAL (own live masks): cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2 on the
+build with the LOIN loop, jumps, dzcpc and WPLS rows; dm7 kc2 pt3 sc1 mn1 pn2 dj1 md1 on the build with all but the
+last row.
