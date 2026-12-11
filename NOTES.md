@@ -1322,3 +1322,34 @@ held-key count?); check dm7 before this goes into master. If NOPs are needed bac
 Left (priced): the store runs as one shared run (~4 B/NOP); MVS4's same-sign MAC as a call (+8 NOPs x 28/iter: ~4.5);
 czv4az/bz -0 fix blocks as a loop (~6, small); LL9's per-face sign-add blocks (bzf/bzs/bzd, parameterised); the planet
 (30-32) and raster (22) cores are loops already; the headroom left is ~110 NOPs under 60,300.
+
+## Cold code: bank stubs gone, liveness peepholes, dead code (role cold, 11 December 2026, on master b057d9c)
+Brief: shrink the code the gate runs rarely or never (docked screens, market, equip, charts, disc, title, missions,
+launch/dock) by hand. The cold UI code was already written for size (2.3-2.5 bytes per 6502 instruction), so the
+yield is in the glue around it and in what a liveness analysis can prove dead.
+| step | bytes (cb.py code) | gate POISON=0 |
+|---|---|---|
+| master b057d9c | 79229 | 60247 |
+| 1. STUBS4 (M 209D-22B6, 57 stubs: to4, a B4/M routine, to7) gone: the 183 B7c call sites call the routines straight; DETOK's JMTB entries by LALIAS; only FRCE's jump stub left | 78881 (-348) | 60248 |
+| 2. STUBS7's to7 is dead: gmto7x leaves only to4 as the return address; the jump stubs into B7c (BAY, 946B), NEWBRK's getzp/DOSNMI stubs and TT27's DOXC stub (LD (XC),A and to4 in line) gone; 70_cold calls G_HANG0/G_HANGAR/G_HLL9 itself (hang0/hangf/hall9 JMPs gone) | 78831 (-50) | 60253 |
+| 3. czosc (getzp, DOSCLI, getzp for the four disc commands), f_sight's two K-mode trampolines lose a dead LD A,(tA) : INC A : DEC A, MA's NWSHP test and SOLAR's AND without the carry dance (carry dead: z80flow) | 78799 (-32) | 60251 |
+| 4. z80flow findings on lines run < 0.01/iter in 70_cold, 72_gM, 57_gB4a/b/c: dead instructions (6502 exit registers no caller reads), no-ops, LD HL,0x00nn -> LD L,nn where H is known (numeric operands only: a label's page can move), LD A,0 -> XOR A with the flags dead, a never-taken JR | 78677 (-122) | 60246 |
+| 5. gmto7x and to4 (zto4) in the runtime (13 bytes; 65 free after): the 16 single-use tail-jump stubs into B7c become CALL gmto7x : @J t at the site (the same stack as the stub's), 10 single-use call stubs with no return drop in t become @C t : CALL zto4; MA's ASL : SEC : ROR INWK+31 / INWK+36 as SET 7,(HL) where no flag is live after (4 of 6) | 78574 (-103) | 60235 |
+| 6. dead code (tools/zreach.py): WPLS (B4 9DB1, the 6502's sun line heap: the sun is native), JMP BAY at 915A, setints' RTS at 8028, DA7's BIT skip at M 7598 | 78504 (-70) | 60235 |
+| farcheck --all: six step-4 partial loads read H after a call that a layout could make far (CHPR's RR4 tail, LB4_9ED6's and LM_3BBC's entries, TT11/BPRNT after TT26): back to LD HL,nn | 78510 (+6) | 60235 (live+POISON run) |
+Totals: cb.py code 79229 -> 78510 (-719), data 20796 (same); runtime +13 (65 bytes free). Gate POISON=0 60247 ->
+60235, live+POISON pass; farcheck and farcheck --all 0 findings.
+- &F4 (the BBC's ROM-bank copy) is read only by the save/restore pairs (G_CHAR/G_DELCHAR/G_CLRTEXT, TTX66M), never by
+  the interrupt or the CPC runtime, and the gate/sessions compare it only at MLOOP. B7c code is entered only through
+  a STUBS7 stub (whose to4 rewrites &F4 on the way out) and reaches the main loop only through that return or FRCE's
+  jump stub (to4), so neither to7 nor the to4/to7 pair around a B7c -> B4/M call is observable. STUBS7's to4 stays
+  (B4 callers may hold &F4 = 6 after a frame trampoline). A stub whose t drops its own return address (POP / zdrop
+  in t itself) is not inlined as @C t : CALL zto4 (the drop would land in the caller's frame); the tail form keeps
+  the stub's stack exactly. Drops deeper down (H_DEL dropping CHPR's frame) are inside t either way.
+- z80flow (tools/z80flow): `z80flow.py findings` lists dead_insn / noop / redundant_load / ld0_xor with the source line;
+  a script applied those whose source line text equals the instruction (one edit per line, every instance flagged)
+  and the byte count checked against the expectation. Not applied: 11_disc (z80flow decodes ports by the high byte;
+  the FDC's &FB7E/&FB7F differ in the low byte, so its "dead INC C" is live), partial loads with a label operand,
+  lines in other roles' hot files (left for a later pass: ~330 bytes of findings on lines run < 0.01/iter there).
+- Sessions replayed IDENTICAL (state + both framebuffers, own live masks): step 1 build: pt3 dd1 mk1 eq1 eq2 px3 md1
+  pc1 pn1 tr1 pm1 dj1 sv2 dm5 py1 dm7 pr1 cr2 kc3 mf1 ps1 pb1 px1 dn1 (24); final build: see the next entry.
