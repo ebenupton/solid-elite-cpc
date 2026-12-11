@@ -1576,3 +1576,44 @@ Tried / priced and left (under 5 B/NOP, or not mine):
   Y2 (&4D), which czscan_e must leave alone when no czscan_d follows).
 - Exact repeats in segment code (scratch trade_tools/reps.py, by source text and by shape): nothing left over ~60
   bytes outside the raster store runs and the per-pair MVS5 / LL48 patch blocks, whose parameters differ per copy.
+
+## Raster and frame files for size, 11 December 2026 (role raster, round 3, on master 1a165b2)
+Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Method: flight PROF/PROFCNT of the gate per label
+and per override (scratch raster_tools/heat.py), the never-run code of the gate AND all 36 replayable sessions/cov
+sessions replayed on this build with PROFCNT (dead.py; s36f has no snaps, not replayable), per-session counts at the
+changed code (sites.py) to pick the replays.  On master: 36/36 cov sessions IDENTICAL.
+The never-run code is small (22_raster3 358 bytes, 60_frame 185, 61_frame2 97, by the union; much of 22's sits in its
+table holes, where deleting saves nothing): the 0.9K noted earlier was mostly run by sessions (rzp_sg/rzp_gen/rzf...).
+The bytes came from duplicated variants instead: a fast path next to a general one that gives the same result.
+| change | cb.py code | NOPs/iter (gate) |
+|---|---|---|
+| rzf (rzp's register path for k <= 1 boundaries) gone: those rows take rzp_gen / rzp_sg (same r_dpe semantics; 0 in the gate, ~1.5K a session) | -276 | ~0 |
+| szq3s / szq3sB (count 3, span unchanged) gone: szq3c does those rows (its end steps find nothing to draw; szm_chb sets L = C) | -452 | -9 (with the above; one R_SETBUF slot less each) |
+| f_col's _GZFC once (gzfc), CALLed from f_ship's face loop and LB6_922F (B6 is one segment: plain CALL) | ~-55 | +6 (0.7 faces/iter) |
+| f_glyph's 8 unrolled lines (gzgu_8) by gzgu's loop (IXL = 8) | ~-210 | +20 (0.47 glyphs/iter) |
+| commit 8306aa3 | 75032 -> 73945 | 59621 -> 59644 |
+| the four line loops (rl_line: y major left/right, x major up/down) as two, the direction bytes patched per line (zly: INC/DEC IYL, RRC/RLC D, INC/DEC L; zlx: INC/DEC IX, +-8, the wrap test, the 64-byte wrap as L +- 64 then H + carry + &C0/&3F) | ~-150 | ~+1 (0.03 lines/iter) |
+| F_PLANET's planet case (52 bytes): dead by construction (H_CIRC records the planet in line; G_PLANET's only caller is H_SUN, reached in the space view from SUN, which PLANET enters for TYPE 129 only; the chart's suns have QQ11 <> 0) | -52 | 0 |
+| r_dla / r_dlb (rzl0 / rzl1) as one loop, r_dla skipping the dirty check by a patched JR; one IXH page slot (szv_ix) | -74 | -3 |
+| L_REC's two 3-byte b patch runs by fzl_sb; fzt_padc's 6 NOPs; the disc tail loop's four class copies (gzt) as one with a patched JR (9-byte class bodies); the hangar's f_col (LB6_9249) through gzfc's rows; fzr's two set-up tails shared; two redundant LD L,E | ~-190 | +3 |
+| commit d19ea16 | 73945 -> 73481 | 59644 -> 59647 |
+| zrow1's edge masks from szm1t (one lookup each); f_wcov's code (no caller in the port) cut to its two operand words, overlapped; JP -> JR where the target is in reach inside a unit (zl, frow, fzr, gzp, gzd, rzp) | ~-53 | ~-1 |
+| R_POLY phase B's row loop (zpb, four copies by row AND 3) as one, the colour from zpbt (ALIGN 4) by IYH AND 3 | ~-141 | +18 (2 rows/iter) |
+| f_text2's three unrolled 8-line OR chains by fzt_or8; r_segw's boundaries 0..2 by one loop (page in rzsg_pg, IYH counted down), 3 as before; tzdg's even/odd colour set-ups as one (14 + parity, &17F6 + parity) | -143 | +5 |
+| this commit | 73481 -> 73144 | 59647 -> 59675 |
+Totals: cb.py code 75032 -> 73144 (-1888), data 21860 (same); link.log segs (after fixed-hole packing) 74231 -> 72439
+(-1792); gate POISON=0 59621 -> 59675 (+54; ~35 B/NOP), live+POISON pass, farcheck 0 / --all 0 at each commit.
+Sessions replayed IDENTICAL (own live masks), per build: dd1 dm4 dn1 cr2 eq2 mn1; dm7 kc3 md1 mf1 pt3 sc1; sc1 pm1 cr2 mn1
+md1 sv2; sv2 md1 dn1 kc2 sc1 cs2; cr3 sv2 kc3 dn1 cr2 py1 (chosen by sites.py for each change's code).
+Priced and left:
+- 22_raster3 sz1_f's overlapping-spans block (100 bytes, never run): reachable only when the one-colour row's clip
+  (sz_cl / sz_cr) changes a span, which never happens (the frame layer clips the spans to CL..CR first; sz_cl2 and its
+  CR twin never run either), but the four exits a fallback would need (tzl / tzl_1 / tzr / none) were not proven
+  equal; left.
+- szr (350 bytes, r_drg for clean rows) by tzdg (LB5d_8A02): tzdg also widens R_PRWT/R_PRWB, which szr does not;
+  not the same side effects, left.
+- star unrolls (stqu/stqcp x5, stqo/stqx x5): rolling costs ~7 NOPs a star (20/iter), ~2 B/NOP; the szq A/B copies
+  (~3.5 B/NOP), szwx/szkx (1.7), the store runs (<1), zsm2 as a 4-entry table (~3.5).
+- R_SETBUF slots at warm sites (LD H,page -> LD HL,(szv_x) : LD L,C): -2 bytes and +3n-4 NOPs a slot (n = uses/iter),
+  ~15 slots under n = 1.3: ~30 bytes, not done.
+- edge-column glyphs (fzgk_x / fzgl, 79 bytes, never run): columns 0 and 31 are not provably unused; left.

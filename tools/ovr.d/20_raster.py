@@ -113,11 +113,13 @@ zpb_or:
 LD (OA_8122),HL
 LD (OA_8125),DE
 LD D,0''')
-def _pbk(k):
-    n=(k+1)&3
-    pre='zpbx:\nLD B,0\nLD D,B\nRET\n' if k==0 else ''
-    ex='JR Z,zpbx' if k==0 else ('JR Z,zpb_end' if k<3 else 'JP NZ,zpb0')
-    return f'''{pre}zpb{k}:
+# (raster) one row loop, the colour by row AND 3 from zpbt (was four copies, one per phase: ~110 bytes for ~18
+# NOPs/iter, 2 rows/iter)
+_PB='''zpbx:
+LD B,0
+LD D,B
+RET
+zpb0:
 EXX
 LD A,(DE)
 INC E
@@ -129,27 +131,35 @@ INC C
 EXX
 LD C,A
 CP E
-JR NC,zpbs{k}
+JR NC,zpbs
 CP (IX-96)
-JR NC,zpba{k}
+JR NC,zpba
 LD (IX-96),A
-zpba{k}:
+zpba:
 DEC E
 LD A,E
 CP (IX+96)
-JR C,zpbb{k}
+JR C,zpbb
 LD (IX+96),A
-zpbb{k}:
-zpbc{k}:
-LD D,0
+zpbb:
+LD A,IYH
+AND 3
+OR LOW(zpbt)
+LD L,A
+LD H,HIGH(zpbt)
+LD D,(HL)
 LD A,IYH
 LD L,A
 CALL zpb_s
-zpbs{k}:
+zpbs:
 INC IX
 INC IYH
 DEC IYL
-{ex}
+JR NZ,zpb0
+JR zpbx
+ALIGN 4
+zpbt:
+DB 0,0,0,0
 '''
 O('A',0x851A,0x8562,f'''LD A,(0xFCB)
 LD E,A
@@ -177,21 +187,14 @@ SUB E
 LD IYL,A
 LD IYH,E
 LD A,(6)
-LD (zpbc0+1),A
+LD (zpbt),A
 LD A,(7)
-LD (zpbc1+1),A
+LD (zpbt+1),A
 LD A,(0xFC9)
-LD (zpbc2+1),A
+LD (zpbt+2),A
 LD A,(0xFCA)
-LD (zpbc3+1),A
-LD A,E
-AND 3
-JP Z,zpb0
-DEC A
-JP Z,zpb1
-DEC A
-JP Z,zpb2
-JP zpb3''')
+LD (zpbt+3),A
+JP zpb0''')
 refs['B5'].add(0x99C9)
 # phase B's own copy of the span core (21's rzs, which is the disc window's): a CALL rzs bound the whole ANDY
 # window code (about 3.3K) into the disc unit (kzpart: one segment); with its own copy it is a unit of its own
@@ -201,11 +204,7 @@ _ZPBS=_ZPBS.replace('zspan:\nLD D,A\nLD A,(23)\nLD L,A\n','')
 for _a,_b in (('zspan_1','zpb_s1'),('zspan_y','zpb_s'),('zspan_j','zpb_sj')): _ZPBS=_ZPBS.replace(_a,_b)
 assert 'zspan' not in _ZPBS
 _ZPBS=_spanloop(_ZPBS,'zpb_sj')
-O('A',0x8000,0x81C8,'; zrl via zspan\n'+''.join(_pbk(k) for k in range(4))+'''zpb_end:
-LD B,0
-LD D,0
-RET
-OA_8122:
+O('A',0x8000,0x81C8,'; zrl via zspan\n'+_PB+'''OA_8122:
 DW 0
 OA_8125:
 DW 0
@@ -240,9 +239,9 @@ LD A,(zlx_p+1)
 DEC A
 SUB B
 CP (IX+96)
-JP C,zl_end
+JR C,zl_end
 LD (IX+96),A
-JP zl_end
+JR zl_end
 zlx_nx:
 LD A,E
 zlx_a:
@@ -252,7 +251,7 @@ JR C,zlx_y
 RRC D
 JR NC,zlx_lp
 INC L
-JP zlx_lp
+JR zlx_lp
 zlx_y:
 zlx_b:
 SUB 0
@@ -288,9 +287,9 @@ ADC A,0xC0
 LD H,A
 zlx_r:
 RRC D
-JP NC,zlx_row
+JR NC,zlx_row
 INC L
-JP zlx_row
+JR zlx_row
 '''
 _LY='''zly:
 LD A,(0x21)
@@ -311,7 +310,7 @@ JR C,zly2
 LD (IX+96),A
 zly2:
 DJNZ zly_nx
-JP zl_end
+JR zl_end
 zly_nx:
 INC IX
 LD A,H
@@ -347,7 +346,7 @@ RRC D
 JR NC,zly_lp
 zly_l:
 INC L
-JP zly_lp
+JR zly_lp
 '''
 _smc='LD (zlx_a+1),A\nLD (zly_a+1),A\n'
 _smcb='LD (zlx_b+1),A\nLD (zly_b+1),A\n'
@@ -413,7 +412,7 @@ INC A
 zl_01b:
 LD (zly_i+1),A
 LD (zly_l),A
-JP zly
+JR zly
 zl_23:
 SUB 3
 LD E,A
@@ -436,7 +435,7 @@ XOR 0xC0
 LD (zlx_hs+1),A
 LD A,(0x1C)
 LD E,A
-JP zlx
+JR zlx
 zl_end:
 LD B,0
 LD D,B
@@ -1821,7 +1820,7 @@ DW LB5d_8D58
 RET
 LB5d_8DAC:
 CALL zrow1
-JP LB5d_8DA4
+JR LB5d_8DA4
 '''
 # upstream (513f3d0) frow loops on X (= C here; E kept equal), krow (compiled) joins at frow/fnx with X; row1 is
 # no longer a subroutine (it leaves through r_xw to the caller's loop): native here as zrow1, a subroutine, and
@@ -1856,21 +1855,17 @@ RRCA
 RRCA
 AND 63
 JR NZ,zr1_nl
+; (raster) the edge masks from szm1t (page k of LB5_9E00 = r_lm[x] AND r_rm[3-k], 22_raster3)
 LD A,(zr1_r)
 CP 4
 JR C,$+4
 LD A,3
-LD C,A
-LD B,HIGH(LB5_9F00)
-LD A,(BC)
+XOR 3
+ADD A,HIGH(LB5_9E00)
 LD B,A
 LD A,(zr1_l)
 LD C,A
-LD A,B
-LD B,HIGH(LB5_9E00)
-LD H,A
 LD A,(BC)
-AND H
 LD C,0
 CALL zr1_eg
 LD A,1
@@ -1882,21 +1877,17 @@ RRCA
 AND 63
 CP 63
 JR NZ,zr1_nr
+LD A,(zr1_r)
+AND 3
+XOR 3
+ADD A,HIGH(LB5_9E00)
+LD B,A
 LD A,(zr1_l)
 CP 252
 JR NC,$+4
 LD A,252
-AND 3
 LD C,A
-LD B,HIGH(LB5_9E00)
 LD A,(BC)
-LD H,A
-LD A,(zr1_r)
-AND 3
-LD C,A
-LD B,HIGH(LB5_9F00)
-LD A,(BC)
-AND H
 LD C,63
 CALL zr1_eg
 LD A,62

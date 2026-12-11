@@ -721,7 +721,7 @@ LD E,A
 LD L,C
 {_bdn()}LD D,(HL)
 CP D
-JP NZ,rzp_df
+JR NZ,rzp_df
 ADD A,A
 JR NZ,rzp_sc
 LD A,C
@@ -928,9 +928,9 @@ LD C,A
 LD B,0
 LD A,(rznk)
 OR A
-JP Z,rzpst
+JR Z,rzpst
 CALL rzldc
-JP rzpst
+JR rzpst
 ; rzld: the ends, and the boundaries per rzok/rznk (no padding); C = row, B = 0
 rzld:
 LD A,(IX+0x60)
@@ -1994,7 +1994,9 @@ LD A,({_gcA})
 LD H,A
 LD A,({_gcB})
 XOR H
-{''.join(f'LD (rzsg_x{i}+1),A{chr(10)}' for i in range(4))}XOR H
+LD (rzsg_x0+1),A
+LD (rzsg_x3+1),A
+XOR H
 LD D,A
 LD B,0x0E
 LD A,(BC)
@@ -2005,7 +2007,20 @@ rzsg_c:
 RRCA
 LD IYH,A
 JP Z,rzsg_last
-{_sgb(0).split(chr(10),3)[3]}{''.join(_sgb(i) for i in range(1,4))}rzsg_last:
+; (raster) boundaries 0..2 (page-aligned tables &1800/&1900/&1A00) by one loop, the page in rzsg_pg; IYH counts
+; the boundaries down (block i ran when the count was >= i+1); boundary 3 (&1AC0) as before
+LD A,0x18
+LD (rzsg_pg+1),A
+rzsg_lp:
+rzsg_pg:
+{_sgb(0).split(chr(10),3)[3]}DEC IYH
+JP Z,rzsg_last
+LD HL,rzsg_pg+1
+LD A,(HL)
+INC (HL)
+CP 0x1A
+JR NZ,rzsg_lp
+{_sgb(3).split(chr(10),3)[3]}rzsg_last:
 LD A,D
 LD (22),A
 LD C,E

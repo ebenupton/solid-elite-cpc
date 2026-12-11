@@ -51,30 +51,14 @@ LD D,B
 RET''')
 
 # ---- f_wcov (B6 &93AE-&93D4): A = top, X = x, Y = row -> carry: covered (R_WR/R_WL, or this buffer's dirty span)
-# (its entry, the R_WR/R_WL test, has no caller in the port: the code from gzwc2 on is entered there)
-_gzO('B6',0x95F2,0x9618,'''gzwc2:
-gzwc_dr:
-LD HL,0x12B5
-ADD HL,DE
-LD A,(HL)
-OR A
-JR Z,gzwc8
-CP B
-JR C,gzwc8
+# (raster) no caller in the port at all (f_sight's two uses are native in 60_frame's fzsg): only its two operand
+# words are left, this buffer's R_DIRTYR / R_DIRTYL bases (f_bufpatch writes their high bytes; gz_mdy and f_flt read
+# them at gzwc_dr+1 / gzwc_dl+1), overlapped: gzwc_dl = gzwc_dr + 2
+_gzO('B6',0x95F2,0x9618,'''gzwc_dr:
+DB 0,0xB5
 gzwc_dl:
-LD HL,0x11F5
-ADD HL,DE
-LD A,C
-CP (HL)
-JR NC,gzwc9
-gzwc8:
-LD B,0
-OR A
-RET
-gzwc9:
-LD B,0
-SCF
-RET''')
+DB 0x12
+DW 0x11F5''')
 
 # ---- f_flt (B6 &B190-&B1C8): the sun's flare (T_FLARE with this buffer's dirty tables), then f_text2
 _gzO('B6',0xB37B,0xB3B3,'''LD A,(LM_22C3)
@@ -462,7 +446,7 @@ LD A,0xFF
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-JP gzd22''')
+JR gzd22''')
 # (f_enter does not end the planet rows' keep: the BBC's F_DROK lives on through direct mode, and f_discspans reuses its rows when the key matches; clearing it here made the port rebuild them, and the first frame after a view change differed: session t_monkey iter 278)
 # (B6 878C-878E, f_enter's head: now in 67_gB6F's 878C-8837)
 

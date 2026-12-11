@@ -407,7 +407,7 @@ LD A,(fzv_cy+1)
 OR A
 JR Z,fzr1
 JP M,fzr_a
-JP fzr_b
+JR fzr_b
 fzr1:
 LD A,(0x1133)
 LD C,A
@@ -1398,43 +1398,12 @@ ADD A,0xB5
 LD E,A
 JR NC,$+3
 INC D
+; (raster) the 8 lines ORed by fzt_or8 (0.014 rows/iter: was three unrolled copies, one for row 9 crossing a page)
 LD H,0x1D
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
+CALL fzt_or8
 LD IXH,A
 EX DE,HL
-ASSERT LOW(0x12B5)==LOW(0x15B5)
-LD A,C
-CP 9
-JP Z,fzt2d9
-LD A,(HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
-INC L
-OR (HL)
+CALL fzt_or8
 fzt2d8:
 LD IXL,A
 OR IXH
@@ -1551,23 +1520,14 @@ CALL fzt_glyph
 POP DE
 POP HL
 JR fzt28
-fzt2d9:
-LD A,(HL)
-INC HL
+fzt_or8:
+XOR A
+LD B,8
+fzt_o8l:
 OR (HL)
 INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-INC HL
-OR (HL)
-JP fzt2d8
+DJNZ fzt_o8l
+RET
 fzt2x:
 LD A,(0xDE)
 LD C,A
@@ -3063,7 +3023,7 @@ LD D,A
 JR gzp_ca
 hzp_eA:
 CALL hzp_e
-JP NZ,gzp_ca
+JR NZ,gzp_ca
 ; ---- chain B: backward from the top vertex into r_tb
 hzp_cbs:
 LD HL,0x0F00
@@ -3093,7 +3053,7 @@ LD D,A
 JR gzp_cb
 hzp_eB:
 CALL hzp_e
-JP NZ,gzp_cb
+JR NZ,gzp_cb
 JP LA_8439
 ;-
 hzp_tw:
