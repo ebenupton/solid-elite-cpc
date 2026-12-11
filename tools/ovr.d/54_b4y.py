@@ -227,7 +227,9 @@ AND 0x20
 # DOT / ddot (89CB-8A96): the compass dot XORed straight into the CPC screen (bzcpc from SCAN), SC/SCH kept in
 # BBC layout as the 6502 leaves them.  ddot: A = screen row, X = C = the dt* column index; ends Y = E = the last
 # row (mod 8), ddn = 0, carry = that row's bit 0.  dot9 recomputes the carry of the 6502's CMP #214.
-refs['B4'].add(0x8ACD)
+# (size) its own dot bytes: dt0E, dt0O, dt1E, dt1O for the two classes DOT draws (7 and 8: index &1C..&23), 8 apart
+# (was IX into the 216 bytes of fixed dt tables, B4 &8A85, which go: SCAN builds its dots from bzdt, 50_b4)
+_dzdt='dzdt_t:\nDB '+','.join(str(snapbyte('B4',_b+0x1C+_j)) for _b in (0x8A85,0x8AA9,0x8ACD,0x8AF1) for _j in range(8))+'\n'
 O('B4',0x89BA,0x8A85,'''@ACC set 4 -
 LD A,(0x0C82)
 LD (0x4A),A
@@ -308,23 +310,23 @@ LD A,E
 AND 7
 LD E,A
 CALL bzqcpd
-LD IX,LB4_8ACD
+LD IX,dzdt_t-0x1C
 ADD IX,BC
 LD A,(0x0CB5)
 LD D,A
 dzddl:
 BIT 0,E
 JR NZ,dzddo
-LD A,(IX-0x48)
+LD A,(IX+0)
 XOR (HL)
 LD (HL),A
-LD A,(IX+0)
+LD A,(IX+16)
 JR dzddn
 dzddo:
-LD A,(IX-0x24)
+LD A,(IX+8)
 XOR (HL)
 LD (HL),A
-LD A,(IX+0x24)
+LD A,(IX+24)
 dzddn:
 OR A
 JR Z,dzddz
@@ -360,7 +362,9 @@ XOR A
 LD (0x0CB5),A
 LD A,E
 RRA
-RET''')
+RET
+;-
+'''+_dzdt)
 
 # cntr/cnt2/BUMP/REDU (94B5-94CC): carry kept (the 6502 code never touches it).
 # (cntr has no caller in the port: dropped)

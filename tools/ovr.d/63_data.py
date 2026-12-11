@@ -19,6 +19,10 @@ O('B4',0xAA61,0xAB74)
 # rewritten at link time into its own form, as LT_HL0..3 at &A804) directly; nothing reads the pointers.
 O('B6',0xA7F2,0xA804)
 
+# The dashboard dot tables dt0E .. dtsO (B4 &8A85-&8B5C, 216 bytes of fixed data): SCAN (50_b4's bzdt, 30 bytes) and
+# DOT (54_b4y's dzdt_t, 32 bytes) carry what they read in their own segments.
+O('B4',0x8A85,0x8B5D)
+
 
 # R_SETBUF's patch table r_sbh_* (B5 &B4C0-&B4D1): the native R_SETBUF (22_raster3) reads only r_sbh_dl (&B4C0/1);
 # the other groups' operands are gone with the compiled star code, and their HIGH(r_s0a ..) bytes were all that kept

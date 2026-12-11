@@ -2461,13 +2461,17 @@ def _szpatch(mp,a0,a1,keep=lambda m,a:True):
 def _szsetbuf():
     for n,v0,v1 in rzbuf:
         if isinstance(v0,int): assert v1-v0==3,(n,v0,v1)
-    # absolute values per buffer, grouped by value: LD A,v / LD (slot),A
-    def grp(k):
-        g={}
-        for e in rzbuf: g.setdefault(str(e[k]),[]).append(e[0])
-        return ''.join(f'LD A,{v}\n'+''.join(f'LD ({n}),A\n' for n in ns) for v,ns in g.items())
+    # (size) every slot's buffer-1 value is its buffer-0 value + 3 (asserted at assembly): one run of stores for
+    # both buffers, A = v + 3 * buffer, the groups stepped by ADD A,(difference) (was a run per buffer, 153 bytes each)
+    g={}
+    for e in rzbuf: g.setdefault(str(e[1]),[]).append(e)
+    t='LD A,C\nADD A,A\nADD A,C\n'; prev=None
+    for i in range(0,len(rzbuf),8): t+='ASSERT '+' && '.join(f'((({e[2]})-({e[1]}))&255)==3' for e in rzbuf[i:i+8])+'\n'
+    for v,es in g.items():
+        t+=(f'ADD A,{v}\n' if prev is None else f'ADD A,(({v})-({prev}))&255\n')+''.join(f'LD ({e[0]}),A\n' for e in es)
+        prev=v
     return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x9668,0x975F,_szd2no)+
-            'LD A,C\nOR A\nJP NZ,tzsb1\n'+grp(1)+'LD A,5\nLD (0xF4),A\nRET\ntzsb1:\n'+grp(2)+'LD A,5\nLD (0xF4),A\nRET\n')
+            t+'LD A,5\nLD (0xF4),A\nRET\n')
 # R_DISC2's own operands (B5:BABB-BD40: r_s2l/r_s2r and the layer's r_sl/r_sr) are patched by R_DISC2 itself when
 # the buffer differs from the one they were last patched for (szd2_b), not by R_SETBUF: R_DISC2 is rare, and from
 # R_SETBUF's segment every one of those stores was a cross-segment zfw call.  The stores go through HL (LD HL,slot

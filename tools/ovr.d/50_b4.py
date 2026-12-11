@@ -331,8 +331,24 @@ LD ({rat}),A
 # the blip is near; the working copies are at &CC5-&CCC): in flight LL9 overwrites them, but in the charts and other
 # non-space views (QQ11 <> 0) nothing does and MLOOP sees them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
 # bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
-refs['B4'].add(0x8ACD); refs['B4'].add(0x821D); refs['M'].add(0x37E2)
+refs['B4'].add(0x821D); refs['M'].add(0x37E2)
 _NSCAN=True
+# (size) the dashboard dot tables dt0E/dt0O/dt1E/dt1O/dtsE/dtsO (B4 &8A85, 6 x 36 bytes of fixed data, indexed
+# by 4 * class + (dX1 AND 3)) are each class's colour byte for even / odd lines AND a pixel mask by dX1 AND 3:
+# bzdt = m0 (the dot's first byte), m1 (its second), ms (the stick) by k = dX1 AND 3, then (even, odd) colour by
+# class.  SCAN: IX = bzdt + k, the colours in C (this line) and D (the next: lines alternate, so they swap each
+# line); the stick's two bytes likewise (C, D AND ms), so its lines need no parity test (~-7 NOPs a stick line).
+_bzm=((0xEE,0x77,0x33,0x11),(0,0,0x88,0xCC),(0x44,0x22,0x11,0x88))
+_bzc=[]
+for _c in range(9):
+    for _p in range(2):
+        _v=0
+        for _k in range(4):
+            for _t in range(3): _v|=snapbyte('B4',0x8A85+72*_t+36*_p+4*_c+_k)
+        for _t in range(3):
+            for _k in range(4): assert snapbyte('B4',0x8A85+72*_t+36*_p+4*_c+_k)==_v&_bzm[_t][_k]
+        _bzc.append(_v)
+_BZDT='DB '+','.join(str(_v) for _m in _bzm for _v in _m)+'\nDB '+','.join(str(_v) for _v in _bzc)+'\n'
 _SCAN='''bzscan:
 PUSH AF
 LD A,(0xBB)
@@ -416,8 +432,21 @@ ADD HL,BC
 LD A,(0x0CC5)
 AND 3
 OR (HL)
-LD C,A
 LD (0x0CB4),A
+LD D,A
+AND 3
+LD C,A
+LD IX,bzdt
+ADD IX,BC
+LD A,D
+AND 0xFC
+RRCA
+LD C,A
+LD HL,bzdt+12
+ADD HL,BC
+LD C,(HL)
+INC HL
+LD D,(HL)
 LD A,(0x4D)
 LD L,A
 LD A,(0x0CC8)
@@ -446,31 +475,30 @@ LD A,E
 AND 7
 LD E,A
 CALL bzcpc
-LD IX,LB4_8ACD
-ADD IX,BC
-LD D,2
-bzddl:
 BIT 0,E
-JR NZ,bzddo
-LD A,(IX-0x48)
+JR Z,bzdd0
+LD A,C
+LD C,D
+LD D,A
+bzdd0:
+LD B,2
+bzddl:
+LD A,C
+AND (IX+0)
 XOR (HL)
 LD (HL),A
-LD A,(IX+0)
-JR bzddn
-bzddo:
-LD A,(IX-0x24)
-XOR (HL)
-LD (HL),A
-LD A,(IX+0x24)
-bzddn:
-OR A
+LD A,C
+AND (IX+4)
 JR Z,bzddz
 INC L
 XOR (HL)
 LD (HL),A
 DEC L
 bzddz:
-DEC D
+LD A,C
+LD C,D
+LD D,A
+DEC B
 JR Z,bzdd9
 DEC E
 JP P,bzddu
@@ -501,8 +529,13 @@ OR A
 JR Z,bzscz
 LD B,A
 LD A,C
-AND 3
-CP 3
+AND (IX+8)
+LD C,A
+LD A,D
+AND (IX+8)
+LD D,A
+LD A,(IX+8)
+CP 0x88
 JR NZ,bzss1
 LD HL,(0x0A)
 LD A,L
@@ -533,11 +566,9 @@ LD A,H
 SUB 8
 LD H,A
 bzsu2:
-BIT 0,E
-LD A,(IX+0x48)
-JR Z,bzsu3
-LD A,(IX+0x6C)
-bzsu3:
+LD A,C
+LD C,D
+LD D,A
 XOR (HL)
 LD (HL),A
 DJNZ bzsup
@@ -579,11 +610,9 @@ LD A,H
 ADD A,8
 LD H,A
 bzsd2:
-BIT 0,E
-LD A,(IX+0x48)
-JR Z,bzsd3
-LD A,(IX+0x6C)
-bzsd3:
+LD A,C
+LD C,D
+LD D,A
 XOR (HL)
 LD (HL),A
 INC B
@@ -634,7 +663,9 @@ ADD A,B
 LD H,A
 LD B,0
 RET
-czspar:
+;-
+bzdt:
+'''+_BZDT+'''czspar:
 LD HL,(0x9D)
 LD A,L
 BIT 7,H
@@ -1365,11 +1396,20 @@ JP (HL)
 ALIGN 64,0
 dzm24t:
 ASSERT HIGH(dzm24t)==HIGH(dzm24t+63)
-'''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
-    # m >= 16 (0.13/iter of ~6): one shift-add loop for size (+~50 NOPs a call), A = the bits below m's leading one,
-    # then a sentinel one (shifted out last), the code kept in A' while the product is shifted and added
-    for m in range(16,33):
-        t+=f'dzmm{m}:\nLD A,{4 if m==32 else ((m&15)<<4)|8}\nJR dzmmG\n'
+'''+''.join(f'DW dzmm{m}\n' if m<16 or m==32 else f'DW dzmmL+{31-m}\n' for m in range(1,33))
+    # m >= 16 (0.19/iter of ~7): one shift-add loop for size (+~50 NOPs a call), A = the bits below m's leading one,
+    # then a sentinel one (shifted out last), the code kept in A' while the product is shifted and added.
+    # (size) m = 16..31 enter a ladder of NOPs at dzmmL + 31 - m, so A (dzm24's JP (HL) leaves the target's low
+    # byte in A) = LOW(dzmmL) + 31 - m: the code 16 (m - 16) + 8 = 248 + 16 LOW(dzmmL) - 16 A (mod 256); m - 16
+    # LD H,H (cpce stops on 4 NOPs in a row as a runaway) and +3 a call over a stub each (~1 NOP/iter, -41 bytes)
+    t+='dzmm32:\nLD A,4\nJR dzmmG\ndzmmL:\n'+'LD H,H\n'*15+'''dzmm16:
+ADD A,A
+ADD A,A
+ADD A,A
+ADD A,A
+NEG
+ADD A,(248+16*(dzmmL&255))&255
+'''
     t+="""dzmmG:
 LD H,B
 LD L,C
