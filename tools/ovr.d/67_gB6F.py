@@ -547,7 +547,7 @@ DEC (HL)
 gbf_c8:
 LD A,(LB6_80F0)
 LD C,A
-JP LB6_80F7
+JR LB6_80F7
 gbf_eor:
 LD (LB6_81C0),A
 LD A,(LB6_81B3)

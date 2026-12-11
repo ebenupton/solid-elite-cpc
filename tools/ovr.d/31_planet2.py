@@ -38,7 +38,7 @@ OR A
 JP NZ,qzh9
 LD A,(0x56)
 CP 6
-JP C,qzh9
+JR C,qzh9
 LD ({_q(0xB5A6)}),A
 LD ({_q(0xBB02)}),A
 LD HL,(0x14)
@@ -105,39 +105,42 @@ POP DE
 POP BC
 POP AF
 RET
+; (qzhold's no-hold exit: carry clear)
+qzo0x:
+OR A
+RET
 qzhold:
 LD A,({_q(0xBB03)})
 OR A
 RET P
 LD A,(0x84)
 RRCA
-JP NC,qzo0
+JR NC,qzo0x
 LD A,(0xA4)
 AND 0x7F
 CP 2
-JP C,qzo0
+JR C,qzo0x
 LD A,({_q(0xBB02)})
 LD HL,{_q(0xBB04)}
 CP (HL)
-JP NZ,qzo0
+JR NZ,qzo0x
 LD A,(0x85)
 LD HL,{_q(0xBB05)}
 CP (HL)
-JP NZ,qzo0
+JR NZ,qzo0x
 LD A,(0x0877)
 LD HL,{_q(0xBB06)}
 CP (HL)
-JP NZ,qzo0
+JR NZ,qzo0x
 LD A,(0x84)
 INC A
 LD HL,{_q(0xBB07)}
 CP (HL)
-JP NZ,qzo0
+JR NZ,qzo0x
 DEC A
 LD (HL),A
 LD HL,({_q(0xB5A2)})
 LD DE,({_q(0xBB08)})
-OR A
 SBC HL,DE
 LD ({_q(0xBB0E)}),HL
 PUSH HL
@@ -258,10 +261,7 @@ JR qzc2a
 qzk1b:
 JP P,qzc1b
 XOR A
-JR qzc2b
-qzo0:
-OR A
-RET''')
+JR qzc2b''')
 
 # (B7c DTL1, 8138-8148, is inside 72_gD2text's 8106-8148 DETOK override, which pops it: its text here went)
 

@@ -1616,6 +1616,12 @@ ztslow loop, the zpn3 stub, R_DISC2 and the flare).
 Round 2: cb.py 74588 -> 74550 (-38), segs 73626 -> 73668 (+42: seg5 packs 41 bytes worse); gate POISON=0 59649, live+POISON pass,
 farcheck 0 (619) / --all 0 (1315); sessions replayed IDENTICAL on its build: tr1 sv1 dm7 eq2 kc2 dd1 cs2 cr2
 (hangar, particles, flare, R_DISC2 in sv1, items).
+| round 3 | cb.py bytes | NOPs/iter |
+|---|---|---|
+| pf_hold's six hold tests (31_planet2 qzhold): JP cc,qzo0 (the far "OR A : RET") -> JR cc to that exit moved in front of qzhold; its first SBC's OR A (carry clear from the CP's equality); PF_HOOK's JP C,qzh9 -> JR | -8 | -6 |
+| ztr's eight in-range JP cc,zcmiss -> JR cc to a JP zcmiss stub before ztr (+3 NOPs on the rare miss); the merged ztslow loop's JP NC,zqab -> JR (3.5/iter) | -6 | -4 |
+| f_char1's tail JP LB6_80F7 -> JR | -1 | 0 |
+Round 3: cb.py 74550 -> 74535 (-15), segs 73668 -> 73667; gate POISON=0 59649 -> 59642.
 Layout lottery (link.py / link_tail.py, not changed): the global far thunks F_<t> (6 bytes each; their number depends
 on which segments a data table's DW targets land in, e.g. B7c LB7c_8291's DETOK jump table -> 57_gB4b's LB4_9747,
 LM_74CF, LM_74CD) go into the largest hole left in [RTLIM, &2C00], else into the runtime, which has 16-22 bytes

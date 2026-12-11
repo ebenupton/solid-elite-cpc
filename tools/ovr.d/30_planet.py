@@ -1374,6 +1374,8 @@ ADD A,A
 SBC A,A
 CPL
 RET
+ztmx:
+JP zcmiss
 ; ---- the records are last call's moved by (dx, dy) (PF_HOOK's pf_hold): when the disc's rows moved with them
 ; (same radius and window, the frame's centre moved by (dx, dy), |dy| < 64, this call's rows NDT..NDB inside last
 ; call's moved, both centres inside the window horizontally so no row is empty), this call's rows are last call's
@@ -1387,32 +1389,32 @@ LD (zmvf),A
 LD HL,(0x0A)
 LD DE,(zck2+1)
 SBC HL,DE
-JP NZ,zcmiss
+JR NZ,ztmx
 LD HL,(0x0C)
 LD DE,(zck3+1)
 SBC HL,DE
-JP NZ,zcmiss
+JR NZ,ztmx
 LD A,(zck6+1)
 LD B,A
 LD A,(LB6_80BF)
 CP B
-JP NZ,zcmiss
+JR NZ,ztmx
 LD HL,(LB6_80BD)
 LD DE,(zck5+1)
 SBC HL,DE
 LD DE,(LB7_BB10)
 OR A
 SBC HL,DE
-JP NZ,zcmiss
+JR NZ,ztmx
 LD A,E
 ADD A,64
 CP 128
-JP NC,zcmiss
+JR NC,ztmx
 LD A,E
 RLA
 SBC A,A
 CP D
-JP NZ,zcmiss
+JR NZ,ztmx
 LD A,(zck1+1)
 LD L,A
 LD H,0
@@ -1421,7 +1423,7 @@ LD A,(0x1133)
 SUB L
 LD A,0
 SBC A,H
-JP NZ,zcmiss
+JR NZ,ztmx
 LD A,(zck1+2)
 LD L,A
 LD H,0
@@ -1432,7 +1434,7 @@ LD A,L
 SUB C
 LD A,H
 SBC A,0
-JP NZ,zcmiss
+JR NZ,ztmx
 LD HL,(LB6_80BB)
 LD DE,(zck4+1)
 OR A
@@ -1622,7 +1624,7 @@ LD A,(HL)
 AND 0x7F
 JR Z,zqcp
 CP 4
-JP NC,zqab
+JR NC,zqab
 LD IXH,A
 LD D,L
 LD L,E
