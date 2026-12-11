@@ -26,7 +26,7 @@ _LDI=lambda n:'LDI\n'*n
 # INWK+35 since MALW, which copied it (or, for the planet and sun, left the equal slot byte), and MA15's NEWB
 # bit 7 test is the one made before LL9 (only SOLAR, TACTICS, NWSHP, the scooping and docking code write NEWB).  X = XSAV is made only on the exits that need it
 # (PLUT's path sets X = VIEW).
-O('M',0x345B,0x3523,'RET')       # MALW: in line in MA21 below
+O('M',0x345B,0x3523,'')       # MALW: in line in MA21 below
 def _mwtail(k,neg):
     # the tests after MALW, PLUT, HITCH's z_sign exit, LL9, MA15/MAC1/MA27; k: label suffix, neg: TYPE < 0
     t=f"""zmw_done{k}:
@@ -110,7 +110,6 @@ DEC A
 JP LM_321C
 zmw_15{k}:
 LD A,(125)
-LD C,A
 EX AF,AF'
 JP LM_3292
 """
@@ -132,7 +131,7 @@ JR Z,zmw_n0
 LD HL,156
 LD BC,37
 LDIR
-JP zmw_donen
+JR zmw_donen
 zmw_n0:
 BIT 0,(HL)
 JR Z,zmw_pl
@@ -142,7 +141,7 @@ XOR (HL)
 AND 15
 JR Z,zmw_pl
 LD L,156
-{_LDI(9)}JP zmw_donen
+{_LDI(9)}JR zmw_donen
 zmw_pl:
 LD L,156
 {_LDI(27)}INC DE
@@ -212,7 +211,7 @@ LD L,A
 LD A,(133)
 OR A
 JP zm1_inf''')
-O('M',0x3523,0x35F6,'RET')        # MALC: in line in MAL1 above (its only caller)
+O('M',0x3523,0x35F6,'')        # MALC: in line in MAL1 above (its only caller)
 
 # ---- MAL1g/MAL2: INWK = (INF) 37 bytes (slots 6+ and the parked sun's extra pass) as one LDIR. Exit as the
 # 6502 loop: Y = &FF, X kept, carry kept (F rides in AF'); A is reloaded at MAL2e.
@@ -290,9 +289,6 @@ LD B,0
 LD D,B
 RET
 zmu10:
-LD A,L
-RRCA
-LD A,0
 LD (12),A
 RET''')
 
@@ -324,12 +320,7 @@ LD A,(123)
 LD L,6
 ADC A,(HL)
 LD L,124
-JR C,zadd1c
 OR (HL)
-RET
-zadd1c:
-OR (HL)
-SCF
 RET
 LM_7F8A:
 LD A,(122)
@@ -364,11 +355,6 @@ LD D,0
 LD L,123
 SBC A,(HL)
 LD L,124
-JR C,zmu8c
-XOR (HL)
-SCF
-RET
-zmu8c:
 XOR (HL)
 RET
 LM_7FB3:
@@ -380,7 +366,6 @@ XOR (HL)
 JP M,LM_7F8A
 JR zadd1
 zmad2:
-XOR A
 LD (12),A
 LD (6),A
 LD (124),A
@@ -390,7 +375,7 @@ LD A,(123)
 OR A
 RET P
 AND 127
-JP Z,LM_7F8A
+JR Z,LM_7F8A
 LD A,(123)
 OR A
 RET''')
@@ -598,7 +583,7 @@ LD B,0
 LD D,B
 RET
 zmv3:
-LD HL,87
+LD L,87
 XOR A
 SUB (HL)
 LD (HL),A
@@ -850,23 +835,23 @@ JP M,{t}o
 BIT 7,D
 JR NZ,{t}m
 {_accs(t+'p',False)}
-JP {done}
+JR {done}
 {t}z:
 {zh}LD A,D
 CP 0x80
-JP NZ,{done}
+JR NZ,{done}
 LD A,E
 OR A
-JP NZ,{done}
+JR NZ,{done}
 LD D,A
-JP {done}
+JR {done}
 {t}o:
 BIT 7,D
 JR NZ,{t}n
 {_accs(t+'r',True)}
 JP M,{t}f
 OR E
-JP NZ,{done}
+JR NZ,{done}
 {t}f:
 XOR A
 SUB E
@@ -875,13 +860,13 @@ SBC A,A
 SUB D
 OR 0x80
 LD D,A
-JP {done}
+JR {done}
 {t}m:
 {_accs(t+'s',True)}
 ADD A,A
 JR NC,{t}g
 OR E
-JP NZ,{done}
+JR NZ,{done}
 {t}g:
 XOR A
 SUB E
@@ -890,7 +875,7 @@ SBC A,A
 SUB D
 AND 0x7F
 LD D,A
-JP {done}
+JR {done}
 {t}n:
 {_accs(t+'q',False)}
 SET 7,D'''
@@ -1089,9 +1074,9 @@ DEC A
 JP NZ,lz_body'''
 _exit='''JR lz_xx
 lz_kst:
-JP lz_ks
+JR lz_ks
 lz_kct:
-JP lz_kc
+JR lz_kc
 lz_yr:
 INC A
 JR Z,lz_kst
@@ -1485,9 +1470,6 @@ mz_za:
 DB 0
 lz_vd:
 PUSH BC
-LD A,IXL
-SUB 0xA0
-LD E,A
 LD D,0
 LD B,D
 LD A,(117)
@@ -1974,7 +1956,6 @@ LD A,(121)
 LD C,A
 LD A,IXL
 SUB 156
-LD E,A
 LD B,0
 LD D,B
 RET
@@ -2257,85 +2238,52 @@ def _rrl1_row(i):
         s += 'DEC L\nINC E\nLD A,H\nADD A,8\nLD H,A\n'
     return s
 # rows 1-6 in a loop counted in IXH (row 7 sets IXH itself): 9 NOPs/iter for 200 bytes
-O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+_rrl1_row(0)+'LD IXH,6\nzrr_l:\n'+_rrl1_row(1)+'DEC IXH\nJR NZ,zrr_l\n'+_rrl1_row(7)+'LD B,0\nLD E,255\nLD D,B\nLD A,C')
+O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+_rrl1_row(0)+'LD IXH,6\nzrr_l:\n'+_rrl1_row(1)+'DEC IXH\nJR NZ,zrr_l\n'+_rrl1_row(7)+'LD B,0\nLD D,B')
 
 # ---- DVID4 (+DVID4z, DVdiv): (P R) = 256*A/Q. A >= Q: 8 restoring-division steps on (A P) = 2A, the
 # 6502's 8-bit compares and dropped ROL A carries included, P = quotient; then R from the remainder by
 # logs (DVID4z; widget, a dead temporary, is not set). Carry and X on exit follow the 6502 paths.
 def _dvstep(last=False):
     return 'CP B\nJR C,$+3\nSUB B\nCCF\nRL L'+('' if last else '\nRLA')
+# (size) the 8 steps as a DJNZ loop with Q in C (one RLA too many, undone by RRA): +35 NOPs a call (0.11/iter), -43 bytes
 O('B4',0x9407,0x9487,f'''LD HL,121
-LD B,(HL)
-CP B
+LD C,(HL)
+CP C
 JR C,zdvsm
-LB4_9430:
 ADD A,A
 LD L,A
 LD A,0
 RLA
-CP B
+LD B,8
+zdvl:
+CP C
 JR C,$+3
-SUB B
+SUB C
 RL L
 RLA
-CP B
-JR C,$+3
-SUB B
-RL L
-RLA
-CP B
-JR C,$+3
-SUB B
-RL L
-RLA
-CP B
-JR C,$+3
-SUB B
-RL L
-RLA
-CP B
-JR C,$+3
-SUB B
-RL L
-RLA
-CP B
-JR C,$+3
-SUB B
-RL L
-RLA
-CP B
-JR C,$+3
-SUB B
-RL L
-RLA
-CP B
-JR C,$+3
-SUB B
-RL L
+DJNZ zdvl
+RRA
 LD H,A
 LD A,L
 CPL
 LD (12),A
 LD A,H
-LB4_940D:
 INC A
 DEC A
-JR Z,LB4_9428
+JR Z,zdvz
 LD L,A
 zdvnz:
 LD H,HIGH(LB4_9100)
 LD D,(HL)
 INC H
 LD A,(HL)
-LD L,B
+LD L,C
 CP (HL)
 DEC H
 LD A,D
 SBC A,(HL)
-LD C,B
-LD B,0
 LD D,B
-JR NC,LB4_942B
+JR NC,zdvf
 LD L,A
 LD H,HIGH(LB4_9300)
 LD A,(HL)
@@ -2348,12 +2296,11 @@ XOR A
 LD (12),A
 OR L
 JR NZ,zdvnz
-LB4_9428:
+zdvz:
 LD C,A
 LD (122),A
-LD B,A
 RET
-LB4_942B:
+zdvf:
 LD A,255
 LD (122),A
 OR A
@@ -2366,8 +2313,7 @@ RET''')
 O('M',0x7E8E,0x7F10)
 
 # ---- SQUA / SQUA2: (A P) = A^2 = QS(2A), T = A-1, X = 0, C clear; A = 0 gives 0 as MU1.
-O('M',0x7DD7,0x7DFC,'''AND 127
-LM_7DD9:
+O('M',0x7DD7,0x7DFC,'''LM_7DD9:
 LD (12),A
 OR A
 JR Z,zsq0
@@ -2389,7 +2335,6 @@ OR A
 RET
 zsq0:
 LD C,A
-XOR A
 RET''')
 
 # ---- SOINT (interrupt sound update), channels 2..0 with IX -> SOFLG+Y (SOCNT +3, SOVOL +6, SOVCH +9,
@@ -2487,24 +2432,15 @@ LD L,123
 RL (HL)
 LD DE,77
 LD L,89
-LD A,(DE)
-ADD A,(HL)
-LD (HL),A
-DEC L
-DEC E
+OR A
+LD B,4
+zbp_a:
 LD A,(DE)
 ADC A,(HL)
 LD (HL),A
 DEC L
 DEC E
-LD A,(DE)
-ADC A,(HL)
-LD (HL),A
-DEC L
-DEC E
-LD A,(DE)
-ADC A,(HL)
-LD (HL),A
+DJNZ zbp_a
 LD E,78
 LD L,123
 LD A,(DE)
@@ -2536,6 +2472,5 @@ SBC A,23
 LD (78),A
 LD C,255
 CCF
-JR NC,LM_7492
-LD C,3''')
+JR NC,LM_7492''')
 

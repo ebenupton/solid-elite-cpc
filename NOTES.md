@@ -1576,3 +1576,33 @@ Tried / priced and left (under 5 B/NOP, or not mine):
   Y2 (&4D), which czscan_e must leave alone when no czscan_d follows).
 - Exact repeats in segment code (scratch trade_tools/reps.py, by source text and by shape): nothing left over ~60
   bytes outside the raster store runs and the per-pair MVS5 / LL48 patch blocks, whose parameters differ per copy.
+
+## Flight logic, ship AI, lighting, dials and B4 for size, 11 December 2026 (role logicB4, on master 1a165b2)
+Files: 40_logic 43_logic4 45_hot 50_b4 51_b4dials 52_b4light 53_b4misc 54_b4y 56_dockit 57_gB4a/b/c (~25K of code).
+Method: tools/z80flow findings on these files, each read and applied by hand, one kind per pass and re-run after each
+batch (a removal exposes the next: DSEG's whole exit computation went that way); JP -> JR only to a label in the same
+override (a JR across a split point makes link.py keep the pieces together; out of range fails to assemble); LD rr,nn
+-> LD r,n only where the high byte is set locally (never across an @C or an entry label).  Priced by flight-only
+PROF/PROFCNT of each build (ticks / 3.637 = NOPs); every sessions/cov session replayed once with PROFCNT on the base
+build (scratch logicB4_tools/covrun.sh) to know which sessions run each edited path (zmw_15 runs only in mf1, the
+LM_237F trampoline only in dd1 and dm5, MVT3 not in the gate but ~40K times in kc2).
+| change | bytes | NOPs/iter |
+|---|---|---|
+| z80flow dead instructions / no-ops / JP -> JR (three rounds): MAD/ADD/MU8's SCF exits (carry dead at every caller: the two-exit tails merge), MULT1's zmu10, RRL1's and CHPR's dead exit loads, TAS3/TIS3/hk/hls dead C/E/A loads, BPRNT copies' LD C,255, LL9/LL48 _xy no-op OR A, stardust _rot and LOIN JP -> JR, two bank trampolines' dead A save (per instance), LL17's E, PROJ's Y (B/D zeroing and anything after an LDIR left out here: z80flow is unsound there) | ~-150 | ~-15 |
+| roll/pitch (43_logic4): one path for both signs of each, the sign by OR L / OR B where the carry is dead (z80flow: the pitch's SCFs are dead), the roll's sign merged after the pitch's ADC has read the roll's carry | -59 | +2.5 |
+| DIALS: the clamp after three SRLs (A <= 31) dropped from the cached bars; g4s_dfix/g4s_dfr as one loop over a table of (operand, offset); DSEG's exit (the 6502's leftover A/E, &CBC) and bzqdil2's clamp (both callers clamp) dropped; dead C/E/A loads | -160 | -30 |
+| f_gkeep/f_gback: INWK+0..8 by LDIR, INWK+31 through the pointer LDIR leaves (f_gback keeps C in A: live after) | -36 | +3.6 |
+| LL17 (AC32): XX16's 18-byte copy as three LDIRs, XX18 = XX1 as one | -50 | +6 |
+| DVID4 (B4 9407): the 8 steps as a DJNZ loop, Q in C (one RLA too many, undone by RRA) | -43 | +4 |
+| ls_seed: the three axes' divides and signs by one loop (IX: LVL/LVH and sign, IY: the high byte) | -25 | +1 |
+| MAC1 (M 32CC, only from the kill path's LM_32A2): jumps into MA15's FAROF/MA27 tail (nz15m, which now loads HL itself) | -33 | +1.4 |
+| CHPR's two @ACC set 4 and LOIN's set/clr 6 wrapper by the runtime's zacc_set/clr (cold: 0.02 and 0.05/iter) | -52 | +4 |
+| SCAN's two exits share one tail (the carry set or cleared before it; the ACCCON clear keeps F) | -24 | +0.8 |
+| MALW/MALC RET stubs, SQUA's AND, PLF3M3's and RTS2's RETs (no caller: zreach) | -5 | 0 |
+| ships' pitch-group MVS5 (ool, 0.03/iter): its three out-of-line calls as a loop | -21 | +1 |
+| BPRNT's K += XX15 as a DJNZ loop | -8 | +0.5 |
+| LL48's nine and the face loop's three log patches through bzlogk (L = A; A, L = logL hi/lo; bzlogk itself 19 NOPs/iter) | -63 | ~+10 |
+Totals (commit 1): cb.py code 75032 -> 74331 (-701), data 21860 (same); segs (after fixed-hole packing) 74231 -> 73457.
+Gate POISON=0 59621 -> 59639 (relayout noise: the code in these files is -53 NOPs/iter by annotation, the rest of the
+build +71, far calls and frame waits moved by the new layout), live+POISON pass, farcheck 0 / --all 0 at every step.  Sessions replayed IDENTICAL (own live masks): step builds
+s1: dd1 dm5 kc2 cr2 cr3; s3: dd1 kc2 dm7 pt3 mn1 sc1; s4: mf1 cr2 md1 eq1 kc3 pb1; s5 (this commit): dn1 px1 ps1 sv2 tr1 dd1.

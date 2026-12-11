@@ -124,7 +124,7 @@ LD L,6
 SBC A,(HL)
 JP P,dzmk_b
 dzmk_a:
-LD HL,0x7C
+LD L,0x7C
 XOR (HL)
 RET
 dzmk_z:

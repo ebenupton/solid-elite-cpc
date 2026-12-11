@@ -555,8 +555,7 @@ XOR (HL)
 LD (HL),A
 LD D,0
 gc_hl6:
-CALL zacc_clr6
-RET''')
+JP zacc_clr6''')
 
 # ---- B4 PIXEL2's JMP H_STAR and PIXEL / PX2 / PXOFF (894E-89B2): H_DOT's test in line (QQ11 OR GFORCE = 0: hdA,
 # then G_PDOT as H_DOT's return drop would), else the dot (or two rows when ZZ < 80) straight into the CPC screen.
@@ -620,8 +619,7 @@ LD (HL),A
 gc_px9:
 POP DE
 LD D,0
-CALL zacc_clr6
-RET
+JP zacc_clr6
 LB4_89AF:
 @J LM_285F''')
 

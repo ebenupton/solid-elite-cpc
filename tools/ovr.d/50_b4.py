@@ -318,7 +318,11 @@ SBC A,0
 LD ({rat}),A
 """
     # ool (size): all three pairs by the out-of-line MVS5 (ships' pitch group, RAT2 = 186's, 0.04/iter)
-    if ool: return t+''.join(_mvs5call(x,y) for x,y in pairs)+'LD B,0\nLD D,0\n'
+    if ool:
+        # (size) the three pairs by one loop: X = C and Y = E step by 2 (the pairs are (15,9) (17,11) (19,13))
+        assert pairs==((15,9),(17,11),(19,13))
+        # (C and E are the caller's X and Y, kept round the loop as round each call)
+        return t+f'PUSH BC\nPUSH DE\nLD C,15\nLD E,9\nbzol{rat}:\n'+_mvs5call('C','E').replace('LD C,C\nLD E,E\n','')+f'INC C\nINC C\nINC E\nINC E\nLD A,C\nCP 21\nJR NZ,bzol{rat}\nPOP DE\nPOP BC\n'+'LD B,0\nLD D,0\n'
     # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
     # LL9 rewrites them first
     for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5c(0x9C+x,0x9C+y,False)
@@ -581,13 +585,8 @@ LD A,(0x0CC8)
 bzscex:
 AND 7
 LD E,A
-LD C,0
-@ACC clr 4 -
-LD A,9
-LD B,0
-LD D,0
 SCF
-RET
+JR bzsct
 bzsdn:
 INC E
 LD A,E
@@ -621,12 +620,13 @@ LD A,(0x4D)
 INC A
 AND 7
 LD E,A
+; (size) both exits share the tail (the ACCCON clear and the loads keep the carry: set above, clear from the AND here)
+bzsct:
 LD C,0
 @ACC clr 4 -
 LD A,9
 LD B,0
 LD D,0
-OR A
 RET
 bzscx0:
 POP AF
@@ -948,7 +948,7 @@ EXX
 LD A,(73)
 LD HL,158
 XOR (HL)
-LD HL,0x9F
+LD L,0x9F
 CALL bzmt6
 LD (150),A
 LD (148),HL
@@ -963,7 +963,7 @@ EXX
 LD A,(150)
 LD HL,115
 XOR (HL)
-LD HL,0xA2
+LD L,0xA2
 CALL bzmt6
 LD (164),A
 LD (162),HL
@@ -975,7 +975,7 @@ LD A,(150)
 LD (161),A
 LD HL,115
 XOR (HL)
-LD HL,164
+LD L,164
 XOR (HL)
 JP P,bzMV43
 LD HL,(13)
@@ -1011,12 +1011,12 @@ EXX
 LD A,(72)
 LD HL,161
 XOR (HL)
-LD HL,0x9C
+LD L,0x9C
 CALL bzmt6
 LD (158),A
 LD (156),HL
 LD D,0
-JP LB4_B6BC
+JR LB4_B6BC
 ; ALP1 = 0 (czrot0, czrot4) or BET1 = 0 (czrot2): the product is 0 and MVT6 gives the coordinate back, with
 ; the sign byte's low bits from INWK+2 as the 6502's EORs leave them; the y step (MV43/MV44, its borrow) runs.
 czrot0:
@@ -2096,7 +2096,6 @@ LD BC,0
 LD DE,0x79
 LD A,(0x4E)
 LD (121),A
-OR A
 RET''')
 O('B4',0xA8F8,0xA992)                 # (no caller)
 # (92fdf71) upstream's part 6 takes XX16 untransposed with logs patched by LL42M; the native LL48 (below) takes
@@ -2131,7 +2130,6 @@ JP M,{n}
 ADD HL,DE
 JR {a}
 {n}:
-OR A
 SBC HL,DE
 JR NC,{a}
 XOR A
@@ -2149,13 +2147,7 @@ O('B4',0xAEB0,0xB298,f'''; per ship (LL48 entry): the logs and sign bytes of the
 ; products come out 0 as the 6502's BEQ makes them).
 LD H,HIGH(LB4_9200)
 LD A,(36)
-LD L,A
-OR A
-JR Z,czk0z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk0z:
 LD (czk0a+1),A
 LD A,L
@@ -2163,13 +2155,7 @@ LD (czk0b+1),A
 LD A,(37)
 LD (czk0s+1),A
 LD A,(38)
-LD L,A
-OR A
-JR Z,czk1z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk1z:
 LD (czk1a+1),A
 LD A,L
@@ -2177,13 +2163,7 @@ LD (czk1b+1),A
 LD A,(39)
 LD (czk1s+1),A
 LD A,(40)
-LD L,A
-OR A
-JR Z,czk2z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk2z:
 LD (czk2a+1),A
 LD A,L
@@ -2191,13 +2171,7 @@ LD (czk2b+1),A
 LD A,(41)
 LD (czk2s+1),A
 LD A,(42)
-LD L,A
-OR A
-JR Z,czk3z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk3z:
 LD (czk3a+1),A
 LD A,L
@@ -2205,13 +2179,7 @@ LD (czk3b+1),A
 LD A,(43)
 LD (czk3s+1),A
 LD A,(44)
-LD L,A
-OR A
-JR Z,czk4z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk4z:
 LD (czk4a+1),A
 LD A,L
@@ -2219,13 +2187,7 @@ LD (czk4b+1),A
 LD A,(45)
 LD (czk4s+1),A
 LD A,(46)
-LD L,A
-OR A
-JR Z,czk5z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk5z:
 LD (czk5a+1),A
 LD A,L
@@ -2233,13 +2195,7 @@ LD (czk5b+1),A
 LD A,(47)
 LD (czk5s+1),A
 LD A,(48)
-LD L,A
-OR A
-JR Z,czk6z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk6z:
 LD (czk6a+1),A
 LD A,L
@@ -2247,13 +2203,7 @@ LD (czk6b+1),A
 LD A,(49)
 LD (czk6s+1),A
 LD A,(50)
-LD L,A
-OR A
-JR Z,czk7z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk7z:
 LD (czk7a+1),A
 LD A,L
@@ -2261,13 +2211,7 @@ LD (czk7b+1),A
 LD A,(51)
 LD (czk7s+1),A
 LD A,(52)
-LD L,A
-OR A
-JR Z,czk8z
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czk8z:
 LD (czk8a+1),A
 LD A,L
@@ -2892,7 +2836,7 @@ LD (HL),A
 LD B,0
 LD C,L
 LD D,B
-JP bzv50
+JR bzv50
 czy255:
 LD A,255
 JR czy2z
@@ -2972,11 +2916,21 @@ LD A,IYL
 LD (0x8A),A
 LD A,IYH
 LD (0x7F),A
-LD A,E
 PUSH DE
 CALL bzxt16
 POP DE
 @J  LB4_B298
+; (size) bzlogk: L = A; if non-zero, A = logL hi, L = lo (H = the log page, kept): the 12 per-ship log patches
+; (LL48's nine, the face loop's three; 0.11 calls/iter each), +~8 NOPs a patch, 6 bytes less a patch
+bzlogk:
+LD L,A
+OR A
+RET Z
+LD A,(HL)
+DEC H
+LD L,(HL)
+INC H
+RET
 ; czv51 = LL51 for the vertex loop: XX12 = XX16 . XX15 by logs, with XX16's logs patched in per ship.
 ; log x in BC, log y in DE, log z in IX; H = alogh page; the shadow set keeps the signs (D' E' H'), R (B'), S (C').
 ; bzll61 = LL61: R (and U) = 256*A/Q for A >= Q, by halving A until A < Q, LL28, and doubling back.
@@ -3078,7 +3032,7 @@ XOR IXH
 JP M,bzovn
 LD A,B
 ADD A,IYH
-JP C,bzfov
+JR C,bzfov
 RET
 bzovn:
 LD A,IYH
@@ -3126,13 +3080,7 @@ JP C,bzf86
 ; visible face (+1), 0 if none: XX15 = XX18 and the XX12 leftovers are rebuilt from it at the end.
 LD H,HIGH(LB4_9200)
 LD A,(100)
-LD L,A
-OR A
-JR Z,czfl00
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czfl00:
 LD (czfa0+1),A
 LD A,L
@@ -3140,13 +3088,7 @@ LD (czfb0+1),A
 LD A,(102)
 LD (czfs0+1),A
 LD A,(103)
-LD L,A
-OR A
-JR Z,czfl01
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czfl01:
 LD (czfa1+1),A
 LD A,L
@@ -3154,13 +3096,7 @@ LD (czfb1+1),A
 LD A,(105)
 LD (czfs1+1),A
 LD A,(106)
-LD L,A
-OR A
-JR Z,czfl02
-LD A,(HL)
-DEC H
-LD L,(HL)
-INC H
+CALL bzlogk
 czfl02:
 LD (czfa2+1),A
 LD A,L
@@ -3309,7 +3245,7 @@ czfend:
 CP 0
 EXX
 JP C,czfl
-JP czfx
+JR czfx
 czfz2:
 XOR A
 JR czfd2
@@ -3335,7 +3271,7 @@ INC BC
 INC BC
 INC BC
 EXX
-JP czfnx
+JR czfnx
 czfx:
 DEC BC
 DEC BC
@@ -3895,7 +3831,7 @@ LD B,A
 LD (0x57),A
 LD (0x58),A
 BIT 7,E
-JP Z,czCDv12
+JR Z,czCDv12
 LD (0x59),A
 LD A,L
 LD H,B
@@ -3933,24 +3869,17 @@ RET
 
 # LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
 # LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q left as the 6502 leaves them (widget is dead); X/Y dead.
-O('B4',0xAC32,0xAC61,'''LD HL,(0xB1)
-LD (0x24),HL
-LD HL,(0xB3)
-LD (0x26),HL
-LD HL,(0xB5)
-LD (0x28),HL
-LD HL,(0xAB)
-LD (0x2A),HL
-LD HL,(0xAD)
-LD (0x2C),HL
-LD HL,(0xAF)
-LD (0x2E),HL
-LD HL,(0xA5)
-LD (0x30),HL
-LD HL,(0xA7)
-LD (0x32),HL
-LD HL,(0xA9)
-LD (0x34),HL
+# (size) the 18-byte XX16 copy as three LDIRs, XX18 = XX1 as one: +~50 NOPs a call (0.12 calls/iter), -50 bytes
+O('B4',0xAC32,0xAC61,'''LD HL,0xB1
+LD DE,0x24
+LD BC,6
+LDIR
+LD L,0xAB
+LD C,6
+LDIR
+LD L,0xA5
+LD C,6
+LDIR
 LD A,197
 LD (121),A
 LD L,A
@@ -3997,18 +3926,11 @@ CP 34
 JR NZ,czt_l
 LD A,(36)
 LD (122),A
-LD HL,(0x9C)
-LD (0x64),HL
-LD HL,(0x9E)
-LD (0x66),HL
-LD HL,(0xA0)
-LD (0x68),HL
-LD HL,(0xA2)
-LD (0x6A),HL
-LD A,(0xA4)
-LD (0x6C),A
-LD BC,0x00FF
-LD DE,0x00FE''')
+LD HL,0x9C
+LD E,0x64
+LD C,9
+LDIR
+LD C,0xFF''')
 
 # PROJ (9B3F-9B77) with PLS6 inline as czpls6: K3 = 128 + x/z, K4 = 96 - y/z (DVID3B2 native).  Exits as the
 # 6502's: C set with A = (K+3 & &7F) | K+2 (off) or A = 0, X = K+1 (K+1 >= 4); C clear with A = K4+1, X = K+1.
@@ -4031,7 +3953,6 @@ czpjp:
 LD DE,0x0080
 ADD HL,DE
 LD (0x14),HL
-LD E,D
 LD HL,(0x9F)
 LD (12),HL
 LD A,(0xA1)

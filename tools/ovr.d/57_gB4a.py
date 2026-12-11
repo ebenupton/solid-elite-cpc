@@ -926,7 +926,6 @@ CP 2
 JR C,cz4d1
 cz4d3:
 LD A,(0x042D)
-LD E,A
 OR A
 JP M,cz4d2
 LD E,37

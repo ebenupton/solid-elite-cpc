@@ -9,8 +9,7 @@ def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
 # an unchanged dial is a colour select and two compares.  The 6502's leftovers (SC, K, T1, R, S, T, and ADDK's
 # Q and XX15) are dead (COMPAS, TT17 and M% write them before reading) and are not made.
 # (Grind4: ACCCON's X is set only when a segment is drawn: bzqdseg sets it if clear; the exit clears it if set)
-_DIALS='''LD C,0x3F
-LD A,(0x84)
+_DIALS='''LD A,(0x84)
 AND 8
 LD HL,LM_2F19
 AND (HL)
@@ -404,7 +403,6 @@ PUSH DE
 CALL bzqdil
 POP DE
 czCQn33:
-LD C,0x3F
 czqe3:
 LD E,0
 LD A,(2164)
@@ -512,7 +510,6 @@ JR Z,czCQn45z
 czCQn45z:
 LD BC,5
 LD D,B
-LD A,4
 @J  czCYcomp
 bzqdxi:
 LD HL,(0x0A)
@@ -559,7 +556,6 @@ ADD HL,BC
 LD A,(HL)
 CP D
 JR Z,bzqdl9
-LD E,A
 JR C,bzqdq1
 ADD A,3
 RRCA
@@ -603,13 +599,8 @@ INC (HL)
 INC (HL)
 LD B,0
 LD D,0
-OR A
 RET
 bzqdil2:
-CP 31
-JR C,bzqd20
-LD A,30
-bzqd20:
 LD (0x0CAF),A
 LD D,A
 ADD A,2
@@ -665,14 +656,11 @@ INC (HL)
 INC (HL)
 LD B,0
 LD D,0
-SCF
 RET
 bzqdseg:
 LD A,(zaccv)
 AND 4
 CALL Z,g4s_dtsb
-LD A,E
-LD (0x0CBC),A
 LD D,0
 LD HL,LB4_8CFA
 ADD HL,DE
@@ -784,26 +772,6 @@ INC L
 INC C
 JR bzqdsl
 bzqds9:
-LD A,(0x0CAD)
-CP C
-JR NC,bzqdsn
-LD A,C
-DEC A
-ADD A,A
-ADD A,A
-ADD A,A
-LD E,A
-LD A,(0x0CB1)
-OR E
-LD E,A
-LD A,(0x0CB2)
-ADD A,E
-LD E,A
-JR bzqdsx
-bzqdsn:
-LD A,(0x0CBC)
-LD E,A
-bzqdsx:
 LD B,0
 LD D,0
 RET
@@ -862,7 +830,8 @@ _rawpat=_re.compile(r'LD A,\((\w+)\)\n((?:SRL A\n)*)CP 33\nJR C,(czCQk\d+)\nLD A
 def _raw(m):
     src,srl,k,i,dj,nxt=m.groups(); i=int(i)
     _g4dr.append((i,nxt))
-    return (f'LD A,({src})\ngr{i}:\nCP 0\ng4s_dr{i}:\nJR Z,{nxt}\nLD (gr{i}+1),A\n{srl}CP 33\nJR C,{k}\nLD A,32\n{k}:\n'
+    clamp='' if srl.count('SRL')>=3 else f'CP 33\nJR C,{k}\nLD A,32\n'   # (A <= 31 after three shifts)
+    return (f'LD A,({src})\ngr{i}:\nCP 0\ng4s_dr{i}:\nJR Z,{nxt}\nLD (gr{i}+1),A\n{srl}{clamp}{k}:\n'
             f'LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{dj or ""}JR Z,{nxt}\n')
 _DIALS,_rn=_rawpat.subn(_raw,_DIALS)
 assert _rn==10, _rn
@@ -873,9 +842,14 @@ _g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
 assert _DIALS.count(_g4o)==1
 # (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
 _DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
+# g4s_dfix zeroes the 21 JR offsets (a full pass), g4s_dfr puts them back: one loop over a table of (operand
+# address, offset) triples, the offset ANDed with C = 0 or &FF (DE and BC kept for the caller)
+_g4all=[(f'g4s_dj{i}',n) for i,n in _g4dj]+[(f'g4s_dr{i}',n) for i,n in _g4dr]
 _DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nLD A,(0xD7)\nCPL\nLD (gen+1),A\nXOR A\n'
-         +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+''.join(f'LD (g4s_dr{i}+1),A\n' for i,n in _g4dr)+'RET\ng4s_dfr:\nLD (HL),E\n'
-         +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+''.join(f'LD A,{n}-g4s_dr{i}-2\nLD (g4s_dr{i}+1),A\n' for i,n in _g4dr)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
+         'JR g4s_dset\ng4s_dfr:\nLD (HL),E\nLD A,0xFF\ng4s_dset:\nPUSH BC\nPUSH DE\nLD C,A\nLD HL,g4s_tab\n'
+         f'LD B,{len(_g4all)}\ng4s_dl:\nLD E,(HL)\nINC HL\nLD D,(HL)\nINC HL\nLD A,(HL)\nINC HL\nAND C\nLD (DE),A\nDJNZ g4s_dl\n'
+         'POP DE\nPOP BC\nRET\n;-\ng4s_tab:\n'+''.join(f'DW {j}+1\nDB {n}-{j}-2\n' for j,n in _g4all)+
+         'g4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 -\nRET\n')
 # a changed bar is drawn by a shared tail (less than 0.05 draws an iteration): czdl6 for the six (6, 0, E) bars,
 # czdlE1 (threshold in A) for the (n, E, 1) ones; the rest keep their own
 _dlp=_re.compile(r'LD HL,(\d+)\nLD \(0x0A\),HL\nLD A,(\d+)\nLD \(0x0CC0\),A\nLD A,(\w+)\nLD \(0x0CBE\),A\nLD A,(\w+)\nLD \(0x0CBF\),A\nLD A,D\nPUSH DE\nCALL bzqdil\nPOP DE\n')
@@ -891,7 +865,7 @@ _DIALS+='''czdl6:
 LD (0x0A),HL
 LD A,6
 LD (0x0CC0),A
-LD A,0
+XOR A
 LD (0x0CBE),A
 LD A,E
 LD (0x0CBF),A
@@ -999,7 +973,6 @@ RET
 czCYcomp:
 LD HL,(0x0C82)
 LD DE,(czCYcxy+1)
-OR A
 SBC HL,DE
 JR NZ,czCYc1
 LD A,(0x2F00)

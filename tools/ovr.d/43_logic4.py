@@ -59,9 +59,12 @@ LD (HL),A
 LD C,A
 nzh_r:
 LD A,D
-OR A
-JP M,nzh_rn
 LD HL,0x8000
+OR A
+JP P,nzh_rp
+NEG
+LD HL,0x0080
+nzh_rp:
 LD (72),HL
 SRL A
 SRL A
@@ -73,47 +76,13 @@ nzh_r1:
 SCF
 nzh_r2:
 LD (71),A
-LD (134),A
-JR nzh_p
-nzh_rn:
-LD HL,0x0080
-LD (72),HL
-NEG
-SRL A
-SRL A
-CP 8
-JR NC,nzh_r3
-SRL A
-JR nzh_r4
-nzh_r3:
-SCF
-nzh_r4:
-LD (71),A
-SET 7,A
-LD (134),A
-nzh_p:
-LD D,0
+LD B,A
 LD A,E
+LD HL,0x0080
 BIT 7,E
 JR Z,nzh_pp
 CPL
-ADC A,4
-SRL A
-SRL A
-SRL A
-SRL A
-CP 3
-JR NC,nzh_p1
-SRL A
-JR nzh_p2
-nzh_p1:
-SCF
-nzh_p2:
-LD (67),A
-LD (66),A
 LD HL,0x8000
-LD (115),HL
-JP LM_3028
 nzh_pp:
 ADC A,4
 SRL A
@@ -121,17 +90,19 @@ SRL A
 SRL A
 SRL A
 CP 3
-JR NC,nzh_p3
+JR NC,nzh_p2
 SRL A
-JR nzh_p4
-nzh_p3:
-SCF
-nzh_p4:
+nzh_p2:
 LD (67),A
-SET 7,A
+OR L
 LD (66),A
-LD HL,0x0080
-LD (115),HL''')
+LD (115),HL
+LD A,D
+AND 0x80
+OR B
+LD (134),A
+LD B,0
+LD D,B''')
 # ---- M% after the roll/pitch: the speed and flight keys, DELT4, the laser (M:3027 to MA3). One unit, so no
 # far jump at noescp. The 6502 carry is kept in the Z80 carry throughout (the callees may read it): zero tests
 # are INC/DEC, CMP results get a CCF, AND with memory runs only when the key byte is non-zero and keeps the
@@ -366,19 +337,23 @@ LD A,L
 INC A
 DEC A
 RET''')
-def _nztr(a,b,bank,calls):
+def _nztr(a,b,bank,calls,adead=False):
+    # adead: the first call does not read A (z80flow)
     O('M',a,b,f'''LD L,A
 LD A,{bank}
 LD (244),A
-LD A,L
+{'' if adead else 'LD A,L'}
 '''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22D4')
 _nztr(0x22E2,0x22F5,5,['LB5_9660'])
-_nztr(0x22F5,0x230B,5,['LB5_99E1','LB5d_8F22'])
+_nztr(0x22F5,0x230B,5,['LB5_99E1','LB5d_8F22'],True)
 # (T_STARERASE and T_DISCROWS, 230B-2331, have no caller in the port: 99_dead.py)
 _nztr(0x23A7,0x23BA,0x85,['LA_81C8'])
 _nztr(0x2440,0x2453,5,['LB5_B866'])
-def _nztk(a,b,bank,tk,call):
+def _nztk(a,b,bank,tk,call,adead=False):
+    # adead: the call does not read A (z80flow), so tk's A need not be put back (nor tA kept)
     t_=f'nzk{a:04X}'
+    ka='' if adead else 'LD (LM_22D3),A'
+    kb='' if adead else 'LD A,(LM_22D3)'
     O('M',a,b,f'''LD L,A
 LD A,{bank}
 LD (244),A
@@ -386,14 +361,14 @@ LD A,(LM_22CB)
 BIT 7,A
 LD A,L
 JR Z,{t_}
-LD (LM_22D3),A
+{ka}
 @C {tk}
-LD A,(LM_22D3)
+{kb}
 {t_}:
 @C {call}
 @J  LM_22D4''')
 _nztk(0x2331,0x234C,5,'LM_2468','LB5_B0C0')
-_nztk(0x237F,0x239A,5,'LM_2468','LB5_B2C0')
+_nztk(0x237F,0x239A,5,'LM_2468','LB5_B2C0',True)
 
 # ---- MA8 tail (after LL9): INWK+35 -> (INF),35, then NEWB bit 7 -> KS1S, INWK+31 bit 7 clear -> MAC1.
 # IX = INF (no ADD, so the 6502 carry survives without the AF' swaps); BIT 7,(HL) for the NEWB test.
@@ -410,7 +385,8 @@ LD L,187
 LD A,(HL)
 BIT 7,A
 JR NZ,nz15r
-LD L,133
+nz15m:
+LD HL,133
 BIT 7,(HL)
 JR NZ,nz15t
 LD A,224
@@ -439,37 +415,11 @@ nz15f:
 nz15r:
 @J LM_32A0''')
 
-# ---- MA8 TYPE/FAROF test + INWK+31 -> (INF),31 + XSAV+1 -> MAL1.  Entered only from the override above
-# (JP P / LM_32A2 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX; far thunks keep
-# IX).  Not H = 0: LM_32A0's entry is an @J (nz15r) and so is its jump here, either of which a layout can make far
-# (HL = the target address): LD HL,133, not LD L,133 (tools/farcheck.py --all).  No ADD HL,DE so the 6502 carry needs
-# no AF' swaps.
-# FAROF (B4 &A331) in line: 224 >= INWK+1, +4 and +7, else KS1S (where nothing is live); MA27 reads the
-# 6502 carry, which FAROF's last CMP leaves set on the way there.
-O('M',0x32CC,0x32E1,'''LD HL,133
-BIT 7,(HL)
-JR NZ,MA27_32D4
-LD A,224
-LD L,157
-CP (HL)
-JR C,nzfar
-LD L,160
-CP (HL)
-JR C,nzfar
-LD L,163
-CP (HL)
-CCF
-@J NC LM_32C9
-MA27_32D4:
-LD E,31
-LD A,(187)
-LD (IX+31),A
-LD L,125
-LD C,(HL)
-INC C
-@J LM_3113
-nzfar:
-@J LM_32C9''')
+# ---- MAC1 (M:32CC), reached only from LM_32A2 (the kill path's BEQ, INWK+31 bit 7 set): the TYPE/FAROF test,
+# INWK+31 -> (INF),31, XSAV+1 -> MAL1 are the MA15 override's (nz15m on: HL set there, as an @J may be far;
+# A = INWK+31 for its TYPE < 0 path; IX = INF from that override's head, kept by the compiled kill code).
+O('M',0x32CC,0x32E1,'''LD A,(187)
+@J nz15m''')
 
 # ---- MA26's JSR HITCH: HITCH starts CLC : LDA INWK+8 : BNE HI1 (RTS), so z_sign <> 0 (nearly every object) is
 # tested here: A = INWK+8, carry clear (OR A), straight to MA8's LL9 as the BCC would.
