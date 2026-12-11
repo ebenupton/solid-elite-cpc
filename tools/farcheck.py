@@ -28,6 +28,11 @@ far-call sites above modelled as calls to their targets, farcheck reports:
   TAIL   the same for a far tail jump (JP thunk): what the routine's own callers read after it returns;
   XSEG   a direct load/store/jump/address-of naming a label in another segment's &C000-&FFFF (the pair
          sites' LD HL,t and the row-31 thunks excluded: they map the segment);
+  PTR    a call or jump that passes, in a register, the high byte of a label in &C000-&FFFF (segment code or
+         data: an immediate LD rr,label / LD r,HIGH label, or derived from one) to code that dereferences it after
+         a far site (the site itself, or one inside the callee: czosc pushed E C, @C'd, popped, @C'd DOSCLI), the
+         label not in that far target's segment (--all: not named by the target itself): another segment's bytes
+         are read (DOSCLI's OSCLI block, NOTES.md "Warm flight code for size");
   UNK    (-v) far sites whose callee has no summary (stack games, unresolved exits): their ENTRY check
          walks the paths from the entry instead, up to what it cannot see.
 Code the analysis cannot see into is taken to follow the port's convention (HL and the shadow set dead).
@@ -38,7 +43,8 @@ for this layout; other layouts make other sites far: run it after any change to 
 prints the far-call sites it made) and before merging.  A clean result means: for every call that is far
 in this build, nothing kept or passed in HL/AF'/BC' across it.  --all makes the check (nearly) layout-proof:
 near @C sites carry link.py's ;@Cn comment, near @J sites their zj<n> label; a site no split point separates
-from its target (same piece) is skipped.  The rule (HACKING.md): never keep or pass a value in HL, AF' or BC'
+from its target (same piece), or into the runtime or thunks, is skipped; sites between code in fixed RAM now are
+included (other layouts put other units there).  The rule (HACKING.md): never keep or pass a value in HL, AF' or BC'
 across @C/@J (nor assume H = 0 from the caller), never return one in HL from a routine reached by @C.
 """
 import sys, os, re, collections
@@ -87,14 +93,16 @@ class FarAnalysis(analysis.Analysis):
                 if kind and t in P.labels and P.labels[t] in P.ins:
                     self.far[i.key] = (kind, P.labels[t], t, i.mn == 'JP')
             # --all: every hand-written @C (link.py's ;@Cn line before a near one) and @J (its zj<n> label) as if
-            # this layout had made it far (kind G: HL = the target, B' C' changed)
+            # this layout had made it far (kind G: HL = the target, B' C' changed); also those between code in fixed
+            # RAM now (link.py picks the fixed code units per layout), not into the runtime or the thunks
             if ALLSITES and i.key not in self.far:
                 m = re.match(r'^(CALL|JP|JR)\s+(?:(\w+)\s*,\s*)?(\w+)$', i.text)
                 near_c = i.mn == 'CALL' and i.line >= 2 and P.asm[i.line - 2].strip() == ';@Cn'
                 near_j = i.mn in ('JP', 'JR') and any(re.fullmatch(r'zj\d+', l) for l in i.labels)
-                if m and (near_c or near_j) and m[3] in P.labels and P.labels[m[3]] in P.ins \
-                        and P.labels[m[3]][0] >= 0 and i.space >= 0 and self._splittable(i, P.ins[P.labels[m[3]]]):
-                    self.far[i.key] = ('G', P.labels[m[3]], m[3], i.mn != 'CALL')
+                j = P.ins.get(P.labels.get(m[3])) if m else None
+                if (near_c or near_j) and j is not None and not (j.origin and j.origin[0] in ('rt', 'thunk')) \
+                        and self._splittable(i, j):
+                    self.far[i.key] = ('G', j.key, m[3], i.mn != 'CALL')
                     self.hypo.add(i.key)
             prev = i
         # thunk bodies: from a thunk label to its RET / JP
@@ -238,6 +246,296 @@ class FarAnalysis(analysis.Analysis):
         return s
 
 
+# ---------------------------------------------------------------- PTR: segment addresses passed in registers
+# A far site maps the target's segment over the caller's, so an address in &C000-&FFFF that the caller hands over in
+# a register (its own segment's data or code, named by a label) means other bytes to the callee.  DOSCLI read its
+# OSCLI command through E C = the address of a parameter block in czosc's callers' segment; in a layout that put
+# DOSCLI in another segment it read that segment's bytes.  Two taint analyses over the CFG, per register byte:
+#   caller  the (label, hi/lo) of the immediate label addresses a byte was loaded from or derived from (LD rr,label,
+#           LD r,HIGH/LOW label; then LD r,r', ALU, INC/ADD rr.., EX, EXX, PUSH/POP within the routine; a call
+#           keeps what its callee does not change);
+#   callee  the entry registers a byte derives from; those that reach the high byte of an address the routine
+#           dereferences ((rr), (IX+d), LDIR/CPIR/OTIR.., RLD, JP (HL)), itself or in what it calls or jumps to,
+#           are the routine's pointer inputs.
+# A far site is reported when a register carrying the high byte of such a label is a pointer input of its target
+# and the label is not with the target: in another segment than the target in this layout; under --all (layout-
+# proof) unless the target names the label itself (then link.py puts the data with it, or XSEG reports it).
+# HL at G/X/F sites is the thunk's (the target address).  Labels below &C000 (fixed RAM) are never reported.
+T8 = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'IXH', 'IXL', 'IYH', 'IYL', "A'", "B'", "C'", "D'", "E'", "H'", "L'"]
+PR = {'BC': ('B', 'C'), 'DE': ('D', 'E'), 'HL': ('H', 'L'), 'IX': ('IXH', 'IXL'), 'IY': ('IYH', 'IYL'),
+      'AF': ('A', None), "AF'": ("A'", None)}
+EMPTY = frozenset()
+_MEMIMPL = {m: ('HL', 'DE') for m in ('LDI', 'LDD', 'LDIR', 'LDDR')}
+_MEMIMPL.update({m: ('HL',) for m in ('CPI', 'CPD', 'CPIR', 'CPDR', 'INI', 'IND', 'INIR', 'INDR', 'OUTI', 'OUTD',
+                                      'OTIR', 'OTDR', 'RLD', 'RRD')})
+_IDRE = re.compile(r'[A-Za-z_]\w*')
+
+
+class TState:
+    __slots__ = ('r', 'stk')
+
+    def __init__(s, r=None, stk=()):
+        s.r = r if r is not None else {}
+        s.stk = stk                     # tuple of (hi taint, lo taint) pushed in this routine, top last; None = unknown
+
+    def get(s, n):
+        return s.r.get(n, EMPTY)
+
+    def copy(s):
+        return TState(dict(s.r), s.stk)
+
+    def join(s, o):
+        """s |= o; True if s changed"""
+        ch = False
+        for n, v in o.r.items():
+            w = s.r.get(n, EMPTY)
+            if not v <= w:
+                s.r[n] = w | v; ch = True
+        if s.stk != o.stk:
+            if s.stk is not None and o.stk is not None:
+                m = min(len(s.stk), len(o.stk))     # aligned at the top (what a routine entered by JP pushes)
+                ns = tuple((a | c, b | d) for (a, b), (c, d) in zip(s.stk[len(s.stk) - m:], o.stk[len(o.stk) - m:]))
+            else:
+                ns = None
+            if ns != s.stk:
+                s.stk = ns; ch = True
+        return ch
+
+
+def _addr_regs(i):
+    """the register pairs i dereferences"""
+    return [o[1] for o in i.ops if isinstance(o, tuple) and o[0] == 'm' and o[1] not in (None, 'SP')] + \
+        list(_MEMIMPL.get(i.mn, ()))
+
+
+def t_step(i, st, src=None):
+    """the taint after instruction i (not a call or return).  src(i): {reg: taint} an immediate defines, or None"""
+    mn = i.mn
+    s = st.copy()
+    r = s.r
+    if mn == 'EX':
+        a, b = i.ops
+        if a == 'DE' and b == 'HL':
+            r['D'], r['H'], r['E'], r['L'] = st.get('H'), st.get('D'), st.get('L'), st.get('E')
+        elif a == 'AF':
+            r['A'], r["A'"] = st.get("A'"), st.get('A')
+        elif isinstance(a, tuple):                 # EX (SP),HL/IX/IY
+            h, l = PR[b]
+            if s.stk:
+                th, tl = s.stk[-1]
+                s.stk = s.stk[:-1] + ((st.get(h), st.get(l)),)
+                r[h], r[l] = th, tl
+            else:
+                r[h] = r[l] = EMPTY
+        return s
+    if mn == 'EXX':
+        for x in 'BCDEHL':
+            r[x], r[x + "'"] = st.get(x + "'"), st.get(x)
+        return s
+    if mn == 'PUSH':
+        h, l = PR[i.ops[0]]
+        if s.stk is not None:
+            s.stk = (s.stk + ((st.get(h), st.get(l) if l else EMPTY),))[-8:]
+        return s
+    if mn == 'POP':
+        h, l = PR[i.ops[0]]
+        th = tl = EMPTY
+        if s.stk:
+            th, tl = s.stk[-1]; s.stk = s.stk[:-1]
+        r[h] = th
+        if l:
+            r[l] = tl
+        return s
+    if mn in _MEMIMPL:
+        return s                                   # LDIR, CPI, OTIR, RLD..: each pair steps from its own value
+    use, dfn = z80.effects(i)
+    defs = [n for n in T8 if dfn & RB[n]]
+    if not defs:
+        return s
+    imm = src(i) if src else None
+    if imm is not None:
+        for n in defs:
+            r[n] = imm.get(n, EMPTY)
+        return s
+    v = EMPTY
+    if not any(rw == 'r' for rw, _, _ in z80.mem_ops(i)):
+        for n in T8:
+            if use & RB[n]:
+                v = v | st.get(n)
+    elif mn != 'LD':                               # ALU/shift on (HL): the result derives from A, not the address
+        for n in defs:
+            if use & RB[n]:
+                v = v | st.get(n)
+    for n in defs:
+        r[n] = v
+    return s
+
+
+class PtrCheck:
+    """inputs(t): {entry register: contexts} for the registers of routine t whose value reaches the high byte of an
+    address dereferenced while another segment is mapped: a context is (far site, its target) of the far hop (in t
+    or in what it calls) after which the dereference happens.  A dereference in t's own mapping counts only once a
+    far site maps another segment over it (at t's callers)."""
+
+    def __init__(self, an):
+        self.an = an
+        self.P = an.P
+        self.memo = {}
+        self.busy = set()
+
+    def through(self, k):
+        """(contexts by callee register as seen from the site k, registers the call may change)"""
+        an = self.an
+        c = an.call.get(k)
+        e = an.callee_eff(k)
+        md = e['maydef'] if e else z80.RALL
+        if c is None or c[1] is None or c[0] in ('bad', 'inl'):
+            return {}, md
+        kind, t = c
+        own, ctx, names = self.inputs(t)
+        far = k in an.far or kind in ('G', 'X', 'F', 'D')
+        out = {}
+        for n, cs in ctx.items():
+            out[n] = set(cs)
+        if far:
+            for n in own:
+                out.setdefault(n, set()).add((k, t))
+            if kind in ('G', 'X', 'F') or k in an.far and an.far[k][0] in ('G', 'X', 'F'):
+                out.pop('H', None); out.pop('L', None)     # HL = the target address at a pair / global thunk
+        return {n: v for n, v in out.items() if v}, md
+
+    def inputs(self, t):
+        """(entry registers reaching an address in t's own mapping, {entry register: far contexts}, labels named)"""
+        if t in self.memo:
+            return self.memo[t]
+        if t in self.busy:
+            return set(), {}, set()
+        self.busy.add(t)
+        an, P = self.an, self.P
+        st = {t: TState({n: frozenset([n]) for n in T8}, ())}
+        work = [t]
+        own = set(); ctx = collections.defaultdict(set); names = set()
+        while work:
+            k = work.pop()
+            i = P.ins[k]
+            s = st[k]
+            names.update(_IDRE.findall(i.text.split(None, 1)[1]) if ' ' in i.text else ())
+            for rr in _addr_regs(i):
+                own |= s.get(PR[rr][0])
+            if k in an.call:
+                cx, md = self.through(k)
+                for n, cs in cx.items():
+                    for r0 in s.get(n):
+                        ctx[r0] |= cs
+                if an.call[k][1] is not None and an.call[k][1] in self.memo:
+                    names |= self.memo[an.call[k][1]][2]
+                out = s.copy()
+                for n in T8:
+                    if md & RB[n]:
+                        out.r[n] = EMPTY
+            elif k in an.ret or k in an.unk:
+                out = s
+            else:
+                out = t_step(i, s)
+            for x, _ in an.succ.get(k, ()):
+                if x not in st:
+                    st[x] = out.copy(); work.append(x)
+                elif st[x].join(out):
+                    work.append(x)
+        self.busy.discard(t)
+        self.memo[t] = (own, dict(ctx), names)
+        return self.memo[t]
+
+    def src(self, i):
+        """caller analysis: the label taint an immediate load defines (None: not an immediate load)"""
+        if i.mn != 'LD' or len(i.ops) != 2 or not isinstance(i.ops[0], str):
+            return None
+        d, sv = i.ops
+        if not (isinstance(sv, tuple) and sv[0] in ('n', 'nn')):
+            return None
+        if i.line in self.an.pair_lines:
+            return {}                            # a pair site's LD HL,t: the thunk's
+        expr = i.text.split(',', 1)[1] if ',' in i.text else ''
+        labs = [w for w in _IDRE.findall(expr) if w in self.P.labels and self.P.labels[w][0] >= 0
+                and self.P.labels[w][1] >= 0xC000]
+        if not labs:
+            return {}
+        tag = lambda part: frozenset((w, part) for w in labs)
+        u = expr.upper().replace(' ', '')
+        if sv[0] == 'nn':
+            if d not in PR or sv[1] < 0xC000:
+                return {}
+            h, l = PR[d]
+            return {h: tag('hi'), l: tag('lo')}
+        if 'HIGH' in u or '>>8' in u or '/256' in u:
+            return {d: tag('hi')} if sv[1] >= 0xC0 else {}
+        if 'LOW' in u or '&255' in u or '&0XFF' in u:
+            return {d: tag('lo')}
+        return {}
+
+    def caller_states(self):
+        """the label taint before every instruction"""
+        an, P = self.an, self.P
+        # seeded at the entries (no predecessor, or called) with nothing pushed; the rest is reached from them (an
+        # empty stack seeded everywhere would cut the pushes short at every join)
+        tgt = {c[1] for c in an.call.values() if c[1] is not None}
+        work = [i.key for i in P.order if not an.pred.get(i.key) or i.key in tgt]
+        st = {k: TState({}, ()) for k in work}
+        while work:
+            k = work.pop()
+            i = P.ins[k]
+            s = st[k]
+            if k in an.call:
+                e = an.callee_eff(k)
+                md = e['maydef'] if e else z80.RALL
+                out = s.copy()
+                for n in T8:
+                    if md & RB[n]:
+                        out.r[n] = EMPTY
+            elif k in an.ret or k in an.unk:
+                out = s
+            else:
+                out = t_step(i, s, self.src)
+            for x, _ in an.succ.get(k, ()):
+                if x not in st:
+                    st[x] = out.copy(); work.append(x)
+                elif st[x].join(out):
+                    work.append(x)
+        return st
+
+    def ok(self, lab, t2):
+        """is label lab visible where far target t2 runs?  (this layout: the same segment; --all: t2 names it)"""
+        return lab in self.inputs(t2)[2] if ALLSITES else self.P.labels[lab][0] == t2[0]
+
+    def check(self):
+        an, P = self.an, self.P
+        st = self.caller_states()
+        out = []
+        for i in P.order:
+            k = i.key
+            s = st.get(k)
+            if k not in an.call or k in an.thunk_body or s is None or not s.r:
+                continue
+            his = {n: [lab for lab, part in v if part == 'hi'] for n, v in s.r.items()}
+            if not any(his.values()):
+                continue
+            cx, _ = self.through(k)
+            hits = []
+            for n in sorted(cx, key=T8.index):
+                for lab in sorted(his.get(n, ())):
+                    for (fk, t2) in sorted(cx[n]):
+                        if self.ok(lab, t2):
+                            continue
+                        fi = P.ins[fk]
+                        hop = '' if fk == k else f' through line {fi.line} `{fi.text}`'
+                        hits.append(f'{n} = HIGH {lab} (segment {P.labels[lab][0]}), dereferenced in '
+                                    f'{model.name_of(P, *t2)} (segment {t2[0]}{", near now" if fk in an.hypo else ""}){hop}')
+            if hits:
+                c = an.call[k]
+                out.append(f'{where(P, i)} -> {model.name_of(P, *c[1])}: ' + '; '.join(dict.fromkeys(hits)))
+        return out
+
+
 def where(P, i):
     lab = model.nearest_label(P, i)
     lab = f'{lab[0]}+{lab[1]}' if isinstance(lab, tuple) else lab
@@ -305,10 +603,11 @@ def main():
                 continue
             out['XSEG'].append(f'{where(P, i)}: names {w} in segment {key[0]} from '
                                f'{"fixed code" if i.space < 0 else "segment %d" % i.space}')
+    out['PTR'] = PtrCheck(an).check()
     n = sum(len(v) for v in out.values())
     print(f'farcheck: {len(an.far)} far sites{" (" + str(len(an.hypo)) + " of them near @C/@J checked as if far: --all)" if an.hypo else ""} ({collections.Counter(v[0] for v in an.far.values())}); '
           f'{n} findings; {len(unk)} sites unchecked (callee without a summary)')
-    for cat in ('ENTRY', 'AFTER', 'TAIL', 'XSEG'):
+    for cat in ('ENTRY', 'AFTER', 'TAIL', 'XSEG', 'PTR'):
         if out[cat]:
             print(f'\n## {cat} ({len(out[cat])})')
             for s in out[cat]:

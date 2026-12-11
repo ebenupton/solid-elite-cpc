@@ -122,7 +122,6 @@ CALL zicol
 DB 0xAF
 @C LB7c_88A1
 LD A,(0x0C41)
-@C LB7c_86AE
 LD (0x56),A
 JR cz14t
 LB7c_891F:
@@ -240,7 +239,6 @@ cz105b:
 ADD A,A
 ADD A,A
 ADD A,104
-@C LB7c_86AE
 LD (0x6D),A
 LD A,(0xE2)
 LD L,LOW(0x0C36)
@@ -255,7 +253,6 @@ LD A,(0xE2)
 SUB (HL)
 ADD A,A
 ADD A,90
-@C LB7c_86AE
 LD (0x6E),A
 LD A,8
 LD (0x6F),A
@@ -3511,6 +3508,7 @@ RET''')
 
 # ---- B7c SCALEY/SCALEY2/SCALEX, tnpr1/tnpr/Tml/kg (cargo room: A kept in D while summing), DOXC, DOYC,
 # TRADEMODE/TRADEMODE2, 86AD-86EB
+# (SCALEY2/SCALEX, LB7c_86AE, are a bare RET: the three @C to it are gone; one kept H across it, farcheck --all)
 O('B7c',0x86AD,0x86EB,'''SRL A
 LB7c_86AE:
 RET

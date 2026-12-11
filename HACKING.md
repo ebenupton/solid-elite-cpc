@@ -154,9 +154,27 @@ After linking (gate.sh, or tools/link.py):
 Both must print "0 findings". Reported: ENTRY (the callee reads HL / A'F' / B'C' before writing it), AFTER (the
 caller reads, after the return, something the thunk changed, e.g. HL kept across the call or returned through F_),
 TAIL (the same for a far tail jump, at the routine's callers), XSEG (a direct load/store/jump/address naming a label in
-another segment). It is tools/z80flow's liveness and callee summaries with the current link's thunk forms (G, pair
+another segment), PTR (a segment address passed in a register to code that dereferences it with another segment
+mapped, below). It is tools/z80flow's liveness and callee summaries with the current link's thunk forms (G, pair
 zc/kzt, zd, F, @JX) modelled; code it cannot see into (stack games, unresolved jumps) is taken to follow the convention
 above (HL and the shadow set dead), and such callees are walked from their entry instead (-v lists them). --all skips
-sites that no split point separates from their target (one piece: never far). The ;@Cn comment link.py puts before
-each near @C marks them for it (binaries unchanged). Fix by setting the value inside the callee, or, when it must come
-from the caller, use a plain CALL/JP/JR: kzpart then keeps both in one segment.
+sites that no split point separates from their target (one piece: never far), and calls into the runtime or the
+thunks; it includes near sites between code that is in fixed RAM in this layout (link.py picks the fixed code units
+per layout: gmph1's @C gmdcs1 was near into fixed code here and far in another layout). The ;@Cn comment link.py puts
+before each near @C marks them for it (binaries unchanged). Fix by setting the value inside the callee, or, when it
+must come from the caller, use a plain CALL/JP/JR: kzpart then keeps both in one segment.
+
+PTR: a far site maps the target's segment over the caller's, so an address in &C000-&FFFF handed over in registers
+means other bytes to the callee (DOSCLI read its OSCLI command through E C, the address of a parameter block in its
+callers' segment; czosc reached it by @C, and the layout that put DOSCLI in another segment broke every commander
+load; the gate never loads one). Two taint analyses, per register byte: the caller's, from immediate label addresses
+(LD rr,label / LD r,HIGH label / LOW label) through LD r,r', ALU, INC/ADD rr, EX, EXX and PUSH/POP; and each routine's
+pointer inputs, the entry registers that reach the high byte of an address it dereferences ((rr), (IX+d), LDIR/CPIR/
+OTIR.., RLD, JP (HL)), each with the far site after which that happens (in the routine or in what it calls or jumps to,
+transitively: czosc pushed and popped E C around another @C, then @C'd DOSCLI). Every call or jump site that passes
+the high byte of a label in a segment to such an input is reported unless the label is with the code that
+dereferences it: in its segment in this layout, or under --all named by that code itself (link.py then puts the data
+with it, or XSEG reports it). Labels in fixed RAM (below &C000) are never reported; HL at a G/X/F site is the thunk's.
+Not seen: an address stored to memory and read back as a pointer elsewhere (the zxl case has its own checks: link.py's
+ZXL warnings and cpce's ZXLHI). Fix as above: plain CALL/JP so caller, data and callee share a segment, or move the
+data to fixed RAM.

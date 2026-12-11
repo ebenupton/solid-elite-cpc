@@ -546,6 +546,8 @@ LM_78A6:
 # TAS7's JP M,gmts71 is plain, not @J: gmts71 takes HL = &16+C from TAS7, and the RET before it is a split point, so
 # an @J there became a far jump (HL = the target) in the density merge's layout (session dm7: the docking computer's
 # speed, DELTA, wrong at iteration 1055). The plain reference keeps both in one segment (kzpart binds them).
+# gmph1 calls gmdcs1 by plain CALL for the same reason: TAS7 reads H (= 0, LD L,LOW &16) from the caller (farcheck
+# --all: gmdcs1 is in fixed code in this layout, in a segment in others).
 O('M',0x78AD,0x7A09,'''@C LB4_A3B9
 LD E,10
 LM_78B2:
@@ -576,8 +578,8 @@ LD (HL),C
 RET
 gmph1:
 @C LM_7945
-@C gmdcs1
-@C gmdcs1
+CALL gmdcs1
+CALL gmdcs1
 @C LB4_A3B9
 @C LM_799F
 LM_78EB:
