@@ -74,7 +74,13 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
   The zxl scratch page (KZSCR) is &BF00.
 - Screen row 31 (offset &7C0-&7FF of the 2K blocks 0-6 at &4000, i.e. zrl/zrh y 248-255) holds code: zret<k>, zfN<k>
   and the zd<s>_<t>/zc<s>_<k> far-call thunks, one copy per screen bank (constant config bytes, no patching on X
-  flips). Never draw there: cpce stops with ROW31WRITE.
+  flips). Never draw there: cpce stops with ROW31WRITE. Row 31 of block 7 (&7FC0-&7FFF) holds read-only data, again
+  one copy per bank (link.py SCR31: the text decoders' zqx, zqcnt, zhcnt).
+- Bank 1's dashboard rows (rows 24-30, offset &600-&7BF of each 2K block) are never shown, compared, written or read:
+  the CRTC's dashboard section always shows bank 3 (zirq1: R12=&33), as the BBC shows its dashboard from shadow RAM
+  only. They hold read-only data (link.py SCRH1: the Huffman text streams zhst, zqst, 3415 of 3584 bytes), read with
+  bank 1 mapped for one instruction (rt.asm zh1r; zh1t turns a linear offset into an address). cpce stops with
+  HOLEWRITE on any write there with bank 1 at &4000.
 - Far calls: @C/@J to a hot target become CALL/JP zd<s>_<t> (direct) or LD HL,t : CALL/JP zc<s>_<k> (pair); the
   rest go through G<s>_<t>. HL is clobbered (as before); A, F, BC, DE kept; BC' and AF' as before.
 - ACCCON: CALL zacc_set<m> / zacc_clr<m> (m = the TSB/TRB mask, e.g. 4) from any segment's code (hand-written too)

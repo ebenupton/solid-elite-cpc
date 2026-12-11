@@ -34,6 +34,17 @@ SPOK=[]
 # labels must be LX_nnnn (the users scan, here and in kzpart, sees only [LO]<map>_nnnn labels).  The link then places
 # it like BBC data: with its users' segment, or in fixed RAM, its alignment pad filled by unaligned chunks.
 XDATA=[]
+# Screen-bank holes (gV): bank 1's rows 24-30 (offset &600-&7BF of each 2K block at &4000: the dashboard rows of
+# buffer 0, never displayed, compared, written or read: the dashboard is shown from bank 3 only, as the BBC shows it
+# from shadow RAM only). Read-only data an override hands in as SCRH1.append((label, bytes)) is laid out there end to
+# end, in one linear space of 8*448 bytes (offset o = block o DIV 448, byte o MOD 448), each label an EQU of its
+# linear offset; the runtime's zh1t turns a linear offset into an address and zh1r reads a byte with bank 1 mapped,
+# stepping from one block's hole to the next (link_tail.py)
+SCRH1=[]
+# Row 31 of block 7 (&7FC0-&7FFF, both screen banks; blocks 0-6 hold the far-call thunks): read-only data handed in
+# as SCR31.append((label, bytes)) is placed there once per bank, at the same address (link_tail.py), so it reads the
+# same with either bank at &4000 (64 bytes)
+SCR31=[]
 exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
 _skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):
@@ -199,6 +210,8 @@ for _xa,_xl,_xf in XDATA:
     _xc=Chunk('data','X',_xa); _xc.lines=list(_xl); _xc.size=csize(_xc); data.append(_xc)
     if _xf: _xc.force=True
 print('code bytes',sum(c.size for c in code),'data bytes',sum(c.size for c in data),'chunks',len(code),len(data))
+print('screen hole bank 1: bytes',sum(len(b_) for l_,b_ in SCRH1),'of',8*448)
+print('screen row 31 block 7: bytes',sum(len(b_) for l_,b_ in SCR31),'of 64')
 big=sorted(data,key=lambda c:-c.size)[:14]
 print([(c.mp,hex(c.addr),c.size) for c in big])
 # ---- segments

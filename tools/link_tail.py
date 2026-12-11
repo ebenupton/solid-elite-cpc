@@ -184,6 +184,29 @@ for _b in (1,3):
         body.append(f' ASSERT $<={_ha+64}')
         if _b==3: body+=[f' ASSERT {g_[0]}_b3=={g_[0]}' for g_ in _g]
         loadmap.append(f'zc{_h}_{_b}.bin {_b} {_ha&0x3FFF}')
+# bank 1's dashboard rows (link.py SCRH1): read-only data, linear offset o at &4600 + (o DIV 448)*&800 + o MOD 448
+_h1=b''.join(b_ for l_,b_ in SCRH1); _o=0
+assert len(_h1)<=8*448, 'SCRH1 overflows bank 1\'s dashboard rows'
+for l_,b_ in SCRH1: thunks.append(f'{l_} EQU {_o}'); _o+=len(b_)
+for _k in range(0,len(_h1),448):
+    _ha=0x4600+(_k//448)*0x800; _c=_h1[_k:_k+448]
+    body.append(f' OUTPUT "{OUT}h1_{_k//448}.bin"\n ORG {_ha}')
+    body+=[' DB '+','.join(str(x) for x in _c[j:j+32]) for j in range(0,len(_c),32)]
+    loadmap.append(f'h1_{_k//448}.bin 1 {_ha&0x3FFF}')
+print('screen hole bank 1 used',len(_h1),'of',8*448)
+# row 31 of block 7 (&7FC0-&7FFF, link.py SCR31): read-only data, one copy per screen bank like the thunks, so it reads
+# the same whichever bank is at &4000
+_r31=b''.join(b_ for l_,b_ in SCR31)
+assert len(_r31)<=64, 'SCR31 overflows row 31 of block 7'
+if SCR31:
+    for _b in (1,3):
+        _sx='' if _b==1 else '_b3'
+        body.append(f' OUTPUT "{OUT}r31_{_b}.bin"\n ORG 0x7FC0')
+        for l_,b_ in SCR31: body+=[f'{l_}{_sx}:']+[' DB '+','.join(str(x) for x in b_[j:j+32]) for j in range(0,len(b_),32)]
+        body.append(' ASSERT $<=0x8000')
+        if _b==3: body+=[f' ASSERT {l_}_b3=={l_}' for l_,b_ in SCR31]
+        loadmap.append(f'r31_{_b}.bin {_b} {0x7FC0&0x3FFF}')
+print('screen row 31 block 7 used',len(_r31),'of 64')
 _zl=rt.split('\n'); _zi=[i for i,s_ in enumerate(_zl) if s_.startswith(';@ZPATCH')]
 assert len(_zi)==1
 del _zl[_zi[0]]; rt='\n'.join(_zl)

@@ -1187,3 +1187,57 @@ After merging master 5fb45f5 (gT cold UI: its runtime grew by 16 bytes), against
 Left: more fixed code needs non-leaf units (far @C/@J out: global far calls, priced by their calls/iter) and room;
 the runtime margin (RTMIN) could follow the runtime's measured end; screen row 31 of blocks 5 and 6 (~110 bytes a
 bank, one copy per screen bank) could hold constant data duplicated in both banks.
+## Screen banks audited and their holes used, 4 December 2026 (role gV, branch of master 5fb45f5)
+Question: of the 32K the two screens take (banks 1 and 3 at &4000), how much is really needed?
+Measured with two new cpce audits (emu/cpce.c): SMAP=file (per byte of banks 1 and 3: written / read / fetched as
+code, while that bank is at &4000) and XCFG=file (per (segment, pc): fetched with bank 1 and/or bank 3 at &4000), over
+the gate (10,000 iterations) and all 36 replayable sessions/cov replays (s36f has no bbc.snaps), on master 5fb45f5.
+Layout facts: 64 bytes a line, R1 = 32 (every column shown), 31 character rows shown (section A: 24 rows, R12 = &10 or
+&30 by the front buffer; section B, the dashboard: 7 rows, always R12 = &33, i.e. bank 3 from row 24); row 31 of the
+eight 2K blocks is never shown (the boot frame and zirqrs's recovery frame show 24 rows).
+
+| area (per bank) | bytes | bank 1 (buffer 0) | bank 3 (buffer 1) |
+|---|---|---|---|
+| rows 0-23 (space view) | 12288 | all written and read; compared (buf0 hash = BBC layout &0000-&2FFF) | all written and read; compared |
+| rows 24-30 (dashboard rows) | 3584 | never written, read, shown or compared (cpce hashes only 0x3000 of buf0) | shown; 2232 written (indicators, scanner), the rest the static image; compared (0x3E00) |
+| row 31 (offset &7C0-&7FF, 8 x 64) | 512 | far-call thunks: zret (block 0, 64), zfN (block 1, 64), 10 zd/zc thunks (blocks 2-5, 180); blocks 5 (46 left), 6, 7 and 10-byte tails empty | the same thunks (one copy per bank) |
+
+The dashboard already exists only once: the BBC Master build keeps it in shadow RAM only (timer 1 sets ACCCON D in line
+191; main RAM &7000-&7FFF holds the quarter squares and hot code, elite-qs.asm), and the CPC shows it from bank 3 only
+(zirq1, R12 = &33). The framebuffer compare already covers buf0 only to row 23 (t1 hash over 0x3000 bytes) and buf1 to
+row 30 (0x3E00). So bank 1's dashboard rows were 3584 bytes of RAM nobody used: no CRTC or compare change needed.
+Docked versus flight: XCFG shows the docked/UI code runs with bank 1 at &4000 only (of the segment code's listed instructions, 23,842
+were fetched only with bank 1 mapped, 2,071 only with bank 3, 17,657 with both, 5,313 never), so in direct mode one
+buffer is drawn and the other keeps the last space frame, which f_enter reuses (repaired incrementally, compared every
+iteration): not free. The one window where a buffer is dead is GSTASH (after a disc command, buffer 0 until f_b0new
+clears it): 12K usable only by a disc overlay. No other hidden rows or columns exist.
+
+Free, per screen bank: bank 1 rows 24-30 3584 bytes (usable only with bank 1 mapped); row 31 (both banks, one copy
+each, so it holds a byte of content per pair) 64 (block 7) + 46 (block 5) + 64 (block 6) + 3 x 10 tails, the
+blocks 5-6 part only while the link keeps 10 or fewer zd/zc thunks (ZTN allows 15, blocks 2-6).
+
+Used (tools/link.py SCRH1 / SCR31, emitted by link_tail.py as h1_<n>.bin / r31_<b>.bin in the loadmap):
+| item | where | cb.py bytes | other |
+|---|---|---|---|
+| zhst: TKN1 + RUTOK Huffman stream (72_gD2text) | bank 1 rows 24-30, linear offset 0 | -2685 | |
+| zqst: QQ18 Huffman stream (73_gD2qq) | bank 1 rows 24-30, offset 2685 | -730 | |
+| zh_r / zq_r bodies (13 each) -> rt zh1r; LD (V),DE -> CALL zh1t (+1 each) | runtime | -24 | runtime +82 (zh1t 24, zh1r 58) |
+| zqx 37, zhcnt 14, zqcnt 10 | row 31 block 7, both banks | -61 | |
+| total | | 87232 -> 83728 (-3504) | runtime end &225E -> &22B0 (2384 free); fixed data 19500 -> 19303 (relayout); segments 8 (sum 90543) -> 7 (sum 87370) |
+
+zh1r maps bank 1 for one LD E,(HL) (DI ... EI around two OUTs, about 6 us), steps V from a block's &x7C0 to the next
+block's &x600, and returns E = byte*2+1 with the carry = bit 7 as the old readers did; A, HL, BC, D kept. zh1t turns
+the group start (now a linear offset: zhst = 0, zqst = 2685) into an address. Cost: 74 NOPs a stream byte instead of
+27; gate POISON=0 59901 -> 59909 (+8: DETOK/ex in flight messages), 438 bytes per NOP. Bank 1: 3415 of 3584 used,
+169 left; row 31 block 7: 61 of 64.
+Protection: cpce's ROW31WRITE check now covers block 7 too (a < &8000), and HOLEWRITE stops on any write to offset
+&600-&7FF of a block while bank 1 is at &4000 (session.sh and coverage.py treat it as a failure).
+Not done: the zhs/zqs/zhx tables (87 + 46 + 70) in the 169 bank-1 bytes or blocks 5-6 of row 31 would need bank 1
+mapped across zhsym or DETOK's sum loop (interrupts off for up to ~0.8 ms, or zxs = 1 meanwhile with the interrupt
+code checked not to touch &4000-&7FFF) or a ZTN cap of 12: under 200 bytes, left.
+Budget picture: master 108.3K (cb.py 87232 + 21114) against ~87K -> 104.8K (83728 + 21114); the screens' real need is
+32K - 3584 (bank 1 dashboard rows) - 512 (row 31 pairs), of which 3415 + 61 now hold content and 308 the thunks.
+Verification on the final build (master 5fb45f5 + this): gate POISON=0 59909 (master 59901), live+POISON pass; all 36
+replayable sessions/cov replays IDENTICAL (state + both framebuffers, own live masks), none stopped by HOLEWRITE,
+ROW31WRITE or WILD (text-heavy ones among them: eq1/eq2 purchases, md1/pt3 missions and briefings, px1 data on systems,
+pn1/pn2 title and commander load, kc2/kc3 keyboard screens).

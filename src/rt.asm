@@ -333,6 +333,71 @@ zicol:
     EX (SP),HL
     LD (0x11),A
     RET
+; Huffman text streams in bank 1's dashboard rows (link.py SCRH1, link_tail.py).  zh1t: (V) = the address of linear
+; offset DE (DE DIV 448 -> block, DE MOD 448 -> byte from &x600); BC kept, A, F, DE, HL lost.
+zh1t:
+    PUSH BC
+    EX DE,HL
+    LD DE,448
+    LD B,0x46
+kzh1t:
+    OR A
+    SBC HL,DE
+    JR C,kzh1u
+    LD A,B
+    ADD A,8
+    LD B,A
+    JR kzh1t
+kzh1u:
+    ADD HL,DE
+    LD A,H
+    ADD A,B
+    LD H,A
+    LD (0x3A),HL
+    POP BC
+    RET
+; zh1r: the next stream byte from (V) with bank 1 at &4000 for one LD (interrupts off meanwhile), V stepped (from a
+; block's &x7C0 to the next block's &x600), then E = byte*2+1 with carry = its bit 7 (SCF : RL E, the decoders'
+; bit buffer).  A, HL, BC, D kept; F = the RL's.
+zh1r:
+    PUSH HL
+    PUSH AF
+    PUSH BC
+    LD HL,(0x3A)
+    LD A,(zsid)
+    LD C,A
+    LD A,(zxs)
+    OR C
+    LD B,A
+    LD A,C
+    OR 1
+    LD C,B
+    LD B,0x7F
+    DI
+    OUT (C),A
+    LD E,(HL)
+    OUT (C),C
+    EI
+    INC HL
+    LD A,L
+    CP 0xC0
+    JR NZ,kzh1r
+    LD A,H
+    OR 0xF8
+    INC A
+    JR NZ,kzh1r
+    LD L,A
+    LD A,H
+    ADD A,7
+    LD H,A
+kzh1r:
+    LD (0x3A),HL
+    POP BC
+    POP AF
+    POP HL
+    SCF
+    RL E
+    RET
 ; drop one return address (6502 PLA:PLA), seeing through a far frame
 zdrop:
     EX AF,AF'

@@ -40,7 +40,7 @@ fi
     PROFCNT=$D/cpc.prof ${CPCA:-./cpca} $CPCAOUT > "$D/agent.log" 2>&1 )
 t1=$(date +%s)
 IT=$(grep -c '^M ' "$D/events.txt")
-bad=$(grep -E "^(WILD|NOPS|ROW31WRITE|CODEWRITE|ZXLHI|STOP)" "$D/agent.log" | head -1)
+bad=$(grep -E "^(WILD|NOPS|ROW31WRITE|HOLEWRITE|CODEWRITE|ZXLHI|STOP)" "$D/agent.log" | head -1)
 [ -n "$bad" ] && fail "CPC: $bad" $IT
 [ "$IT" -gt 0 ] || fail "CPC: no iterations" 0
 # 3. the BBC replay
