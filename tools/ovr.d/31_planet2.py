@@ -300,26 +300,34 @@ def _tilt():
     # pf_tilt also does pc_circ's pcl1 (pf_tilt always runs just before pc_circ, and only pc_circ reads pcv): for each
     # component its magnitude m (pcv's), pm_sg = sign if m else 0, pm_nz = &80 if m else 0, pv = m >> 2; pc_t = the OR
     # of the pv words (A' meanwhile: the caller's AF' is kept); qzvtt = pm_tt as pcl1 leaves it (pc_circ stores it)
-    outl=[]
     def tail(i,u,acc):
-        t=f"""LD A,H
+        # m = 0 (never in the gate) takes the same path: HL = 0 stores the same pv and adds nothing
+        # to the OR; only pm_sg (0, not the sign C, which is 0 or &80) and pm_nz (0, not &80) differ, by a JR Z
+        if i!=4:
+            t=f"""LD A,H
 OR L
-JP Z,qzN{u}
-LD A,C
+JR Z,$+4
+LD A,0x80
+LD (LB7_B543+{i}),A
+AND C
 LD (LB7_B53D+{i}),A
-"""+(f"LD A,0x80\nLD (LB7_B543+{i}),A\n" if i!=4 else "LD A,H\nLD (0x21),A\n")+"""SRL H
+"""
+        else:
+            t="""LD A,H
+OR L
+JR Z,$+3
+LD A,C
+LD (LB7_B53D+4),A
+LD A,H
+LD (0x21),A
+"""
+        t+="""SRL H
 RR L
 SRL H
 RR L
 """+("LD A,L\nLD (0x20),A\n" if i==4 else "")+f"""LD (LB7_B523+{i}),HL
 """+("LD A,H\nOR L\nOR E\nLD E,A\n" if acc=='E' else "EX AF,AF'\nOR H\nOR L\nEX AF,AF'\n")+f"""qzE{u}:
 """
-        outl.append(f"""qzN{u}:
-XOR A
-LD (LB7_B53D+{i}),A
-"""+(f"LD (LB7_B543+{i}),A\n" if i!=4 else "LD (0x20),HL\nLD (0x21),A\n")+f"""LD (LB7_B523+{i}),HL
-JP qzE{u}
-""")
         return t
     t=f'''LD IXL,A
 LD IXH,C
@@ -443,7 +451,7 @@ LD H,A
 LD C,0x80
 qzz{i}:
 '''+tail(i,f'{i}t','A')
-    t+="EX AF,AF'\nLD "+f"({_q(0xB56B)})"+",A\nPOP AF\nEX AF,AF'\nLD B,0\nLD D,B\nRET\n"+''.join(outl)
+    t+="EX AF,AF'\nLD "+f"({_q(0xB56B)})"+",A\nPOP AF\nEX AF,AF'\nLD B,0\nLD D,B\nRET\n"
     return t
 O('B7',0xBA01,0xBA9A,_tilt())
 O('B7',0xBAA6,0xBB02)      # pft_add (in line in pf_tilt)

@@ -1576,3 +1576,30 @@ Tried / priced and left (under 5 B/NOP, or not mine):
   Y2 (&4D), which czscan_e must leave alone when no czscan_d follows).
 - Exact repeats in segment code (scratch trade_tools/reps.py, by source text and by shape): nothing left over ~60
   bytes outside the raster store runs and the per-pair MVS5 / LL48 patch blocks, whose parameters differ per copy.
+
+## Ships, frame layer and planet files for size, 11 December 2026 (role shipsB6, on master 1a165b2)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3.  Base: cb.py 75032 + 21860, link
+"segs" after fixed-hole packing 74231, gate POISON=0 59621.
+What the files hold (elite.lst, by @ovr marker, a label not followed by a marker ending the run): 30_planet 4417 code
+bytes, 67_gB6F 2722, 64_gB6A 1521, 66_gB6S 1502, 65_gB6B5 1470, 32_planet3 1409, 31_planet2 1273 (14.3K).  ROUND3's
+"66_gB6S 9452 + 13.2K data" is the listing's attribution: the link puts the data chunks (and some thunk/table code)
+after 66_gB6S's last piece, so a marker-to-marker count gives it all of them.  66_gB6S's own data is 9 bytes (the
+flare's gbs_sx..gbs_lev).  What the 13.2K is: HZ ship blueprints 5.1K (fixed: LL9 and the frame layer read them),
+B6 3.9K (the FC_ face tables 3.3K, read by 60_frame's face loop and lighting and 67_gB6F's f_ship/items; the frame
+workspace F_HW, F_TM, ...), M 1.6K, B4 0.8K, B5 0.7K (the raster's per-row tables), the bank 1 hole streams 0.4K,
+B7 0.4K.  None of it is 66_gB6S's.
+In the gate everything in 64/65/66/67 runs under 0.3 times an iteration except F_FRAME's glue (f_ship 0.12, the
+items 0.15, xok 0.34), so ship and frame code is cheap to trade there; the planet (30/31/32, ~11K NOPs/iter) is the
+hot part.  Session coverage (cpca PROFCNT of the cov replays): R_FLARE runs in cr2 cs2 dm4 dm5 dm7 sv1 pt3, R_DISC2
+only in sv1, f_winding and F_DSTAR in none of those replayed.
+| change | cb.py bytes | NOPs/iter (annotation) |
+|---|---|---|
+| pf_tilt (31_planet2): the six qzN zero-component fix-ups (never run in the gate) gone: m = 0 goes the normal way, pm_sg / pm_nz by JR Z : LD A,&80 / AND C (C = sign, 0 or &80) | -90 | -3 |
+| PC_ROWS' crossing insert (30_planet _zpn): each side's copy keeps zpn, zpn2, zp2m, zp1m (1-4 calls/iter); from a third crossing (zpn3, 0.2/iter a side) it calls zpnc's (exits RET / RET NC) and jumps to its exit | -120 | +3.4 |
+| ztr's moved-rows copy (30_planet): the down and up loops (each ~75 bytes with the crossing copy) as one, its two row steps patched per call (DEC E : DEC L = &1D &2D, INC = &1C &2C) | -73 | +5.5 |
+| ztslow's row loop (zqd1.. / zqu1.., ~100 bytes each, identical but the row step) as one, patched the same way | -112 | +1.6 |
+| JP -> JR where in range (zk_dl/zkX/zkc/zslow, zf_0, the rowside's zput/zflip x 2 sides); pz_zvnr0's RLA (A = 0, carry clear: a no-op); 32_planet3's two OR A before SBC (carry already clear) and vztc21's dead LD B,0 | -19 | ~-7 |
+| carry-clear OR A / SCF no-ops, H = 0 partial loads, dead LD D,B (64_gB6A x8, 67_gB6F x3, 65_gB6B5 x2, 66_gB6S x7) and the flare's ring/disc radius load hoisted (one load of fl_rad, the ring bit kept in E) | -30 | 0 (cold) |
+Round 1 (commit below): cb.py 75032 -> 74588 (-444), data 21860 (same); segs 74231 -> 73626 (-605); gate POISON=0
+59651 (+30: g1, the first two rows alone, gave 59617; the partition changed with the rest, by annotation every row
+but the three +x saves cycles), live+POISON pass; farcheck 0 findings (619 far sites), --all 0 (1315).

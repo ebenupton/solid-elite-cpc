@@ -97,9 +97,15 @@ POP HL
 {ENC}
 JR zp3{n}
 '''
+# A side's own copy keeps zpn, zpn2, zp2m and zp1m (1-4 calls/iter); from a third crossing on (zpn3, ~0.2/iter a
+# side) it calls zpnc's (whose exits are RET / RET NC) and jumps on to the side's exit
+def _zpns(n,E):
+    t=_zpn(n,E,'')
+    t=t[:t.index(f'zpn3{n}:')]+f'zpn3{n}:\nCALL zpn3c\n{E}\n'+t[t.index(f'zp2m{n}:'):t.index(f'zpo{n}:')]
+    return t
 def _rowside(s,R,X):
     def ex(cc=None): return f'JP {cc},{X}' if cc else f'JP {X}'
-    def zpn(n,E,ENC): return _zpn(n,E,ENC)
+    def zpn(n,E,ENC): return _zpns(n,E)
     def body(lab):
         # x in E (0..255): left of the span's left end flips, right of its right end is dropped, else inserted
         return f'''LD L,{R}
@@ -190,7 +196,7 @@ LD L,{R}
 LD A,(HL)
 XOR 0x80
 LD (HL),A
-JP zput_{s}
+JR zput_{s}
 zrow_bs_{s}:
 LD A,H
 INC A
@@ -204,7 +210,7 @@ LD L,{R}
 LD A,(HL)
 XOR 0x80
 LD (HL),A
-JP zput_{s}
+JR zput_{s}
 zbs0_{s}:
 CP 2
 {ex('NZ')}
@@ -212,11 +218,11 @@ LD A,L
 SUB D
 {ex('NC')}
 LD E,A
-JP zput_{s}
+JR zput_{s}
 zrlx_{s}:
 CP E
 {ex('C')}
-JP zflip_{s}
+JR zflip_{s}
 zrow_l_{s}:
 LD A,L
 SUB D
@@ -1063,7 +1069,7 @@ zkev:
 LD A,0
 JP zseg+3
 zkcT:
-JP zkc
+JR zkc
 zkE2:
 EXX
 LD A,C
@@ -1077,7 +1083,7 @@ LD A,0
 zD3:
 SBC A,0
 LD (zE3+1),A
-JP C,zslow
+JR C,zslow
 zk_dl2:
 LD A,IXL
 zK0b:
@@ -1088,13 +1094,13 @@ LD A,(zD3+1)
 zK3:
 ADC A,0
 LD (zD3+1),A
-JP NC,zkX
+JR NC,zkX
 zsat:
 LD HL,0xFFFF
 LD A,H
 LD IXL,A
 LD (zD3+1),A
-JP zkX
+JR zkX
 zkb0:
 EXX
 JR zkb4
@@ -1104,7 +1110,7 @@ OR A
 JR Z,zkb0
 DEC A
 LD (zE3+1),A
-JP zk_dl
+JR zk_dl
 zkb1:
 LD A,B
 EXX
@@ -1116,7 +1122,7 @@ ADD A,D
 JR NC,zkb2
 EXX
 LD B,A
-JP zk_dl
+JR zk_dl
 zkb4r:
 LD D,E
 zkb4:
@@ -1452,9 +1458,14 @@ LD HL,(zck4+1)
 CALL ztrc
 JP C,ztslow
 CALL ztkeys
+; the rows move down (B >= 0: rows Yb down to Yt, DEC E : DEC L) or up (INC E : INC L): one copy loop, its two
+; row steps patched (0x1D/0x2D DEC E/L, 0x1C/0x2C INC E/L)
 LD A,B
 OR A
 JP M,ztup
+LD HL,0x2D1D
+LD (ztmn),HL
+LD (ztmbs),HL
 LD A,(0x1133)
 LD H,A
 LD A,(0x1134)
@@ -1463,77 +1474,11 @@ SUB B
 LD L,A
 LD A,E
 SUB H
-INC A
-LD B,A
-LD H,0x0E
-LD D,H
-ztd1:
-LD A,(HL)
-LD (DE),A
-AND 0x7F
-JR NZ,ztdb
-ztdn:
-DEC E
-DEC L
-DJNZ ztd1
-XOR A
-LD D,A
-RET
-ztdb:
-LD H,0x18
-LD D,H
-EX AF,AF'
-LD A,(HL)
-ADD A,C
-LD (DE),A
-EX AF,AF'
-DEC A
-JR Z,ztdr
-EX AF,AF'
-INC H
-INC D
-LD A,(HL)
-ADD A,C
-LD (DE),A
-EX AF,AF'
-DEC A
-JR Z,ztdr
-EX AF,AF'
-INC H
-INC D
-LD A,(HL)
-ADD A,C
-LD (DE),A
-EX AF,AF'
-DEC A
-JR Z,ztdr
-PUSH HL
-PUSH DE
-LD A,L
-ADD A,0xC0
-LD L,A
-JR NC,$+3
-INC H
-LD A,E
-ADD A,0xC0
-LD E,A
-JR NC,$+3
-INC D
-LD A,(HL)
-ADD A,C
-LD (DE),A
-POP DE
-POP HL
-ztdr:
-LD H,0x0E
-LD D,H
-DEC E
-DEC L
-DJNZ ztd1
-XOR A
-LD D,A
-RET
+JR ztm0
 ztup:
+LD HL,0x2C1C
+LD (ztmn),HL
+LD (ztmbs),HL
 LD A,(0x1134)
 LD H,A
 LD A,(0x1133)
@@ -1542,23 +1487,24 @@ SUB B
 LD L,A
 LD A,H
 SUB E
+ztm0:
 INC A
 LD B,A
 LD H,0x0E
 LD D,H
-ztu1:
+ztm1:
 LD A,(HL)
 LD (DE),A
 AND 0x7F
-JR NZ,ztub
-ztun:
-INC E
-INC L
-DJNZ ztu1
+JR NZ,ztmb
+ztmn:
+DEC E
+DEC L
+DJNZ ztm1
 XOR A
 LD D,A
 RET
-ztub:
+ztmb:
 LD H,0x18
 LD D,H
 EX AF,AF'
@@ -1567,7 +1513,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztur
+JR Z,ztmbr
 EX AF,AF'
 INC H
 INC D
@@ -1576,7 +1522,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztur
+JR Z,ztmbr
 EX AF,AF'
 INC H
 INC D
@@ -1585,7 +1531,7 @@ ADD A,C
 LD (DE),A
 EX AF,AF'
 DEC A
-JR Z,ztur
+JR Z,ztmbr
 PUSH HL
 PUSH DE
 LD A,L
@@ -1603,12 +1549,13 @@ ADD A,C
 LD (DE),A
 POP DE
 POP HL
-ztur:
+ztmbr:
 LD H,0x0E
 LD D,H
-INC E
-INC L
-DJNZ ztu1
+ztmbs:
+DEC E
+DEC L
+DJNZ ztm1
 XOR A
 LD D,A
 RET
@@ -1628,26 +1575,23 @@ CALL ztrc
 JP C,zcmiss
 zts2:
 CALL ztkeys
+; one row loop for both directions: its row step patched (0x1D/0x2D DEC E/L down, 0x1C/0x2C INC E/L up)
 LD A,0
-LD H,zqdnd-zqwd-2
-LD L,zqdnu-zqwu-2
+LD H,zqdn-zqw-2
 BIT 7,D
 JR Z,zts3
 LD A,0x3F
-LD H,zqfld-zqwd-2
-LD L,zqflu-zqwu-2
+LD H,zqfl-zqw-2
 zts3:
-LD (zqc1d),A
-LD (zqc2d),A
-LD (zqc1u),A
-LD (zqc2u),A
+LD (zqc1),A
+LD (zqc2),A
 LD A,H
-LD (zqwd+1),A
-LD A,L
-LD (zqwu+1),A
+LD (zqw+1),A
 LD A,B
 OR A
 JP M,zqup
+LD HL,0x2D1D
+LD (zqnx),HL
 LD A,(0x1133)
 LD H,A
 LD A,(0x1134)
@@ -1656,14 +1600,27 @@ SUB B
 LD L,A
 LD A,E
 SUB H
+JR zq0
+zqup:
+LD HL,0x2C1C
+LD (zqnx),HL
+LD A,(0x1134)
+LD H,A
+LD A,(0x1133)
+LD E,A
+SUB B
+LD L,A
+LD A,H
+SUB E
+zq0:
 INC A
 LD B,A
-zqd1:
+zq1:
 LD H,0x0E
 LD D,H
 LD A,(HL)
 AND 0x7F
-JR Z,zqcpd
+JR Z,zqcp
 CP 4
 JP NC,zqab
 LD IXH,A
@@ -1682,142 +1639,55 @@ AND 0x80
 LD IYL,A
 LD H,0x18
 LD D,H
-zqfd:
+zqf:
 LD A,(HL)
 ADD A,C
-zqc1d:
+zqc1:
 NOP
-JR C,zqwd
+JR C,zqw
 CP IYH
-JR Z,zqfld
-JR NC,zqk1d
-zqfld:
+JR Z,zqfl
+JR NC,zqk1
+zqfl:
 LD A,IYL
 XOR 0x80
 LD IYL,A
 INC H
 DEC IXH
-JR NZ,zqfd
-JR zqdnd
-zqwd:
-JR zqfld
-zqkd:
+JR NZ,zqf
+JR zqdn
+zqw:
+JR zqfl
+zqk:
 LD A,(HL)
 ADD A,C
-zqc2d:
+zqc2:
 NOP
-JR C,zqdnd
-zqk1d:
+JR C,zqdn
+zqk1:
 CP IXL
-JR Z,zqkkd
-JR NC,zqdnd
-zqkkd:
+JR Z,zqkk
+JR NC,zqdn
+zqkk:
 LD (DE),A
 INC D
 INC IYL
 INC H
 DEC IXH
-JR NZ,zqkd
-zqdnd:
+JR NZ,zqk
+zqdn:
 LD A,IYL
 LD H,0x0E
 LD D,H
 LD (DE),A
-JR zqnxd
-zqcpd:
+JR zqnx
+zqcp:
 LD A,(HL)
 LD (DE),A
-zqnxd:
+zqnx:
 DEC E
 DEC L
-DJNZ zqd1
-XOR A
-LD D,A
-RET
-zqup:
-LD A,(0x1134)
-LD H,A
-LD A,(0x1133)
-LD E,A
-SUB B
-LD L,A
-LD A,H
-SUB E
-INC A
-LD B,A
-zqu1:
-LD H,0x0E
-LD D,H
-LD A,(HL)
-AND 0x7F
-JR Z,zqcpu
-CP 4
-JR NC,zqab
-LD IXH,A
-LD D,L
-LD L,E
-LD H,HIGH({_NDR})
-LD A,(HL)
-LD IXL,A
-LD H,0x0F
-LD A,(HL)
-LD IYH,A
-LD L,D
-LD H,0x0E
-LD A,(HL)
-AND 0x80
-LD IYL,A
-LD H,0x18
-LD D,H
-zqfu:
-LD A,(HL)
-ADD A,C
-zqc1u:
-NOP
-JR C,zqwu
-CP IYH
-JR Z,zqflu
-JR NC,zqk1u
-zqflu:
-LD A,IYL
-XOR 0x80
-LD IYL,A
-INC H
-DEC IXH
-JR NZ,zqfu
-JR zqdnu
-zqwu:
-JR zqflu
-zqku:
-LD A,(HL)
-ADD A,C
-zqc2u:
-NOP
-JR C,zqdnu
-zqk1u:
-CP IXL
-JR Z,zqkku
-JR NC,zqdnu
-zqkku:
-LD (DE),A
-INC D
-INC IYL
-INC H
-DEC IXH
-JR NZ,zqku
-zqdnu:
-LD A,IYL
-LD H,0x0E
-LD D,H
-LD (DE),A
-JR zqnxu
-zqcpu:
-LD A,(HL)
-LD (DE),A
-zqnxu:
-INC E
-INC L
-DJNZ zqu1
+DJNZ zq1
 XOR A
 LD D,A
 RET
@@ -1947,7 +1817,7 @@ def _divsteps():
         N[i]=[f'zvn{i}:','ADD HL,DE',f'JR C,zvpr{i}',f'zvnr{i}:','RLA']+st(i)+['ADD HL,HL']
         Pb[i]=[f'zvpb{i}:','ADD HL,BC','SCF','RLA']+st(i)+['ADD HL,HL']
         Nb[i]=[f'zvnb{i}:','ADD HL,DE','ADD A,A']+st(i)+['ADD HL,HL']
-    t=['XOR A','SUB E','LD C,A','SBC A,A','SUB D','LD B,A','XOR A','ADD HL,BC','JR C,zvpr0','zvnr0:','RLA','ADD HL,HL']
+    t=['XOR A','SUB E','LD C,A','SBC A,A','SUB D','LD B,A','XOR A','ADD HL,BC','JR C,zvpr0','ADD HL,HL']   # (q0 = 0: A = 0 and carry clear, no RLA)
     for i in range(1,6): t+=[f'JR NC,zvnb{i}']+N[i]
     t+=['JP C,zvn6','JP zvnb6']
     for i in range(1,6): t+=Nb[i]+([f'JR C,zvn{i+1}'] if i<5 else ['JP C,zvn6','JP zvnb6'])
@@ -2209,7 +2079,7 @@ LD E,16
 JP LB7_AA8D
 zfdz:
 POP HL
-JP zf_0
+JR zf_0
 zfnormv:
 LD C,0
 OR A

@@ -610,7 +610,7 @@ LD HL,0x11F5
 LD DE,LB5_9000
 OR A
 JR Z,gbr_rb0
-LD HL,0x14F5
+LD H,0x14
 LD DE,LB5_9300
 gbr_rb0:
 LD A,0xFF
@@ -675,7 +675,7 @@ RET''')
 # swallow the 9925.. block that follows BE3B in the source (another ORG), so the code falls into that RET.
 O('B5',0xBDF5,0xBE3A,'''LD HL,0xFE01
 LD (0x0A),HL
-LD HL,0xBF01
+LD H,0xBF
 LD (0x0C),HL
 LD A,0xFF
 LD (0x1BB9),A

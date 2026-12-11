@@ -184,7 +184,7 @@ LD A,L
 INC H
 DEC H
 JR NZ,gba_eghi
-LD HL,0x0A
+LD L,0x0A
 CP (HL)
 JR C,gba_eglo
 LD HL,0x0FCF
@@ -212,7 +212,6 @@ RET C
 PUSH DE
 LD HL,(0x1A)
 LD DE,(LA_8573)
-OR A
 SBC HL,DE
 JR NC,gba_egn
 LD DE,(LA_8568)
@@ -466,7 +465,6 @@ JR Z,gba_sst
 LD A,D
 OR E
 JR NZ,gba_srn
-XOR A
 SUB L
 LD L,A
 SBC A,A
@@ -482,7 +480,6 @@ CPL
 LD H,A
 PUSH HL
 LD HL,(LA_8568)
-OR A
 SBC HL,DE
 EX DE,HL
 POP HL
@@ -531,7 +528,6 @@ LD HL,(LB5_98B1)
 LD (0x1A),HL
 LD HL,(LA_856C)
 LD DE,(LB5_98AF)
-OR A
 SBC HL,DE
 JR gba_ssa
 ; R_LINE: all four ends inside the window -> rl_line, else rl_gen
@@ -668,7 +664,7 @@ LD E,(HL)
 INC HL
 LD D,(HL)
 LD (LB5_B0FC),DE
-LD HL,0x0C
+LD L,0x0C
 SBC HL,BC
 LD E,(HL)
 INC HL
@@ -711,7 +707,6 @@ LD A,(LB5_B0FC)
 LD L,A
 LD H,0
 LD DE,(LB5_B0F0)
-OR A
 SBC HL,DE
 BIT 7,H
 JR Z,$+5
@@ -837,7 +832,6 @@ gba_lqe:
 LD (0x18),DE
 LD HL,(LB5_98B1)
 LD DE,(LB5_B0EA)
-OR A
 SBC HL,DE
 LD A,L
 LD (0x1C),A

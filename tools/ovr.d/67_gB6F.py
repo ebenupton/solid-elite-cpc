@@ -1112,7 +1112,6 @@ gbf_dfl:
 LD A,(LB6_AD66)
 CP 4
 RET NC
-SCF
 CALL gbf_dl0
 LD A,4
 LD (LB6_AD66),A
@@ -1571,7 +1570,6 @@ INC L
 PUSH HL
 LD HL,(LB6_80BB)
 EX DE,HL
-OR A
 SBC HL,DE
 CALL gbf_abs
 POP HL
@@ -1582,7 +1580,6 @@ INC L
 LD D,(HL)
 LD HL,(LB6_80BD)
 EX DE,HL
-OR A
 SBC HL,DE
 CALL gbf_abs
 JR C,gbf_b8

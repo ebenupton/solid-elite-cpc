@@ -15,11 +15,10 @@ for _a in (0x22C4,0x22BC,0x22BB,0x25C8,0x3677,0x3681,0x22C5):
 # the back buffer (CPC layout through zrl/zrh: the 6502's (fl_sp),Y went through zxl to the same byte), then up to 8
 # ghosts (discs by rows, dotted rings by points) ORed into it.  Out: C clear (no probe in sight; Y = 0, X = &FF) or C
 # set, Y = first row, X = last row, R_XL = 255, R_XR = 0.  The rows' dirty extents through the patched gbs_dl/gbs_dr.
-O('B6',0xAF5F,0xB193,'''LD A,C
-LD (gbs_dl+2),A
-LD A,E
+O('B6',0xAF5F,0xB193,'''LD A,E
 LD (gbs_dr+2),A
 LD A,C
+LD (gbs_dl+2),A
 CP 0x11
 LD A,0x14
 JR Z,$+4
@@ -162,17 +161,16 @@ LD A,(0x11)
 CALL gbs_mi
 LD (gbs_sy),DE
 LD (gbs_my),HL
-LD D,B
 XOR A
 LD (0x13),A
 gbs_m3:
-LD A,(0x13)
+LD HL,0x13
+LD A,(HL)
 CP 8
 JR NC,gbs_m9
-INC A
-LD (0x13),A
-DEC A
+INC (HL)
 LD C,A
+OR A
 JR NZ,gbs_m8
 LD A,(LM_22C4)
 CP 27
@@ -210,6 +208,7 @@ LD D,B
 LD HL,LB6_B1A3
 ADD HL,BC
 LD A,(HL)
+LD E,A
 AND 0x7F
 LD HL,gbs_lev
 ADD A,(HL)
@@ -228,9 +227,11 @@ LD A,(HL)
 LD (0x12),A
 LD HL,gbs_m3
 PUSH HL
-LD HL,LB6_B1A3
+LD HL,LB6_B193
 ADD HL,BC
-BIT 7,(HL)
+LD A,(HL)
+LD (0x0E),A
+BIT 7,E
 JR Z,gbs_disc
 ; ---- fl_dots: a dotted ring (fl_ring's points, scale fl_rad), step 2 (index >= 3) or 4
 LD E,2
@@ -240,10 +241,6 @@ JR NC,$+4
 LD E,4
 LD A,E
 LD (0x18),A
-LD HL,LB6_B193
-ADD HL,BC
-LD A,(HL)
-LD (0x0E),A
 LD A,0xFF
 LD (0x20),A
 XOR A
@@ -284,9 +281,6 @@ JR C,gbs_r1
 RET
 ; ---- fl_disc: radius, half-width table, the four row masks, the rows' range, then d = r..0 (fsd0)
 gbs_disc:
-LD HL,LB6_B193
-ADD HL,BC
-LD A,(HL)
 LD (0x18),A
 LD HL,LB6_B1AB
 ADD HL,BC
@@ -339,12 +333,11 @@ LD L,0x1F
 LD (HL),A
 gbs_sd1:
 LD A,(0x17)
-LD HL,0x1F
 SUB (HL)
 CALL gbs_pat
 JR NZ,gbs_sd5
 LD A,(0x1F)
-LD HL,0x17
+LD L,0x17
 ADD A,(HL)
 CALL gbs_pat
 JR Z,gbs_sd8
@@ -372,7 +365,7 @@ CP 254
 JR C,$+4
 LD A,253
 LD (0x09),A
-LD HL,0x08
+LD L,0x08
 CP (HL)
 JR C,gbs_sd8
 AND 3
@@ -435,7 +428,7 @@ LD HL,0x12
 AND (HL)
 LD (0x06),A
 LD A,(0x17)
-LD HL,0x1A
+LD L,0x1A
 ADD A,(HL)
 CALL gbs_drow
 LD A,(0x1A)
@@ -450,7 +443,7 @@ CP 1
 RET C
 CP 192
 RET NC
-LD HL,0x15
+LD L,0x15
 CP (HL)
 JR C,$+3
 LD (HL),A

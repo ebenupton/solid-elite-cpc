@@ -261,7 +261,6 @@ LD DE,({PV_D})
 LD A,({PC_DN})
 OR A
 JP P,vzm1
-OR A
 SBC HL,DE
 JR NC,vzmQ
 LD A,3
@@ -278,7 +277,6 @@ LD ({R_M1}),A
 JR vzm9
 vzm1:
 EX DE,HL
-OR A
 SBC HL,DE
 JR C,vzmQ
 XOR A
@@ -366,7 +364,6 @@ ADC A,B
 LD C,A
 """
 _t+=f'''LD A,IXL
-LD B,0
 LD ({PC_ST}),A
 LD A,({R_F})
 LD C,A
