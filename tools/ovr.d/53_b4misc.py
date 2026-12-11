@@ -1,6 +1,7 @@
 # Native Z80 for B4: TAS2/TAL2/TA2 (normalise K3 into XX15, then falls into NORM).
 # The shift count is the leading-zero count of W = (OR of mids):(OR of los)|1; W runs in IX, the three
-# 16-bit vectors in HL, BC, DE.  All of K3 (zero page) is stored back as the 6502 leaves it.
+# 16-bit vectors in HL, BC, DE.  The shifted K3 and K3+9 are not stored back (dead: nothing reads them before they
+# are written again).
 O('B4',0xA3B9,0xA3F1,'''LD A,(0x14)
 LD HL,0x17
 OR (HL)
@@ -51,11 +52,6 @@ OR (HL)
 LD (0x4C),A
 JR bzta3
 bzta2:
-LD (0x14),HL
-LD (0x17),BC
-LD (0x1A),DE
-LD A,IXL
-LD (0x1D),A
 LD A,H
 SRL A
 LD HL,0x16

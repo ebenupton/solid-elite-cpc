@@ -211,9 +211,7 @@ LD (6),A
     rsb='LD (0x7A),BC\n' if last else ''
     return f"""{q}LD DE,({x})
 LD BC,({y})
-{_cv5sh4('D','E',pl)}LD IYH,A
-LD A,L
-LD IYL,A
+{_cv5sh4('D','E',pl)}PUSH HL
 {lt}{_cv5sh4('B','C',pl)}LD A,IXH
 XOR D
 XOR B
@@ -225,8 +223,7 @@ SET 7,H
 LD ({x}),HL
 {k}LD H,B
 LD L,C
-{_cv5sr('H','L',pl)}{rsh}LD E,IYL
-LD D,IYH
+{_cv5sr('H','L',pl)}{rsh}POP DE
 {_cv5sub('B')}LD ({y}),HL
 JP {e}
 {t1}:
@@ -235,10 +232,7 @@ LD A,H
 AND 0x80
 EX AF,AF'
 {_cv5sr('H','L',pl)}{_cv5sub('AF')}LD ({x}),HL
-{k}{_cv5sr('B','C',pl)}{rsb}LD A,IYL
-LD L,A
-LD A,IYH
-LD H,A
+{k}{_cv5sr('B','C',pl)}{rsb}POP HL
 ADD HL,BC
 JR NC,{e}b
 SET 7,H
@@ -247,15 +241,23 @@ LD ({y}),HL
 {e}:
 """
 # (size) the inline pairs by two subroutines (ships' yaw group, planets) instead of nine inline copies: DE = x,
-# BC = y, RAT2's sign in IXH -> x' in (czcvx), y' in DE; uses A, A', HL, IY.  +15 NOPs a pair (CALL/RET, x' through
-# czcvx, LD (y),DE), ~200 bytes less a copy.
+# BC = y, RAT2's sign in IXH -> x' in DE, y' in HL; uses A, A', HL.  ~+10 NOPs a pair (CALL/RET), ~200 bytes
+# less a copy.  |x|>>4 is kept on the stack (PUSH HL), and x' takes its place there (EX (SP),HL) until the RET.
 def _cv5s(pl):
     t=_cv5(0x9C,0x9E,False,pl)
     hd='LD DE,(156)\nLD BC,(158)\n'
     assert t.startswith(hd)
     t=t[len(hd):]
     assert t.count('LD (156),HL\n')==2 and t.count('LD (158),HL\n')==2
-    t=t.replace('LD (156),HL\n','LD (czcvx),HL\n').replace('LD (158),HL\n','EX DE,HL\nRET\n')
+    # x' goes onto the stack in |x|>>4's place (EX (SP),HL) and comes back in DE at the end; y' is left in HL
+    a='LD (156),HL\nLD H,B\nLD L,C\n'; assert t.count(a)==1
+    t=t.replace(a,'EX (SP),HL\nEX DE,HL\nLD H,B\nLD L,C\n')
+    a='POP DE\nRES 7,H\n'; assert t.count(a)==1
+    t=t.replace(a,'RES 7,H\n')
+    a='POP HL\nADD HL,BC\n'; assert t.count(a)==1
+    t=t.replace(a,'ADD HL,BC\n')
+    assert t.count('LD (156),HL\n')==1
+    t=t.replace('LD (156),HL\n','EX (SP),HL\n').replace('LD (158),HL\n','POP DE\nRET\n')
     i=t.rindex('RET\n')+4
     e=t[i:-2]
     assert t[i:].endswith(':\n') and t[i:].count('\n')==1,t[i:]
@@ -263,7 +265,7 @@ def _cv5s(pl):
     t=t.replace(f'RET\nJP {e}\n','RET\n'); i=t.rindex('RET\n')+4
     return ('czcv5p' if pl else 'czcv5s')+':\n'+t[:i]
 def _cv5c(x,y,pl):
-    return f'LD DE,({x})\nLD BC,({y})\nCALL {"czcv5p" if pl else "czcv5s"}\nLD ({y}),DE\nLD HL,(czcvx)\nLD ({x}),HL\n'
+    return f'LD DE,({x})\nLD BC,({y})\nCALL {"czcv5p" if pl else "czcv5s"}\nLD ({y}),HL\nLD ({x}),DE\n'
 # QQ11 <> 0 (a chart or other screen in flight: no gate iteration) needs the 6502's leftovers from the last pair:
 # the out-of-line MVS5 (40_logic LM_3E62, which makes them and tests TYPE for the planet's half steps itself) does
 # that pair, for size, instead of four inline copies; it uses IX and IY, and C and E are kept as the inline copy did
@@ -676,7 +678,6 @@ bzsc5bp:
 LD H,A
 LD L,B
 LD (0x0CC7),HL
-LD (0x4A),HL
 RET
 bzsc5p:
 CP 190
@@ -728,7 +729,6 @@ JR NZ,czsi3
 NEG
 czsi3:
 ADD A,220
-LD (0x4D),A
 LD (0x0CCD),A
 LD C,A
 LD HL,(0xA0)
@@ -747,7 +747,6 @@ czsi6:
 LD H,A
 LD L,B
 LD (0x0CC7),HL
-LD (0x4A),HL
 LD L,D
 LD (0x0CCA),HL
 LD A,1
@@ -927,7 +926,6 @@ XOR (HL)
 LD HL,0x9F
 CALL bzmt6
 LD (150),A
-LD HL,(13)
 LD (148),HL
 czrot1:
 LD A,(67)
@@ -943,7 +941,6 @@ XOR (HL)
 LD HL,0xA2
 CALL bzmt6
 LD (164),A
-LD HL,(13)
 LD (162),HL
 EXX
 {mu16(163,162)}
@@ -992,7 +989,6 @@ XOR (HL)
 LD HL,0x9C
 CALL bzmt6
 LD (158),A
-LD HL,(13)
 LD (156),HL
 LD D,0
 JP LB4_B6BC
@@ -1067,9 +1063,7 @@ OR A
 JP P,bzhsp9
 {_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
 {_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
-{_cv5s(True)}{_cv5s(False)}czcvx:
-DW 0
-bzhsp9:
+{_cv5s(True)}{_cv5s(False)}bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13)),ool=True).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
 ;
@@ -1169,7 +1163,7 @@ AND 0x7F
 OR B
 LD (HL),A
 RET
-; bzmt6 = MVT6: (P+2 P+1) +/-= coordinate at HL, sign A; returns the sign in A.  Uses C, DE.
+; bzmt6 = MVT6: (P+2 P+1) +/-= coordinate at HL, sign A; returns the sign in A and (P+2 P+1) in HL.  Uses C, DE.
 bzmt6:
 LD C,A
 LD E,(HL)
@@ -1553,13 +1547,8 @@ LD A,L
 XOR IXH
 czmv2:
 LD (0xA1),A
-{(_czs:=_czstep(0x86,0x9F,False,0x9C,True))[:_czs.rindex("JP ")]}LD A,IXL
-LD L,A
-LD H,C
-LD (86),HL
-LD L,E
+{(_czs:=_czstep(0x86,0x9F,False,0x9C,True))[:_czs.rindex("JP ")]}LD L,E
 LD H,D
-LD (88),HL
 LD (0x9D),HL
 LD A,C
 LD (0x9C),A
@@ -1604,8 +1593,7 @@ LD A,L
 AND 0x7F
 BIT 7,D
 JR NZ,{g}
-{msub}LD A,D
-OR A
+{msub}OR A
 JP M,{n}
 JR NZ,{e}
 OR E
@@ -1623,8 +1611,7 @@ LD D,A
 JP {e}
 {g}:
 RES 7,D
-{msub}LD A,D
-OR A
+{msub}OR A
 JP M,{t}
 JR NZ,{u}
 OR E
@@ -2107,8 +2094,7 @@ LD A,B
 XOR 0x80
 LD ({sgn_dst}),A
 {a}:
-LD ({dst}),HL
-'''
+{'' if dst is None else 'LD ('+str(dst)+'),HL'+chr(10)}'''
 O('B4',0xAEB0,0xB298,f'''; per ship (LL48 entry): the logs and sign bytes of the 9 XX16 entries are patched into czv51 (0 -> log 0, so its
 ; products come out 0 as the 6502's BEQ makes them).
 LD H,HIGH(LB4_9200)
@@ -2634,7 +2620,7 @@ LD A,C
 LD (85),A
 EXX
 LD D,0
-{_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,0x4D,0x4F)}LD B,H
+{_xy(0x9E,0x9C,0x50,0x51,0x4A,0x4C)}{_xy(0xA1,0x9F,0x52,0x53,None,0x4F)}LD B,H
 LD C,L
 LD HL,(0xA2)
 LD A,(0x54)

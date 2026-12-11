@@ -1349,9 +1349,7 @@ for _k in range(5):
 OR A
 JP Z,stqu{_k+1}
 LD L,(IY+{_k})
-LD B,A
 LD E,(IX+{21+_k})
-LD A,B
 CALL stqoG
 LD D,HIGH zsm2
 JP stqu{_k+1}
@@ -2116,11 +2114,8 @@ RET NC
 INC A
 LD C,A
 LD D,0
-; rzdw: r_dw natively: pixels C..E in colour D, wmin/wmax, R_XL/R_XR
+; rzdw: r_dw natively: pixels C..E in colour D, wmin/wmax (R_XL/R_XR, dead after it, are not stored)
 rzdw:
-LD L,C
-LD H,E
-LD (8),HL
 LD HL,({_gwmn})
 LD A,L
 CP C

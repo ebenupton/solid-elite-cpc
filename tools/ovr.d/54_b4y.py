@@ -67,7 +67,6 @@ LD A,20
 LD (121),A
 LD A,(HL)
 OR A
-LD (12),A
 LD C,A
 BIT 7,E
 JR Z,dzsp1

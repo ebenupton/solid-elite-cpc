@@ -354,6 +354,7 @@ LD C,L
 LD D,0
 JP szw
 ; count 1..3, the same count and colour (A = 2 count)
+; (L = C throughout: szm_lp's LD L,C; the _ndx loads below need no LD L,C of their own)
 szm_nz:
 LD D,A
 INC B
@@ -364,15 +365,15 @@ LD H,HIGH({_NDR})
 LD A,(HL)
 CP (IX-0x60)
 JR NZ,szm_spc
-{_ndx(0)}{_bdx(0,'CP (HL)')}JP NZ,tz_b1
+{_ndx(0).replace('LD L,C'+chr(10),'')}{_bdx(0,'CP (HL)').replace('LD L,C'+chr(10),'')}JP NZ,tz_b1
 LD A,D
 CP 4
 JR C,szm_nx
-{_ndx(1)}{_bdx(1,'CP (HL)')}JP NZ,tz_b2
+{_ndx(1).replace('LD L,C'+chr(10),'')}{_bdx(1,'CP (HL)').replace('LD L,C'+chr(10),'')}JP NZ,tz_b2
 LD A,D
 CP 6
 JR C,szm_nx
-{_ndx(2)}{_bdx(2,'CP (HL)')}JP Z,szm_nx
+{_ndx(2).replace('LD L,C'+chr(10),'')}{_bdx(2,'CP (HL)')}JP Z,szm_nx
 szm_chb:
 LD B,0
 JP szq3s

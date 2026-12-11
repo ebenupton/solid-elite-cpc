@@ -896,8 +896,7 @@ SET 7,D'''
 refs['M'].add(0x22BE)
 _thr=[255,255]+[min(255,2*-(-256//_b)) for _b in range(2,32)]
 _body=f'''lz_body:
-LD A,(IX+84)
-LD L,A
+LD L,(IX+84)
 LD H,HIGH mzqc
 LD B,(HL)
 SRL B
