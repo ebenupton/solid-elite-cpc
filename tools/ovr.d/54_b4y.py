@@ -758,7 +758,6 @@ JR Z,dzLc4
 dzLc4:
 LD A,(0x11)
 LD (dzLcr+1),A
-LD (dzLcl+1),A
 LD A,E
 CP L
 PUSH AF
@@ -781,6 +780,11 @@ LD C,A
 LD A,(12)
 LD E,A
 JR C,dzLleft
+; one loop for RIGHT and LEFT: the mask's rotation (RRC B / RLC B) and byte step (INC HL / DEC HL) patched per line
+LD A,0x08
+LD (dzLro+1),A
+LD A,0x23
+LD (dzLri),A
 ; RIGHT from line 0 (D = 129): the 6502's first S step adds 1, which S = 129 does in the plain loop (same sum
 ; and carry: 128 + 1 cannot carry), unless the line ends before that step (no SWAP, Q = 1): S = 128 then
 LD A,(0x0C22)
@@ -791,6 +795,17 @@ LD A,C
 DEC A
 JR NZ,dzLrp
 LD D,128
+JR dzLrp
+dzLleft:
+LD A,0
+LD (dzLro+1),A
+LD A,0x2B
+LD (dzLri),A
+LD D,128
+LD A,(0x0C22)
+OR A
+JR NZ,dzLrx
+DEC C
 dzLrp:
 LD A,B
 dzLcr:
@@ -805,34 +820,12 @@ LD A,D
 ADD A,E
 LD D,A
 JR NC,dzLrp
+dzLro:
 RRC B
 JR NC,dzLrp
+dzLri:
 INC HL
 JR dzLrp
-dzLleft:
-LD D,128
-LD A,(0x0C22)
-OR A
-JR NZ,dzLlx
-DEC C
-dzLlp:
-LD A,B
-dzLcl:
-AND 0
-XOR (HL)
-LD (HL),A
-dzLlx:
-DEC C
-JR Z,dzLey
-"""+_dzup('dzLls')+"""dzLls:
-LD A,D
-ADD A,E
-LD D,A
-JR NC,dzLlp
-RLC B
-JR NC,dzLlp
-DEC HL
-JR dzLlp
 dzLey:
 LD A,B
 LD (122),A

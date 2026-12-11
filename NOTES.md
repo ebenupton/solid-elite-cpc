@@ -1355,3 +1355,11 @@ Second round (on 0eb852b):
 | LL9's JMP PLANET (B4 AB74) dropped: the LL9 head's @J NZ goes to PLANET (2.0/iter); f_flt's first exit @J Z straight to LB6_9433 | -2 | -9 |
 | DIALS bar sources cached in the bar's own CP operand (gr<i>): an unchanged source skips the bar before its shifts, clamp and DILQ compare (9 NOPs, was 18-24, ten bars at 1/iter); g4s_dfix's full passes (and the first pass) turn those JRs off (g4s_dr<i>) | +150 | -118 |
 Gate POISON=0 60214 -> 60079 (-135), live+POISON pass.
+Third round (on 81b1ee4):
+| change | bytes | NOPs/iter |
+|---|---|---|
+| f_sight's eight R_WR checks (fzsg_wc0..7) as one, back to the row's fzsg_wb<K> by a patched JR (K = (L + 4) AND 7; the row blocks are 6 bytes) | -59 | +2.5 |
+| DIALS roll and pitch markers: (ALP1 ALP2) / (BET2 BET1) cached in two CP operands (gm1/gm2), turned off with the bars' for full passes | +49 | ~-40 |
+| DIALS energy banks: ENERGY cached (gen); unchanged, the four bank bars are skipped at once (JP Z to czCQn21); g4s_dfix makes the compare fail by storing NOT ENERGY | +15 | ~-30 |
+| LOIN's Y-major RIGHT and LEFT loops as one: RRC B / RLC B and INC HL / DEC HL patched per line | -19 | +0.7 |
+Gate POISON=0 60079 -> 60009 (-70), live+POISON pass.

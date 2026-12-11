@@ -52,10 +52,25 @@ PUSH DE
 CALL bzqdil
 POP DE
 czCQn1:
-LD A,(71)
+LD HL,(71)
+LD A,L
+gm1a:
+CP 0
+JR NZ,gm1s
+LD A,H
+gm1b:
+CP 0
+g4s_drm1:
+JR Z,czCQn5
+gm1s:
+LD A,L
+LD (gm1a+1),A
+LD A,H
+LD (gm1b+1),A
+LD A,L
 SRL A
 LD B,A
-LD A,(72)
+LD A,H
 OR A
 LD A,15
 JP M,czCQdr1
@@ -78,14 +93,28 @@ LD (0x0A),HL
 LD A,D
 CALL bzqdil2
 czCQn5:
-LD A,(67)
+LD HL,(0x42)
+LD A,L
+gm2a:
+CP 0
+JR NZ,gm2s
+LD A,H
+gm2b:
+CP 0
+g4s_drm2:
+JR Z,czCQn7
+gm2s:
+LD A,L
+LD (gm2a+1),A
+LD A,H
+LD (gm2b+1),A
 OR A
 JR Z,czCQdp1
 ADD A,A
 DEC A
 czCQdp1:
 LD B,A
-LD A,(0x42)
+LD A,L
 OR A
 LD A,15
 JP M,czCQdp2
@@ -137,6 +166,10 @@ czCQn7:
 czqe2:
 LD E,0
 LD A,(0xD7)
+gen:
+CP 0
+JP Z,czCQn21
+LD (gen+1),A
 SRL A
 CP 32
 JR C,czCQw1
@@ -833,11 +866,14 @@ def _raw(m):
             f'LD D,A\nLD HL,LB4_8F82+{i}\nCP (HL)\n{dj or ""}JR Z,{nxt}\n')
 _DIALS,_rn=_rawpat.subn(_raw,_DIALS)
 assert _rn==10, _rn
+# the roll and pitch markers likewise: (ALP1 ALP2) and (BET2 BET1) cached in their CP operands (gm1/gm2), 16 NOPs
+# when unchanged (was ~37); their JRs are turned off with the bars' for the first pass
+_g4dr+=[('m1','czCQn5'),('m2','czCQn7')]
 _g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
 assert _DIALS.count(_g4o)==1
 # (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
 _DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
-_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nXOR A\n'
+_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nLD A,(0xD7)\nCPL\nLD (gen+1),A\nXOR A\n'
          +''.join(f'LD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+''.join(f'LD (g4s_dr{i}+1),A\n' for i,n in _g4dr)+'RET\ng4s_dfr:\nLD (HL),E\n'
          +''.join(f'LD A,{n}-g4s_dj{i}-2\nLD (g4s_dj{i}+1),A\n' for i,n in _g4dj)+''.join(f'LD A,{n}-g4s_dr{i}-2\nLD (g4s_dr{i}+1),A\n' for i,n in _g4dr)+'RET\ng4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 A\nRET\n')
 # a changed bar is drawn by a shared tail (less than 0.05 draws an iteration): czdl6 for the six (6, 0, E) bars,
