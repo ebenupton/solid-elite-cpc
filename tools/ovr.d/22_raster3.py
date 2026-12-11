@@ -1811,7 +1811,7 @@ assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==4,_tzt.count('LD A,C\nRRCA\nR
 def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
 def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'DS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'szq_blk:\nDS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
 # ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
 # read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
 # row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
@@ -1881,7 +1881,7 @@ _n=[_tzt.count(x) for x in ('CALL szw\n'+_szxe,'CALL szk\n'+_szxe,'CALL szw\nJR 
 assert _n==[0,0,2,1],_n
 _tzt=_tzt.replace('CALL szw\n'+_szxe,'JP szwt\n').replace('CALL szk\n'+_szxe,'JP szkt\n')
 _tzt=_tzt.replace('CALL szw\nJR szm_rl\n','JP szwt\n').replace('CALL szk\nJR szm_rl\n','JP szkt\n')
-_i=_tzt.index('DS (-$)&255,0\nszqx:')
+_i=_tzt.index('szq_blk:\nDS (-$)&255,0\nszqx:')
 _tzt=_tzt[:_i]+_SZK+_SZKX+_tzt[_i:]
 _szth='LD HL,(szw_b+1)\nLD B,L\nLD A,(BC)\nLD L,A\n'
 assert _tzt.count('\nszwx:\n')==1 and _tzt.count('\nszkx:\n')==1
@@ -2020,10 +2020,11 @@ assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szyp:')<_tzt.index('s
 XASSERT.append('HIGH(szpt)==HIGH(szqx)+4 && LOW(szpt)==0 && HIGH(szyp)==HIGH(szpt)+1 && HIGH(szcol)==HIGH(szyp)+1 && LOW(szcol)==0')
 O('B5d',0x8242,0x8411,_tzt)
 # (data role) szw_1 / szk_1's masks: page k of LB5_9E00 holds r_lm[x] AND r_rm[3-k]; page 0 is r_lm itself (asserted
-# above), so r_lm is emitted here with pages 1..3 after it (one 1024-byte fixed chunk at the BBC r_lm's place, its users
-# in several segments); r_rm (B5 &9F00) is its own chunk now: the r_lm -> r_rm steps (INC B) load its page instead
-DROP('B5',0x9E00,0x9F00)
-XDATA.append((0x9E00,['LB5_9E00:']+['  DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16)) for k in range(4) for r in range(16)],True))
+# above), so r_lm is emitted here with pages 1..3 after it, and r_rm (B5 &9F00) the page before it: one 1280-byte fixed
+# chunk (its users in several segments); the r_lm -> r_rm steps (INC B/H when r_rm followed r_lm) are DEC B/H
+DROP('B5',0x9E00,0xA000)
+XDATA.append((0x9D00,['LB5_9F00:']+['  DB '+','.join(str(_szrm(x)) for x in range(16*r,16*r+16)) for r in range(16)]+['LB5_9E00:']+['  DB '+','.join(str(_szlm(x)&_szrm(3-k)) for x in range(16*r,16*r+16)) for k in range(4) for r in range(16)],True))
+XASSERT.append('HIGH(LB5_9F00)+1==HIGH(LB5_9E00) && LOW(LB5_9F00)==0')
 
 # ---- r_drg natively with registers (tzdg; 21's rzg kept the r_ov variables in memory): E = row.  The old span
 # (B'/C'), dirty extent (D'/E'), the intact piece (H'/L') in the shadow set, the new span in D/E and in r_nL/r_nR
@@ -2697,8 +2698,12 @@ _hz={'rzcol':(_ovcut(('B5d',0x8507),('rzcol','rzcol3','rzcol1','rzcol4')),57),
      'rzq_g':(_ovcut(('B5d',0x8507),('rzq_g',)),48),
      'rz2_pw':(_ovcut(('B5d',0x88B2),('rz2_pw',)),15)}
 _b0,_t0=OV[_K0]
+# szcae / szcao (4-aligned: tz2s indexes them by a 2-bit sum) into hole 5's spare room at a multiple of 4
+_szc='ALIGN 4\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n'
+assert _t0.count(_szc)==1; _t0=_t0.replace(_szc,'')
+_hz['szcae']=('DS 1,0\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n',5)
 for _mk,_bl,_n,_nx in ((';@SZH3',('rzcol',),59,'szpt+0xC0'),(';@SZH4',('rze0','szcol_f'),63,'szpt+0x100'),
-                       (';@SZH5',('zr1_eg','rzput','rzp_rp'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
+                       (';@SZH5',('zr1_eg','rzput','rzp_rp','szcae'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
     assert _t0.count(_mk+'\n')==1,_mk
     _t0=_t0.replace(_mk+'\n',_hole([_hz[x] for x in _bl],_n,_nx))
 OV[_K0]=(_b0,_t0)

@@ -1345,3 +1345,30 @@ Pitfall (cost a gate run): r_rm = r_lm + 256 was assumed by more than an INC B r
 zspan_1 and the step after its middle-byte run (rzs, zpb_s, zspan) take B from the caller.  Found with a cpce read
 watch on szm1t's pages 1..3 (scratch data_cpce/cpce.c, RWATCH=lo:hi prints each new pc reading there): only szw_1,
 szwx_1, szk_1 and szkx_1 may.  And: cpce without ELITE_ROOT runs /Users/ebenupton/elite_cpc/'s build, not this tree's.
+Second step (same role, on 1a0f6c2):
+| item | how | cb.py | real |
+|---|---|---|---|
+| dzSQT (NORM's sqrt guess, 192 bytes) | it is the meridian's pis_t (B7 &AE32, floor(sqrt(256 h)) for h = 64..255; asserted): NORM reads that (16-bit address arithmetic, no alignment); pis_t becomes fixed data (users in two segments) | -192 | -192 |
+| r_rm | the page just below r_lm (one 1280-byte chunk: r_rm, r_lm, szm1t's pages 1..3): the r_lm -> r_rm steps are DEC B / DEC H (1 NOP, as the old INC) | -11 | -11; the ~5 NOPs/it back |
+| page pads in code: 22_raster3's table block (DS (-$)&255: 134 bytes in step 1's layout, 254 in another) and 50_b4's dzm24t (ALIGN 64: 24..52) | link_tail: a code unit whose first instruction is the alignment is placed among the segment's aligned data where its pad is least, the pad filled as theirs (_AU; the unit ends at its first unconditional end). The table block starts its own piece (a label after the JP before it); dzm24 itself moved after its table | 0 | -158 here |
+| szcae/szcao (4-aligned) | into the szyp hole's spare room at a multiple of 4; the ALIGN 4 goes | -4 | -4..-7 |
+Totals of step 2: cb.py 99272 -> 99063 (-209); segment bytes used 76727 -> 76365 (-362); gate POISON=0 60243
+(step 1 60250, base 60247), live+POISON pass; farcheck 0 findings (654 far sites), --all 0 (1284); all 36
+sessions/cov IDENTICAL.  By annotation (PROF, gate): zxl 10.36 -> 11.22 NOPs/it; the r_lm -> r_rm steps cost as at
+b057d9c; DKS5's CPIR 0.  Both steps against b057d9c: cb.py 100025 -> 99063 (-962), segment bytes 78295 -> 76365
+(-1930), 512 bytes more fixed RAM, gate 60247 -> 60243.
+Looked at and left (data):
+- blueprint header bytes 3 and 16 (the edge data offset, unread since the edges went) as room for FC_DOTE/FC_DOTO (68
+  bytes, read 0.03/it): the BBC overlaps ship data, e.g. the Splinter's 4 faces are bytes 8..23 of the Shuttle's header
+  (byte 16 is read as a face visibility byte by LL9's face loop: czfl/czfxs1 in session mn1).  Any reuse of a
+  blueprint byte must check every type's vertex and face ranges first.
+- zrl/zrh entries 192..231 and 240..255 (56 each) are never read in the gate or the sessions (row 31, and the
+  dashboard rows only gc_bl1's 232..239), but zrl has ~50 users (PIXEL, HLOIN, the flare probes, F_DSTAR ...) whose
+  row range is not bounded below 192 by construction; not taken.
+- the dashboard dot tables dt0E..dtsO (216 bytes, colour AND per-pixel mask) and zsm2 (256): derivable, but at
+  NOPs the budget does not have (zsm2 ~80 NOPs/it); FC face normals (972 bytes) are not derivable exactly from the
+  blueprint normals without a sqrt per face; the pirate types' FC tables differ from their originals only in ramps,
+  but not by a function of the ramp (Cobra: 3 -> 6 and 3 -> 8).
+- other exact duplicates in the image (scratch dups.py, pats.py): only blueprint vertex lists (Cobra/pirate 168,
+  Python/pirate 66, asteroid/hermit 54: inline at XX0+20, not shareable), NA2%/NA% (the commander, a compared
+  region) and the per-bank row-31 copies.

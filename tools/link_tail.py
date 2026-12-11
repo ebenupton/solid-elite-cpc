@@ -6,17 +6,21 @@ os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
 body=[]
 loadmap=[]
-def _dorder(cs,us=()):
+class _AU:
+    """(data role) a code unit that starts with an alignment (its first line DS (-$)&255,0 or ALIGN 64,0: 22_raster3's
+    table block, 50_b4's dzm24t): placed by _dorder like aligned data, where its pad is least (the pad filled as theirs)"""
+    def __init__(s,size,pieces,amask): s.size=size; s.pieces=pieces; s.paddr=0; s.amask=amask
+def _dorder(cs,us=(),au=()):
     """segment data first, from &C000 (page aligned): each page-offset aligned chunk where its pad is smallest, the pad
     filled with unaligned chunks (largest first that fit), then with whole code units (us: (size estimate, pieces),
     largest first that fit), the remaining unaligned chunks after.  Sizes are csize's (exact for data); the DS before
     each aligned chunk still makes the alignment whatever they are.  Returns (order, units placed)."""
-    al=[c for c in cs if isal(c)]; un=sorted([c for c in cs if not isal(c)],key=lambda c:-c.size)
+    al=[c for c in cs if isal(c)]+list(au); un=sorted([c for c in cs if not isal(c)],key=lambda c:-c.size)
     uf=sorted(us,key=lambda u:-u[0]); used=[]
     out=[]; pos=0
     while al:
-        c=min(al,key=lambda c:((c.paddr-pos)&255,-c.size)); al.remove(c)
-        gap=(c.paddr-pos)&255
+        c=min(al,key=lambda c:((c.paddr-pos)&getattr(c,'amask',255),-c.size)); al.remove(c)
+        gap=(c.paddr-pos)&getattr(c,'amask',255)
         for u in list(un):
             if u.size<=gap: out.append(u); un.remove(u); gap-=u.size; pos+=u.size
         for u in list(uf):
@@ -24,29 +28,41 @@ def _dorder(cs,us=()):
         pos+=gap; out.append(c); pos+=c.size
     return out+un,used
 def _units_of(sg):
-    """whole partition units of a segment's pieces, in order: (size estimate with room for far-call growth, pieces)"""
+    """whole partition units of a segment's pieces, in order: (size estimate with room for far-call growth, pieces);
+    and the units that start aligned (_AU)"""
     us=[]
+    def _al(p):     # a piece whose first instruction is an alignment
+        t=[l.strip() for l in p.lines if l.strip() and not l.strip().endswith(':') and not l.strip().startswith(';')][:1]
+        return bool(t) and t[0] in ('DS (-$)&255,0','ALIGN 64,0')
     for p in sg:
-        if us and UNIT_OF.get(id(p))==UNIT_OF.get(id(us[-1][1][-1])) and UNIT_OF.get(id(p)) is not None: us[-1][1].append(p)
+        # (an aligned piece after an unconditional end starts its own unit, which ends at its own first unconditional end)
+        cut=us and _kz_uncond(us[-1][1][-1]) and (_al(p) or _al(us[-1][1][0]))
+        if us and not cut and UNIT_OF.get(id(p))==UNIT_OF.get(id(us[-1][1][-1])) and UNIT_OF.get(id(p)) is not None: us[-1][1].append(p)
         else: us.append([0,[p]])
-    out=[]
+    out=[]; au=[]
     for u in us:
         L=[l for p in u[1] for l in p.lines]
+        t0=[l.strip() for l in L if l.strip() and not l.strip().endswith(':') and not l.strip().startswith(';')][:1]
+        if t0 and t0[0] in ('DS (-$)&255,0','ALIGN 64,0') and not any(re.match(r'\s*(ALIGN |DS \(-)',l) for l in L[L.index(next(l for l in L if l.strip()==t0[0]))+1:]):
+            au.append(_AU(sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4-lsize(t0[0]),u[1],255 if t0[0][0]=='D' else 63)); continue
         if any(re.match(r'\s*(DS |ALIGN )',l) for l in L): continue      # (alignment inside: keep it where it is)
         out.append((sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4,u[1]))
-    return out
+    return out,au
 for k,sg in enumerate(segs):
     body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
     _b0=len(body)
     # code units may fill the pads before page-aligned data (one unit = pieces that fall through into each other)
-    _us=_units_of(sg); _ord,_uused=_dorder(segdata[k],_us)
+    _us,_au=_units_of(sg); _ord,_uused=_dorder(segdata[k],_us,_au)
     for c in _ord:
         if isinstance(c,list):
             for p in c: curpiece[0]=p; body+=conv(p.lines,k)
             continue
+        if isinstance(c,_AU):
+            for p in c.pieces: curpiece[0]=p; body+=conv(p.lines,k)
+            continue
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
-    _uset={id(p) for u in _us if id(u[1]) in _uused for p in u[1]}
+    _uset={id(p) for u in _us if id(u[1]) in _uused for p in u[1]}|{id(p) for a in _au for p in a.pieces}
     for p in sg:
         if id(p) in _uset: continue
         curpiece[0]=p; body+=conv(p.lines,k)
