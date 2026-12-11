@@ -127,7 +127,6 @@ OR A
 JR NZ,hk_bpr
 LD C,128
 hk_bpr:
-LD A,(124)
 RET
 hk_redu:
 LD (124),A
@@ -140,7 +139,6 @@ hk_rd1:
 LD C,A
 OR A
 JP M,hk_djd
-LD A,L
 RET
 LB4_A521:
 LD HL,0xD0
@@ -435,8 +433,6 @@ JR NZ,hrm_l
 LD (LB5_98AF),BC
 LD (LB5_98B1),HL
 POP DE
-LD B,A
-LD C,A
 RET
 LB5_98EE:
 PUSH DE
@@ -472,19 +468,25 @@ RET''')
 # XX19 round the frame's ship draw, by 16-bit moves where the bytes pair up. Exits as the 6502: A = XX19+1;
 # f_gkeep's flags from DEC f_gz (taken without touching carry: INC/DEC test of f_gz bit 7).
 for _a in range(0x994B,0x995F): refs['B6'].add(_a)
-_gz=[(2,2),(4,2),(0x79,1),(0x36,2),(0x9C,2),(0x9E,2),(0xA0,2),(0xA2,2),(0xA4,1),(0xBB,1),(0xBD,2)]
+_gz=[(2,2),(4,2),(0x79,1),(0x36,2),(0x9C,9),(0xBB,1),(0xBD,2)]
+# (size) INWK+0..8 by LDIR (E is dead at both exits, C at f_gkeep's (f_gback keeps it in A), D is put back to 0), INWK+31 then
+# through the pointer LDIR leaves (DE in f_gkeep, HL in f_gback): +16 NOPs a call (0.23 calls/iter), -36 bytes
 def _gmv(back):
     t=''; k=0x994B
     for z,n in _gz:
         a,b=(f'LB6_{k:04X}',str(z)) if back else (str(z),f'LB6_{k:04X}')
-        t+=(f'LD HL,({a})\nLD ({b}),HL\n' if n==2 else f'LD A,({a})\nLD ({b}),A\n'); k+=n
+        if n==9: t+=f'LD HL,{a}\nLD DE,{b}\nLD A,C\nLD BC,9\nLDIR\nLD C,A\n' if back else f'LD HL,{a}\nLD DE,{b}\nLD BC,9\nLDIR\n'
+        elif z==0xBB: t+='LD A,(HL)\nLD (187),A\n' if back else 'LD A,(187)\nLD (DE),A\n'
+        else: t+=(f'LD HL,({a})\nLD ({b}),HL\n' if n==2 else f'LD A,({a})\nLD ({b}),A\n')
+        k+=n
     return t
-O('B6',0x995F,0x99C7,'LD HL,LB6_995E\nBIT 7,(HL)\nRET NZ\n'+_gmv(False)+'LD A,H\nLD HL,LB6_995E\nDEC (HL)\nRET')
-O('B6',0x99C7,0x9A2A,'XOR A\nLD (LB6_995E),A\n'+_gmv(True)+'LD A,H\nRET')
+O('B6',0x995F,0x99C7,'LD HL,LB6_995E\nBIT 7,(HL)\nRET NZ\n'+_gmv(False)+'LD D,B\nLD HL,LB6_995E\nDEC (HL)\nRET')
+O('B6',0x99C7,0x9A2A,'XOR A\nLD (LB6_995E),A\n'+_gmv(True)+'RET')
 
 # ---- ls_seed (B4 BC1C-BD26, the light vector from the sun or planet): copy, signs, normalise until a high byte has
 # bit 6, s = sum of QS(high bytes), l = 1 + the largest X with QS(X) < s (binary search), then each LVH:LVL =
 # (high/2 as 8.8) DIV l, halved, negated for a negative axis. lv_cnt = 0, lv_ok = &C0, LVL/LVH as the 6502;
+# (size) the three axes' divides by one loop (IX: LVL/LVH and the sign, IY: the high byte, 3 apart);
 # the lv_w/lv_sg workspace is B4 data (not compared state) and is kept only where it is used; X = &FF and Y kept
 # on the fall into lv_ll (52_b4light), which needs neither. All zero: X = A = 0, Z set, to ls_rot as the BEQ.
 refs['M'].add(0x7000); refs['M'].add(0x7200)
@@ -515,7 +517,7 @@ INC L
 INC L
 INC L
 DJNZ hls_1
-LD HL,LB4_BE4E
+LD L,LOW(LB4_BE4E)
 XOR A
 LD B,9
 hls_2:
@@ -524,10 +526,9 @@ INC L
 DJNZ hls_2
 JR NZ,hls_4
 POP DE
-LD C,A
 @J LB4_BBE4
 hls_4:
-LD HL,LB4_BE50
+LD L,LOW(LB4_BE50)
 LD A,(HL)
 LD L,LOW(LB4_BE53)
 OR (HL)
@@ -573,7 +574,6 @@ LD H,HIGH(LM_7200)
 LD A,(HL)
 ADC A,D
 LD D,A
-LD C,0
 LD B,0x80
 hls_6:
 LD A,C
@@ -591,32 +591,23 @@ hls_7:
 SRL B
 JR NZ,hls_6
 INC C
-LD A,(LB4_BE56)
+LD IX,LB4_BE46
+LD IY,LB4_BE56
+LD E,3
+hls_8:
+LD A,(IY+0)
 CALL hls_dv
-LD A,(LB4_BE59)
+LD A,(IX+LB4_BE59-LB4_BE46)
 CALL hls_ng
-LD A,L
-LD (LB4_BE46),A
-LD A,H
-LD (LB4_BE49),A
-LD A,(LB4_BE53)
-CALL hls_dv
-LD A,(LB4_BE58)
-CALL hls_ng
-LD A,L
-LD (LB4_BE45),A
-LD A,H
-LD (LB4_BE48),A
-LD A,(LB4_BE50)
-CALL hls_dv
-LD A,(LB4_BE57)
-CALL hls_ng
-LD A,L
-LD (LB4_BE44),A
-LD A,H
-LD (LB4_BE47),A
+LD (IX+0),L
+LD (IX+3),H
+DEC IX
+DEC IY
+DEC IY
+DEC IY
+DEC E
+JR NZ,hls_8
 POP DE
-LD C,0xFF
 LD A,0xC0
 LD (LB4_BE4A),A
 @J LB4_BD26
@@ -666,7 +657,7 @@ LD E,A
 LD A,(0x13)
 INC A
 JP Z,LM_2BE1
-@ACC set 4 -
+CALL zacc_set4
 LD A,E
 OR A
 JP Z,LM_2BE1
@@ -722,11 +713,10 @@ INC (HL)
 CP 24
 JR C,hch_r3
 @C LM_1F36
-@ACC set 4 -
+CALL zacc_set4
 LD A,1
 LD (16),A
 LD (18),A
-LD A,(0x14)
 JP LM_2BE1
 hch_r3:
 @C LM_25FB
@@ -740,8 +730,7 @@ LD A,(10)
 ADD A,8
 LD (14),A
 LD A,(11)
-LD (15),A
-LD E,7''')
+LD (15),A''')
 
 # ---- f_cell (B6 80C8-80F0): F_TM + Y*32 + X (X < 32) into f_tmld's and f_tmst's operand slots, by rotates and
 # one 16-bit store each. A = the high byte, N/Z/C from its ADC, as the 6502 leaves them.
@@ -798,7 +787,6 @@ LD L,A
 LD H,0
 LD A,(HL)
 LD (121),A
-LD C,A
 LD A,(75)
 @C LM_7F7B
 LD (123),A
@@ -810,7 +798,6 @@ LD L,A
 LD H,0
 LD A,(HL)
 LD (121),A
-LD C,A
 LD A,(76)''')
 
 # ---- DASC/TT26 head (M 74CF-74F8): SC = X, DTW8 = &FF, DTW2 = &FF after a separator ('.', ':', 10, 12, ' ',
@@ -863,7 +850,6 @@ LD L,A
 LD H,0
 LD A,(HL)
 LD (121),A
-LD C,A
 LD A,L
 ADD A,6
 LD L,A
@@ -873,17 +859,15 @@ EX AF,AF'
 LD A,C
 LD (12),A
 LD A,(14)
-LD E,A
 ADD A,0xA6
 LD L,A
 LD H,0
 LD A,(HL)
-LD C,A
 LD (121),A
 EX AF,AF'
 XOR 0x80''')
 
 # ---- BPRNT's 4-byte copies (M 7437-7440 tt35: K to XX15; M 7483-748A tt38: XX15 to K) as two 16-bit moves
 # each, not the indexed loops. X ends &FF as the loops leave it (the next code sets X and the flags again anyway).
-O('M',0x7437,0x7440,'LD HL,(0x56)\nLD (0x4A),HL\nLD HL,(0x58)\nLD (0x4C),HL\nLD C,255')
-O('M',0x7483,0x748A,'LD HL,(0x4A)\nLD (0x56),HL\nLD HL,(0x4C)\nLD (0x58),HL\nLD C,255')
+O('M',0x7437,0x7440,'LD HL,(0x56)\nLD (0x4A),HL\nLD HL,(0x58)\nLD (0x4C),HL')
+O('M',0x7483,0x748A,'LD HL,(0x4A)\nLD (0x56),HL\nLD HL,(0x4C)\nLD (0x58),HL')

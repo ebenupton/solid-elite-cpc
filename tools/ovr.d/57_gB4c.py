@@ -232,49 +232,48 @@ RET
 gc_118:
 LD HL,(0x4A)
 BIT 7,H
-JR Z,gc_119
-EX DE,HL
-@C gc_120
-LD HL,(0x4C)
-ADD HL,DE
-LD (0x4C),HL
-LD HL,0
-LD (0x4A),HL
-JR gc_134
-gc_119:
+JR NZ,gc_11n
 LD A,H
 OR A
 JR Z,gc_134
 DEC H
+gc_11n:
+; (size) x < 0 and x > 255 share the y step: x clamps to 0 or 255 by the sign of H, kept on the stack
+PUSH HL
 EX DE,HL
 @C gc_120
 LD HL,(0x4C)
 ADD HL,DE
 LD (0x4C),HL
-LD HL,0x00FF
+POP AF
+RLA
+SBC A,A
+CPL
+LD L,A
+LD H,0
 LD (0x4A),HL
 gc_134:
 LD HL,(0x4C)
 BIT 7,H
-JR Z,gc_135
-EX DE,HL
-@C gc_123
-LD HL,(0x4A)
-ADD HL,DE
-LD (0x4A),HL
-LD HL,0
-LD (0x4C),HL
-gc_135:
-LD HL,(0x4C)
+JR NZ,gc_13n
 LD DE,0xFF40
 ADD HL,DE
 RET NC
+gc_13n:
+; (size) y < 0 and y > 191 share the x step: y clamps to 0 or 191 by the sign of H (the callers read no flags)
+PUSH HL
 EX DE,HL
 @C gc_123
 LD HL,(0x4A)
 ADD HL,DE
 LD (0x4A),HL
-LD HL,0x00BF
+POP AF
+RLA
+SBC A,A
+CPL
+AND 0xBF
+LD L,A
+LD H,0
 LD (0x4C),HL
 RET
 LB4_B470:
@@ -555,8 +554,7 @@ XOR (HL)
 LD (HL),A
 LD D,0
 gc_hl6:
-CALL zacc_clr6
-RET''')
+JP zacc_clr6''')
 
 # ---- B4 PIXEL2's JMP H_STAR and PIXEL / PX2 / PXOFF (894E-89B2): H_DOT's test in line (QQ11 OR GFORCE = 0: hdA,
 # then G_PDOT as H_DOT's return drop would), else the dot (or two rows when ZZ < 80) straight into the CPC screen.
@@ -620,8 +618,7 @@ LD (HL),A
 gc_px9:
 POP DE
 LD D,0
-CALL zacc_clr6
-RET
+JP zacc_clr6
 LB4_89AF:
 @J LM_285F''')
 

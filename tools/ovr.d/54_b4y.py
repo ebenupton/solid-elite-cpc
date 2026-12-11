@@ -101,7 +101,6 @@ LD A,0xCC
 SBC A,C
 LD (0x0C83),A
 LD A,(0x4C)
-LD C,A
 OR A
 LD A,0x0F
 JP P,dzsp2
@@ -400,7 +399,6 @@ LD H,A
 LD (12),HL
 LD A,L
 OR C
-LD BC,0
 RET''')
 
 # LL41/EE29/LL90 (AACA-AB07): XX2 all visible for an exploding ship, else XX20 and the XX18 scaling loop with
@@ -416,7 +414,6 @@ ADD HL,DE
 LD A,(HL)
 SRL A
 SRL A
-LD C,A
 LD B,A
 INC B
 LD HL,0x14
@@ -425,7 +422,7 @@ LD (HL),255
 INC L
 DJNZ dzee30
 LD C,B
-LD HL,0x8D
+LD L,0x8D
 LD (HL),B
 LD A,255
 @J  LB4_AE93
@@ -441,10 +438,8 @@ LD E,18
 LD HL,(0x36)
 ADD HL,DE
 LD C,(HL)
-LD E,0
 LD A,(0x6B)
-INC A
-DEC A
+OR A
 JR Z,LB4_AC9E
 LD HL,(0x6A)
 LD B,L
@@ -458,17 +453,12 @@ SRL D
 RR E
 SRL A
 RR B
-INC A
-DEC A
+OR A
 JR NZ,dzl90
 LD (0x67),HL
 LD (0x64),DE
 LD A,B
-LD (0x6A),A
-LD A,0
-LD B,A
-LD D,A
-LD E,A''')
+LD (0x6A),A''')
 
 # ---------------- LOIN/LOINQ (823F-8851): the Elite line, drawn straight into the CPC screen ----------------
 # The 6502 keeps SC/SCH (the BBC cell base, minus 248 in the DOWN variant) and steps them; here HL is the CPC byte
@@ -514,9 +504,9 @@ INC H
 """
 _dzt="""LD A,E
 LD (0x7E),A
-@ACC set 6 -
+CALL zacc_set6
 CALL LB4_825D
-@ACC clr 6 -
+CALL zacc_clr6
 LD A,(0x7E)
 LD E,A
 INC E
@@ -583,7 +573,7 @@ LD C,A
 LD A,(121)
 LD E,A
 LD D,128
-JP NC,dzLdown
+JR NC,dzLdown
 LD A,(0x0C22)
 OR A
 JR NZ,dzLsu
@@ -682,7 +672,7 @@ CALL dzLsc
 LD BC,0xFF08
 ADD HL,BC
 LD C,0
-JP dzLfin
+JR dzLfin
 dzlg:
 LD L,A
 LD B,A
@@ -777,7 +767,7 @@ POP AF
 LD A,(121)
 INC A
 DEC A
-JP Z,dzLq0
+JR Z,dzLq0
 INC A
 LD C,A
 LD A,(12)
@@ -800,7 +790,7 @@ JR NZ,dzLrp
 LD D,128
 JR dzLrp
 dzLleft:
-LD A,0
+XOR A
 LD (dzLro+1),A
 LD A,0x2B
 LD (dzLri),A

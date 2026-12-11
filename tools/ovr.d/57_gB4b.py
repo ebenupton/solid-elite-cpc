@@ -959,16 +959,14 @@ RET C
 @J LB4_9D6A''')
 
 # ---- PLF3M3 (JMP WPLS = RTS), SUN
-O('B4',0x9CE1,0x9CEC,'''RET
-LB4_9CE4:
+O('B4',0x9CE1,0x9CEC,'''LB4_9CE4:
 @C LB4_9DB3
 RET C
 @J LM_293B''')
 
 # ---- RTS2, CIRCLE (H_CIRC in flight drops its return: bound to LB4_9CF0 in kzpart), CIRCLE2/PLL3 (BLINE's carry
 # in is 0 on both sides; FMLTU2's first carry in is dead: CPX #33 overwrites it on every path)
-O('B4',0x9CEF,0x9D6A,'''RET
-LB4_9CF0:
+O('B4',0x9CEF,0x9D6A,'''LB4_9CF0:
 @C LM_27F3
 @C LB4_9DB3
 RET C
