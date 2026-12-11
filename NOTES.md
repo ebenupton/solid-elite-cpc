@@ -1372,3 +1372,60 @@ Looked at and left (data):
 - other exact duplicates in the image (scratch dups.py, pats.py): only blueprint vertex lists (Cobra/pirate 168,
   Python/pirate 66, asteroid/hermit 54: inline at XX0+20, not shareable), NA2%/NA% (the commander, a compared
   region) and the per-bank row-31 copies.
+
+## Cold code: bank stubs gone, liveness peepholes, dead code (role cold, 11 December 2026, on master b057d9c)
+Brief: shrink the code the gate runs rarely or never (docked screens, market, equip, charts, disc, title, missions,
+launch/dock) by hand. The cold UI code was already written for size (2.3-2.5 bytes per 6502 instruction), so the
+yield is in the glue around it and in what a liveness analysis can prove dead.
+| step | bytes (cb.py code) | gate POISON=0 |
+|---|---|---|
+| master b057d9c | 79229 | 60247 |
+| 1. STUBS4 (M 209D-22B6, 57 stubs: to4, a B4/M routine, to7) gone: the 183 B7c call sites call the routines straight; DETOK's JMTB entries by LALIAS; only FRCE's jump stub left | 78881 (-348) | 60248 |
+| 2. STUBS7's to7 is dead: gmto7x leaves only to4 as the return address; the jump stubs into B7c (BAY, 946B), NEWBRK's getzp/DOSNMI stubs and TT27's DOXC stub (LD (XC),A and to4 in line) gone; 70_cold calls G_HANG0/G_HANGAR/G_HLL9 itself (hang0/hangf/hall9 JMPs gone) | 78831 (-50) | 60253 |
+| 3. czosc (getzp, DOSCLI, getzp for the four disc commands), f_sight's two K-mode trampolines lose a dead LD A,(tA) : INC A : DEC A, MA's NWSHP test and SOLAR's AND without the carry dance (carry dead: z80flow) | 78799 (-32) | 60251 |
+| 4. z80flow findings on lines run < 0.01/iter in 70_cold, 72_gM, 57_gB4a/b/c: dead instructions (6502 exit registers no caller reads), no-ops, LD HL,0x00nn -> LD L,nn where H is known (numeric operands only: a label's page can move), LD A,0 -> XOR A with the flags dead, a never-taken JR | 78677 (-122) | 60246 |
+| 5. gmto7x and to4 (zto4) in the runtime (13 bytes; 65 free after): the 16 single-use tail-jump stubs into B7c become CALL gmto7x : @J t at the site (the same stack as the stub's), 10 single-use call stubs with no return drop in t become @C t : CALL zto4; MA's ASL : SEC : ROR INWK+31 / INWK+36 as SET 7,(HL) where no flag is live after (4 of 6) | 78574 (-103) | 60235 |
+| 6. dead code (tools/zreach.py): WPLS (B4 9DB1, the 6502's sun line heap: the sun is native), JMP BAY at 915A, setints' RTS at 8028, DA7's BIT skip at M 7598 | 78504 (-70) | 60235 |
+| farcheck --all: six step-4 partial loads read H after a call that a layout could make far (CHPR's RR4 tail, LB4_9ED6's and LM_3BBC's entries, TT11/BPRNT after TT26): back to LD HL,nn | 78510 (+6) | 60235 (live+POISON run) |
+Totals: cb.py code 79229 -> 78510 (-719), data 20796 (same); runtime +13 (65 bytes free). Gate POISON=0 60247 ->
+60235, live+POISON pass; farcheck and farcheck --all 0 findings.
+- &F4 (the BBC's ROM-bank copy) is read only by the save/restore pairs (G_CHAR/G_DELCHAR/G_CLRTEXT, TTX66M), never by
+  the interrupt or the CPC runtime, and the gate/sessions compare it only at MLOOP. B7c code is entered only through
+  a STUBS7 stub (whose to4 rewrites &F4 on the way out) and reaches the main loop only through that return or FRCE's
+  jump stub (to4), so neither to7 nor the to4/to7 pair around a B7c -> B4/M call is observable. STUBS7's to4 stays
+  (B4 callers may hold &F4 = 6 after a frame trampoline). A stub whose t drops its own return address (POP / zdrop
+  in t itself) is not inlined as @C t : CALL zto4 (the drop would land in the caller's frame); the tail form keeps
+  the stub's stack exactly. Drops deeper down (H_DEL dropping CHPR's frame) are inside t either way.
+- z80flow (tools/z80flow): `z80flow.py findings` lists dead_insn / noop / redundant_load / ld0_xor with the source line;
+  a script applied those whose source line text equals the instruction (one edit per line, every instance flagged)
+  and the byte count checked against the expectation. Not applied: 11_disc (z80flow decodes ports by the high byte;
+  the FDC's &FB7E/&FB7F differ in the low byte, so its "dead INC C" is live), partial loads with a label operand,
+  lines in other roles' hot files (left for a later pass: ~330 bytes of findings on lines run < 0.01/iter there).
+- Sessions replayed IDENTICAL (state + both framebuffers, own live masks): step 1 build: pt3 dd1 mk1 eq1 eq2 px3 md1
+  pc1 pn1 tr1 pm1 dj1 sv2 dm5 py1 dm7 pr1 cr2 kc3 mf1 ps1 pb1 px1 dn1 (24); final build: see the next entry.
+Second pass (same role, same day):
+| step | bytes (cb.py code) | gate POISON=0 |
+|---|---|---|
+| 7. gmto7s (SCF : gmto7x, TT102's 11 screen keys), TT102's 'O' key (TT103, ping, TT103) and SIGHT's two TT15 calls with one to4 at the end (stubs 2028, 2076 gone), second-round findings and INC A : DEC A -> OR A where only Z/S are live (70_cold, 72_gM, 57_gB4*) | 78462 (-48) | 60246 |
+| 9. fix: nine partial loads (LD L,nn / LD C,nn trusting H / B) back to LD HL,nn / LD BC,nn: TACTICS' LM_75EF head and gmtn4 (farcheck --all: reached by G far jumps in commit 7's layout), and seven more whose H/B the forward analysis of the new build no longer knows (scratchpad lowchk.py: every LD r,LOW(n) left has its high register known = HIGH(n)) | 78471 (+9) | 60235 (live+POISON pass, farcheck 0 and --all 0) |
+- Lessons: (1) z80flow's "H already holds" is for one layout's near/far mix: farcheck --all and a re-run of the forward
+  analysis on the new build are the checks. (2) Findings are not jointly valid: a value finding ("D already 0") can
+  rest on an instruction another finding deletes as dead ("LD D,B": dead because D is reloaded by the very load the
+  value finding shortens). Apply one kind per pass (dead deletions are jointly safe; value-based ones are not), then
+  re-analyse. A batch over the other roles' files (step 8, -263 bytes by count) failed exactly so: iteration 0 (54_b4y's
+  LB4_9A5D copy set-up), 648 (31/32 planet) and 1295 (wild PC); it was dropped, and 22_raster3/51_b4dials refuse such
+  edits anyway (template asserts). Redo per kind and per file, with re-analysis between passes.
+- Sessions replayed IDENTICAL on the step-6 build (commit 8535741, frozen): all 36 sessions/cov sessions (cr2 cr3 cs2
+  dd1 dj1 dm4 dm5 dm7 dn1 eq1 eq2 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1 pb2 pc1 pl1 pm1 pn1 pn2 pr1 ps1 ps2 pt3 px1 px3 py1 sc1
+  sv1 sv2 tr1).
+| 10. a dead-only pass over the other files also failed at iteration 0, and 54_b4y alone reproduces it (its LD D,B /
+LD B,0 / LD C,&FF restorations of the B = D = 0 convention after LDIR, "dead" by z80flow): z80flow's dead_insn is not
+sound for those, so three such deletions of mine were put back too (r7_rowrep's LD D,B after LDDR, 72_gM's LD D,0
+before RET NC and gmdal6's LD B,0) | 78476 (+5) | 60235 (live+POISON pass, farcheck 0 and --all 0) |
+- Worth a look by whoever owns tools/z80flow: why LD D,B / LD B,0 after LDIR/LDDR in 54_b4y (B4 9A5D's copy set-up,
+  LL41's tail) are reported dead. Until then, keep B/D zeroing out of any automatic edit.
+- Sessions on the final build (commit 0c37779's tree, frozen): cr3 cs2 dd1 dj1 dm7 eq1 eq2 kc3 md1 mk1 mn1 pc1 pm1 pr1 pt3 px3 sv2 tr1 IDENTICAL (18); the last step only puts three B/D zeroings back.
+Final: cb.py code 79229 -> 78476 (-753), data 20796 (same), runtime +14 (gmto7s/gmto7x/zto4); gate POISON=0 60247 -> 60235.
+Left: the z80flow findings in the other roles (~260 bytes by count) need a sound dead/value pass per kind and file; the
+remaining STUBS7 stubs (SVE 1F5C, RES2 1F80 x2, TT162 2088) and FRCE's jump stub; TT102's 0x86 key keeps a redundant
+CALL zto4 (3 bytes); the cold UI code proper is at ~2.3 bytes per 6502 instruction, its next gains are structural.

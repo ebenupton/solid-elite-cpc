@@ -40,6 +40,7 @@ for _m,_a,_b in (
         ('B4',0x9553,0x9579),   # BUMP2, REDU2, djd1 (in line in 45_hot's DK152)
         ('M',0x3C6D,0x3C70),
         ('M',0x2F9E,0x2F9F),    # RTS after the empty T1SYNC (nothing reaches it)
+        ('M',0x7598,0x7599),    # DA7's EQUB &2C (BIT skip): 72_gM's TT26 jumps to BELL's LM_759B itself
         ('M',0x2BFF,0x2C00),    # RTS after 40_logic's ZES1/ZES2 (which ends in its own jump)    # mlqh (after the dead mlqr; its JMP mu5 was mu5's only outside entry)
         ):
     O(_m,_a,_b)

@@ -317,6 +317,19 @@ zclv:
     RET
 zoscli:
     RET
+; to4 (M 1F2A: the ROM-bank byte &F4 = 4; A and flags kept) and gmto7x (cold, 72_gM's bank stubs): CALL gmto7x :
+; @J t leaves to4 as t's return address and jumps on (a tail call of t that maps &F4 back on the way out). In the
+; runtime so that any segment's code can CALL it straight (the stack trick does not survive a far call's frames).
+gmto7s:
+    SCF
+gmto7x:
+    LD HL,zto4
+    EX (SP),HL
+    JP (HL)
+zto4:
+    LD HL,244
+    LD (HL),4
+    RET
 ; cold UI set-ups with the value inline (hand-written sites: CALL zixc : DB n = LD A,n : LD (XC),A, zicol for COL):
 ; A = n, flags kept, HL lost.  Plain CALLs (the runtime is always mapped; the byte is read from the caller's segment)
 zixc:

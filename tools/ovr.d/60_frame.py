@@ -13,7 +13,7 @@ def _hzT(bank,target,save=True):
     return t+f'@C {target}\nLD (LM_22D3),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22D3)\nINC A\nDEC A\n'
 # a trampoline that tests KMODE first (T_SPAN, T_MARKDIRTY): K mode goes through it, else straight
 _hzk=[0]
-def _hzTk(stub,target):
+def _hzTk(stub,target,tail=True):
     _hzk[0]+=1; k=_hzk[0]
     return f'''LD (LM_22D3),A
 LD A,(LM_22CB)
@@ -30,10 +30,10 @@ LD A,(LM_22D3)
 LD (LM_22D3),A
 LD A,6
 LD (0xF4),A
-LD A,(LM_22D3)
+'''+('''LD A,(LM_22D3)
 INC A
 DEC A
-hztk{k}b:
+''' if tail else '')+f'''hztk{k}b:
 '''
 def _fzO(mp,a,b,t=''):
     if (mp,a) in _OFF: return
@@ -2660,12 +2660,12 @@ LD (8),A
 LD A,117
 LD (9),A
 LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0')+'''LD A,139
+'''+_hzTk('LM_2331','LB5_B0C0',False)+'''LD A,139
 LD (8),A
 LD A,148
 LD (9),A
 LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0')+'''LD A,(LB6_80C6)
+'''+_hzTk('LM_2331','LB5_B0C0',False)+'''LD A,(LB6_80C6)
 AND 0x88
 LD C,A
 '''+_varm()+'''LD C,0
