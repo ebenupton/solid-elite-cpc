@@ -100,7 +100,7 @@ def load(root=ROOT, quiet=False):
         p = l.split()
         if len(p) == 3:
             f, bank, off = p[0][:-4], int(p[1]), int(p[2])
-            load_at[f] = 0xC000 if f.startswith('seg') else (0x8000 if bank == 2 else 0) + off
+            load_at[f] = 0xC000 if f.startswith('seg') else (0x8000 if bank == 2 else 0x4000 if bank in (1, 3) else 0) + off   # (banks 1/3: the screens at &4000, row-31 thunks)
     for (n, sp, f) in blocks:
         data = open(out + f + '.bin', 'rb').read()
         org = load_at[f]

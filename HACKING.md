@@ -82,7 +82,7 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
   bank 1 mapped for one instruction (rt.asm zh1r; zh1t turns a linear offset into an address). cpce stops with
   HOLEWRITE on any write there with bank 1 at &4000.
 - Far calls: @C/@J to a hot target become CALL/JP zd<s>_<t> (direct) or LD HL,t : CALL/JP zc<s>_<k> (pair); the
-  rest go through G<s>_<t>. HL is clobbered (as before); A, F, BC, DE kept; BC' and AF' as before.
+  rest go through G<s>_<t>. HL is clobbered (as before); A, F, BC, DE kept; BC' and AF' as before. Check with tools/farcheck.py (below).
 - ACCCON: CALL zacc_set<m> / zacc_clr<m> (m = the TSB/TRB mask, e.g. 4) from any segment's code (hand-written too)
   needs no A and keeps A, F and C'; link.py makes a per-segment variant. x6z emits it for LDA #m : TSB/TRB &FE34.
 - Stack tricks: SPOK.append((label, length)) in an override lets SP sit in [label, label+length] while interrupts
@@ -128,3 +128,25 @@ hangar, new-system setup) is replaced by hand-written Z80 written for bytes, not
   a label, and kzpart may put the pieces in different segments); only JR/DJNZ (never split) and RET stay plain.
   Conditional calls have no @ form: JR over an @C. Local labels: cz<routine><n>, unique across ovr.d and rt.asm.
 - Data labels the text uses (JSTGY, HANGFLAG, QQ23_C...) go in refs[...] so x6z emits them.
+
+## Far-call check (tools/farcheck.py)
+A far @C/@J goes through a thunk: on entry HL = the target address and B' C' are changed (the global F_ thunk also
+changes A' F' and pushes a word; zd<s>_t keeps HL); on return B' C' are changed, and through F_ also HL and A' F'.
+A, F (all flags), BC, DE and IX/IY pass unchanged both ways. Whether a site is far depends on the layout, so code that
+keeps or passes a value in HL, AF' or BC' across an @C/@J (or relies on H = 0 left by the caller) works until a merge,
+a relayout or a JP->JR moves the partition (dm7 on the density merge: 72_gM's TAS7 @J into gmts71 with HL live).
+After linking (gate.sh, or tools/link.py):
+
+    python3 tools/farcheck.py [-v]     the far sites of THIS layout (~90 s)
+    python3 tools/farcheck.py --all    also every near @C/@J of the hand-written code, as if a layout made it far
+    python3 tools/farcheck.py --why LABEL REG...   where routine LABEL reads REG (e.g. H L, "B'") before writing it
+
+Both must print "0 findings". Reported: ENTRY (the callee reads HL / A'F' / B'C' before writing it), AFTER (the
+caller reads, after the return, something the thunk changed, e.g. HL kept across the call or returned through F_),
+TAIL (the same for a far tail jump, at the routine's callers), XSEG (a direct load/store/jump/address naming a label in
+another segment). It is tools/z80flow's liveness and callee summaries with the current link's thunk forms (G, pair
+zc/kzt, zd, F, @JX) modelled; code it cannot see into (stack games, unresolved jumps) is taken to follow the convention
+above (HL and the shadow set dead), and such callees are walked from their entry instead (-v lists them). --all skips
+sites that no split point separates from their target (one piece: never far). The ;@Cn comment link.py puts before
+each near @C marks them for it (binaries unchanged). Fix by setting the value inside the callee, or, when it must come
+from the caller, use a plain CALL/JP/JR: kzpart then keeps both in one segment.

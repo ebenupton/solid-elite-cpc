@@ -1241,3 +1241,38 @@ Verification on the final build (master 5fb45f5 + this): gate POISON=0 59909 (ma
 replayable sessions/cov replays IDENTICAL (state + both framebuffers, own live masks), none stopped by HOLEWRITE,
 ROW31WRITE or WILD (text-heavy ones among them: eq1/eq2 purchases, md1/pt3 missions and briefings, px1 data on systems,
 pn1/pn2 title and commander load, kc2/kc3 keyboard screens).
+## Far-call latent bugs and tools/farcheck.py, 11 December 2026 (role fL, on master 5fb45f5)
+A far @C/@J goes through a thunk: on entry HL = the target address and B' C' are changed; on return B' C' are changed
+(through the global F_ thunk also HL and A' F'). A, F, BC, DE, IX, IY pass. Code that keeps or passes HL/BC'/AF' across
+an @C/@J, or assumes H = 0 from its caller, works until a merge, relayout or JP->JR moves the partition.
+- dm7 on the density merge (0173678; IDENTICAL on master and on b41e0b8 alone) desynced at 1056. RWATCH=75 (BBC) and
+  WLOG=75 (CPC) on the replay: the BBC writes DELTA = 14 at DOKEY's STA DELTA (B4 A4BA, docking computer on), the CPC 16:
+  DOCKIT's result INWK+27 differed. 72_gM's TAS7 (gmtas7) ends "XOR (HL) : @J M gmts71" with HL = &16+C, and gmts71
+  starts DEC L : DEC L: it takes HL from TAS7. The RET before gmts71 is a split point, and in the merge's layout gmts71
+  landed in segment 0, TAS7 in 4: JP M,G4_gmts71 (HL = gmts71's address) -> wrong INWK vector -> speed. Fix: plain
+  JP M,gmts71 (kzpart binds the two units into one segment; 0 bytes, 0 NOPs). Density merge + fix: dm7 IDENTICAL through
+  6000 iterations, gate 60246 POISON=0.
+- Case 1 (JP czfx/czfnx -> JR in 50_b4, gate divergence at 648 with &C9A-&C9F and XX16 wrong): &0C9A-&0C9F is QQ2, the
+  6-byte LDIR destination of 70_cold's czqq2, entered "LD HL,source : @C czqq2" in b41e0b8 (master d6b6001): the same
+  HL-across-@C bug gT found at 648 (NOTES "Cold UI code table-driven") and master fixed in e69983e/c6d6c0e (czqq2, czfn).
+  Not reproducible on master: JR variant on 5fb45f5 GATE PASS 59901 (the JR does not move master's partition), and on
+  b41e0b8/0173678 with JR both modes pass in this tree (the density agent's own layout must have differed). farcheck
+  --all on b41e0b8 flags czqq2 (2 sites) and czfn (2 sites) with the others below.
+- Found by farcheck --all on master, fixed: 43_logic4's LM_32CC (MA8 FAROF test) did LD L,133 : BIT 7,(HL) assuming
+  H = 0 from MA8, reached through two @J (nz15r -> LM_32A0, LM_32A0's @J Z): LD HL,133 (+1 byte, runs on the kill path
+  only). 10_platform's SOINT sound write LM_297C called zsn with @C: SOINT runs in the interrupt with the interrupted
+  segment's (zsid) parked in C', which a far call's zfN/zret thunks overwrite (they load all of BC'; link_tail.py's
+  comment said B' only, corrected): now a plain CALL zsn (binds zsn's RTX block to it).
+- tools/farcheck.py (HACKING.md "Far-call check"): z80flow's liveness/summaries with this link's thunk forms modelled
+  (G, zc/kzt pairs, zd, F, @JX; zixc/zicol inline bytes; x6z's PHA PUSH HL reads H only; unknown code taken to follow the
+  convention). Default: the far sites of this layout; --all: also every near @C (link.py now emits a ;@Cn comment
+  before each, binaries byte-identical) and @J (zj<n>) not in the same piece as its target, as if far. z80flow's model
+  fix: row-31 thunk images (banks 1/3) load at &4000+ (were decoded from &0000+: 564 decode mismatches).
+  Results: density merge 0173678: 1 finding (gmts71) = the dm7 bug, nothing else. b41e0b8 --all: gmts71, LM_32CC,
+  czqq2 x2, czfn x2, zsn. Master 5fb45f5 (gmts71 near in its layout) with the gmts71 fix: default 0 findings (629 far
+  sites), --all LM_32CC and zsn. Final build: see below.
+Final build (master 5fb45f5 + the three fixes): gate POISON=0 59905 (master 59901: layout), live+POISON pass; the case-1
+JR variant on it: live+POISON pass, 59905. farcheck: 630 far sites, 0 findings; --all (806 near @C/@J as if far) 0
+findings. Sessions replayed IDENTICAL (own live masks): dm7 dm4 dd1 cr2 dm5 kc2 pt3 mf1 sv2 eq1.
+Not covered by farcheck: values kept on the stack across a far frame (kzpart's stack binds), self-modifying stores into
+code of another segment through computed pointers, and callees it cannot see into beyond their first unknown point.
