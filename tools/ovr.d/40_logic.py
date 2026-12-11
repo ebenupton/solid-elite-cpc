@@ -126,15 +126,15 @@ LD DE,(56)
 LD HL,133
 BIT 7,(HL)
 JP NZ,zmw_neg
-LD HL,156
+LD L,156
 {_LDI37}{_mwtail('',False)}{_mwtail('n',True)}zmw_neg:
 LD A,(187)
 AND 0xA0
 JR Z,zmw_n0
-LD HL,156
+LD L,156
 LD BC,37
 LDIR
-JP zmw_donen
+JR zmw_donen
 zmw_n0:
 BIT 0,(HL)
 JR Z,zmw_pl
@@ -315,7 +315,7 @@ XOR (HL)
 JP M,LM_7F8A
 zadd1:
 LD A,(122)
-LD HL,12
+LD L,12
 ADD A,(HL)
 LD C,A
 LD A,(123)
@@ -349,7 +349,7 @@ LD A,(6)
 XOR 128
 LD D,A
 LD A,(12)
-LD HL,122
+LD L,122
 SUB (HL)
 LD C,A
 LD A,D

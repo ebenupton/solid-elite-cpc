@@ -1625,3 +1625,10 @@ not in the gate, ~40K calls in kc2) rewritten compactly is ~-22 bytes only (left
 loops cost 20+ NOPs a pair; dzs2t (DVID4 by 20, 128 bytes) is 0.7 B/NOP; the never-run paths left (session union of
 all 36 cov sessions + the gate): the GFORCE stardust (mzs_g1/lz_fb/lz_qq/LM_39AF, ~120 bytes), WPL1/WP2 (gbl1/gbl2,
 59), LM_3BCD (43), FREEZE's keys, CHPR's scroll: already compact.
+Third batch (z80flow round 4, after the B/D pass): czCQn45z's LD BC,5 and bzll84's LD B,0 (never run in any session)
+now dead; MALW's LDIR path back to zmw_donen in JR range; LD HL,n -> LD L,n where H is set in the same routine on every
+path (MALW's two LD HL,156 after LD HL,133; MAD's zadd1 and zmu8b, 1.1/iter): cb.py code 74184 -> 74174 (-10; -858
+against master), ~-4 NOPs/iter.  Gate POISON=0 59616, live+POISON pass, farcheck 0 / --all 0; dm5 pt3 kc3 sv1 pb2 pc1
+IDENTICAL.  All three commits against master 1a165b2: cb.py code 75032 -> 74174 (-858), data 21860 (same), segs
+74231 -> 73410; gate POISON=0 59621 -> 59616; the code in these files -82 NOPs/iter by annotation (51_b4dials -48,
+52_b4light -12, 45_hot -10, 54_b4y -5, 50_b4 -4), so none of the role's 150-NOP budget is spent.

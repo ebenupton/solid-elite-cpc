@@ -507,7 +507,6 @@ AND 4
 JR Z,czCQn45z
 @ACC clr 4 BC
 czCQn45z:
-LD BC,5
 @J  czCYcomp
 bzqdxi:
 LD HL,(0x0A)

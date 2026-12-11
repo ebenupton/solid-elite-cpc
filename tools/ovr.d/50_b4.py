@@ -2975,7 +2975,6 @@ bzll84:
 LD A,50
 LD (122),A
 LD (0x78),A
-LD B,0
 RET''')
 
 # ---------------- LL91..LL88: XX18 rotation and the face visibility loop ----------------
