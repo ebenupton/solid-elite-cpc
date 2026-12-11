@@ -3475,8 +3475,7 @@ CCF
 @J  LM_26E4
 gmhp1:
 @J  LB4_98B9''')
-O('M',0x2F56,0x2F79,'''LD A,(LM_2F55)
-LD SP,(zspsave)
+O('M',0x2F56,0x2F79,'''LD SP,(zspsave)
 LD A,4
 LD (244),A
 LM_2F61:
