@@ -13,7 +13,7 @@ def _hzT(bank,target,save=True):
     return t+f'@C {target}\nLD (LM_22D3),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22D3)\nINC A\nDEC A\n'
 # a trampoline that tests KMODE first (T_SPAN, T_MARKDIRTY): K mode goes through it, else straight
 _hzk=[0]
-def _hzTk(stub,target):
+def _hzTk(stub,target,tail=True):
     _hzk[0]+=1; k=_hzk[0]
     return f'''LD (LM_22D3),A
 LD A,(LM_22CB)
@@ -30,10 +30,10 @@ LD A,(LM_22D3)
 LD (LM_22D3),A
 LD A,6
 LD (0xF4),A
-LD A,(LM_22D3)
+'''+('''LD A,(LM_22D3)
 INC A
 DEC A
-hztk{k}b:
+''' if tail else '')+f'''hztk{k}b:
 '''
 def _fzO(mp,a,b,t=''):
     if (mp,a) in _OFF: return
@@ -1022,17 +1022,6 @@ fzv_r:
 DB 0
 fzv_tab:
 DW 0
-; (layout: never executed; these references keep this build's segment partition, which matters only because
-; the stardust's stq table code is layout sensitive on this base: other partitions put it across a page and
-; iteration 0 fails or iteration 62 hangs in stqcy9/rzsp_ps; grind5/platform fixes that)
-LD HL,(LB6_80BB)
-LD HL,(LB6_80BD)
-LD A,(LB6_80BF)
-LD (0xD2),HL
-LD (0xD4),HL
-LD (0xE0),HL
-LD (0xDF),A
-DS 110
 '''
 _fzO('B6',0x8915,0x8D64,_DS)
 
@@ -2671,12 +2660,12 @@ LD (8),A
 LD A,117
 LD (9),A
 LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0')+'''LD A,139
+'''+_hzTk('LM_2331','LB5_B0C0',False)+'''LD A,139
 LD (8),A
 LD A,148
 LD (9),A
 LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0')+'''LD A,(LB6_80C6)
+'''+_hzTk('LM_2331','LB5_B0C0',False)+'''LD A,(LB6_80C6)
 AND 0x88
 LD C,A
 '''+_varm()+'''LD C,0

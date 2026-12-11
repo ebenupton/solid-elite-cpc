@@ -1364,7 +1364,9 @@ LD C,H
 def _dzm24():
     # dzm24: A = 2m (m = 1..32: the callers' ADD A,A of |rat| doubles as their zero test) -> D:E:H:L = (IYL:B:C) * m,
     # x < 2^23.  Uses A.
-    t='''dzm24:
+    # (data role) the table first, dzm24 itself last (its own piece): link_tail places the unit that starts with the ALIGN
+    # where the pad is least (it filled 24-52 bytes before), so the piece before must end at the unconditional JP
+    _dzh='''dzm24:
 ADD A,LOW(dzm24t-2)
 LD L,A
 LD H,HIGH(dzm24t)
@@ -1373,6 +1375,8 @@ INC L
 LD H,(HL)
 LD L,A
 JP (HL)
+'''
+    t='''dzm24t_a:
 ALIGN 64,0
 dzm24t:
 ASSERT HIGH(dzm24t)==HIGH(dzm24t+63)
@@ -1447,7 +1451,7 @@ RET
             elif first:
                 first=False
         t+='RET\n'
-    return t
+    return t+_dzh
 # Steps 2 and 3 both use rat (0x42): if step 2 takes its zero path (A=0) so does step 3, and step 2's zero path
 # only reloads 0xA2..A4 into C,E,D and stores them back unchanged, so jump straight to step 3's zero path.  On the
 # nonzero path step 3's rat test always fails and its src bytes are already in C,E,D.  _czl call order is kept.
@@ -1790,9 +1794,9 @@ RET'''
 def _dzlk(s):
     return f'''LD B,H
 LD C,L
-ADD A,LOW(dzSQT-64)
+ADD A,LOW(LB7_AE32-64)
 LD L,A
-ADC A,HIGH(dzSQT-64)
+ADC A,HIGH(LB7_AE32-64)
 SUB L
 LD H,A
 LD D,(HL)
@@ -1893,8 +1897,11 @@ SRL D
 DEC C
 JR NZ,dzqks
 JP dzqr
-dzSQT:
-'''+''.join('DB '+','.join(str(__import__('math').isqrt((i+64)*256)) for i in range(j,j+16))+'\n' for j in range(0,192,16)))
+''')
+# (data role) dzSQT, floor(sqrt(256 h)) for h = 64..255, is the meridian's pis_t (B7 &AE32, the same 192 bytes, asserted):
+# NORM reads that (16-bit address arithmetic: no alignment), one copy in fixed RAM instead of two
+assert all(snapbyte('B7',0xAE32+_i)==__import__('math').isqrt((_i+64)*256) for _i in range(192)),'pis_t'
+refs['B7'].add(0xAE32)
 
 # LL28: R = 256*A/Q by logs (R = 255 if A >= Q).  X dead at every caller; Y kept.
 O('B4',0xA81B,0xA845,'''LD HL,121

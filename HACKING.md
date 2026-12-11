@@ -56,7 +56,8 @@ BBC: 2 cycles = 1 NOP-time.  The budget is 79.3K NOPs per flight iteration.
 ## Screens
 Back buffer is at &4000 in CPC layout: address = &4000 + (y&7)*&800 + (y>>3)*64 + col (64 bytes a line, 4 px a byte; the byte
 format equals BBC MODE 1 exactly). Table zrl/zrh (page aligned, index y) give the row base low/high. BBC-layout pointers
-in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native). Two banks: X bit of ACCCON picks which is at
+in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native; it computes the CPC address, no page
+tables: zrl/zrh at &3A00/&3B00 are the only xt tables). Two banks: X bit of ACCCON picks which is at
 &4000. Compiled `TSB/TRB &FE34` -> zacc_tsb/trb.
 
 ## Debugging
@@ -88,6 +89,12 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
   rest go through G<s>_<t>. HL is clobbered (as before); A, F, BC, DE kept; BC' and AF' as before. Check with tools/farcheck.py (below).
 - ACCCON: CALL zacc_set<m> / zacc_clr<m> (m = the TSB/TRB mask, e.g. 4) from any segment's code (hand-written too)
   needs no A and keeps A, F and C'; link.py makes a per-segment variant. x6z emits it for LDA #m : TSB/TRB &FE34.
+- Alignment inside code: a code unit (pieces that fall through) whose first instruction is DS (-$)&255,0 or ALIGN 64,0
+  is placed by link_tail among its segment's aligned data where the pad is least (_AU), so start such a table on its own
+  piece (a label right after an unconditional JP/RET, with 30+ bytes before it) instead of mid-unit, where its pad is
+  whatever the layout gives (up to 255).  Unread entries of a page table inside code can hold whole routines (no JR in
+  or out): 22_raster3's szpt/szyp/szcol (NOTES "Data size"); put a non-label line (;-) after a RET/JP there, or
+  link.py splits the block before the next label.
 - Stack tricks: SPOK.append((label, length)) in an override lets SP sit in [label, label+length] while interrupts
   are disabled (cpce WILD check). Hand-written return drops (POP HL for PLA:PLA) need their caller in the same
   segment: add the pair to kzpart.py's _KZBINDL.

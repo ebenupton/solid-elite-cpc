@@ -137,8 +137,11 @@ LD (115),HL''')
 # are INC/DEC, CMP results get a CCF, AND with memory runs only when the key byte is non-zero and keeps the
 # carry, and the laser's AND #&FA is two RES. X (C) and Y (E) change only where the 6502 loads them.
 refs['M'].add(0x2F1F)
-def _nzand(a,skip,far=False):
-    # A (non-zero) AND (a), carry kept; Z from the result
+def _nzand(a,skip,far=False,keepc=True):
+    # A (non-zero) AND (a), carry kept; Z from the result (keepc=False: the carry is dead after, z80flow liveness)
+    if not keepc: return f'''LD HL,{a}
+AND (HL)
+{('@J Z '+skip) if far else ('JR Z,'+skip)}'''
     return f'''LD HL,{a}
 LD L,(HL)
 PUSH AF
@@ -302,7 +305,7 @@ LD A,(204)
 INC A
 DEC A
 JR Z,nzma68
-{_nzand('0x0C60','nzma68')}
+{_nzand('0x0C60','nzma68',keepc=False)}
 LD (0x0871),A
 nzma68:
 LD A,(117)

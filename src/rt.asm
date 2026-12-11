@@ -317,6 +317,19 @@ zclv:
     RET
 zoscli:
     RET
+; to4 (M 1F2A: the ROM-bank byte &F4 = 4; A and flags kept) and gmto7x (cold, 72_gM's bank stubs): CALL gmto7x :
+; @J t leaves to4 as t's return address and jumps on (a tail call of t that maps &F4 back on the way out). In the
+; runtime so that any segment's code can CALL it straight (the stack trick does not survive a far call's frames).
+gmto7s:
+    SCF
+gmto7x:
+    LD HL,zto4
+    EX (SP),HL
+    JP (HL)
+zto4:
+    LD HL,244
+    LD (HL),4
+    RET
 ; cold UI set-ups with the value inline (hand-written sites: CALL zixc : DB n = LD A,n : LD (XC),A, zicol for COL):
 ; A = n, flags kept, HL lost.  Plain CALLs (the runtime is always mapped; the byte is read from the caller's segment)
 zixc:
@@ -462,46 +475,39 @@ zfw:
 ; BBC screen address in HL -> CPC address in HL; BBC HAZEL &C000-&D9FF -> the HZ copy; others unchanged.
 ; Keeps A, F (in AF': callers never hold AF' across a call), BC, E; D = 0 on entry and exit.
 zxl:
+; (data role) the page tables zxc/zxd (512 bytes) are computed: for a screen page h (&40..&7D, a = h - &40) the CPC
+; address is &40 + a DIV 8 + (b AND 7) * 8 : (a AND 7) * 32 + b DIV 8 (as the tables gave); &C0..&FF go to the KZSCR
+; page; others unchanged
     EX AF,AF'
+    LD A,H
+    SUB 0x40
+    CP 0x3E
+    JR NC,kzx_n
+    LD H,A              ; HL = a:b (a = page - &40, b = low byte)
     LD A,L
-    LD L,H
-    LD H,HIGH zxd
-    LD D,(HL)           ; CPC high base for this BBC page, 0 = not screen
-    DEC H               ; zxc: low base (screen) or relocated page (HAZEL) or 0
-    INC D
-    DEC D
-    JR Z,kzx_n
-    LD H,(HL)
-    RRCA
-    RRCA
-    RRCA
-    LD L,A              ; L = BBC low byte rotated right 3
-    AND 31
-    ADD A,H
-    LD H,A              ; CPC low byte, for now
-    LD A,L
-    AND 0xE0            ; (b&7)<<5
-    RRCA
-    RRCA                ; (b&7)<<3
+    AND 7
+    ADD A,A
+    ADD A,A
+    ADD A,A
+    ADD A,0x40
+    LD D,A              ; &40 + (b AND 7) * 8
+    SRL H
+    RR L
+    SRL H
+    RR L
+    SRL H
+    RR L                ; HL = (a:b) >> 3: L = the CPC low byte ((a AND 7) * 32 + b DIV 8), H = a DIV 8
+    LD A,H
     ADD A,D
-    LD L,H
     LD H,A
     LD D,0
     EX AF,AF'
     RET
 kzx_n:
-    LD D,(HL)
-    INC D
-    DEC D
-    JR NZ,kzx_hz
-    LD H,L
-    LD L,A
-    EX AF,AF'
-    RET
-kzx_hz:
-    LD H,D
-    LD L,A
-    LD D,0
+    SUB 0x80
+    CP 0x40
+    JR NC,zxl9          ; not screen, not &C0..&FF: unchanged
+    LD H,0xBF            ; KZSCR (link.py: &BF00, asserted in link_tail.py)
 zxl9:
     EX AF,AF'
     RET

@@ -932,52 +932,7 @@ DEC A
 DEC A
 LD (2174),A
 LB4_9DB0:
-RET
-LB4_9DB1:
-LD A,(212)
-INC A
-DEC A
-RET M
-LD HL,(64)
-LD (62),HL
-LD HL,0x0B3D
-LD E,191
-JR bwpl2b
-bwpl2a:
-LD A,(HL)
-INC A
-DEC A
-JR NZ,bwpl2ca
-bwpl2na:
-DEC HL
-DEC E
-bwpl2b:
-LD A,(HL)
-INC A
-DEC A
-JR NZ,bwpl2cb
-bwpl2nb:
-DEC HL
-DEC E
-JR NZ,bwpl2a
-DEC E
-LD HL,212
-LD (HL),E
-RET
-bwpl2ca:
-@C LM_3822
-EX AF,AF'
-LD HL,0x0A7E
-ADD HL,DE
-EX AF,AF'
-JR bwpl2na
-bwpl2cb:
-@C LM_3822
-EX AF,AF'
-LD HL,0x0A7E
-ADD HL,DE
-EX AF,AF'
-JR bwpl2nb''')
+RET''')     # (WPLS, 9DB1, the sun line heap: no caller left, tools/zreach.py: the sun is native)
 
 # CHKON/PL31 (9E2C-9E69, with the RTS stubs PLS3/4/5): carry set = off screen.  X = K4 - K (low) when PL31 gets
 # that far, as the 6502; Y kept.

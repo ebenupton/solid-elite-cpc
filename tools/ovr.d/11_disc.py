@@ -369,7 +369,7 @@ JR NZ,zdc1
 LD BC,0
 LD DE,0
 RET''')
-O('B7c',0x993B,0x9995,'RET')    # DOSNMI, nothing to restore
+O('B7c',0x993B,0x9995)    # DOSNMI, nothing to restore (no caller left: NEWBRK skips it)
 
 # NEWBRK's JMP SVE (2F79). NEWBRK puts S back as SVE_C found it (TXS, zspsave), so the stack's top return is the SVE
 # stub's (1F62), in the stub's own segment, called directly; a JMP compiled as a far jump through G<s> pushes zret<this

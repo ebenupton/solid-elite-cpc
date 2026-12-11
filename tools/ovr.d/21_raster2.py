@@ -1507,7 +1507,7 @@ rzsp_1:
 LD H,{_LM}
 LD L,E
 LD A,(HL)
-INC H
+DEC H
 AND (HL)
 LD D,A
 JR rzsp_2

@@ -214,7 +214,8 @@ JR Z,gbp3
 OR 0x80
 @C LB4_9747
 gbp3:
-@C LM_1F89
+@C LB7c_86F1
+CALL zto4
 LD HL,0x7C
 DEC (HL)
 JP P,gbp2
@@ -302,7 +303,9 @@ gbx9:
 DEC C
 JR NZ,LB4_977C
 LD A,21
-@C LM_1F92
+LD (0x10),A
+LD HL,244
+LD (HL),4
 JR LB4_9745
 gbx1:
 CP 96
@@ -611,7 +614,7 @@ DEC (HL)
 JP P,gbda
 LD A,(0x8A)
 LD E,A
-LD HL,0x88
+LD L,LOW(0x88)
 CP (HL)
 JR C,gbd7
 POP AF
@@ -757,10 +760,9 @@ CCF
 SBC A,(HL)
 JR C,gbo2
 LD (0xD5),A
-CCF
 RET
 gbo2:
-LD HL,0xD5
+LD L,LOW(0xD5)
 LD (HL),C
 JR gbo3
 gbo1:
@@ -769,13 +771,12 @@ CCF
 SBC A,(HL)
 JR C,gbo5
 LD (0xD6),A
-CCF
 RET
 gbo5:
-LD HL,0xD6
+LD L,LOW(0xD6)
 LD (HL),C
 gbo3:
-LD HL,0xD7
+LD L,LOW(0xD7)
 ADD A,(HL)
 LD (HL),A
 JR Z,gbo4
@@ -932,7 +933,7 @@ OR (HL)
 LD (HL),A
 PUSH BC
 LD DE,(0x38)
-LD HL,0x9C
+LD L,LOW(0x9C)
 LD BC,37
 LDIR
 POP BC
