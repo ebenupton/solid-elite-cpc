@@ -93,8 +93,6 @@ LD (LB4_BE44),A
 LD A,(LB4_BE47)
 ADC A,H
 LD (LB4_BE47),A
-LD B,0
-LD D,0
 RET
 bzlvm:
 LD B,A

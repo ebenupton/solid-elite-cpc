@@ -67,9 +67,7 @@ SRL A
 LD L,0x1C
 OR (HL)
 LD (0x4C),A
-bzta3:
-LD B,H
-LD D,H''')
+bzta3:''')
 
 # H_MVS4 (M:7F4C) is dead: its only caller (B4:B2B8) is inside the native MVEIT, which inlines it.  Its
 # JMP MV5 would otherwise bind M's unit to MVEIT's entry for the partitioner.

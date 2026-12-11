@@ -124,8 +124,7 @@ INC A
 DEC A
 {('@J Z '+skip) if far else ('JR Z,'+skip)}'''
 O('M',0x3028,0x3111,f'''LD A,(LM_2F1F)
-INC A
-DEC A
+OR A
 JR Z,nzbs2
 LD A,(0x0CA9)
 SRL A
@@ -273,8 +272,7 @@ DEC (HL)
 nzma64:
 LM_30C7:
 LD A,(204)
-INC A
-DEC A
+OR A
 JR Z,nzma68
 {_nzand('0x0C60','nzma68',keepc=False)}
 LD (0x0871),A

@@ -29,6 +29,9 @@ _LDI=lambda n:'LDI\n'*n
 O('M',0x345B,0x3523,'')       # MALW: in line in MA21 below
 def _mwtail(k,neg):
     # the tests after MALW, PLUT, HITCH's z_sign exit, LL9, MA15/MAC1/MA27; k: label suffix, neg: TYPE < 0
+    # (size) the TYPE < 0 copy shares the other's rare exits (zmw_r/3e/scan/15, never run in the gate): it sits
+    # right after them (JR range), zmw_neg's copy loops after it
+    e='' if neg else k
     t=f"""zmw_done{k}:
 LD B,0
 LD DE,255
@@ -40,10 +43,10 @@ LD L,160
 OR (HL)
 LD L,163
 OR (HL)
-JR Z,zmw_3e{k}
+JR Z,zmw_3e{e}
 LD L,192
 BIT 7,(HL)
-JR NZ,zmw_scan{k}
+JR NZ,zmw_scan{e}
 LD A,(0x877)
 LD C,A
 LD L,129
@@ -53,13 +56,12 @@ zmw_hit{k}:
 LD A,(164)
 OR A
 JR NZ,zmw_ll9{k}
-@C LM_7A09
-@J NC LM_328F
-@J LM_322B
+{'JP zmw_hc' if neg else 'zmw_hc:'}
+{'' if neg else '@C LM_7A09'+chr(10)+'@J NC LM_328F'+chr(10)+'@J LM_322B'}
 zmw_qv{k}:
 LD A,(HL)
 OR A
-JR NZ,zmw_15{k}
+JR NZ,zmw_15{e}
 @C LB4_B901
 JR zmw_hit{k}
 zmw_ll9{k}:
@@ -67,7 +69,7 @@ zmw_ll9{k}:
 LD HL,187
 LD A,(HL)
 BIT 7,A
-JR NZ,zmw_r{k}
+JR NZ,zmw_r{e}
 """
     if not neg:
         t+=f"""LD A,224
@@ -92,7 +94,8 @@ LD C,(HL)
 EX AF,AF'
 LD A,C
 JP zm1_c
-zmw_r{k}:
+"""
+    if not neg: t+=f"""zmw_r{k}:
 LD IX,(56)
 @J LM_32A0
 zmw_3e{k}:
@@ -124,14 +127,14 @@ LD HL,133
 BIT 7,(HL)
 JP NZ,zmw_neg
 LD HL,156
-{_LDI37}{_mwtail('',False)}zmw_neg:
+{_LDI37}{_mwtail('',False)}{_mwtail('n',True)}zmw_neg:
 LD A,(187)
 AND 0xA0
 JR Z,zmw_n0
 LD HL,156
 LD BC,37
 LDIR
-JR zmw_donen
+JP zmw_donen
 zmw_n0:
 BIT 0,(HL)
 JR Z,zmw_pl
@@ -141,13 +144,13 @@ XOR (HL)
 AND 15
 JR Z,zmw_pl
 LD L,156
-{_LDI(9)}JR zmw_donen
+{_LDI(9)}JP zmw_donen
 zmw_pl:
 LD L,156
 {_LDI(27)}INC DE
 INC DE
 LD L,185
-{_LDI(3)}{_mwtail('n',True)}""")
+{_LDI(3)}JP zmw_donen""")
 # ---- MAL1 + MALC as one unit: XSAV = X, TYPE = FRIN(X) (empty -> SUNSC with the entry carry, which reaches
 # DORND), INF = UNIV(X) (= K% + malct(X) for slots 0-5, the UNIV table for the rest), INWK = (INF) by LDI. The
 # 6502 leaves carry clear after MALC (TXA : ASL A) and MVEIT's planet/sun path does not read it; the ships go
@@ -237,8 +240,7 @@ LD H,(HL)
 LD L,A
 LD (54),HL
 LD A,(0x0C5E)
-INC A
-DEC A
+OR A
 @J P LM_315D''')
 
 # ---- Multiplies by quarter squares: a*b = QS[a+b] - QS[a-b]. QSL at &7000 (512 bytes), QSH at +&200.

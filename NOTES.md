@@ -1606,3 +1606,22 @@ Totals (commit 1): cb.py code 75032 -> 74331 (-701), data 21860 (same); segs (af
 Gate POISON=0 59621 -> 59639 (relayout noise: the code in these files is -53 NOPs/iter by annotation, the rest of the
 build +71, far calls and frame waits moved by the new layout), live+POISON pass, farcheck 0 / --all 0 at every step.  Sessions replayed IDENTICAL (own live masks): step builds
 s1: dd1 dm5 kc2 cr2 cr3; s3: dd1 kc2 dm7 pt3 mn1 sc1; s4: mf1 cr2 md1 eq1 kc3 pb1; s5 (this commit): dn1 px1 ps1 sv2 tr1 dd1.
+Second batch (on f139888):
+| change | bytes | NOPs/iter |
+|---|---|---|
+| B/D zeroing that z80flow finds dead, only where the gate runs it (>= 0.03/iter) and never after an LDIR/LDDR: the dials' exits and DOT calls (czCYd1/d2/c1/c2, bzqdl9/bzqd29/bzqds9, czCQdr2, czCQn45z), lv_rot's exit, MVEIT's two LD D,0 before MV45 (which loads D at once), bzta3's B/D = H, LL51's (A865) X/Y exit, DVIDT's LD BC,0, LL41's dzl90 exit (its XOR A too), rp_mul16's LD B,A | -56 | ~-10 |
+| MALW's TYPE < 0 tail shares the other tail's rare exits (zmw_r/3e/scan/15, the HITCH call): it now sits right after them (JR range) and zmw_neg's copy loops follow it, back by JP (+3 NOPs on the 1.06/iter zmw_pl path) | -41 | +3 |
+| bzm5c: the out-of-line MVS5 (LM_3E62) for one pair, BC DE HL IX IY kept, for the three QQ11 <> 0 pairs and the ships' pitch-group loop (X/Y stepped in HL) | -38 | +0.3 |
+| LL118 (CLIP's clamps, cold): x < 0 / x > 255 and y < 0 / y > 191 each share one step, the clamp value from the sign of H kept on the stack (the callers read no flags) | -28 | 0 |
+| INC A : DEC A -> OR A where z80flow finds the carry dead (5 sites; a batch z80flow script checks every INC A : DEC A in these files) | -5 | -2 |
+Totals (commit 2): cb.py code 74331 -> 74184 (-147; -848 against master), data same; segs 73457 -> 73418.  Gate
+POISON=0 59639 -> 59620 (59620 at each of the three step builds), live+POISON pass, farcheck 0 / --all 0 at every step.  Sessions
+IDENTICAL: B/D build: cr3 dm4 kc2 mk1 pl1 pm1 py1 pn2 eq2 dj1 cs2 pr1; MALW/bzm5c/LL118 build: mf1 cr2 md1 kc3 dm7 sc1
+(mf1, pn2 and py1 are the only sessions that run the QQ11 <> 0 MVS5 pairs and MALW's zmw_15 exits); final build:
+pn2 py1 mf1 dd1 cs2 px3.
+Checked and left: every EX AF,AF' pair in these files guards a live carry (batch check); TT102's nine "CALL gmto7s :
+far @J" dispatches (13 bytes each) need a far jump through a table, which the link does not offer; MVT3 (40_logic,
+not in the gate, ~40K calls in kc2) rewritten compactly is ~-22 bytes only (left); LL48/MVS5's planet pair heads by
+loops cost 20+ NOPs a pair; dzs2t (DVID4 by 20, 128 bytes) is 0.7 B/NOP; the never-run paths left (session union of
+all 36 cov sessions + the gate): the GFORCE stardust (mzs_g1/lz_fb/lz_qq/LM_39AF, ~120 bytes), WPL1/WP2 (gbl1/gbl2,
+59), LM_3BCD (43), FREEZE's keys, CHPR's scroll: already compact.

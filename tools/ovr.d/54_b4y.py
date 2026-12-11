@@ -399,7 +399,6 @@ LD H,A
 LD (12),HL
 LD A,L
 OR C
-LD BC,0
 RET''')
 
 # LL41/EE29/LL90 (AACA-AB07): XX2 all visible for an exploding ship, else XX20 and the XX18 scaling loop with
@@ -440,8 +439,7 @@ LD HL,(0x36)
 ADD HL,DE
 LD C,(HL)
 LD A,(0x6B)
-INC A
-DEC A
+OR A
 JR Z,LB4_AC9E
 LD HL,(0x6A)
 LD B,L
@@ -455,16 +453,12 @@ SRL D
 RR E
 SRL A
 RR B
-INC A
-DEC A
+OR A
 JR NZ,dzl90
 LD (0x67),HL
 LD (0x64),DE
 LD A,B
-LD (0x6A),A
-XOR A
-LD B,A
-LD D,A''')
+LD (0x6A),A''')
 
 # ---------------- LOIN/LOINQ (823F-8851): the Elite line, drawn straight into the CPC screen ----------------
 # The 6502 keeps SC/SCH (the BBC cell base, minus 248 in the DOWN variant) and steps them; here HL is the CPC byte

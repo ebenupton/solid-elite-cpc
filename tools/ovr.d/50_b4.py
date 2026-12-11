@@ -270,7 +270,8 @@ def _cv5c(x,y,pl):
 # the out-of-line MVS5 (40_logic LM_3E62, which makes them and tests TYPE for the planet's half steps itself) does
 # that pair, for size, instead of four inline copies; it uses IX and IY, and C and E are kept as the inline copy did
 def _mvs5call(x,y):
-    return f'PUSH BC\nPUSH DE\nPUSH IX\nPUSH IY\nLD C,{x}\nLD E,{y}\n@C LM_3E62\nPOP IY\nPOP IX\nPOP DE\nPOP BC\n'
+    # (size) through bzm5c (MVEIT's body, the same unit): H = X, L = Y (HL is read before bzm5c's @C)
+    return f'LD HL,{x*256+y}\nCALL bzm5c\n'
 def _mvs5(rat,pairs,pl=False,ool=False):
     # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11; the leftovers
     # are always made (one planet an iteration: smaller code)
@@ -322,7 +323,7 @@ LD ({rat}),A
         # (size) the three pairs by one loop: X = C and Y = E step by 2 (the pairs are (15,9) (17,11) (19,13))
         assert pairs==((15,9),(17,11),(19,13))
         # (C and E are the caller's X and Y, kept round the loop as round each call)
-        return t+f'PUSH BC\nPUSH DE\nLD C,15\nLD E,9\nbzol{rat}:\n'+_mvs5call('C','E').replace('LD C,C\nLD E,E\n','')+f'INC C\nINC C\nINC E\nINC E\nLD A,C\nCP 21\nJR NZ,bzol{rat}\nPOP DE\nPOP BC\n'+'LD B,0\nLD D,0\n'
+        return t+f'LD HL,15*256+9\nbzol{rat}:\nCALL bzm5c\nINC H\nINC H\nINC L\nINC L\nLD A,H\nCP 21\nJR NZ,bzol{rat}\n'+'LD B,0\nLD D,0\n'
     # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
     # LL9 rewrites them first
     for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5c(0x9C+x,0x9C+y,False)
@@ -1015,7 +1016,6 @@ LD L,0x9C
 CALL bzmt6
 LD (158),A
 LD (156),HL
-LD D,0
 JR LB4_B6BC
 ; ALP1 = 0 (czrot0, czrot4) or BET1 = 0 (czrot2): the product is 0 and MVT6 gives the coordinate back, with
 ; the sign byte's low bits from INWK+2 as the 6502's EORs leave them; the y step (MV43/MV44, its borrow) runs.
@@ -1046,7 +1046,6 @@ JP czrot3
 czrot4:
 LD HL,(0x9C)
 LD (13),HL
-LD D,0
 LB4_B6BC:
 ; MV45: z -= DELTA (MVT1 with sign &80) inline; the rare carries into the middle byte go to bzmt1's tails
 LD A,(117)
@@ -1106,6 +1105,23 @@ POP BC
 LD A,(0xBB)
 AND 0xEF
 LD (0xBB),A
+RET
+; bzm5c: the out-of-line MVS5 (LM_3E62, X = H, Y = L) for one pair, BC DE IX IY kept (the QQ11 <> 0 pairs, the
+; ships' pitch group); HL is kept as well (the ool loop steps X and Y in it)
+bzm5c:
+PUSH HL
+PUSH BC
+PUSH DE
+PUSH IX
+PUSH IY
+LD C,H
+LD E,L
+@C LM_3E62
+POP IY
+POP IX
+POP DE
+POP BC
+POP HL
 RET
 ; MVT1 entry for SFS2 (A = 0 or &80, so S = 0): add R to the coordinate at INWK+X with sign A
 bzmtx1:
@@ -2092,8 +2108,6 @@ O('B4',0xA865,0xA8E6,_t+'''LD A,IXL
 LD (122),A
 LD A,IXH
 LD (123),A
-LD BC,0
-LD DE,0x79
 LD A,(0x4E)
 LD (121),A
 RET''')

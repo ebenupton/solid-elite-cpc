@@ -78,7 +78,6 @@ JR czCQdr2
 czCQdr1:
 ADD A,B
 czCQdr2:
-LD B,0
 CP 31
 JR C,czCQk6
 LD A,30
@@ -509,7 +508,6 @@ JR Z,czCQn45z
 @ACC clr 4 BC
 czCQn45z:
 LD BC,5
-LD D,B
 @J  czCYcomp
 bzqdxi:
 LD HL,(0x0A)
@@ -597,8 +595,6 @@ bzqdl9:
 LD HL,0x0B
 INC (HL)
 INC (HL)
-LD B,0
-LD D,0
 RET
 bzqdil2:
 LD (0x0CAF),A
@@ -654,8 +650,6 @@ bzqd29:
 LD HL,0x0B
 INC (HL)
 INC (HL)
-LD B,0
-LD D,0
 RET
 bzqdseg:
 LD A,(zaccv)
@@ -772,8 +766,6 @@ INC L
 INC C
 JR bzqdsl
 bzqds9:
-LD B,0
-LD D,0
 RET
 bzqcpd:
 ADD A,A
@@ -941,16 +933,12 @@ LD HL,(czCYcxy+1)
 LD (0x0C82),HL
 LD A,(czCYccc+1)
 LD (0x2F00),A
-LD B,0
-LD D,0
 @C LB4_89BA
 POP AF
 LD (0x2F00),A
 POP HL
 LD (0x0C82),HL
 czCYd2:
-LD B,0
-LD D,0
 @C LB4_89BA
 PUSH AF
 LD A,C
@@ -966,8 +954,6 @@ LD HL,(0x0C82)
 LD (czCYcxy+1),HL
 LD A,(0x2F00)
 LD (czCYccc+1),A
-LD B,0
-LD D,0
 POP AF
 RET
 czCYcomp:
@@ -985,12 +971,8 @@ JR czCYc2
 czCYc1:
 XOR A
 LD (czCYcfl+1),A
-LD B,A
-LD D,A
 @C LB4_89BA
 czCYc2:
-LD B,0
-LD D,0
 LD A,(0x0850)
 OR A
 @J NZ LB4_9A5D
