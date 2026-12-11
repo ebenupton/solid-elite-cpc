@@ -1635,3 +1635,21 @@ fpo_ld (gbf_pl) as L/E += 16 loops (-24 bytes); each alone flips the partition. 
 smaller ([2327, 9596, 14670, 15751, 14411, 1475, 15195] against [3009, 11118, 12133, 14979, 14599, 2496, 15335]), so
 the 22 bytes are worth finding: a link that keeps 6 x (far thunk count) free before packing fixed code would take
 both (the edits are ready: scratch shipsB6_t/67_next.py, and the two DROPs with the XASSERT's 9A40/9B40 half removed).
+
+## The runtime-overflow retry in link.py and the three blocked shipsB6 changes, 11 December 2026 (role shipsB6, on 9d9f4eb)
+link.py: the global far thunks F_<t> (6 bytes each) go into a low-RAM hole or else into the runtime (must end by
+RTLIM); their number depends on the partition and is known only after link_tail's first pass, while _fixcode and
+_dataspill have already filled every hole, so a partition that needed a few more thunks failed with NO ROOM runtime.
+Now, when the final pass's runtime ends past RTLIM, link.py re-runs itself (os.execv, at most 3 times) with KZFRES =
+the overflow (accumulated): before _fixcode it raises the bottom of the low code area's lowest hole (it starts at
+RTMIN after _rtcompact) by KZFRES bytes, so fixed code and spilled data leave that room to the runtime.  Nothing
+changes for a layout that fits (KZFRES 0: one run, as before).  Tested on the round-2 tree with 67_gB6F's two loops
+(the partition that failed by 22): "linking again with KZFRES 22", 3967 bytes of fixed code instead of 3984, runtime
+end 0x2316 limit 0x2316, gate live+POISON 10000 iterations clean (59625).  HACKING.md "Runtime room" notes it.
+Landed with it:
+| change | cb.py bytes |
+|---|---|
+| 67_gB6F: gbf_iv's XX3 copy and fpo_ld (gbf_pl) as E/L += 16 loops (until the low byte wraps) | -33 code |
+| 63_data: B5 &9B00-&9BFF dropped (the 64-byte gap after R_S2L0 and R_S2L1 itself; R_S2L1 is 65_gB6B5's XDATA gbr_s2l1, 192 bytes of fixed data, reached through gbr_bt only), the unread &BDF1-&BDF4 high-byte table dropped; XASSERT keeps only LOW(R_S2R0) = LOW(R_S2R1).  Dropping only the gap moves LB5_9B40 off its BBC address, and _dssplit then leaves the whole chunk from &99C9 uncut (DS runs included): +186 data bytes | -68 data |
+cb.py code 74535 -> 74502, data 21860 -> 21792; segs 73667 -> 73627 (yet another partition: this one fits with 36
+bytes spare, no retry); gate POISON=0 59642 -> 59635, live+POISON pass; farcheck 0 findings both modes; all 36 sessions/cov IDENTICAL.

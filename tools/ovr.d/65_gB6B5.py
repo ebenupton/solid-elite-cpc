@@ -2,7 +2,7 @@
 # Cold code (R_DISC2, R_INIT, R_RESETBUF, the long line) is written for size; R_SPAN, r_bcols, the dots, r_div8,
 # r_smx and r_dp1's tail (0.05-0.3 calls/iter) for size and speed.  X = C (B = 0), Y = E (D = 0) at every entry
 # and exit used; B and D are 0 again before every call out and return.
-for _a in (0xABC0,0xABC1,0xABC2,0xABC3,0xABD2,0xABD3,0x9A40,0x9B40,0xBF40,0x99C9,0x99CA,0x99D6,0x99D7,0x9000,0x9300,
+for _a in (0xABC0,0xABC1,0xABC2,0xABC3,0xABD2,0xABD3,0x9A40,0xBF40,0x99C9,0x99CA,0x99D6,0x99D7,0x9000,0x9300,
            0x9E00,0xA8F0,0xA8F1,0xAAC4,0xABE3,0xABE4,0xA0F0,0x98AF,0x98B1,0x98B3,0x98B7,0xB0EA,0xB0EC,0xB0F8,0xB0F9,
            0xB0FA,0xB0FB):
     refs['B5'].add(_a)
@@ -584,7 +584,7 @@ LD A,(LB5_ABC2)
 LD C,A
 RET
 gbr_bt:
-DW LB5_9A40,LB5d_8F40,0x1435,0x1375,LB5_9B40,LB5_BF40,0x1735,0x1675
+DW LB5_9A40,LB5d_8F40,0x1435,0x1375,gbr_s2l1,LB5_BF40,0x1735,0x1675
 gbr_s2l:
 DW 0
 gbr_s2r:
@@ -593,6 +593,10 @@ gbr_sl:
 DW 0
 gbr_sr:
 DW 0''')
+
+# R_S2L1 (buffer 1's second-disc left ends, 192 bytes; BBC B5 &9B40, dropped in 63_data): fixed data, read only
+# through gbr_bt above.  (The XDATA number is only an identity: low byte 7, size < 200, so not page-aligned.)
+XDATA.append((0x0B07,['gbr_s2l1:','  DS 192,0'],False))
 
 # ---- R_RESETBUF (99E1-9A3B): this buffer's R_DIRTYL/R_DIRTYR/R_DISCR/R_DISCL (four 192-byte tables at &11F5 +
 # &300 x buffer, in that order: FF, 0, 0, FF) and R_BDN; then r7_reset1's per-buffer bytes.  Exit X = buffer

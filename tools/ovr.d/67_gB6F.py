@@ -442,23 +442,16 @@ INC HL
 PUSH HL
 LD L,A
 LD H,1
+; XX3's four bytes to &0EC0+k, +&10, +&20, +&30 (E steps by 16 until it wraps to k; then &C0 + k + 1)
+gbf_v2:
 LD A,(HL)
 LD (DE),A
 INC L
-LD A,(HL)
-SET 4,E
-LD (DE),A
-INC L
-LD A,(HL)
-RES 4,E
-SET 5,E
-LD (DE),A
-INC L
-LD A,(HL)
-SET 4,E
-LD (DE),A
 LD A,E
-SUB 0x2F
+ADD A,16
+LD E,A
+JR NC,gbf_v2
+ADD A,0xC1
 LD E,A
 POP HL
 DJNZ gbf_v1
@@ -1048,21 +1041,14 @@ gbf_pl:
 ADD A,0xC0
 LD L,A
 LD H,0x0E
+gbf_pl1:
 LD A,(HL)
 LD (DE),A
 INC E
-SET 4,L
-LD A,(HL)
-LD (DE),A
-INC E
-RES 4,L
-SET 5,L
-LD A,(HL)
-LD (DE),A
-INC E
-SET 4,L
-LD A,(HL)
-LD (DE),A
+LD A,L
+ADD A,16
+LD L,A
+JR NC,gbf_pl1
 RET
 LB6_ACF0:
 @C LB6_ADF0
