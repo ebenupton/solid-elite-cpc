@@ -116,7 +116,7 @@ refs['M'].add(0x37C0)
 O('B4',0xAB77,0xAB92,'''LD A,(0x85)
 LD C,A
 BIT 7,A
-@J NZ LB4_AB74
+@J NZ LB4_9C99
 EX AF,AF'
 LD HL,LM_37C0
 ADD HL,BC
@@ -276,6 +276,7 @@ LD (0x0CB5),A
 dzdt6:
 LD A,(0x0CB4)
 CALL LB4_8A19
+dzdtx:
 @ACC clr 4 -
 LD A,9
 RET
@@ -287,9 +288,7 @@ LD A,195
 dzdt7:
 CP 214
 CCF
-@ACC clr 4 -
-LD A,9
-RET
+JR dzdtx
 LB4_8A19:
 LD E,A
 RRCA
@@ -308,7 +307,7 @@ LD (0x0A),HL
 LD A,E
 AND 7
 LD E,A
-CALL dzcpc
+CALL bzqcpd
 LD IX,LB4_8ACD
 ADD IX,BC
 LD A,(0x0CB5)
@@ -361,33 +360,6 @@ XOR A
 LD (0x0CB5),A
 LD A,E
 RRA
-RET
-dzcpc:
-ADD A,A
-ADD A,A
-ADD A,A
-LD B,A
-LD A,H
-RRCA
-RRCA
-RRCA
-LD H,A
-AND 0x1F
-ADD A,0x38
-ADD A,B
-LD B,A
-LD A,L
-RRCA
-RRCA
-RRCA
-AND 0x1F
-LD L,A
-LD A,H
-AND 0xE0
-OR L
-LD L,A
-LD H,B
-LD B,0
 RET''')
 
 # cntr/cnt2/BUMP/REDU (94B5-94CC): carry kept (the 6502 code never touches it).
@@ -500,29 +472,12 @@ LD E,A''')
 # address's low 11 bits times 8).  S runs in D, the step (Q or P) in E, the count (X) in C, STPY's mask R in B.
 # The 6502's two carry-in quirks (DOWN with R = 0, RIGHT starting on line 0: its first S update adds 1) are kept.
 def _dzlog(a,b,lab):
-    # A = alogh[log a - log b], 255 if a >= b in logs (a != 0); uses the shadow set
+    # A = alogh[log a - log b], 255 if a >= b in logs (a != 0); uses the shadow set (body: dzlg)
     return f"""EXX
 LD A,({b})
 LD C,A
 LD A,({a})
-LD L,A
-LD B,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-LD L,C
-SUB (HL)
-DEC H
-LD L,B
-LD A,(HL)
-LD L,C
-SBC A,(HL)
-LD L,A
-LD A,255
-JR NC,{lab}
-INC H
-INC H
-LD A,(HL)
-{lab}:
+CALL dzlg
 EXX
 """
 def _dzup(nxt):
@@ -552,62 +507,6 @@ ADD A,64
 LD L,A
 JR NC,{nxt}
 INC H
-"""
-def _dzstpx(v,ystep):
-    # phases 0..3 (pixel masks SMC'd at dzLm{v}{k}+1), entries dzLp{v}{k} (plot) and dzLx{v}{k} (no plot)
-    t=''
-    for k in range(4):
-        nx=f'dzLp{v}{k+1}' if k<3 else f'dzLy{v}'
-        t+=f"""dzLp{v}{k}:
-dzLm{v}{k}:
-LD A,0
-XOR (HL)
-LD (HL),A
-dzLx{v}{k}:
-"""
-        if k<3:
-            t+=f"""DEC C
-JP Z,dzLe{v}
-LD A,D
-ADD A,E
-LD D,A
-JR NC,{nx}
-"""+ystep(nx)
-        else:
-            t+=f"""LD A,D
-ADD A,E
-LD D,A
-JR NC,{nx}
-"""+ystep(nx)+f"""{nx}:
-DEC C
-JP Z,dzLe{v}
-INC HL
-JP dzLp{v}0
-"""
-    return t
-def _dzmasks(v):
-    return ''.join(f"LD A,B\nAND {m}\nLD (dzLm{v}{k}+1),A\n" for k,m in enumerate(('0x88','0x44','0x22','0x11')))
-def _dzentry(v,p0,x0):
-    return f"""LD A,(0x0C22)
-OR A
-LD A,(122)
-JR NZ,dzLs{v}
-DEC C
-OR A
-JP Z,{p0}
-DEC A
-JP Z,dzLp{v}1
-DEC A
-JP Z,dzLp{v}2
-JP dzLp{v}3
-dzLs{v}:
-OR A
-JP Z,{x0}
-DEC A
-JP Z,dzLx{v}1
-DEC A
-JP Z,dzLx{v}2
-JP dzLx{v}3
 """
 _dzt="""LD A,E
 LD (0x7E),A
@@ -660,7 +559,17 @@ JR Z,dzLb2
 """+_dzlog(121,12,'dzLg1')+"""dzLb2:
 LD (121),A
 LD A,(0x11)
-LD B,A
+LD (dzLcu+1),A
+LD (dzLcd+1),A
+LD A,(122)
+LD B,0x88
+OR A
+JR Z,dzLm1
+dzLm0:
+RRC B
+DEC A
+JR NZ,dzLm0
+dzLm1:
 LD A,D
 CP H
 CALL dzLxy
@@ -671,7 +580,37 @@ LD A,(121)
 LD E,A
 LD D,128
 JP NC,dzLdown
-"""+_dzmasks('u')+_dzentry('u','dzLpu0','dzLxu0')+_dzstpx('u',_dzup)+"""dzLeu:
+LD A,(0x0C22)
+OR A
+JR NZ,dzLsu
+DEC C
+dzLpu:
+LD A,B
+dzLcu:
+AND 0
+XOR (HL)
+LD (HL),A
+dzLsu:
+RRC B
+JR C,dzL3u
+DEC C
+JR Z,dzLeu
+LD A,D
+ADD A,E
+LD D,A
+JR NC,dzLpu
+"""+_dzup('dzLpu')+"""JR dzLpu
+dzL3u:
+LD A,D
+ADD A,E
+LD D,A
+JR NC,dzL4u
+"""+_dzup('dzL4u')+"""dzL4u:
+DEC C
+JR Z,dzLeu
+INC HL
+JR dzLpu
+dzLeu:
 LD A,H
 RRCA
 RRCA
@@ -686,21 +625,48 @@ LD (123),A
 LD B,0
 LD D,B
 RET
+; DOWN from phase 0 (R = 0): the 6502's first S step adds 1: S = 129 (as RIGHT's), or 128 if the line ends
+; before that step (no SWAP, P = 1)
 dzLdown:
-"""+_dzmasks('d')+_dzentry('d','dzLd0p','dzLd0x')+"""dzLd0p:
-LD A,(dzLmd0+1)
+BIT 7,B
+JR Z,dzLd1
+INC D
+dzLd1:
+LD A,(0x0C22)
+OR A
+JR NZ,dzLsd
+DEC C
+LD A,C
+DEC A
+JR NZ,dzLpd
+LD D,128
+dzLpd:
+LD A,B
+dzLcd:
+AND 0
 XOR (HL)
 LD (HL),A
-dzLd0x:
+dzLsd:
+RRC B
+JR C,dzL3d
 DEC C
-JP Z,dzLed
+JR Z,dzLed
 LD A,D
-SCF
-ADC A,E
+ADD A,E
 LD D,A
-JR NC,dzLpd1
-"""+_dzdn('dzLpd1')+"""JP dzLpd1
-"""+_dzstpx('d',_dzdn)+"""dzLed:
+JR NC,dzLpd
+"""+_dzdn('dzLpd')+"""JR dzLpd
+dzL3d:
+LD A,D
+ADD A,E
+LD D,A
+JR NC,dzL4d
+"""+_dzdn('dzL4d')+"""dzL4d:
+DEC C
+JR Z,dzLed
+INC HL
+JR dzLpd
+dzLed:
 LD A,H
 RRCA
 RRCA
@@ -713,6 +679,25 @@ LD BC,0xFF08
 ADD HL,BC
 LD C,0
 JP dzLfin
+dzlg:
+LD L,A
+LD B,A
+LD H,HIGH(LB4_9200)
+LD A,(HL)
+LD L,C
+SUB (HL)
+DEC H
+LD L,B
+LD A,(HL)
+LD L,C
+SBC A,(HL)
+LD L,A
+LD A,255
+RET NC
+INC H
+INC H
+LD A,(HL)
+RET
 dzLsc:
 LD A,H
 AND 7
@@ -772,8 +757,6 @@ JR Z,dzLc4
 dzLc4:
 LD A,(0x11)
 LD (dzLcr+1),A
-LD (dzLcl+1),A
-LD (dzLcr0+1),A
 LD A,E
 CP L
 PUSH AF
@@ -796,33 +779,28 @@ LD C,A
 LD A,(12)
 LD E,A
 JR C,dzLleft
-LD A,D
-CP 129
-JR NZ,dzLc6
-DEC D
+; one loop for RIGHT and LEFT: the mask's rotation (RRC B / RLC B) and byte step (INC HL / DEC HL) patched per line
+LD A,0x08
+LD (dzLro+1),A
+LD A,0x23
+LD (dzLri),A
+; RIGHT from line 0 (D = 129): the 6502's first S step adds 1, which S = 129 does in the plain loop (same sum
+; and carry: 128 + 1 cannot carry), unless the line ends before that step (no SWAP, Q = 1): S = 128 then
 LD A,(0x0C22)
 OR A
-JR NZ,dzLr0x
+JR NZ,dzLrx
 DEC C
-LD A,B
-dzLcr0:
-AND 0
-XOR (HL)
-LD (HL),A
-dzLr0x:
-DEC C
-JP Z,dzLey
-"""+_dzup('dzLr0s')+"""dzLr0s:
-LD A,D
-SCF
-ADC A,E
-LD D,A
-JR NC,dzLrp
-RRC B
-JR NC,dzLrp
-INC HL
+LD A,C
+DEC A
+JR NZ,dzLrp
+LD D,128
 JR dzLrp
-dzLc6:
+dzLleft:
+LD A,0
+LD (dzLro+1),A
+LD A,0x2B
+LD (dzLri),A
+LD D,128
 LD A,(0x0C22)
 OR A
 JR NZ,dzLrx
@@ -841,34 +819,12 @@ LD A,D
 ADD A,E
 LD D,A
 JR NC,dzLrp
+dzLro:
 RRC B
 JR NC,dzLrp
+dzLri:
 INC HL
 JR dzLrp
-dzLleft:
-LD D,128
-LD A,(0x0C22)
-OR A
-JR NZ,dzLlx
-DEC C
-dzLlp:
-LD A,B
-dzLcl:
-AND 0
-XOR (HL)
-LD (HL),A
-dzLlx:
-DEC C
-JR Z,dzLey
-"""+_dzup('dzLls')+"""dzLls:
-LD A,D
-ADD A,E
-LD D,A
-JR NC,dzLlp
-RLC B
-JR NC,dzLlp
-DEC HL
-JR dzLlp
 dzLey:
 LD A,B
 LD (122),A
@@ -923,16 +879,15 @@ LD A,(0x85)
 CP 128
 RET''')
 
-# WPLS2-reset / WPLS (9DD4-9DFB): LSP=1, LSX2=&FF (flags as LDA #&FF via DEC 0); WPLS walks the sun line heap
-# LSO+191..LSO+1 with a falling pointer, unrolled by two (191 is odd: enter at the second half), carry kept
-# (INC/DEC tests), Y=E exact at every HLOIN2 call (HLOIN2 keeps Y); HL rebuilt from E after the call.
+# WPLS2-reset (9DD4-9DFB): LSP=1, LSX2=&FF (flags as LDA #&FF via DEC 0).  WPLS (9DB1) has no caller in the port
+# (PL2 and PLF3M3 treat it as the RTS it is for the sun): dropped.
 O('B4',0x9DA7,0x9DB2,'''LD A,1
 LD (93),A
 DEC A
 DEC A
 LD (2174),A
 LB4_9DB0:
-RET''')     # (WPLS, 9DB1, the sun line heap: no caller left, tools/zreach.py: the sun is native)
+RET''')
 
 # CHKON/PL31 (9E2C-9E69, with the RTS stubs PLS3/4/5): carry set = off screen.  X = K4 - K (low) when PL31 gets
 # that far, as the 6502; Y kept.

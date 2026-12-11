@@ -2552,100 +2552,65 @@ fzsg_wh:
 LD H,0x10
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc0
+JR C,fzsg_wc
 fzsg_wb0:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc1
+JR C,fzsg_wc
 fzsg_wb1:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc2
+JR C,fzsg_wc
 fzsg_wb2:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc3
+JR C,fzsg_wc
 fzsg_wb3:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc4
+JR C,fzsg_wc
 fzsg_wb4:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc5
+JR C,fzsg_wc
 fzsg_wb5:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc6
+JR C,fzsg_wc
 fzsg_wb6:
 INC L
 LD A,(HL)
 CP 0x81
-JR C,fzsg_wc7
+JR C,fzsg_wc
 fzsg_wb7:
 JP (IY)
-fzsg_wc0:
+; (size) one R_WR check for the 8 rows (0.12/iter): back to the row's fzsg_wb<K> (6 bytes each), K = (L + 4) AND 7
+; (the groups start at L = 8n + 4), by a patched JR
+fzsg_wc:
 LD H,0x1D
 LD A,(HL)
 LD H,0x10
 OR A
 JP M,fzsg_wrd
-JR fzsg_wb0
-fzsg_wc1:
-LD H,0x1D
-LD A,(HL)
+LD A,L
+ADD A,4
+AND 7
+LD H,A
+ADD A,A
+ADD A,H
+ADD A,A
+ADD A,LOW(fzsg_wb0-fzsg_wj-2)
+LD (fzsg_wj+1),A
 LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb1
-fzsg_wc2:
-LD H,0x1D
-LD A,(HL)
-LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb2
-fzsg_wc3:
-LD H,0x1D
-LD A,(HL)
-LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb3
-fzsg_wc4:
-LD H,0x1D
-LD A,(HL)
-LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb4
-fzsg_wc5:
-LD H,0x1D
-LD A,(HL)
-LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb5
-fzsg_wc6:
-LD H,0x1D
-LD A,(HL)
-LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb6
-fzsg_wc7:
-LD H,0x1D
-LD A,(HL)
-LD H,0x10
-OR A
-JP M,fzsg_wrd
-JR fzsg_wb7
+fzsg_wj:
+JR $
+ASSERT fzsg_wb7-fzsg_wb6==6 && fzsg_wb1-fzsg_wb0==6 && fzsg_wj-fzsg_wb0<120
 LB6_9652:
 LD A,(LB6_8000)
 LD C,A
@@ -3678,8 +3643,7 @@ XOR A
 LD (0xBB),A
 LD A,LOW(@FLB4_AE96@)
 LD C,HIGH(@FLB4_AE96@)
-CALL @FLM_240C@
-RET'''
+JP @FLM_240C@'''
 _fzO('B6',0x9892,0x995E,_FPJ)
 
 # ---- F_SHIP (B6 &82EE-&8406): record the ship: INWK 0-8, XX16/XX0 into F_RP (12 apart), the levels' list

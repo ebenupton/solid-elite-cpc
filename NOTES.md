@@ -1467,3 +1467,65 @@ pairs reordered so x' feeds the next pair (~-12); zCj as patched JR (~-5); dzm24
 (LD L,A : LD H,P : LD A,(HL) : INC H : LD H,(HL): ~-21 for ~+32 bytes; tried as an XDATA chunk at page offset 2
 indexed by L = 2m: the link put the chunk in another segment than dzm24, WILD), empty interrupt handlers by
 I-register vector pages (~-9, needs free words at xxFF in fixed RAM).
+
+## Warm flight code for size, 11 December 2026 (role warm, on master b057d9c)
+Target: segment code run ~0.01-10 times per gate iteration, by hand, with almost no cycle headroom (gate 60,247
+POISON=0 against 60,300): cycle-neutral or cycle-saving cuts first, any cycle cost paid in the same branch. Fresh
+PROF/PROFCNT of b057d9c; tools in the warm_ scratch dirs (per-instruction heat, warm-band runs, JP-to-JP / CALL-RET /
+pair-move peepholes, "free" tail merges: a repeat entered only by its label, so its jumps can go to another copy).
+What the survey found: the warm band is ground thin.  Exact repeats left are ~200 bytes of small idioms; "free"
+merges ~130 bytes; the remaining fat is unrolled or macro-repeated code priced at 5-15 B/NOP (planet tilt's triple
+unroll, the dials' per-bar heads, raster store runs: those are hot code's), and cold paths inside speed-written
+routines (22_raster3's rzq/rzp/rzput, 0.9K never run in the gate: raster, left to the hot side).
+| change (cb.py code bytes, in order) | bytes | NOPs/iter (annotation) |
+|---|---|---|
+| LOIN's X-major loops (54_b4y): the four unrolled phases (SMC masks) of each of up/down as one loop, the mask rotating in B (RRC B, phase 3's carry steps the byte); phase 3 keeps the 6502's order (S and y step before the count test); DOWN's R = 0 first step (SCF : ADC) a separate entry; masks/entries helpers gone | -230 | +7.0 (~2 pixels/iter) |
+| jumps to jumps (zero bytes): bzMV3's @J M LB4_B83A -> bzmv40 (2.0/iter), czCQn45z's @J LB4_9A15 -> czCYcomp, MV40's MVT3 exits JP straight to cze2 (_czstep direct=), RDKEY's @C LB4_BAD5 -> zfill; the two 6502 stubs emptied | -6 | -14 |
+| dzcpc (54_b4y DOT) = bzqcpd (51_b4dials), same segment: one copy (raw CALL binds the units) | -31 | 0 |
+| WPLS (B4 9DB1, 54_b4y): no caller in the port (PL2 and PLF3M3 treat it as an RTS): dropped | -63 | 0 |
+| f_proj's CALL @FLM_240C@ : RET -> JP | -1 | -0.8 |
+| LL9 face loop (50_b4): XX15 = XX12 copy shared by LL9's head, the last-visible-face exit (czfxf) and the XX17 < 4 path (bzcp6, word moves); FMLTU x3 and LL94's LL38 x3 of the XX17 < 4 path as subroutines bzfmlb / bzovl (bzfov drops the return address) | -185 | +6.7 (0.2 faces/iter) |
+| byte pairs through A as 16-bit moves: MV40 (LD (149),DE; MVT3's zero path LD DE,(x)), pc_circ's PM_SY/PM_INV (LD (..),BC), pf_hold's B5A0 copy and zero test (LD HL : LD (..),HL : LD A,L : OR H) | -27 | -12 |
+| MVT3's rare borrow (3 copies, 0.15/iter) as czneg3; DOT's two @ACC clr tails as one (dzdtx); SCAN's row-up step bzrow (2 copies, 0.15/iter); LOIN's two log ratios as dzlg | -66 | +2.5 |
+Totals: cb.py code 79229 -> 78613 (-616), data 20796 (same).  Gate POISON=0 60247 -> 60214 (-33), live+POISON pass;
+farcheck 0 findings in both modes.  Sessions replayed IDENTICAL (own live masks): cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2 on the
+build with the LOIN loop, jumps, dzcpc and WPLS rows; dm7 kc2 pt3 sc1 mn1 pn2 dj1 md1 on the build with all but the
+last row.
+Second round (on 0eb852b):
+| change | bytes | NOPs/iter |
+|---|---|---|
+| LOIN's first-step quirks (RIGHT from line 0, DOWN from phase 0: the 6502 adds 1 at the first S step) as S = 129 in the plain loops (128 + 1 cannot carry, so S + Q + 1 = (S + 1) + Q with the same carry), 128 kept when the line ends before that step (no SWAP and a one-step count); the dzLr0 / dzLq0d first-pixel copies gone | -65 | +0.3 |
+| DIALS bars: the colour/length check of a changed bar dropped (bzqdil makes the same test and skips an unchanged bar; only g4s_dfix's full passes, when the flash colour E changes, pay for it); (6,2,2) and (240,3,3) bars by a shared czdlK | -218 | ~-1 (gate) |
+| planet crossings (30_planet): &1AC0 + L by JR NC : INC H where H = &1A already (zp3/zp3m x3, ztdb/ztub HL and DE) | -20 | -2 |
+| LL9's JMP PLANET (B4 AB74) dropped: the LL9 head's @J NZ goes to PLANET (2.0/iter); f_flt's first exit @J Z straight to LB6_9433 | -2 | -9 |
+| DIALS bar sources cached in the bar's own CP operand (gr<i>): an unchanged source skips the bar before its shifts, clamp and DILQ compare (9 NOPs, was 18-24, ten bars at 1/iter); g4s_dfix's full passes (and the first pass) turn those JRs off (g4s_dr<i>) | +150 | -118 |
+Gate POISON=0 60214 -> 60079 (-135), live+POISON pass.
+Third round (on 81b1ee4):
+| change | bytes | NOPs/iter |
+|---|---|---|
+| f_sight's eight R_WR checks (fzsg_wc0..7) as one, back to the row's fzsg_wb<K> by a patched JR (K = (L + 4) AND 7; the row blocks are 6 bytes) | -59 | +2.5 |
+| DIALS roll and pitch markers: (ALP1 ALP2) / (BET2 BET1) cached in two CP operands (gm1/gm2), turned off with the bars' for full passes | +49 | ~-40 |
+| DIALS energy banks: ENERGY cached (gen); unchanged, the four bank bars are skipped at once (JP Z to czCQn21); g4s_dfix makes the compare fail by storing NOT ENERGY | +15 | ~-30 |
+| LOIN's Y-major RIGHT and LEFT loops as one: RRC B / RLC B and INC HL / DEC HL patched per line | -19 | +0.7 |
+Gate POISON=0 60079 -> 60009 (-70), live+POISON pass.
+Not taken: pf_tilt's y <> 0 components (31_planet2, three copies) as one routine (IY = pm_sg + i, y and k2 patched
+in): 681 -> 484 bytes for +46.9 NOPs/iter by annotation (4.2 B/NOP, under the 5 B/NOP rule); LOIN's X-major
+up/down loops as one (~7 B/NOP, ~40 bytes); BPRNT's three 5-byte shifts as a subroutine (~6, 20 bytes); czv4's -0
+fix-ups as loops (~3); LL48's nine log patches by a loop (~4-11 depending on the table form, SP tricks need DI).
+Totals of the three rounds against b057d9c: cb.py code 79229 -> 78444 (-785), data 20796 (same); gate POISON=0
+60247 -> 60009 (-238).  Merged with master 636f5a9 (cold and data grinds): cb.py code 76234 (master) -> 75512 (-722;
+WPLS was dropped on both sides), data 22076 (same); gate POISON=0 60239 (master) -> 60017 (-222), live+POISON pass.
+- Merge bug found and fixed (layout-dependent, master's code): DOSCLI (B7c 98E7, 11_disc) reads its OSCLI string
+  through (E C), and its callers pass the address of a B7c parameter block (LB7c_97A6/97AC/97BE/97DE, 70_cold) that
+  sits in their own segment, but czosc called DOSCLI (and was called) by @C: on master 636f5a9 DOSCLI happened to land in
+  the blocks' segment (seg3), in the merged layout in seg4, where the far call mapped seg4 and DOSCLI copied that
+  segment's bytes as the command: LOAD failed ("not a commander file", SVE's menu again: an extra RDKEY, sc1 and every
+  session that loads a commander stopped at their first load, "event mismatch: want K got M"). Fix: czosc's three
+  CALLs/one JP and its call of DOSCLI are plain CALL/JP (kzpart binds them with the callers and the blocks). The gate
+  never loads a commander, and farcheck does not model a pointer into segment data passed in registers: a check for
+  that class (addresses of segment data loaded into registers before a far call) would catch the next one.
+Left in the warm band (what the survey priced): the hot-side unrolls (R_STARPLOT's five copies, MVS4's same-sign
+MACs, the raster store runs) at 4-10 B/NOP; 22_raster3's never-run rzq/rzp/rzput (0.9K, cold paths of a hot file);
+pf_tilt as above; the far-call thunks (zd* ~25 NOPs a call at ~1/iter each: a speed lever for the partitioner).
+More speed of the DIALS kind may be in other per-frame code whose inputs rarely change (the compass's SPS1/TAS2
+vector, ~190 NOPs/iter, recomputed even when the planet has not moved relative to the ship).
