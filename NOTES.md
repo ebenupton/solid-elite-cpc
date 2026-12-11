@@ -1605,6 +1605,7 @@ Totals: cb.py code 75032 -> 73144 (-1888), data 21860 (same); link.log segs (aft
 (-1792); gate POISON=0 59621 -> 59675 (+54; ~35 B/NOP), live+POISON pass, farcheck 0 / --all 0 at each commit.
 Sessions replayed IDENTICAL (own live masks), per build: dd1 dm4 dn1 cr2 eq2 mn1; dm7 kc3 md1 mf1 pt3 sc1; sc1 pm1 cr2 mn1
 md1 sv2; sv2 md1 dn1 kc2 sc1 cs2; cr3 sv2 kc3 dn1 cr2 py1 (chosen by sites.py for each change's code).
+Final build (commit 7cd0188): all 36 replayable sessions/cov sessions IDENTICAL.
 Priced and left:
 - 22_raster3 sz1_f's overlapping-spans block (100 bytes, never run): reachable only when the one-colour row's clip
   (sz_cl / sz_cr) changes a span, which never happens (the frame layer clips the spans to CL..CR first; sz_cl2 and its
