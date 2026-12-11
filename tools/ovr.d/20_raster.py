@@ -23,7 +23,7 @@ _RUN='LD (HL),D\nINC L\n'*62
 _SPAN=f'''
 zspan_1:
 LD A,(BC)
-INC B
+DEC B
 LD C,E
 LD E,A
 LD A,(BC)
@@ -71,7 +71,7 @@ INC L
 zspan_j:
 JR $
 {_RUN}
-INC B
+DEC B
 LD C,E
 LD A,(BC)
 LD B,A
@@ -89,7 +89,7 @@ RET
 # the hot copy, keeps its run.  B = n + 1 (n = middle bytes, 0..62) patched into the LD B; the right mask page set after.
 def _spanloop(t,j):
     a=f'AND 0xFC\nRRCA\nSUB 2\nLD ({j}+1),A\n'
-    b=f'{j}:\nJR $\n{_RUN}\nINC B\n'
+    b=f'{j}:\nJR $\n{_RUN}\nDEC B\n'
     assert t.count(a)==1 and t.count(b)==1,j
     t=t.replace(a,f'AND 0xFC\nRRCA\nRRCA\nCPL\nAND 63\nINC A\nLD ({j}+1),A\n')
     return t.replace(b,f'{j}:\nLD B,1\nJR {j}t\n{j}l:\nLD (HL),D\nINC L\n{j}t:\nDJNZ {j}l\nLD B,{_RM}\n')
@@ -392,7 +392,7 @@ OR B
 LD L,A
 LD B,{_LM}
 LD A,(BC)
-INC B
+DEC B
 LD D,A
 LD A,(BC)
 AND D
@@ -1230,7 +1230,7 @@ LD C,E
 LD B,{_LM}
 LD A,(BC)
 LD H,A
-INC B
+DEC B
 LD A,(BC)
 AND H
 LD B,0
@@ -1487,7 +1487,7 @@ zsw_px:
 LD B,{_LM}
 LD A,(BC)
 LD H,A
-INC B
+DEC B
 LD A,(BC)
 AND H
 RET
@@ -1980,7 +1980,7 @@ O('B5d',0x8000,0x8019,'JP zbadcall\n'+_dum('OB5d_8000'))
 # r_pdr: A against r_dr[Y] (R_DOT's two-pixel byte)
 O('B5',0xAFC0,0xB000,f'''LD B,{_LM}
 LD A,(BC)
-INC B
+DEC B
 LD L,A
 LD A,(BC)
 AND L

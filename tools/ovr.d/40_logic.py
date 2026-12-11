@@ -686,11 +686,12 @@ snap['hazel']=bytes(_hz)
 # the stardust's own copies (after mzqc, page aligned): the HAZEL tables are shared with B4 code (50_b4 _TLB),
 # which would make them fixed data
 _TL='HIGH mzTL'
-_XS='HIGH mzXS'
+_XS='HIGH LX_0500'
 def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for i in range(0,len(b),32))
 # the private mzYS: off = &FE (HAZEL's 0), kill = &FF, so one CP &C0 tests both (valid y is 1..191)
 _mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
-_mzdat='mzXS:'+chr(10)+_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)
+# mzXS (LX_0500) and mzYS (+256): a page-aligned XDATA chunk (the link fills its pad; it was an ALIGN 256 in the code)
+XDATA.append((0x0500,['LX_0500:']+['  '+l for l in (_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)).split(chr(10)) if l],False))
 # mzqc (the divide cache, run-time) and mzTL (the products, read by MV40/czv4 in B4 too): one page-aligned fixed
 # data chunk, seen from every segment, so HAZEL &DB00/&DC00 (the same products) need not be emitted
 XDATA.append((0xBC00,['mzqc:',' DS 256,0','mzTL:']+['  '+l for l in _db(_hz[0xDB00-0xC000:0xDD00-0xC000]).split(chr(10)) if l],False))   # (no LX_ label: no users, so fixed data)
@@ -1505,9 +1506,8 @@ CCF
 RET
 mzdc:
 DS 256,0
-ALIGN 256,0
  ASSERT HIGH(mzqc)+1==HIGH(mzTL)
-'''+_mzdat
+'''
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
 _z8=_rare[_rare.index('lz_o8t:'):_rare.index('mzthr:')]
@@ -2120,7 +2120,7 @@ CPL
 ADD A,97''')
 
 # ---- ZES1 / ZES2: zero-fill (X SC)+Y .. (X SC)+&FF. A whole screen page (SC = Y = 0, the TTX66 clear) is
-# 8 CPC lines of 32 bytes from the zxc page tables; anything else goes byte by byte through zxl. Exit as
+# 8 CPC lines of 32 bytes (bases as zxl computes them); anything else goes byte by byte through zxl. Exit as
 # the 6502: A = 0, Y = 0, Z set, carry kept.
 O('M',0x2BF2,0x2BFF,'''LD E,0
 LD A,E
@@ -2132,14 +2132,23 @@ LD (11),A
 LD A,(10)
 OR E
 JR NZ,zes_g
-LD H,HIGH(zxc)+1
-LD L,C
-LD A,(HL)
-OR A
-JR Z,zes_g
+LD A,C
+SUB 0x40
+CP 0x3E
+JR NC,zes_g
 LD D,A
-DEC H
-LD E,(HL)
+AND 7
+RRCA
+RRCA
+RRCA
+LD E,A
+LD A,D
+RRCA
+RRCA
+RRCA
+AND 31
+ADD A,0x40
+LD D,A
 PUSH BC
 LD B,8
 LD C,0

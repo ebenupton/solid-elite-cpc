@@ -107,7 +107,7 @@ LD E,D
 LD D,A
 @C gc_shp
 NEG
-LD HL,0x1DDB
+LD L,LOW(0x1DDB)
 ADD A,(HL)
 LD HL,0xB2
 ADD HL,BC
@@ -294,7 +294,7 @@ LD C,0
 gc_107:
 LD A,C
 LD (0x83),A
-LD HL,0x4B
+LD L,LOW(0x4B)
 LD A,(HL)
 INC L
 INC L
@@ -320,14 +320,14 @@ gc_109:
 SCF
 RET
 gc_108:
-LD HL,0x83
+LD L,LOW(0x83)
 SRL (HL)
 gc_83:
 LD A,(0x83)
 RLA
 JR NC,gc_115
 LD A,(0x4B)
-LD HL,0x4F
+LD L,LOW(0x4F)
 AND (HL)
 RLA
 JR C,gc_109
@@ -797,7 +797,7 @@ LD L,0x4C
 DEC (HL)
 @J LB4_825D
 LB4_8CB3:
-LD A,0
+XOR A
 LD (0x087C),A
 LD (0x087D),A
 DEC A
@@ -873,7 +873,6 @@ LD E,21
 RET
 gc_pus:
 LD L,A
-LD H,0
 ADD A,C
 LD E,A
 LD A,(DE)
@@ -965,22 +964,23 @@ LD (0x6D),HL
 LD A,20
 LD (0x6F),A
 @C LM_291C
-@C LM_2076
+@C LB7c_88A1
 LD A,10
 LD (0x6F),A
-@J LM_2076
+CALL gmto7x
+@J LB7c_88A1
 gc_scol:
 '''+_gcdb(_sc)+'''LB4_B9FB:
 LD (0x81),A
 @C LB4_8C49
-@C LM_207F
+@C LB7c_8201
+CALL zto4
 LD A,0
 LD (0x5D),A
 LD A,0x80
 LD (0x13),A
 LD (LM_74C4),A
 @C LB4_99F7
-LD A,0
 LD (0x0875),A
 LD HL,0x087C
 LD (HL),A
@@ -1021,7 +1021,7 @@ RET''')
 # LL9's tail before LL48 (AE99-AEB0, 0.11/iter): XX20 = (XX0)+8, V = XX0+20, CNT = 0, Y = 0 (the 6502's A and carry
 # are dead: 50_b4's AEB0 block starts with loads)
 _O('B4',0xAE99,0xAEB0,'''LD HL,(0x36)
-LD DE,8
+LD E,LOW(8)
 ADD HL,DE
 LD A,(HL)
 LD (0x8E),A
@@ -1045,17 +1045,14 @@ LD (HL),A
 INC HL
 INC HL
 LD (HL),A
-LD E,30
 POP AF
-LD A,1
-DEC A
 @C LB4_ABD0
 EX AF,AF'
 LD HL,(0xBD)
 INC HL
 LD (HL),18
 LD HL,(0x36)
-LD DE,7
+LD E,LOW(7)
 ADD HL,DE
 LD A,(HL)
 LD HL,(0xBD)
@@ -1088,7 +1085,7 @@ LD HL,0xBB
 SET 3,(HL)
 @J LB4_B597
 gc_nono:
-LD HL,0xBB
+LD L,LOW(0xBB)
 RES 3,(HL)
 @J LB4_B597''')
 # LL9F / LL9B (A8E6-A8F8)
@@ -1386,7 +1383,7 @@ LD HL,0x22
 CP (HL)
 JR NZ,gk_full
 LD A,(0x23)
-LD HL,0x1D
+LD L,LOW(0x1D)
 CP (HL)
 JR NZ,gk_full
 XOR A

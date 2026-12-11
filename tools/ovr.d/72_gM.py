@@ -50,13 +50,7 @@ LD (0x0C62),A
 LD A,70
 LD (0x0C41),A
 LD C,255
-@J  LM_31EB
-LM_75E6:
-@J  LM_2772
-LM_75E9:
-@J  LM_27D0
-LM_75EC:
-@J  LM_277F''')
+@J  LM_31EB''')      # (hang0/hangf/hall9's JMPs: 70_cold calls G_HANG0/G_HANGAR/G_HLL9 itself)
 
 # ---- TA352 .. TACTICS .. DOCKIT (M 75EF-78A9; 78A9 is 56_dockit's). Carry into each DORND as the 6502's (TA64's is
 # VCSUB's, kept in AF' over the K3 test).
@@ -99,7 +93,7 @@ LM_7628:
 @C LM_794B
 EX AF,AF'
 LD A,(0x16)
-LD HL,0x19
+LD L,LOW(0x19)
 OR (HL)
 LD L,0x1C
 OR (HL)
@@ -206,7 +200,7 @@ LM_76C4:
 @C LB4_A03B
 CP 200
 RET C
-LD HL,0xBC
+LD L,LOW(0xBC)
 LD (HL),0
 LD L,0xC0
 LD (HL),0x24
@@ -257,7 +251,6 @@ SRL A
 JR NC,gmtn2
 LD L,A
 LD A,(0x0C68)
-LD C,A
 CP 40
 LD A,L
 JR C,gmtn2
@@ -377,7 +370,7 @@ EX AF,AF'
 LM_77AF:
 @C LB4_A03B
 AND 31
-LD HL,0x7C
+LD L,LOW(0x7C)
 CP (HL)
 JR NC,gmTA3
 LD A,(0x46)
@@ -442,7 +435,7 @@ gmt5:
 LM_780C:
 @C LB4_A03B
 OR 0x80
-LD HL,0xBC
+LD L,LOW(0xBC)
 CP (HL)
 JR NC,gmt15
 gmt20:
@@ -496,7 +489,7 @@ gmt6:
 LD A,(0x8A)
 OR A
 @J M gmt9
-LD HL,0x8B
+LD L,LOW(0x8B)
 CP (HL)
 JR C,gmt9
 LD A,3
@@ -523,7 +516,6 @@ CP 0x98
 JR C,gmt152
 LD HL,0x92
 LD (HL),0
-LD C,0
 JR gmt152
 gmopls:
 @J  gmopl
@@ -540,7 +532,7 @@ JR Z,gmopls
 LM_7899:
 @C LM_7945
 LD A,(0x16)
-LD HL,0x19
+LD L,LOW(0x19)
 OR (HL)
 LD L,0x1C
 OR (HL)
@@ -561,7 +553,6 @@ LM_78B2:
 @J M gmph1
 CP 35
 JR C,gmph1
-LD E,10
 @C LM_7F5D
 CP 0xA2
 JR NC,gmph3
@@ -645,7 +636,7 @@ gmtn13:
 LD A,(0x1E)
 OR A
 RET NZ
-LD HL,0xC0
+LD L,LOW(0xC0)
 SLA (HL)
 SCF
 RR (HL)
@@ -683,7 +674,7 @@ LM_796D:
 EX AF,AF'
 LD A,(0x78)
 LD E,A
-LD HL,0x16
+LD L,LOW(0x16)
 ADD HL,BC
 EX AF,AF'
 LD (HL),A
@@ -698,7 +689,6 @@ LM_797D:
 LD HL,0x0425
 ADD HL,DE
 LD A,(HL)
-LD C,A
 LD (0x79),A
 LD A,(0x4A)
 LM_7984:
@@ -706,7 +696,6 @@ LM_7984:
 LD HL,0x0427
 ADD HL,DE
 LD A,(HL)
-LD C,A
 LD (0x79),A
 LD A,(0x4B)
 LM_798E:
@@ -717,7 +706,6 @@ LD (0x7A),A
 LD HL,0x0429
 ADD HL,DE
 LD A,(HL)
-LD C,A
 LD (0x79),A
 LD A,(0x4C)
 LM_799C:
@@ -749,7 +737,7 @@ LD (0x7A),A
 LD A,0
 RRA
 XOR 0x80
-LD HL,0x16
+LD L,LOW(0x16)
 ADD HL,BC
 XOR (HL)
 JP M,gmts71
@@ -827,7 +815,6 @@ gmhi1:
 CCF
 RET
 gmtn10:
-SCF
 CCF
 RET
 LM_7A4A:
@@ -995,7 +982,7 @@ LD (0x38),HL
 PUSH DE
 LD HL,0x100
 LD DE,0x9C
-LD BC,37
+LD C,LOW(37)
 LDIR
 POP DE
 POP HL
@@ -1026,7 +1013,6 @@ LD (0x14),A
 LD A,0x60
 LD (0x22),A
 XOR A
-LD C,A
 LD (0x8D),A
 LD (0x15),A
 LD (0x23),A
@@ -1298,7 +1284,7 @@ INC L
 ADC A,(HL)
 LD (IY+84),A
 LD A,(0x3D)
-LD HL,0x48
+LD L,LOW(0x48)
 XOR (HL)
 LM_3CD7:
 @C LM_7D90
@@ -2178,7 +2164,7 @@ gmtk0:
 JP M,gmtkl1
 LD C,4
 gmtkl1:
-LD HL,0x0FC3
+LD L,LOW(0x0FC3)
 ADD HL,BC
 LD A,(HL)
 INC A
@@ -2222,8 +2208,7 @@ RET
 LM_24D4:
 LD (LM_22D3),A
 LD A,(0x0850)
-INC A
-DEC A
+OR A
 @J Z LM_2553
 LD HL,LB6_8019
 LD C,(HL)
@@ -2245,8 +2230,7 @@ SUB 2
 JR NC,gmtkf1
 LD HL,LM_22D2
 LD A,(HL)
-INC A
-DEC A
+OR A
 JR Z,gmtkf4
 DEC (HL)
 @J  LM_2553
@@ -2264,7 +2248,6 @@ LD A,4
 LD (LM_22D2),A
 @J  LM_2553
 gmtkf6:
-XOR A
 LD (LM_22D1),A
 gmtkf5:
 LD HL,LM_22D1
@@ -2367,9 +2350,7 @@ LD A,(0xBB)
 AND 0x20
 @J NZ LM_315D
 LD HL,0xBB
-SLA (HL)
-SCF
-RR (HL)
+SET 7,(HL)
 LD A,(0x85)
 LD C,A
 LM_315A:
@@ -2387,7 +2368,6 @@ LD L,A
 LD A,(0x85)
 LD C,A
 OR A
-LD A,L
 JP M,gmma65
 LD A,C
 CP 2
@@ -2399,7 +2379,7 @@ LD A,C
 CP 1
 JR Z,gmma65
 LD A,(0x0C5D)
-LD HL,0xA1
+LD L,LOW(0xA1)
 AND (HL)
 JP P,gmma58
 LD A,C
@@ -2422,8 +2402,8 @@ LM_31AA:
 AND 7
 gmslvy2:
 LM_31AF:
-@C LM_1F65
-LD E,78
+@C LB7c_86B0
+CALL zto4
 JR C,gmma59
 LD L,A
 LD A,(0x0C95)
@@ -2438,9 +2418,7 @@ ADC A,0xD0
 LM_31C2:
 @C LB4_A5DC
 LD HL,0xC0
-SLA (HL)
-SCF
-RR (HL)
+SET 7,(HL)
 gmma65:
 JR gmma26
 gmisdk:
@@ -2460,7 +2438,8 @@ AND 0x7F
 CP 80
 JR C,gmma62
 LM_31EB:
-@J  LM_1F6E
+CALL gmto7x
+@J  LB7c_8084
 gmma62:
 LD A,(0x75)
 CP 5
@@ -2470,9 +2449,7 @@ gmma59:
 LM_31F7:
 @C LB4_BBB9
 LD HL,0xBB
-SLA (HL)
-SCF
-RR (HL)
+SET 7,(HL)
 JR gmma26
 gmma67:
 LD A,1
@@ -2542,10 +2519,8 @@ LD A,(0xBF)
 LD HL,0x5A
 SUB (HL)
 JR NC,gmma14
-LD HL,0xBB
-SLA (HL)
-SCF
-RR (HL)
+LD L,LOW(0xBB)
+SET 7,(HL)
 LD A,(0x85)
 CP 7
 CCF
@@ -2606,7 +2581,8 @@ LD C,A
 INC HL
 LD E,(HL)
 LM_32C1:
-@C LM_1F77
+@C LB7c_912C
+CALL zto4
 LD A,0
 LM_32C6:
 @C LB4_A5DC
@@ -3099,10 +3075,8 @@ def _gtr(a,fn,keep=True):
     return (f"LM_{a:04X}:\n" if a else '')+("LD L,A\nLD A,6\nLD (244),A\nLD A,L\n" if keep else "LD A,6\nLD (244),A\n")+f"@C {fn}\n@J  LM_267B\n"
 _t=_gtr(0,'LB6_8305')+_gtr(0x26AB,'LB6_9A5C')+_gtr(0x26BE,'LB6_9A2A')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
 _t+='''LM_26F1:
-LD L,A
 LD A,6
 LD (244),A
-LD A,L
 @C LB6_AC5E
 LD HL,LM_22B6
 BIT 7,(HL)
@@ -3227,7 +3201,6 @@ ADD A,8
 LD (14),A
 LD A,(11)
 LD (15),A
-LD E,0
 LD HL,(12)
 LD A,(HL)
 AND 15
@@ -3501,14 +3474,12 @@ CCF
 gmhp1:
 @J  LB4_98B9''')
 O('M',0x2F56,0x2F79,'''LD A,(LM_2F55)
-LD C,A
 LD SP,(zspsave)
 LD A,4
 LD (244),A
 LM_2F61:
-@C LM_1F4A
+@C LB7c_8040
 LM_2F64:
-@C LM_1F53
 XOR A
 LD (LM_2F13),A
 LD E,A
@@ -3525,7 +3496,7 @@ LM_2F76:
 @C LB4_A5BA''')
 O('M',0x282A,0x282B,'RET')
 O('M',0x3111,0x3113,'LD C,0')
-O('M',0x312C,0x3130,'LD A,(133)\nINC A\nDEC A\n@J M LM_315D')
+O('M',0x312C,0x3130,'LD A,(133)\nOR A\n@J M LM_315D')
 O('M',0x74CA,0x74CF,'LD A,12\nJR LM_74CF\nLM_74CD:\nLD A,(OM_74CD)')
 
 # ---- to7/to4 (the ROM-bank byte &F4, A and flags kept), TTX66M, and the bank stubs STUBS7 (M 1F1E-2097: to7, a B7c
@@ -3535,7 +3506,7 @@ O('M',0x74CA,0x74CF,'LD A,12\nJR LM_74CF\nLM_74CD:\nLD A,(OM_74CD)')
 # leaves the other bank's setter (to4/to7) as t's return address, so t's RET maps it back and returns to the stub's
 # caller (A, F, BC, DE kept throughout; a t that drops its return address skips the remap, as the 6502's would).
 def _stub(a,t,bk,j=False):
-    if j: return f"LM_{a:04X}:\n@C LM_{'1F1E' if bk==7 else '1F2A'}\n@J  {t}\n"
+    if j: return f"LM_{a:04X}:\nCALL zto4\n@J  {t}\n"      # (only FRCE's, bk 4, is left: to4 is rt's zto4)
     return f"LM_{a:04X}:\nCALL gmto{bk}x\n@J  {t}\n"
 _s7=[(0x1F4A,'LB7c_8040'),(0x1F53,'LB7c_993B'),(0x1F5C,'LB7c_96B7'),(0x1F65,'LB7c_86B0'),(0x1F6E,'LB7c_8084'),
      (0x1F77,'LB7c_912C'),(0x1F80,'LB7c_9412'),(0x1F89,'LB7c_86F1'),(0x1F92,'LB7c_86D5'),(0x1F9B,'LB7c_8FD9'),
@@ -3547,8 +3518,8 @@ _s7=[(0x1F4A,'LB7c_8040'),(0x1F53,'LB7c_993B'),(0x1F5C,'LB7c_96B7'),(0x1F65,'LB7
      (0x2088,'LB7c_8F0D')]
 _s4=[(0x209D,'LB4_9747'),(0x20A6,'LM_74CF'),(0x20AF,'LB4_A03B'),(0x20B8,'LB4_B9FB'),(0x20C1,'LM_368B'),
      (0x20CA,'LM_368E'),(0x20D3,'LM_74CD'),(0x20DC,'LB4_8CB3'),(0x20E5,'LB4_8851'),(0x20EE,'LB4_973C'),
-     (0x20F7,'LB4_96B2'),(0x2100,'LB4_A2BA'),(0x2109,'LM_75E6'),(0x2112,'LM_75E9'),(0x211B,'LB4_9FD3'),
-     (0x2124,'LM_3E62'),(0x212D,'LB4_A7E1'),(0x2136,'LB4_A68F'),(0x213F,'LM_75EC'),(0x2148,'LM_7B5F'),
+     (0x20F7,'LB4_96B2'),(0x2100,'LB4_A2BA'),(0x2109,'LM_2772'),(0x2112,'LM_27D0'),(0x211B,'LB4_9FD3'),
+     (0x2124,'LM_3E62'),(0x212D,'LB4_A7E1'),(0x2136,'LB4_A68F'),(0x213F,'LM_277F'),(0x2148,'LM_7B5F'),
      (0x2151,'LB4_9BA2'),(0x215A,'LB4_A8EC'),(0x2163,'LB4_B59D'),(0x216C,'LB4_BB72'),(0x2175,'LB4_9742'),
      (0x217E,'LM_7400'),(0x2187,'LB4_8951'),(0x2190,'LB4_823F'),(0x2199,'LB4_9D0D'),(0x21A2,'LB4_963B'),
      (0x21AB,'LB4_A1DF',1),(0x21B1,'LB4_A5B8'),(0x21BA,'LB4_9637'),(0x21C3,'LM_7404'),(0x21CC,'LB4_9713'),
@@ -3557,23 +3528,12 @@ _s4=[(0x209D,'LB4_9747'),(0x20A6,'LM_74CF'),(0x20AF,'LB4_A03B'),(0x20B8,'LB4_B9F
      (0x222F,'LB4_8C49'),(0x2238,'LB4_A2D2'),(0x2241,'LM_7B6C'),(0x224A,'LB4_9B5B'),(0x2253,'LM_7E11'),
      (0x225C,'LB4_9FE8'),(0x2265,'LB4_A5BA'),(0x226E,'LB4_8B7C'),(0x2277,'LB4_BB80'),(0x2280,'LB4_99C2'),
      (0x2289,'LB4_BB67'),(0x2292,'LB4_A8E6'),(0x229B,'LM_74CA'),(0x22A4,'LM_7599'),(0x22AD,'LB4_9998')]
-O('M',0x1F1E,0x2097,'''LD HL,244
-LD (HL),7
-RET
-gmto4x:
-LD HL,LM_1F1E
-EX (SP),HL
-PUSH HL
-LM_1F2A:
-LD HL,244
-LD (HL),4
-RET
-gmto7x:
-LD HL,LM_1F2A
-EX (SP),HL
-PUSH HL
-JP LM_1F1E
-LM_1F36:
+# cold: B7c code never reads &F4 but through the save/restore pairs, and it reaches the main loop only through FRCE's
+# stub (to4) or a STUBS7 stub's return (to4): to7 is dead. A calling stub leaves to4 as t's return address and jumps
+# on (gmto7x); the jump stubs into B7c (BAY 2007, 946B 205E), getzp's and DOSNMI's (NEWBRK: &F4 is 4 there already)
+# and DOXC's (TT27 does its LD (XC),A and to4 in line) are not emitted.
+_s7gone={0x1F4A,0x1F53,0x1F6E,0x1F77,0x1F89,0x1F92,0x1FA4,0x1FAD,0x1FB6,0x1FC8,0x1FD1,0x1FDA,0x1FE3,0x1FEC,0x1FF5,0x1FFE,0x200D,0x2016,0x201F,0x2031,0x2043,0x2055,0x207F,0x1F65,0x1F9B,0x1FBF,0x203A,0x204C,0x206D,0x2028,0x2076}   # sites inlined: CALL gmto7x : @J t (tail sites), @C t : CALL zto4 (leaf t, no return drop)
+O('M',0x1F1E,0x2097,'''LM_1F36:
 LD A,(244)
 PUSH AF
 LD A,4
@@ -3584,5 +3544,10 @@ POP HL
 LD A,H
 LD (244),A
 RET
-'''+''.join(_stub(a,t,7,*x) for a,t,*x in _s7))
-O('M',0x209D,0x22B6,''.join(_stub(a,t,4,*x) for a,t,*x in _s4)[len('LM_209D:\n'):])
+'''+''.join(_stub(a,t,7,*x) for a,t,*x in _s7 if not x and a not in _s7gone))
+# cold (role cold): the B7c callers (70_cold) call the B4/M routines straight, without to4/to7: &F4 is read only by
+# the save/restore pairs (G_CHAR/G_DELCHAR/G_CLRTEXT, TTX66M), B7c code is entered only through STUBS7 (whose to4
+# rewrites &F4 on the way out) and no main-loop snapshot falls inside a B7c call. Only FRCE's jump stub is left.
+O('M',0x209D,0x22B6,''.join(_stub(a,t,4,*x) for a,t,*x in _s4 if x))
+for _a,_t,*_x in _s4:      # (DETOK's JMTB entries, DW data, name some of them)
+    if not _x: LALIAS[f'LM_{_a:04X}']=_t

@@ -19,11 +19,8 @@ _M=[['UP','RIGHT','DOWN','F9','F6','F3','RET','F0'],
     [None,None,None,None,None,None,None,'DEL']]
 _kt=[(_B[k] if k else 0xFF) for row in _M for k in row]
 RTX.append('zkmap: DB '+','.join(str(x) for x in _kt))
-# which matrix position answers each BBC key number (for DKS5's single key test): line*8+bit, 0xFF none
-_inv=[0xFF]*128
-for i,x in enumerate(_kt):
-    if x!=0xFF and _inv[x]==0xFF: _inv[x]=i
-RTX.append('zkinv: DB '+','.join(str(x) for x in _inv))
+# (DKS5's single key test finds the key's first matrix position by a CPIR over zkmap: no inverse table)
+assert len(_kt)==80 and _kt.index(0)==21 and _kt.index(1)==23
 refs['B4'].add(0xBAC4)
 RTX.append(r'''
 ; read matrix line A (0-9): returns A with bits low = pressed.  Uses BC and AF'. Interrupts off meanwhile (as the
@@ -63,15 +60,19 @@ zkline_q:
 zdks:
     PUSH AF
     AND 127
-    LD HL,zkinv
-    ADD A,L
-    LD L,A
-    JR NC,zdks1
-    INC H
+    CP 2                ; SHIFT (0) and CTRL (1), the keys tested most, at once (zkmap 21, 23)
+    JR NC,zdks0
+    ADD A,A
+    ADD A,21
+    JR zdks1
+zdks0:
+    LD HL,zkmap         ; the key's first matrix position (line*8+bit): a scan of zkmap (was a 128-byte inverse)
+    LD BC,80
+    CPIR
+    JR NZ,zdksn
+    LD A,79
+    SUB C
 zdks1:
-    LD A,(HL)
-    CP 0xFF
-    JR Z,zdksn
     LD L,A
     RRCA
     RRCA
