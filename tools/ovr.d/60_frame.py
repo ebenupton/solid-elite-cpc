@@ -696,12 +696,12 @@ JR Z,gzs_d3
 LD A,(gzv_t)
 LD (gzs_t0+1),A
 LD A,IYH
-JP gzs_p0
+JR gzs_p0
 gzs_d1:
 LD A,(gzv_t)
 LD (gzs_t1+1),A
 LD A,IYH
-JP gzs_p1
+JR gzs_p1
 gzs_d2:
 LD A,(gzv_t)
 LD (gzs_t2+1),A
@@ -711,12 +711,12 @@ EXX
 LD C,A
 EXX
 LD A,IYH
-JP gzs_p2
+JR gzs_p2
 gzs_d3:
 LD A,(gzv_t)
 LD (gzs_t3+1),A
 LD A,IYH
-JP gzs_p3
+JR gzs_p3
 gzs_be:
 EXX
 gzs_pe:
@@ -883,22 +883,22 @@ JR Z,gzt_d3
 LD A,(gzv_t)
 LD (gzt_t0+1),A
 LD A,IYH
-JP gzt_p0
+JR gzt_p0
 gzt_d1:
 LD A,(gzv_t)
 LD (gzt_t1+1),A
 LD A,IYH
-JP gzt_p1
+JR gzt_p1
 gzt_d2:
 LD A,(gzv_t)
 LD (gzt_t2+1),A
 LD A,IYH
-JP gzt_p2
+JR gzt_p2
 gzt_d3:
 LD A,(gzv_t)
 LD (gzt_t3+1),A
 LD A,IYH
-JP gzt_p3
+JR gzt_p3
 gzt_pe:
 XOR A
 LD (HL),A
@@ -1380,7 +1380,7 @@ LD (0xDE),A
 LD (LB6_80F6),A
 LD A,E
 CALL fzt2d8
-JP fzt2e
+JR fzt2e
 fzt2_none:
 LD A,0xFF
 LD (0xDE),A
@@ -2293,7 +2293,7 @@ INC HL
 INC HL
 DJNZ fzl_axl
 CALL fzl_dot
-JP fzl_r32
+JR fzl_r32
 fzl_h:
 DB 0,0,0,0
 fzl_ls:
@@ -2310,10 +2310,13 @@ for _a in (0x99CA,0x99CC,0x99D6,0x99D7): refs['B5'].add(_a)
 refs['B6'].add(0xB601)
 SPOK.append((7500,40))   # f_sight2 POP-reads R_WR rows 76..115
 def _varm():
+    # (size) rows 76-85 and 107-116 at x byte 32 as four runs down a character row (H += 8 a line, DJNZ; B = 0 after):
+    # +5 NOPs a row (2.3 rows/iter), 116 bytes less than 20 straight copies
     t=''
-    for y in list(range(76,86))+list(range(107,117)):
+    for n,(y,k) in enumerate(((76,4),(80,6),(107,5),(112,5))):
+        assert (y>>3)==((y+k-1)>>3)
         a=0x4000+(y&7)*0x800+(y>>3)*64+32
-        t+=f'LD HL,{a}\nLD A,(HL)\nAND 0x77\nOR C\nLD (HL),A\n'
+        t+=f'LD HL,{a}\nLD B,{k}\nhzvarm{n}:\nLD A,(HL)\nAND 0x77\nOR C\nLD (HL),A\nLD A,H\nADD A,8\nLD H,A\nDJNZ hzvarm{n}\n'
     return t
 _SG=f'''LD A,(LM_22BF)
 OR A
@@ -2341,7 +2344,7 @@ LD (HL),0xFF
 ; (none: R_PRWB = 0 too) -> no block of rows 76..116 inside, no R_WR test at all (R_PRWT >= 120 is too rare to test)
 LD A,(LB5_99D7)
 CP 72
-JP C,fzsg_r1
+JR C,fzsg_r1
 ; row SGY (96) from x SGX-SGOUT to SGX+SGOUT (f_wcov's test, inline; its fz_t/fz_u are dead too)
 LD A,(0x1D00+96)
 CP 108
@@ -2453,18 +2456,18 @@ LD HL,LB5_99CC
 ADD HL,BC
 LD A,(HL)
 CP 76
-JP C,fzsg_end
+JR C,fzsg_end
 DEC HL
 DEC HL
 CP (HL)
-JP C,fzsg_end
+JR C,fzsg_end
 LD A,(HL)
 CP 117
-JP NC,fzsg_end
+JR NC,fzsg_end
 fzsg_ds:
 LD A,C
 OR A
-JP NZ,fzsg_b1
+JR NZ,fzsg_b1
 LD A,(4885)
 CP 108
 JR C,fzsx_h0
@@ -2538,23 +2541,23 @@ JP LB6_9652
 fzsw0:
 LD HL,7500
 LD IY,fzswr0
-JP fzsg_wh
+JR fzsg_wh
 fzsw1:
 LD HL,7508
 LD IY,fzswr1
-JP fzsg_wh
+JR fzsg_wh
 fzsw2:
 LD HL,7516
 LD IY,fzswr2
-JP fzsg_wh
+JR fzsg_wh
 fzsw3:
 LD HL,7524
 LD IY,fzswr3
-JP fzsg_wh
+JR fzsg_wh
 fzsw4:
 LD HL,7532
 LD IY,fzswr4
-JP fzsg_wh
+JR fzsg_wh
 ; R_WL first (a group with a bit 7 is mostly rows right of the sight: R_WL > &80), then R_WR
 fzsg_wh:
 LD H,0x10
@@ -2896,147 +2899,29 @@ gzsh_cr:
 LD A,(0xDF)
 LD B,A
 LD H,1
-; the high bytes are only ORed here (stored by hzsh_h16 if any is not zero)
+; (size) the face's vertices (3..8) by a loop, IX = the X/Y store pointer (&EC0+i, &EE0+i): +5 NOPs a vertex,
+; ~155 bytes less than 8 copies; the high bytes are only ORed here (stored by hzsh_h16 if any is not zero)
+LD IX,3776
+LD C,0
+gzsh_cl:
 LD A,(DE)
 INC DE
 LD L,A
 LD A,(HL)
-LD (3776),A
-INC L
-LD C,(HL)
-INC L
-LD A,(HL)
-LD (3808),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3777),A
+LD (IX+0),A
 INC L
 LD A,C
 OR (HL)
 LD C,A
 INC L
 LD A,(HL)
-LD (3809),A
+LD (IX+32),A
 INC L
 LD A,C
 OR (HL)
 LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3778),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3810),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3779),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3811),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3780),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3812),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3781),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3813),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3782),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3814),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-DEC B
-JP Z,gzsh_g9
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (3783),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (3815),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
+INC IX
+DJNZ gzsh_cl
 gzsh_g9:
 LD A,C
 LD (gzsh_hi),A

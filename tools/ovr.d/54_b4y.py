@@ -699,7 +699,7 @@ LD A,D
 SCF
 ADC A,E
 LD D,A
-JP NC,dzLpd1
+JR NC,dzLpd1
 """+_dzdn('dzLpd1')+"""JP dzLpd1
 """+_dzstpx('d',_dzdn)+"""dzLed:
 LD A,H
@@ -796,7 +796,7 @@ INC A
 LD C,A
 LD A,(12)
 LD E,A
-JP C,dzLleft
+JR C,dzLleft
 LD A,D
 CP 129
 JR NZ,dzLc6
@@ -845,7 +845,7 @@ JR NC,dzLrp
 RRC B
 JR NC,dzLrp
 INC HL
-JP dzLrp
+JR dzLrp
 dzLleft:
 LD D,128
 LD A,(0x0C22)
@@ -869,7 +869,7 @@ JR NC,dzLlp
 RLC B
 JR NC,dzLlp
 DEC HL
-JP dzLlp
+JR dzLlp
 dzLey:
 LD A,B
 LD (122),A

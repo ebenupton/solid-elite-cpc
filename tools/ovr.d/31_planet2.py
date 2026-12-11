@@ -48,7 +48,7 @@ LD ({_q(0xB5A4)}),HL
 XOR A
 LD ({_q(0xB5A1)}),A
 CALL qzhold
-JP C,qzh3k
+JR C,qzh3k
 LD HL,(0x10)
 LD ({_q(0xB567)}),HL
 LD HL,(0x12)

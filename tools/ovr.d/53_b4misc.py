@@ -32,7 +32,7 @@ SLA C
 RL B
 SLA E
 RL D
-JP bzta1
+JR bzta1
 LB4_A3DC:
 LD A,(0x15)
 SRL A

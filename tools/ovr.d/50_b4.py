@@ -246,6 +246,24 @@ SET 7,H
 LD ({y}),HL
 {e}:
 """
+# (size) the inline pairs by two subroutines (ships' yaw group, planets) instead of nine inline copies: DE = x,
+# BC = y, RAT2's sign in IXH -> x' in (czcvx), y' in DE; uses A, A', HL, IY.  +15 NOPs a pair (CALL/RET, x' through
+# czcvx, LD (y),DE), ~200 bytes less a copy.
+def _cv5s(pl):
+    t=_cv5(0x9C,0x9E,False,pl)
+    hd='LD DE,(156)\nLD BC,(158)\n'
+    assert t.startswith(hd)
+    t=t[len(hd):]
+    assert t.count('LD (156),HL\n')==2 and t.count('LD (158),HL\n')==2
+    t=t.replace('LD (156),HL\n','LD (czcvx),HL\n').replace('LD (158),HL\n','EX DE,HL\nRET\n')
+    i=t.rindex('RET\n')+4
+    e=t[i:-2]
+    assert t[i:].endswith(':\n') and t[i:].count('\n')==1,t[i:]
+    assert t.count(f'RET\nJP {e}\n')==1
+    t=t.replace(f'RET\nJP {e}\n','RET\n'); i=t.rindex('RET\n')+4
+    return ('czcv5p' if pl else 'czcv5s')+':\n'+t[:i]
+def _cv5c(x,y,pl):
+    return f'LD DE,({x})\nLD BC,({y})\nCALL {"czcv5p" if pl else "czcv5s"}\nLD ({y}),DE\nLD HL,(czcvx)\nLD ({x}),HL\n'
 # QQ11 <> 0 (a chart or other screen in flight: no gate iteration) needs the 6502's leftovers from the last pair:
 # the out-of-line MVS5 (40_logic LM_3E62, which makes them and tests TYPE for the planet's half steps itself) does
 # that pair, for size, instead of four inline copies; it uses IX and IY, and C and E are kept as the inline copy did
@@ -273,10 +291,10 @@ LD A,L
 SBC A,0
 LD ({rat}),A
 """
-        for x,y in pairs[:-1]: t+=_cv5(0x9C+x,0x9C+y,False,True)
+        for x,y in pairs[:-1]: t+=_cv5c(0x9C+x,0x9C+y,True)
         x,y=pairs[-1]
         # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
-        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5(0x9C+x,0x9C+y,False,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_mvs5call(x,y)+f'g4s_pw{rat}:\n'
+        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5c(0x9C+x,0x9C+y,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_mvs5call(x,y)+f'g4s_pw{rat}:\n'
         return t+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
@@ -301,9 +319,9 @@ LD ({rat}),A
     if ool: return t+''.join(_mvs5call(x,y) for x,y in pairs)+'LD B,0\nLD D,0\n'
     # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
     # LL9 rewrites them first
-    for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5(0x9C+x,0x9C+y,False)
+    for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5c(0x9C+x,0x9C+y,False)
     x,y=pairs[-1]
-    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_mvs5call(x,y)+f'bzlw{rat}:\n'
+    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5c(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_mvs5call(x,y)+f'bzlw{rat}:\n'
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
@@ -1049,6 +1067,8 @@ OR A
 JP P,bzhsp9
 {_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
 {_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
+{_cv5s(True)}{_cv5s(False)}czcvx:
+DW 0
 bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13)),ool=True).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
@@ -1393,7 +1413,37 @@ INC D
 EX AF,AF'
 JR dzmmGl
 """
-    for m in range(1,16):
+    # (size) the rarer m 6, 7, 14, 15 (0.13-0.24 calls/iter each) as 2*(x*j) (+ x) on j = m>>1: CALL dzmm<j> then
+    # dzsh / dzsha (+11 NOPs a call, +22 for 14 and 15 whose j = 7 is itself composed)
+    t+="""dzmm6:
+CALL dzmm3
+JR dzsh
+dzmm7:
+CALL dzmm3
+JR dzsha
+dzmm14:
+CALL dzmm7
+JR dzsh
+dzmm15:
+CALL dzmm7
+dzsha:
+ADD HL,HL
+RL E
+RL D
+ADD HL,BC
+LD A,E
+ADC A,IYL
+LD E,A
+RET NC
+INC D
+RET
+dzsh:
+ADD HL,HL
+RL E
+RL D
+RET
+"""
+    for m in (1,2,3,4,5,8,9,10,11,12,13):
         t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
         bits=bin(m)[3:]; first=True
         for b in bits:
@@ -1591,6 +1641,22 @@ SUB D
 LD D,A
 {e}:
 """
+# (size) the MAD's opposite-sign path (a magnitude subtract, -0 and sign fix-ups: ~89 bytes) as one subroutine
+# czmadd shared by the 12 MADs, the same-sign path (czmac) still inline: ~14 calls/iter, +8 NOPs a call, ~940 bytes less
+_czmad_full=_czmad
+def _czmadd():
+    t=_czmad_full()
+    e=t[t.rindex('\n',0,len(t)-1)+1:-2]
+    d=t[t.index('JP M,')+5:t.index('\n',t.index('JP M,'))]
+    body=t[t.index(f'\n{d}:\n')+len(f'\n{d}:\n'):-len(f'{e}:\n')]
+    body=body.replace(f'JP {e}\n','RET\n').replace(f'JR NZ,{e}\n','RET NZ\n').replace(f'JR Z,{e}\n','RET Z\n')
+    assert e not in body
+    return 'czmadd:\n'+body+'RET\n'
+def _czmad():
+    t=_czmad_full()
+    e=t[t.rindex('\n',0,len(t)-1)+1:-2]
+    d=t[t.index('JP M,')+5:t.index('\n',t.index('JP M,'))]
+    return t[:t.index(f'\n{d}:\n')]+f'\n{d}:\nCALL czmadd\n{e}:\n'
 def _czv4():
     t="""czv4:
 LD H,"""+_TLB+"""
@@ -1670,7 +1736,7 @@ LD D,0
 RET
 '''
     return t
-_MVBODY+='\n'+_czv4()+_cv5neg()
+_MVBODY+='\n'+_czv4()+_cv5neg()+_czmadd()
 
 
 # ---------------- leaf maths of the ship pipeline ----------------
@@ -3837,15 +3903,19 @@ LD IXL,A
 DEC H
 LD A,(HL)
 LD IXH,A
-LD HL,(52)
-LD A,L
+; (size) the nine entries (52, 50 .. 36) by a loop, DE = the entry: +~10 NOPs an entry (0.12 calls/iter), ~290 bytes less
+LD DE,52
+czt_l:
+LD A,(DE)
 RLA
-LD A,H
+INC E
+LD A,(DE)
 RLA
+DEC E
 CP 197
-JR NC,czt16f
+JR NC,czt_f
 OR A
-JR Z,czt16d
+JR Z,czt_d
 LD L,A
 LD H,HIGH(LB4_9200)
 LD A,(HL)
@@ -3853,224 +3923,22 @@ SUB IXL
 DEC H
 LD A,(HL)
 SBC A,IXH
-JR NC,czt16f
+JR NC,czt_f
 LD L,A
 INC H
 INC H
 LD A,(HL)
-JR czt16d
-czt16f:
+JR czt_d
+czt_f:
 LD A,255
-czt16d:
-LD (52),A
-LD HL,(50)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt14f
-OR A
-JR Z,czt14d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt14f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt14d
-czt14f:
-LD A,255
-czt14d:
-LD (50),A
-LD HL,(48)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt12f
-OR A
-JR Z,czt12d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt12f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt12d
-czt12f:
-LD A,255
-czt12d:
-LD (48),A
-LD HL,(46)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt10f
-OR A
-JR Z,czt10d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt10f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt10d
-czt10f:
-LD A,255
-czt10d:
-LD (46),A
-LD HL,(44)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt8f
-OR A
-JR Z,czt8d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt8f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt8d
-czt8f:
-LD A,255
-czt8d:
-LD (44),A
-LD HL,(42)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt6f
-OR A
-JR Z,czt6d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt6f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt6d
-czt6f:
-LD A,255
-czt6d:
-LD (42),A
-LD HL,(40)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt4f
-OR A
-JR Z,czt4d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt4f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt4d
-czt4f:
-LD A,255
-czt4d:
-LD (40),A
-LD HL,(38)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt2f
-OR A
-JR Z,czt2d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt2f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt2d
-czt2f:
-LD A,255
-czt2d:
-LD (38),A
-LD HL,(36)
-LD A,L
-RLA
-LD A,H
-RLA
-CP 197
-JR NC,czt0f
-OR A
-JR Z,czt0d
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-SUB IXL
-DEC H
-LD A,(HL)
-SBC A,IXH
-JR NC,czt0f
-LD L,A
-INC H
-INC H
-LD A,(HL)
-JR czt0d
-czt0f:
-LD A,255
-czt0d:
-LD (36),A
+czt_d:
+LD (DE),A
+DEC E
+DEC E
+LD A,E
+CP 34
+JR NZ,czt_l
+LD A,(36)
 LD (122),A
 LD HL,(0x9C)
 LD (0x64),HL

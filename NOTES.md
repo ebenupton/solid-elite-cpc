@@ -1276,3 +1276,49 @@ JR variant on it: live+POISON pass, 59905. farcheck: 630 far sites, 0 findings; 
 findings. Sessions replayed IDENTICAL (own live masks): dm7 dm4 dd1 cr2 dm5 kc2 pt3 mf1 sv2 eq1.
 Not covered by farcheck: values kept on the stack across a far frame (kzpart's stack binds), self-modifying stores into
 code of another segment through computed pointers, and callees it cannot see into beyond their first unknown point.
+## Grind routines restructured for size, 4 December 2026 (role gH, on master d6b6001)
+Fresh profile of master d6b6001 (PROF + PROFCNT, gate POISON=0 59869, link.py code bytes 86271). Hand-written routines over
+~150 bytes with their unroll/copy cost (bytes over a compact hand version; NOPs/iter from the profile):
+| routine (file) | bytes | NOPs/iter | extra bytes of the fast form |
+|---|---|---|---|
+| R_STARPLOT stqu<k> x20 + stqo<k> x20 (21_raster2) | 2214 | 1456 | ~1700 (one copy + loop) |
+| MVS5 inline pairs: planet x6, ships' yaw x3 (50_b4 _cv5) | 2243 | 1277 | ~1300 (a subroutine) |
+| MVS4 czv4: 12 MADs inline (50_b4 _czmad) | 2421 | 2179 | ~1450 (a subroutine) |
+| dzm24 dzmm1..15 specialised (50_b4) | 748 | 337 | ~400 |
+| LL17 (B4 AC32): 9 normalisations inline (50_b4) | 692 | 67 | ~330 |
+| f_ship's gather gzsh_cr x8 (60_frame) | 425 | 275 | ~160 |
+| f_sight's 20-row colour fix _varm (60_frame) | 171 | 24 | ~120 |
+| raster core szw/szk/szwx/szkx/rzs store runs (22_raster3) | 128 each | 28-182 | ~126 each (shared run: ~4 B/NOP, not taken) |
+| rzx, cze, czg, czd, bzm, pz_zqp, pz_zr (hot cores, 9-15 runs/iter) | 230-590 | 290-1170 | little: already loops, any cut costs > 1/5 NOP a byte |
+Built (bytes and NOPs/iter by annotation: PROF of master d6b6001 vs the final build, the code under each routine's labels):
+| change | bytes | NOPs/iter | B/NOP |
+|---|---|---|---|
+| R_STARPLOT: the 20 slots as a loop of 4 passes over 5 copies (IX = R_SS+k, R_SX = IX+21; IY = R_SY+k), the out-of-line stqo<k> 5 copies too; stq_mp patches 5 stqcp operands | 2214 -> 1064 (-1150) | +92.8 | 12.4 |
+| MVS5 pairs as two subroutines czcv5p (planet shifts) / czcv5s (ships' yaw group): DE = x, BC = y -> x' in czcvx, y' in DE; call site LD DE,(x) : LD BC,(y) : CALL : LD (y),DE : LD HL,(czcvx) : LD (x),HL | 2243 -> 953 (-1290) | +136.1 | 9.5 |
+| MVS4 MAD: the opposite-sign path (magnitude subtract, -0 and sign fix-ups) one subroutine czmadd for the 12 MADs, same-sign path still inline | 2421 -> 1417 (-1004) | +75.8 | 13.2 |
+| dzm24: m = 6, 7, 14, 15 as 2*(x*(m>>1)) (+x): CALL dzmm<j> : JR dzsh / dzsha | 748 -> 647 (-101) | +10.4 | 9.7 |
+| LL17 (B4 AC32): the nine entries 52..36 by a DE loop | 692 -> 332 (-360) | +6.6 | 55 |
+| gzsh_cr: the face's vertices by a loop, IX = the &EC0/&EE0 store pointer | 425 -> 269 (-156) | +16.4 | 9.5 |
+| f_sight _varm: four runs down a character row (H += 8, DJNZ) instead of 20 copies | 171 -> 75 (-96) | +13.3 | 7.2 |
+| JP -> JR (hand JP / JP cc to a hand label in reach, every instance of the source line; not patch slots, not 6502 labels) in 20 21 22 31 32 40 43 53 54 60 61 | -51 | ~-0.5 (untaken JR is 1 NOP faster) | free |
+Totals: link.py code bytes 86271 -> 81771 (-4500), data 25269 (same); fixed data 21138 -> 20958 (layout); runtime free 946.
+Gate POISON=0 59869 -> 60186 (+317; by annotation +275, the rest layout and far-call mix), live+POISON pass.
+Sessions replayed IDENTICAL (own live masks) on the build before the last three rows (stars, MVS5, MVS4, dzmm, gzsh):
+cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2 pt3 pn2 dj1 kc2, and the same twelve again on the final build (b41e0b8); dm7 IDENTICAL
+on b41e0b8 (6000 iterations).
+After merging master e69983e (gD2 data grind): link.py code bytes 87349 (master) -> 82849 (-4500), data 21114 (same);
+gate POISON=0 59901 (master) -> 60261 (+360; 39 NOPs under 60,300), live+POISON pass. Sessions on the merged build: cr3 mk1
+pm1 IDENTICAL; dm7 DIFFERS: the replay desyncs and stops at iteration 1056 of 6000 (iteration 1055: ZP &75 = DELTA 0x15 vs
+0x13 and every ship's z low byte off by 2), while dm7 is IDENTICAL on master e69983e and on b41e0b8 alone. Not resolved:
+with the JR finding below it looks like a layout- or speed-sensitive fault that the combined layout exposes (the speed key's
+held-key count?); check dm7 before this goes into master. If NOPs are needed back, cheapest first: _varm runs (+13 NOPs,
+96 B), gzsh_cr loop (+16, 156 B), MVS5 planet pairs inline again (~+106, ~1000 B).
+- Found, not fixed (worth a look by whoever owns LL9 / NWSTARS): converting the three JPs "JP czfx", "JP czfnx" (50_b4's
+  LL9 face loop at B4 AC9E) to JR, which changes no semantics, makes the gate diverge at iteration 648 (INWK+21/22 ->
+  XX16 &24/&25 and a ship slot &C9A-&C9F wrong). "JP Z,czCDv12" alone is fine. Removing that split point changes the
+  segment partition (29 more far-call sites; NWSTARS' three DORND calls among the new far ones): something in the code
+  is layout-sensitive (a value carried across a call that becomes far: HL, BC', AF'; or a page assumption). Those three
+  stay JP here; reproduce with them as JR.
+Left (priced): the store runs as one shared run (~4 B/NOP); MVS4's same-sign MAC as a call (+8 NOPs x 28/iter: ~4.5);
+czv4az/bz -0 fix blocks as a loop (~6, small); LL9's per-face sign-add blocks (bzf/bzs/bzd, parameterised); the planet
+(30-32) and raster (22) cores are loops already; the headroom left is ~110 NOPs under 60,300.
