@@ -1057,7 +1057,7 @@ zkCe:
 INC C
 DEC B
 DEC IXH
-JP NZ,zk_top
+JR NZ,zk_top
 LD A,D
 LD (zs_s+1),A
 zkev:
@@ -1759,7 +1759,7 @@ LD A,(HL)
 AND 0x7F
 JR Z,zqcpu
 CP 4
-JP NC,zqab
+JR NC,zqab
 LD IXH,A
 LD D,L
 LD L,E

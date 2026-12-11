@@ -296,7 +296,7 @@ LD ({rat}),A
         for x,y in pairs[:-1]: t+=_cv5c(0x9C+x,0x9C+y,True)
         x,y=pairs[-1]
         # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
-        t+=f'LD A,(0x81)\nOR A\nJP NZ,g4s_pv{rat}\n'+_cv5c(0x9C+x,0x9C+y,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_mvs5call(x,y)+f'g4s_pw{rat}:\n'
+        t+=f'LD A,(0x81)\nOR A\nJR NZ,g4s_pv{rat}\n'+_cv5c(0x9C+x,0x9C+y,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_mvs5call(x,y)+f'g4s_pw{rat}:\n'
         return t+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
@@ -323,7 +323,7 @@ LD ({rat}),A
     # LL9 rewrites them first
     for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5c(0x9C+x,0x9C+y,False)
     x,y=pairs[-1]
-    t+=f'LD A,(0x81)\nOR A\nJP NZ,bzlv{rat}\n'+_cv5c(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_mvs5call(x,y)+f'bzlw{rat}:\n'
+    t+=f'LD A,(0x81)\nOR A\nJR NZ,bzlv{rat}\n'+_cv5c(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_mvs5call(x,y)+f'bzlw{rat}:\n'
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
@@ -888,7 +888,7 @@ _MVBODY=f'''bzMV30:
 LD A,(183)
 ADD A,A
 ADD A,A
-JP Z,bzq0
+JR Z,bzq0
 EXX
 LD L,A
 LD H,HIGH(LB4_9200)
@@ -1347,7 +1347,7 @@ def _czstep(rat,src,flip,coord,k0=False,a_src2=False):
     return f"""{pre}LD A,({rat})
 LD H,A
 AND 0x7F
-JP Z,{z}
+JR Z,{z}
 LD L,A
 {s2}XOR H
 {fl}AND 0x80
@@ -1456,8 +1456,8 @@ RET
 _c1=_czstep(0x86,0x9C,True,0x9F)
 _c2=_czstep(0x42,148,False,0xA2)
 _c3z=_czl('s'); _c3e=_czl('e')
-_i=_c2.index('JP Z,')+5; _j=_c2.index('\n',_i)
-_c2=_c2[:_i]+_c3z+_c2[_j:_c2.rindex('JP ')]
+_i=_c2.index('JR Z,'); _j=_c2.index('\n',_i)
+_c2=_c2[:_i]+'JP Z,'+_c3z+_c2[_j:_c2.rindex('JP ')]   # (_czstep's JR Z: this one goes further, to step 3's zero path)
 _MV40=f'''
 bzmv40:
 LD H,{_TLB}

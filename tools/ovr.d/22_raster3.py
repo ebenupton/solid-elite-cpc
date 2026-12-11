@@ -405,10 +405,11 @@ def _szq(c,span):
     def col(sg):
         if sg<0 or sg>c: return 'LD D,0\n'
         return f'LD A,(szc{sg&1})\nLD D,A\n'
+    # the span heads (szq{c}c) are only reached from szm_spc, with L = C (szm_lp's LD L,C): no LD L,C of their own
     t=f"""{p}:
 LD A,C
 LD (szqrow+1),A
-{_SZBASE}BIT 0,C
+{_SZBASE.replace('LD L,C'+chr(10),'',1) if span else _SZBASE}BIT 0,C
 LD HL,(szcae)
 JR Z,$+5
 LD HL,(szcao)

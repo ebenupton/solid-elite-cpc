@@ -1095,55 +1095,41 @@ OR A
 JR Z,zse_0
 LD HL,zsrec1
 zse_0:
+; the records POP-read (SP = the list, interrupts off: SPOK zsrec0; at most 2 records a star, ~45 * 5 NOPs)
 LD E,C
 XOR A
+DI
+LD (zse_sp+1),SP
+LD SP,HL
 SRL B
 JR NC,zse_e
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
 zse_e:
 SRL B
 JR NC,zse_f
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
 zse_f:
 INC B
 DEC B
 JR Z,zse_x
 zse_l:
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
-LD E,(HL)
-INC L
-LD D,(HL)
-INC HL
+POP DE
 LD (DE),A
 DJNZ zse_l
 zse_x:
+zse_sp:
+LD SP,0
+EI
 LD D,B
 RET
 LB5_B866:
@@ -1507,6 +1493,7 @@ zsrec1:
 DS 192
 '''
 O('B5',0xB800,0xBABB,_STAR)
+SPOK.append(('LX_0240',194)); SPOK.append(('LX_0300',194))   # T_STARERASE POP-reads the record lists (zsrec0/zsrec1: 21_raster2's XDATA LX_0240 / LX_0300)
 
 # ---- r_dp2: one-colour disc row, X = row (returns X = RZ_Y)
 _DP2='''LD A,C
@@ -1769,9 +1756,9 @@ DW 0x12B5
 ADD HL,DE
 LD A,(HL)
 OR A
-JP Z,LB5d_8DA4
+JR Z,LB5d_8DA4
 CP 252
-JP NC,LB5d_8DAC
+JR NC,LB5d_8DAC
 OR 3
 LD C,A
 LD H,0x1D
