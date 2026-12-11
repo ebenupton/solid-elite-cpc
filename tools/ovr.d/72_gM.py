@@ -762,6 +762,7 @@ INC L
 LD A,(HL)
 SBC A,0
 LD (HL),A
+LD D,0
 RET NC
 DEC L
 XOR A
@@ -2769,6 +2770,7 @@ LD HL,0x0A
 CP (HL)
 JR NC,gmdal6
 LD A,B
+LD B,0
 LD HL,LM_74C7
 INC (HL)
 gmdal3:

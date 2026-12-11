@@ -1367,4 +1367,15 @@ Second pass (same role, same day):
   edits anyway (template asserts). Redo per kind and per file, with re-analysis between passes.
 - Sessions replayed IDENTICAL on the step-6 build (commit 8535741, frozen): all 36 sessions/cov sessions (cr2 cr3 cs2
   dd1 dj1 dm4 dm5 dm7 dn1 eq1 eq2 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1 pb2 pc1 pl1 pm1 pn1 pn2 pr1 ps1 ps2 pt3 px1 px3 py1 sc1
-  sv1 sv2 tr1); on the final build: FINALSESS.
+  sv1 sv2 tr1).
+| 10. a dead-only pass over the other files also failed at iteration 0, and 54_b4y alone reproduces it (its LD D,B /
+LD B,0 / LD C,&FF restorations of the B = D = 0 convention after LDIR, "dead" by z80flow): z80flow's dead_insn is not
+sound for those, so three such deletions of mine were put back too (r7_rowrep's LD D,B after LDDR, 72_gM's LD D,0
+before RET NC and gmdal6's LD B,0) | 78476 (+5) | 60235 (live+POISON pass, farcheck 0 and --all 0) |
+- Worth a look by whoever owns tools/z80flow: why LD D,B / LD B,0 after LDIR/LDDR in 54_b4y (B4 9A5D's copy set-up,
+  LL41's tail) are reported dead. Until then, keep B/D zeroing out of any automatic edit.
+- Sessions on the final build (commit 0c37779's tree, frozen): cr3 cs2 dd1 dj1 dm7 eq1 eq2 kc3 md1 mk1 mn1 pc1 pm1 pr1 pt3 px3 sv2 tr1 IDENTICAL (18); the last step only puts three B/D zeroings back.
+Final: cb.py code 79229 -> 78476 (-753), data 20796 (same), runtime +14 (gmto7s/gmto7x/zto4); gate POISON=0 60247 -> 60235.
+Left: the z80flow findings in the other roles (~260 bytes by count) need a sound dead/value pass per kind and file; the
+remaining STUBS7 stubs (SVE 1F5C, RES2 1F80 x2, TT162 2088) and FRCE's jump stub; TT102's 0x86 key keeps a redundant
+CALL zto4 (3 bytes); the cold UI code proper is at ~2.3 bytes per 6502 instruction, its next gains are structural.
