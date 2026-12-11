@@ -1708,3 +1708,54 @@ Landed with it:
 | 63_data: B5 &9B00-&9BFF dropped (the 64-byte gap after R_S2L0 and R_S2L1 itself; R_S2L1 is 65_gB6B5's XDATA gbr_s2l1, 192 bytes of fixed data, reached through gbr_bt only), the unread &BDF1-&BDF4 high-byte table dropped; XASSERT keeps only LOW(R_S2R0) = LOW(R_S2R1).  Dropping only the gap moves LB5_9B40 off its BBC address, and _dssplit then leaves the whole chunk from &99C9 uncut (DS runs included): +186 data bytes | -68 data |
 cb.py code 74535 -> 74502, data 21860 -> 21792; segs 73667 -> 73627 (yet another partition: this one fits with 36
 bytes spare, no retry); gate POISON=0 59642 -> 59635, live+POISON pass; farcheck 0 findings both modes; all 36 sessions/cov IDENTICAL.
+## Cold code R3: a byte-code interpreter for the docked screens, priced on a pilot (role cold, 11 December 2026, on master 1a165b2)
+Brief: try a compact hand-written threaded interpreter for the cold UI code (70_cold), price it on one screen first.
+Survey first (scratch coldR3_w/runs.py, vmest.py, over the override text):
+- Straight print runs only (LD A,n : @C TT27/DETOK/TT26/spc..., XC/COL set-ups, SCF), with 1-byte ops for the eight
+  busiest print targets: 69 bytes gross over 70_cold + 72_gM + 57_gB4* before any interpreter. The runs are short
+  (the longest saves 7): the screens interleave tests and computed arguments (gT found the same, 91).
+- A full byte-code VM that also takes the tests, loads and stores: Z80 code here is already near 6502 density (70_cold's
+  ranges: 6379 6502 bytes, 6939 Z80), so the gain is the calls (3 -> 1 byte), page-0/page-&0C operands (3 -> 2),
+  fused LDA #n : JSR (5 -> 2) and flag-setting loads (LD A,(n) : INC A : DEC A -> 2). Estimate ~20% of the code.
+Pilot built (branch coldR3-vm-pilot, commit e7a23bb, NOT merged): zv in 70_cold, TT219/gnum/TT208/TT210/TT213
+(B7c 8968-8B8C, the most call-dense block) in byte code.
+- Design: the VM state is the 6502 convention (A, X = C, Y = E, carry, S/Z; B = D = 0), pc in HL' while dispatching,
+  then on the stack under zvpop, so an op that needs no operand ends in RET and a call stub is @C t : RET (4 bytes, or
+  7 when the link uses the kzt form). Ops = (entry - zvbase)/2 (ALIGN 2,0 before every entry: a 512-byte entry
+  window with no page alignment, so the link places it freely). Branches: signed 8-bit offsets (DB vJZ,l-$-1;
+  sjasmplus does not complain when one is out of range: scratch coldR3_w/chkbr.py checks them, and caught three).
+  vN1/vN2 run the Z80 instruction written in line after them (an SMC slot). Native entries are CALL zv : byte code.
+- Constraints met on the way: the interpreter must share a segment with every script it reads (CALL zv binds them);
+  F_ thunks from fixed RAM are unaffordable (the runtime is full); "@J t" in a stub binds t into the VM's segment
+  (kzpart's _far_ok needs a 6502 label at the site), so stubs are @C t : RET; EQU lines in override text are indented
+  by x6z (written as 'vX EQU expr ;:' so they stay in column 0); a relayout of the pilot once added a global far
+  thunk and its zfarS6 (22 bytes) and overflowed the runtime (NO ROOM): layout lottery on every such change.
+| | bytes |
+|---|---|
+| block 8968-8B8C, Z80 (master) | 592 |
+| the same in byte code (4 native entries CALL zv) | 406 (-186, 31%) |
+| interpreter: dispatcher + helpers 86, 38 op handlers 298, 31 call stubs 158 | 542 |
+| net | +356 (cb.py 75032 -> 75425) |
+Gate POISON=0 59641 (master 59621; TT208/gnum run in the gate's f2 screen, the rest is layout), PASS. Sessions
+IDENTICAL on the pilot build (own live masks; PROFCNT shows buy, sell, gnum, the tribble line all ran): mk1 tr1 pm1
+eq2 pt3 sv2 eq1 md1.
+Verdict: not worth converting the rest. Of 70_cold's 6.9K, ~1.1K is warm (TT111's chart loop 5.6 instr/iter, the
+B5d disc-window code 14/iter) and stays native; the cold remainder (~5.2K) at the pilot's rate saves ~1.3K gross,
+minus ~45 new call stubs (~225) and the interpreter's 542: ~+500 net at best, for ~5000 hand-written byte-code lines
+whose every screen must be re-proved by sessions, a UI ~10x slower in its glue, and the gate cost of the cold screens
+the gate does run (TT208, EQSHP...; every block above 0.03 instr/iter). And if the docked screens go to disc
+overlays (the plan for the 6128 fit), the bytes saved stop mattering. What would change it: an interpreter core
+under ~150 bytes (drop the rare ops for vN1/vN2 and native escapes) and call stubs shared with native callers.
+Committed on the main line instead (z80flow dead_insn findings in my files, read and applied by hand, one kind):
+SOUS1's exit LD C,255 : LD A,8 (10_platform, 0.43/iter; its callers, 40_logic's sound IRQ loop, reload both),
+TL2's LD A,16 before RDKEY (70_cold: the fake VIA read, overwritten), NEWBRK's LD A,(LM_2F55) (72_gM), the SCF
+before LB7c_859C (its AND clears the carry), TT170's LD C,255 (70_cold), an INC E before LL5 (A7E1) in 8459's tail.
+Not taken: LD A,L in the G_ trampolines (the B6 callee's A, another role's code), B/D zeroings after LDIR (unsound,
+see above), and the "H already holds" partial loads (layout-dependent: farcheck --all territory).
+| step | cb.py code | gate POISON=0 |
+|---|---|---|
+| master 1a165b2 | 75032 | 59621 |
+| dead instructions (13 bytes) | 75019 | 59619 |
+Gate live+POISON PASS; farcheck 0 findings (611 far sites) and --all 0 (1314). All 36 sessions/cov sessions IDENTICAL
+on this build (own live masks): cr2 cr3 cs2 dd1 dj1 dm4 dm5 dm7 dn1 eq1 eq2 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1 pb2 pc1 pl1
+pm1 pn1 pn2 pr1 ps1 ps2 pt3 px1 px3 py1 sc1 sv1 sv2 tr1.

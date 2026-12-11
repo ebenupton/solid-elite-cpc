@@ -463,7 +463,7 @@ O('B4',0xBAD5,0xBB4C,'JP zfill')     # a plain JP: binds the keyboard RTX code i
 O('B4',0xBB4E,0xBB5F,'@C zdks')
 # (a plain CALL, not @C: the interrupt reaches it (SOINT) with the interrupted segment's (zsid) parked in C' (link_tail.py
 # _zirqin), and a far call's zfN/zret thunks load BC' with their own config: kzpart keeps zsn in this segment)
-O('M',0x297C,0x2992,'CALL zsn\nLD C,255\nLD A,8')
+O('M',0x297C,0x2992,'CALL zsn')      # (SOUS1's exit X = &FF, A = 8: no caller reads them (z80flow): dropped)
 # Grind6 calls: the dashboard text-row clear (B4 8CD1-8CF2, the 6502's STA (SC),Y loops over BBC &6A08-&6FF7 through
 # zxl) straight into the CPC screen: char rows 21-23, columns 1-62 of each of the 8 lines (the BBC skips the first
 # column of each even page and the last of each odd one), A = 0 stored.  Leaves SC = &7000, X = Y = 0 as the 6502;

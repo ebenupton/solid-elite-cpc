@@ -1214,7 +1214,6 @@ ADD HL,DE
 LD A,(HL)
 LD (0x79),A
 INC HL
-INC E
 LD A,(HL)
 LD (0x7A),A
 @C LB4_A7E1
@@ -1526,7 +1525,6 @@ LD (0x9F),A
 @C LB4_A8E6
 LD HL,0x84
 DEC (HL)
-LD A,16
 @C LB4_BB72
 JR Z,cztl2
 RET''')
@@ -1666,7 +1664,6 @@ JR NZ,czen4c
 LD A,(0x0C36)
 CP 84
 JR NZ,czen4c
-SCF
 @J  LB7c_859C
 czen5:
 CP 10
@@ -3324,8 +3321,7 @@ RET''')
 
 # ---- B7c TT170 (start), DEATH2, BR1, QU5, likeTT112 (as hyp1's TT112: shared czqq2), BAY, DFAULT (CMP CHK's
 # result is dead: the 6502 NOPs out its branch), tZ, 9465-94F1
-O('B7c',0x9465,0x94F1,'''LD C,255
-LD SP,0x3E00
+O('B7c',0x9465,0x94F1,'''LD SP,0x3E00
 @C LB7c_93FB
 LB7c_946B:
 LD SP,0x3E00
