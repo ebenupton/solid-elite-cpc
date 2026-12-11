@@ -1162,3 +1162,28 @@ Result against e69983e (link, cpce):
 | gate POISON=0 | 59901 | 59893, live+POISON pass |
 All 38 leaf units fit (none left as candidates): more fixed code needs units with far @C/@J out (a global far call
 each: slower, and a frame like a G thunk's) or more fixed room.
+Sessions: 12 sessions/cov (cr2 mf1 sc1 dm4 eq1 mk1 dd1 px3 kc2 dm5 sv2 pt3) IDENTICAL on the merged build; all 36 IDENTICAL on the first pass of this (before the exact-size round and the master
+merge; same code, other placements), with a fresh RPROF/WPROF: the stack still bottoms at &3D74, no WILD, no ZXLHI.
+After merging master 5fb45f5 (gT cold UI: its runtime grew by 16 bytes), against 5fb45f5:
+| | master 5fb45f5 | gW merged |
+|---|---|---|
+| segment bytes used | 90692 | 85771 (-4921) |
+| cb.py code + data | 87232 + 21114 | 87232 + 20796 (-318) |
+| fixed code / segment data moved | 0 | 37 units 4663 bytes / 17 chunks 129 bytes |
+| fixed RAM unused (holes + runtime free) | 3602 (1136 + 2466) | 110 (0 + 110) |
+| gate POISON=0 | 59901 | 59893, live+POISON pass |
+6128 picture on the merged build (bytes):
+- bank 0 (16384): BBC low image 6548 (compared regions 2419; the rest 4129: game state and workspace read and
+  written 4024, read only 25, written only 25, untouched but data dependent 55) | CPC fixed data 4754 (fix2 &200-&3FF and
+  fix3 &D00-&DFF inside the image, the reclaimed low ranges, &2C00-&37FF, &3C00-&3D3F, &3E00-&3EFD, &3F42-) | fixed code
+  2836 (&2300-&2BFF, low ranges, &3F01-&3F3E, ...) | runtime 884 (&1F1E-&2291) | zxc/zxd/zrl/zrh 1024 (&3800) | stack
+  192 (&3D40-&3DFF, deepest &3D74) | IM 2 vector and zirq 5 | free 141: the runtime's margin 110 (&2292-&22FF) and 31
+  (&2F22-&2F3F, after the BBC's &2C00 block, which sits at its own address; &3EFE).
+- bank 2 (16384): fixed data 14557, fixed code 1827, free 0.
+- Not reclaimed, inside data that is placed whole: bank 2 chunks hold ~2.1K never read in any session (blueprints of
+  ships no session meets, row arrays sized for the worst case: LX_0240/LX_0300 tails, zcmd's 48 spare bytes ...), the
+  BBC's &2C00 block ~250, zxc/zxd entries for pages no pointer reaches in this layout (every page &00-&BF can be a zxl
+  target in some layout), zrl/zrh rows 192-231 and 240-255 (row 31 is thunks; the dashboard draws without them).
+Left: more fixed code needs non-leaf units (far @C/@J out: global far calls, priced by their calls/iter) and room;
+the runtime margin (RTMIN) could follow the runtime's measured end; screen row 31 of blocks 5 and 6 (~110 bytes a
+bank, one copy per screen bank) could hold constant data duplicated in both banks.
