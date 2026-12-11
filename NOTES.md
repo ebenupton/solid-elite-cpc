@@ -1531,6 +1531,12 @@ WPLS was dropped on both sides), data 22076 (same); gate POISON=0 60239 (master)
   CALLs/one JP and its call of DOSCLI are plain CALL/JP (kzpart binds them with the callers and the blocks). The gate
   never loads a commander, and farcheck does not model a pointer into segment data passed in registers: a check for
   that class (addresses of segment data loaded into registers before a far call) would catch the next one.
+  Done: farcheck's PTR rule (HACKING.md, Far-call check). With the fix reverted it reports the four czosc callers in
+  --all (the default layout keeps czosc, DOSCLI and the blocks in seg3) and, in a layout forced with KZJOIN/KZDSPILL=0
+  that puts DOSCLI in seg2, in plain mode too. --all now also covers near sites between code that is in fixed RAM in
+  this layout, which found three more latent hazards, fixed: gmph1 -> gmdcs1 and gc_pu3 -> gc_pus pass H = 0 (plain
+  CALL now; gmdcs1 was far in the reverted layout), and cz105b kept H across @C LB7c_86AE, a bare RET (its three
+  calls dropped). Gate POISON=0 59662 -> 59677 (relayout noise), live+POISON pass, farcheck 0 findings both modes.
 Left in the warm band (what the survey priced): the hot-side unrolls (R_STARPLOT's five copies, MVS4's same-sign
 MACs, the raster store runs) at 4-10 B/NOP; 22_raster3's never-run rzq/rzp/rzput (0.9K, cold paths of a hot file);
 pf_tilt as above; the far-call thunks (zd* ~25 NOPs a call at ~1/iter each: a speed lever for the partitioner).

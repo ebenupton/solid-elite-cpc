@@ -818,6 +818,8 @@ RET''')
 # ---- B4 PLUT / PU1 / PU2 / PUS1, LQ, LOOK1, SIGHT (+ sightcol), TT66 / TTX66K (B901-BA44).  PLUT: rear view by a
 # list of the sign bytes; side views by one swap-and-sign routine (gc_pus); exits X = 0 (rear) or as the 6502's last
 # PUS1 (X, Y = 21).  LOOK1 does DOVDU19's store (A = 0) in line.  TT66 keeps A = 0 at ee3 and X = 0 at exit.
+# gc_pu3 calls gc_pus by plain CALL: gc_pus takes H = 0 (LD HL,&A2) and D from it (farcheck --all, near calls into
+# fixed code: an @C made far by a layout would pass HL = the target)
 _sc=_gcb('B4',0xB9F7,4)
 refs['M'].add(0x2B0B)
 _O('B4',0xB901,0xBA44,'''LD HL,0x0877
@@ -860,14 +862,14 @@ LD A,C
 LD (0x9C),A
 LD A,0x9D
 LD C,6
-@C gc_pus
+CALL gc_pus
 LD A,0xA5
 LD C,4
-@C gc_pus
+CALL gc_pus
 LD A,0xAB
-@C gc_pus
+CALL gc_pus
 LD A,0xB1
-@C gc_pus
+CALL gc_pus
 LD C,A
 LD E,21
 RET
