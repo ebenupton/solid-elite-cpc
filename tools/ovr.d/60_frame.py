@@ -3037,13 +3037,11 @@ POP BC
 LD IYH,C
 RET
 '''
-def _hzedge(k):
+def _hzedge(k=''):
     # k = 'A' (forward, r_ta = &1135 + y) or 'B' (backward, r_tb = &0F00 + y).  A = dy > 0, D = y0, E = cur, C = next
-    if k=='A': tab='EX AF,AF\'\nLD A,D\nADD A,0x35\nLD L,A\nLD H,0x11\nEX AF,AF\'\n'
-    else: tab='LD L,D\nLD H,0x0F\n'
-    ctab='ADD A,0x35\nLD L,A\nLD H,0x11\n' if k=='A' else 'LD L,A\nLD H,0x0F\n'
-    nxt='gzp_ca' if k=='A' else 'gzp_cb'
-    fin='hzp_cbs' if k=='A' else 'LA_8439'
+    # (size) one copy for both chains (was one each, ~200 bytes): the chain's table base in hzp_tw (&1135 for A,
+    # &0F00 for B, set at each chain's start), CALLed; returns Z when the next vertex is at ymax (the chain's end)
+    tab='EX AF,AF\'\nLD HL,(hzp_tw)\nLD A,D\nADD A,L\nLD L,A\nEX AF,AF\'\n'
     return f'''LD B,A
 LD A,D
 CP IYL
@@ -3091,8 +3089,7 @@ LD D,(HL)
 LD A,D
 hzp_ym{k}:
 CP 0
-JP NZ,{nxt}
-JP {fin}
+RET
 hzp_na{k}:
 LD A,D
 ADD A,B
@@ -3175,10 +3172,10 @@ LD A,IXH
 CP IYL
 JR Z,hzp_na{k}
 JR C,hzp_na{k}
-LD HL,{'0x1135' if k=='A' else '0x0F00'}
+LD HL,(hzp_tw)
 CALL hzp_clc
 JP hzp_dn{k}
-{_HZCLC if k=='A' else ''}'''
+{_HZCLC}'''
 # The polygon code is unrolled for at most 8 vertices (f_ship's gather gzsh_cr, R_POLY's scan hzsc_<k>) and lights
 # hue ramps 0-8 only (gzsh_f's inline f_col, LB6_922F): R_PN's writers are f_ship (a face's n), f_itemv (a detail's
 # or fin's n, 3 for a fin) and the hangar's fh_rect (4), and f_col's are f_ship (a face's ramp) and f_itemv (a
@@ -3290,8 +3287,7 @@ LD A,(0x0B)
 INC A
 LD (0x0FCF),A
 LD A,E
-LD (hzp_ymA+1),A
-LD (hzp_ymB+1),A
+LD (hzp_ym+1),A
 LD A,D
 LD HL,0x0C
 CP (HL)
@@ -3322,6 +3318,8 @@ LD (0x0FCD),A
 LD IXH,A
 LD A,C
 LD (gzp_top+1),A
+LD HL,0x1135
+LD (hzp_tw),HL
 LD H,0x0E
 ; ---- chain A: forward from the top vertex to the first at ymax into r_ta
 gzp_ca:
@@ -3342,8 +3340,13 @@ ADD A,D
 LD D,A
 JR gzp_ca
 hzp_eA:
-{_hzedge('A')}; ---- chain B: backward from the top vertex into r_tb
+CALL hzp_e
+JP NZ,gzp_ca
+; ---- chain B: backward from the top vertex into r_tb
 hzp_cbs:
+LD HL,0x0F00
+LD (hzp_tw),HL
+LD H,0x0E
 gzp_top:
 LD C,0
 LD L,C
@@ -3367,7 +3370,14 @@ ADD A,D
 LD D,A
 JR gzp_cb
 hzp_eB:
-{_hzedge('B')}; A = x0, C = b, d and a patched, B = rows, HL = table + first row; err from 0
+CALL hzp_e
+JP NZ,gzp_cb
+JP LA_8439
+;-
+hzp_tw:
+DW 0
+hzp_e:
+{_hzedge()}; A = x0, C = b, d and a patched, B = rows, HL = table + first row; err from 0
 gzp_sh:
 LD E,0
 gzp_sh1:
