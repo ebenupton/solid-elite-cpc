@@ -1529,3 +1529,37 @@ MACs, the raster store runs) at 4-10 B/NOP; 22_raster3's never-run rzq/rzp/rzput
 pf_tilt as above; the far-call thunks (zd* ~25 NOPs a call at ~1/iter each: a speed lever for the partitioner).
 More speed of the DIALS kind may be in other per-frame code whose inputs rarely change (the compass's SPS1/TAS2
 vector, ~190 NOPs/iter, recomputed even when the planet has not moved relative to the ship).
+
+## Speed headroom spent on size, 11 December 2026 (role trade, on master 68c1932)
+Brief: buy segment bytes with the gate's headroom (master 59,662 POISON=0) at >= 5 bytes per NOP/iter, best first.
+Priced by annotation (flight-only PROF/PROFCNT, PROFFLIGHT=1, of master 68c1932 and of each build: NOPs/iter of the
+code under the changed labels) and by the gate total (relayout noise ~+-100).  Size: cb.py (code + data) and
+link.log's real segment ends ("segs", after fixed-hole packing).
+| change | cb.py bytes | NOPs/iter (annotation) | B/NOP |
+|---|---|---|---|
+| dashboard dot tables dt0E/dt0O/dt1E/dt1O/dtsE/dtsO (B4 &8A85, 216 bytes of fixed data, 6 x 36 by 4 * class + (x AND 3)) dropped: every entry is the class's colour byte (even / odd line) AND a pixel mask by x AND 3 (asserted from the BBC bytes).  SCAN (50_b4) keeps bzdt (30 bytes: m0, m1, ms by k, then the 9 classes' colour pairs) in its own segment: IX = bzdt + k, the two colours in C / D swapped after every line (dot and stick lines alternate parity), so the stick's lines lose their parity test (~-7 NOPs a stick line).  DOT (54_b4y) carries the 32 bytes it reads (classes 7, 8) as dzdt_t, IX displacements 0/8/16/24 | -164 (code +52, data -216) | +1.4 | ~115 |
+| R_SETBUF (22_raster3 _szsetbuf): every slot's buffer-1 value is its buffer-0 value + 3 (asserted at assembly), so one run of stores serves both buffers: A = 3 * buffer + v, the value groups stepped by ADD A,(difference) (was a 153-byte run per buffer) | -153 | -2.0 | free |
+| dzm24 m = 16..31 (50_b4): the 16 stubs (LD A,code : JR dzmmG) as a ladder of LD H,H at dzmmL + 31 - m: dzm24's JP (HL) leaves the target's low byte in A, so code = 248 + 16 LOW(dzmmL) - 16 A (mod 256), 4 ADD A,A, NEG, ADD (cpce stops on 4 NOPs in a row, hence LD H,H) | -41 (est.) | +1.0 | ~40 |
+Commit 55198d6: cb.py 97410 -> 97077 (-333), segs sum 74737 -> 74118 (-619, layout included); gate POISON=0 59662 ->
+59667, live+POISON pass, farcheck 0 (579 far sites) and --all 0 (1186).
+| R_POLY's edge walker (60_frame _hzedge): chain A's and chain B's copies (~200 bytes each) as one subroutine hzp_e, CALLed from both chains; the chain's table (r_ta &1135 / r_tb &0F00) in a word hzp_tw set at each chain's start (one EX AF,AF' pair reads it, as chain A did), the ymax test's CP patched once (hzp_ym) and returned as Z; hzp_clc (the clipped set-up) emitted once with it | -179 | +16.5 | 10.8 |
+Commit b5b11b1: cb.py 97077 -> 96898; gate POISON=0 59685 (master 59662: +23 for all four rows, ~515 under 60,200),
+live+POISON pass, farcheck 0 (579) and --all 0 (1186).  Segment code ends (last code/data byte per segment, from
+elite.lst): master 74419, after the first commit 74233, after the second 74057.
+Sessions replayed IDENTICAL (own live masks): first commit's build: pt3 dm7 kc2 pn2 mn1 cr2 dd1 sc1 dm4 mf1;
+second commit's build: cr3 px1 pb1 ps1 dm5 md1 dm7 kc3.
+Tried / priced and left (under 5 B/NOP, or not mine):
+- LOIN as one loop for both directions (my first step, on the old base): master's warm-grind LOIN was already smaller
+  (576 bytes against 597), so dropped at the merge.  Its X-major up/down merge on master's form: ~50 bytes for ~13
+  NOPs (~4).
+- MALW's tail made twice (40_logic _mwtail, TYPE >= 0 and < 0): one copy with a TYPE sign test before the 224 checks
+  saves ~112 bytes for ~25 NOPs (1.35 ships + 1.94 planet/sun passes an iteration at 7-8 NOPs): ~4.5.
+- r_segw's four unrolled boundary blocks (21_raster2 _sgb, 0.4/iter): blocks 0-2 as a loop over the table page
+  (patched LD H,n), block 3 apart: ~70 bytes for ~14 NOPs (~5, a hot-side file).
+- zsm2 (21_raster2, 256 bytes): its value depends on x AND 3 only, but the star loop indexes it by x (LD A,(DE),
+  2 NOPs); any 4-entry form costs ~+4-6 NOPs a star (~16 stars/iter): ~3.5.
+- LL48's nine log patches by a shared log subroutine: ~37 bytes for ~70 NOPs; dzmm10 / dzmm8 as 2 x dzmm5 / dzmm4
+  (+11 NOPs a call, ~0.4 calls/iter each): ~5 for ~20 bytes each; czscan_e by czspar (~40 bytes, but czspar writes
+  Y2 (&4D), which czscan_e must leave alone when no czscan_d follows).
+- Exact repeats in segment code (scratch trade_tools/reps.py, by source text and by shape): nothing left over ~60
+  bytes outside the raster store runs and the per-pair MVS5 / LL48 patch blocks, whose parameters differ per copy.
