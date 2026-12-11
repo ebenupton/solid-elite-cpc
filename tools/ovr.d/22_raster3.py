@@ -376,8 +376,8 @@ CP 6
 JR C,szm_nx
 {_ndx(2).replace('LD L,C'+chr(10),'')}{_bdx(2,'CP (HL)')}JP Z,szm_nx
 szm_chb:
-LD B,0
-JP szq3s
+LD L,C
+JP szq3c
 szm_spc:
 LD A,D
 CP 4
@@ -463,7 +463,8 @@ LD (szc0),HL
     t+='LD A,L\nOR A\nJP NZ,szq_wr\nJP szq_x\n'
     return t
 # (szq1s / szq2s: dead, tz1s / tz2s took their rows; szm_chb is reached with count 3 only)
-_SZQ=_szq(1,True)+_szq(2,True)+_szq(3,True)+_szq(3,False)+"""szo3:
+# (raster) szq3s (count 3, span unchanged) gone: szq3c does those rows too (its end steps find nothing to draw)
+_SZQ=_szq(1,True)+_szq(2,True)+_szq(3,True)+"""szo3:
 DB 0
 szwl3:
 DB 0
@@ -678,7 +679,7 @@ LD E,A
 LD A,D
 CP 4
 JR Z,tz2s
-JP NC,szq3s
+JP NC,szq3c
 LD A,E
 LD E,(HL)
 LD (HL),A
@@ -757,7 +758,7 @@ JP szwx
 tz_b2:
 LD A,D
 CP 4
-JP NZ,szq3s
+JP NZ,szq3c
 LD H,{_NDX[0]>>8}
 LD E,(HL)
 tz2s:
@@ -952,7 +953,7 @@ _SZG=_SZG.replace('LD A,(BC)\nLD B,0\n','LD A,(BC)\n')
 # szq colour cache: szw keeps D, so D (szw set) = szc0 from the set-up / szg on lets the szc0 strips that can come
 # before any other colour (j=0's right-hand strip, j=1's left-hand strip) skip the reload; j=0's colour-0 strip
 # restores it.  (D is dead at szq_x: szm_nx's paths write it before reading, or RET to szm_go where it is dead.)
-assert _SZQ.count('LD (szc0),HL\n')==4 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
+assert _SZQ.count('LD (szc0),HL\n')==3 and _SZG.count('LD (szc0),HL\nLD A,E\n')==1
 _SZQ=_SZQ.replace('LD (szc0),HL\n','LD (szc0),HL\nLD D,L\n')
 _SZG=_SZG.replace('LD (szc0),HL\nLD A,E\nDEC A\n','LD (szc0),HL\nLD D,L\nDEC E\n')
 # szg3: szg's rows whose edge lists, made alike, have three boundaries (a count of 3, or a virtual boundary making
@@ -1344,7 +1345,7 @@ szr_b:
 DB 0,0,0,0
 '''
 _SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nszq\dc_n0:\n)',r'\1',_SZQ); assert _szk==3
-_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==4
+_SZQ,_szk=_re.subn(r'LD A,\(szc0\)\nLD D,A\n(CALL szw\nEXX\nJR szq\d[cs]_n1\n)',r'\1',_SZQ); assert _szk==3
 _SZQ,_szk=_re.subn(r'(LD D,0\nCALL szw\n)(EXX\nJR szq\dc_n0\n)',r'\1LD A,(szc0)\nLD D,A\n\2',_SZQ); assert _szk==3
 # szq2c j=2: old<new (C) is the common case; test C first and move the w2/f2/k2 chunk out of line (after w3's JP szq_x)
 _q2h='szq2c_n1:\nLD A,IYL\nCP D\nJR Z,szq2c_n2\nJR NC,szq2c_l2\n'
@@ -1955,7 +1956,7 @@ assert 'tzr_cx' not in _tzt
 def _szqab(t,c,sp=True):
     p=f'szq{c}{"c" if sp else "s"}'; q=p+'B'
     if c<3: i=t.index(f'\n{p}_go:\n')+1; j=t.index(f'\nszq{c+1}c:\n',i)+1
-    else: i=t.index(f'\n{p}_go:\n' if sp else f'\n{p}:\n')+1; j=t.index('\nszq3s:\n' if sp else '\nszo3:\n',i)+1
+    else: i=t.index(f'\n{p}_go:\n' if sp else f'\n{p}:\n')+1; j=t.index('\nszo3:\n',i)+1
     A=t[i:j]
     B=_re.sub(rf'\b{p}_',q+'_',A)
     j0=0 if sp else 1
@@ -1982,9 +1983,9 @@ def _szqab(t,c,sp=True):
 _tzt=_szqab(_szqab(_tzt,1),2)
 # (Grind5) szq3c / szq3s likewise (WL in szwl3: A stores it at the first strip, B never compares; the heads' szwl3 = 255
 # is dead now: szg3 still sets it before JP szq3c_go, harmlessly)
-_tzt=_szqab(_szqab(_tzt,3),3,False)
+_tzt=_szqab(_tzt,3)
 _a='INC A\nLD E,A\nLD A,255\nLD (szwl3),A\nLD A,E\nEXX\nLD H,A\nLD L,0\n'
-assert _tzt.count(_a)==2,_tzt.count(_a); _tzt=_tzt.replace(_a,'INC A\nEXX\nLD H,A\nLD L,0\n')
+assert _tzt.count(_a)==1,_tzt.count(_a); _tzt=_tzt.replace(_a,'INC A\nEXX\nLD H,A\nLD L,0\n')
 # (data role) the table block reordered, its unread entries holding code: szqx (4 pages), szpt, szyp, szcol (2, last;
 # szm1t is r_lm with three pages after it, below).  szpt is read at BDN / NDN only (0..4 OR bit 7, or &40 OR bit 7:
 # raster.asm R_BDN0 / R_NDN): its entries 5..&3F and &41..&7F hold six small routines of this override (no relative
@@ -2417,7 +2418,7 @@ def _szvconv(t):
     return '\n'.join(out)
 for _k,(_b,_t) in list(OV.items()):
     if _k[0] in ('B5d','B5') and ('rzx' in _t or 'rz2_ixh' in _t): OV[_k]=(_b,_szvconv(_t))
-assert _szvn[0]>=18,_szvn[0]     # (21_raster2 rzldc: one copy of _ldc, not four)
+assert _szvn[0]>=16,_szvn[0]     # (21_raster2 rzldc: one copy of _ldc, not four; rzf and szq3s gone)
 _k=('B5d',0x8242); OV[_k]=(OV[_k][0],OV[_k][1]+'\nszv_x0:\nDB 0,HIGH(LB5_9000+0x100)\nszv_x1:\nDB 0,HIGH(LB5_9000+0x200)\nszv_b:\nDB 0,HIGH(LB5_9000)\nszv_dl:\nDW 0x11F5\nszv_dr:\nDW 0x12B5\nszv_ix:\nDB 19\n')
 rzslot('szv_x0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
 rzslot('szv_x1+1','HIGH(LB5_9000+0x200)','HIGH(LB5_9000+0x500)')

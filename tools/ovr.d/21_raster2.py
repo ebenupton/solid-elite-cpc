@@ -746,14 +746,6 @@ JP rz2
 rzp_sc:
 RRCA
 LD B,0
-CP 1
-JR NZ,rzp_sg
-LD (rzok),A
-LD (rznk),A
-XOR A
-LD (rzfm),A
-LD A,E
-JP rzf
 rzp_sg:
 LD IYH,A
 PUSH DE
@@ -817,36 +809,6 @@ LD (rzok),HL
 LD A,(IX+0x60)
 INC A
 JP Z,rzp_oe
-LD A,D
-OR E
-AND 2
-JR NZ,rzp_gen
-LD A,E
-XOR D
-RLA
-JR NC,rzp_fs
-LD A,(rzok)
-LD HL,rznk
-CP (HL)
-JR C,rzp_fi
-LD A,(HL)
-OR A
-JR NZ,rzp_gen
-LD A,2
-LD (rzfm),A
-LD A,E
-XOR 0x80
-JP rzf
-rzp_fi:
-LD A,1
-LD (rzfm),A
-LD A,E
-JP rzf
-rzp_fs:
-XOR A
-LD (rzfm),A
-LD A,E
-JP rzf
 rzp_gen:
 PUSH DE
 CALL rzld
@@ -995,157 +957,7 @@ OR A
 RET Z
 rzldc:
 {_ldc()}RET
-{_RZCOL}{_RZPUT}{_RZE}; rzf: strips with at most one boundary each side after the virtual one (k = 1), in registers:
-; B = ol, C = nl, D = ob, E = nb, H = oe, L = ne.  A = colour byte (bit 7), C = row, B = 0 on entry.
-rzf:
-CALL rzcol
-LD HL,{_NDX[0]}
-ADD HL,BC
-LD E,(HL)
-{_bdx(0,'LD D,(HL)')}LD (HL),E
-LD L,C
-LD H,HIGH({_NDR})
-LD A,(HL)
-INC A
-LD L,A
-LD B,0x0F
-LD A,(BC)
-LD C,A
-LD B,(IX+0x60)
-LD A,(IX-0x60)
-INC A
-LD H,A
-LD A,(rzok)
-OR A
-JR NZ,rzf_1
-LD D,H
-rzf_1:
-LD A,(rznk)
-OR A
-JR NZ,rzf_2
-LD E,L
-rzf_2:
-LD A,(rzfm)
-DEC A
-JR NZ,rzf_3
-LD D,B
-JR rzf_go
-rzf_3:
-DEC A
-JR NZ,rzf_go
-LD E,C
-rzf_go:
-EXX
-LD DE,0xFF00
-EXX
-LD A,C
-CP B
-JR Z,rzf_e1
-JR C,rzf_e0l
-PUSH HL
-PUSH DE
-PUSH BC
-LD E,C
-DEC E
-LD C,B
-LD D,0
-CALL rzput
-POP BC
-POP DE
-POP HL
-JR rzf_e1
-rzf_e0l:
-LD A,B
-CP E
-JR C,rzf_a
-LD A,E
-rzf_a:
-CP C
-JR Z,rzf_e1
-PUSH HL
-PUSH DE
-PUSH BC
-DEC A
-LD E,A
-LD A,(rzc0)
-LD D,A
-CALL rzput
-POP BC
-POP DE
-POP HL
-rzf_e1:
-LD A,E
-CP D
-JR Z,rzf_r
-JR C,rzf_e1l
-LD A,D
-CP C
-JR NC,rzf_b
-LD A,C
-rzf_b:
-CP E
-JR NC,rzf_r
-PUSH HL
-PUSH DE
-PUSH BC
-LD C,A
-DEC E
-LD A,(rzc0)
-LD D,A
-CALL rzput
-POP BC
-POP DE
-POP HL
-JR rzf_r
-rzf_e1l:
-LD A,D
-CP L
-JR C,rzf_c
-LD A,L
-rzf_c:
-CP E
-JR Z,rzf_r
-PUSH HL
-PUSH DE
-PUSH BC
-DEC A
-LD C,E
-LD E,A
-LD A,(rzc1)
-LD D,A
-CALL rzput
-POP BC
-POP DE
-POP HL
-rzf_r:
-LD A,L
-CP H
-JP Z,rzpst
-JR C,rzf_rl
-LD A,H
-CP E
-JR NC,rzf_d
-LD A,E
-rzf_d:
-CP L
-JP NC,rzpst
-LD C,A
-LD E,L
-DEC E
-LD A,(rzc1)
-LD D,A
-CALL rzput
-JP rzpst
-rzf_rl:
-LD C,L
-LD E,H
-DEC E
-LD D,0
-CALL rzput
-JP rzpst
-rzfm:
-DB 0
-rzok:
+{_RZCOL}{_RZPUT}{_RZE}rzok:
 DB 0
 rznk:
 DB 0
