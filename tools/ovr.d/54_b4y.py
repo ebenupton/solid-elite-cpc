@@ -117,7 +117,7 @@ refs['M'].add(0x37C0)
 O('B4',0xAB77,0xAB92,'''LD A,(0x85)
 LD C,A
 BIT 7,A
-@J NZ LB4_AB74
+@J NZ LB4_9C99
 EX AF,AF'
 LD HL,LM_37C0
 ADD HL,BC
@@ -626,29 +626,21 @@ LD (123),A
 LD B,0
 LD D,B
 RET
+; DOWN from phase 0 (R = 0): the 6502's first S step adds 1: S = 129 (as RIGHT's), or 128 if the line ends
+; before that step (no SWAP, P = 1)
 dzLdown:
+BIT 7,B
+JR Z,dzLd1
+INC D
+dzLd1:
 LD A,(0x0C22)
 OR A
-JR NZ,dzLwd
+JR NZ,dzLsd
 DEC C
-BIT 7,B
-JR Z,dzLpd
-LD A,(dzLcd+1)
-AND B
-XOR (HL)
-LD (HL),A
-JR dzLq0d
-dzLwd:
-BIT 7,B
-JR Z,dzLsd
-dzLq0d:
-RRC B
-DEC C
-JR Z,dzLed
-LD A,D
-SCF
-ADC A,E
-JR dzLad
+LD A,C
+DEC A
+JR NZ,dzLpd
+LD D,128
 dzLpd:
 LD A,B
 dzLcd:
@@ -662,7 +654,6 @@ DEC C
 JR Z,dzLed
 LD A,D
 ADD A,E
-dzLad:
 LD D,A
 JR NC,dzLpd
 """+_dzdn('dzLpd')+"""JR dzLpd
@@ -768,7 +759,6 @@ dzLc4:
 LD A,(0x11)
 LD (dzLcr+1),A
 LD (dzLcl+1),A
-LD (dzLcr0+1),A
 LD A,E
 CP L
 PUSH AF
@@ -791,37 +781,16 @@ LD C,A
 LD A,(12)
 LD E,A
 JR C,dzLleft
-LD A,D
-CP 129
-JR NZ,dzLc6
-DEC D
-LD A,(0x0C22)
-OR A
-JR NZ,dzLr0x
-DEC C
-LD A,B
-dzLcr0:
-AND 0
-XOR (HL)
-LD (HL),A
-dzLr0x:
-DEC C
-JP Z,dzLey
-"""+_dzup('dzLr0s')+"""dzLr0s:
-LD A,D
-SCF
-ADC A,E
-LD D,A
-JR NC,dzLrp
-RRC B
-JR NC,dzLrp
-INC HL
-JR dzLrp
-dzLc6:
+; RIGHT from line 0 (D = 129): the 6502's first S step adds 1, which S = 129 does in the plain loop (same sum
+; and carry: 128 + 1 cannot carry), unless the line ends before that step (no SWAP, Q = 1): S = 128 then
 LD A,(0x0C22)
 OR A
 JR NZ,dzLrx
 DEC C
+LD A,C
+DEC A
+JR NZ,dzLrp
+LD D,128
 dzLrp:
 LD A,B
 dzLcr:

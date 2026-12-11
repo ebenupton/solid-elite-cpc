@@ -1346,3 +1346,12 @@ Totals: cb.py code 79229 -> 78613 (-616), data 20796 (same).  Gate POISON=0 6024
 farcheck 0 findings in both modes.  Sessions replayed IDENTICAL (own live masks): cr2 dm4 dd1 dm5 mf1 eq1 px3 sv2 on the
 build with the LOIN loop, jumps, dzcpc and WPLS rows; dm7 kc2 pt3 sc1 mn1 pn2 dj1 md1 on the build with all but the
 last row.
+Second round (on 0eb852b):
+| change | bytes | NOPs/iter |
+|---|---|---|
+| LOIN's first-step quirks (RIGHT from line 0, DOWN from phase 0: the 6502 adds 1 at the first S step) as S = 129 in the plain loops (128 + 1 cannot carry, so S + Q + 1 = (S + 1) + Q with the same carry), 128 kept when the line ends before that step (no SWAP and a one-step count); the dzLr0 / dzLq0d first-pixel copies gone | -65 | +0.3 |
+| DIALS bars: the colour/length check of a changed bar dropped (bzqdil makes the same test and skips an unchanged bar; only g4s_dfix's full passes, when the flash colour E changes, pay for it); (6,2,2) and (240,3,3) bars by a shared czdlK | -218 | ~-1 (gate) |
+| planet crossings (30_planet): &1AC0 + L by JR NC : INC H where H = &1A already (zp3/zp3m x3, ztdb/ztub HL and DE) | -20 | -2 |
+| LL9's JMP PLANET (B4 AB74) dropped: the LL9 head's @J NZ goes to PLANET (2.0/iter); f_flt's first exit @J Z straight to LB6_9433 | -2 | -9 |
+| DIALS bar sources cached in the bar's own CP operand (gr<i>): an unchanged source skips the bar before its shifts, clamp and DILQ compare (9 NOPs, was 18-24, ten bars at 1/iter); g4s_dfix's full passes (and the first pass) turn those JRs off (g4s_dr<i>) | +150 | -118 |
+Gate POISON=0 60214 -> 60079 (-135), live+POISON pass.

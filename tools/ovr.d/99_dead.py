@@ -8,6 +8,7 @@ for _m,_a,_b in (
         ('B6',0x96BB,0x96E8),   # f_bounds, f_nobounds, f_bcol
         ('B5',0xB6C0,0xB800),   # r_bmn, r_crep5, r_cwb5 (r_dstars has it in line), rs_cols
         ('B4',0x9DF0,0x9E15),   # PLS6
+        ('B4',0xAB74,0xAB77),   # LL9's JMP PLANET (54_b4y's LL9 head jumps to PLANET itself)
         ('B4',0x9B37,0x9B4A),   # SPS3
         ('M',0x3163,0x316D),    # MAL3s
         ('B7c',0x9995,0x99B7),  # dosmv_C
