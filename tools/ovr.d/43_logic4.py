@@ -437,11 +437,13 @@ nz15r:
 @J LM_32A0''')
 
 # ---- MA8 TYPE/FAROF test + INWK+31 -> (INF),31 + XSAV+1 -> MAL1.  Entered only from the override above
-# (JP P / LM_32A2 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX) and H = 0
-# (both entries, and FAROF returns H=0).  No ADD HL,DE so the 6502 carry needs no AF' swaps.
+# (JP P / LM_32A2 JR Z), so IX = INF (LD IX,(56) above; nothing in between or FAROF touches IX; far thunks keep
+# IX).  Not H = 0: LM_32A0's entry is an @J (nz15r) and so is its jump here, either of which a layout can make far
+# (HL = the target address): LD HL,133, not LD L,133 (tools/farcheck.py --all).  No ADD HL,DE so the 6502 carry needs
+# no AF' swaps.
 # FAROF (B4 &A331) in line: 224 >= INWK+1, +4 and +7, else KS1S (where nothing is live); MA27 reads the
 # 6502 carry, which FAROF's last CMP leaves set on the way there.
-O('M',0x32CC,0x32E1,'''LD L,133
+O('M',0x32CC,0x32E1,'''LD HL,133
 BIT 7,(HL)
 JR NZ,MA27_32D4
 LD A,224

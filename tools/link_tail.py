@@ -123,8 +123,10 @@ if _nfh:
 thunks+=_fth[3*_nfh:]
 print('runtime limit',hex(RTLIM)); print('global far thunks',len(_fth)//3,'in a fixed hole',_nfh,hex(_fh[0]),_fh[1]-_fh[0])
 # inline zirqcall's body (minus label and RET) at rt.asm's CALL zirqcall: saves CALL+RET in the vsync interrupt
-# The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees, zsn and the
-# zfN/zret thunks touch only B', leaving it 0x7F) and mapped back with the zxs in force at the end.
+# The interrupted segment's (zsid) is parked in C' (rt.asm's PUSH BC already saves BC'; the callees and zsn touch
+# only B', leaving it 0x7F) and mapped back with the zxs in force at the end.  The zfN/zret thunks load all of BC'
+# (C' = their config byte), so nothing the interrupt runs may make a far call: tools/farcheck.py reports one (C'
+# read after the return), and 10_platform's SOINT -> zsn call is a plain CALL for that reason.
 def _zirqin():
     t=Lb('M',0x2A19); sg=owner_of[t].seg
     o=['    EXX','    PUSH BC']

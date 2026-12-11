@@ -551,6 +551,9 @@ LM_78A6:
 
 # ---- docking computer PH1/PH2/PH3, VCSU1/VCSUB/TAS1 (exit carry MVT3's: TA18's TA64 hands it to DORND), TAS4, TAS6,
 # DCS1/TAS7 (M 78AD-7A09)
+# TAS7's JP M,gmts71 is plain, not @J: gmts71 takes HL = &16+C from TAS7, and the RET before it is a split point, so
+# an @J there became a far jump (HL = the target) in the density merge's layout (session dm7: the docking computer's
+# speed, DELTA, wrong at iteration 1055). The plain reference keeps both in one segment (kzpart binds them).
 O('M',0x78AD,0x7A09,'''@C LB4_A3B9
 LD E,10
 LM_78B2:
@@ -749,7 +752,7 @@ XOR 0x80
 LD HL,0x16
 ADD HL,BC
 XOR (HL)
-@J M gmts71
+JP M,gmts71
 DEC L
 DEC L
 LD A,(0x7A)

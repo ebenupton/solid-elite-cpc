@@ -528,7 +528,11 @@ def conv(lines,src):
             t=l.split()[1]
             if src>=0 and _isfar(t,src) and (src,t) in ZDP: out.append(f'  CALL {ZDP[(src,t)]}')
             elif src>=0 and _isfar(t,src) and (src,owner_of[t].seg) in ZCP: out+=[f'  LD HL,{t}',f'  CALL {ZCP[(src,owner_of[t].seg)]}']
-            else: out.append(f'  CALL {far_loc(t,src)}')
+            else:
+                f_=far_loc(t,src)
+                # ;@Cn marks a near @C (a comment: the binaries are unchanged) for tools/farcheck.py --all, which checks
+                # every @C/@J site as if a layout made it far (near @J sites carry their zj<n> label)
+                out+=([';@Cn'] if f_==t else [])+[f'  CALL {f_}']
         elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in _smclabs(l)):
             m_=[m for m in _smclabs(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
             mm=re.match(r'\s*LD \((.*)\),A$',l)
