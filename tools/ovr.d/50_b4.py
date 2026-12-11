@@ -1366,8 +1366,9 @@ def _dzm24():
     # x < 2^23.  Uses A.
     # (data role) the table first, dzm24 itself last (its own piece): link_tail places the unit that starts with the ALIGN
     # where the pad is least (it filled 24-52 bytes before), so the piece before must end at the unconditional JP
+    # (speed) the table at page offset 2 (its unit page aligned by link_tail like 22_raster3's block, 2 bytes of pad), so
+    # L = A = 2m indexes it: no ADD A,LOW(dzm24t-2)
     _dzh='''dzm24:
-ADD A,LOW(dzm24t-2)
 LD L,A
 LD H,HIGH(dzm24t)
 LD A,(HL)
@@ -1377,9 +1378,10 @@ LD L,A
 JP (HL)
 '''
     t='''dzm24t_a:
-ALIGN 64,0
+ALIGN 256,0
+DB 0,0
 dzm24t:
-ASSERT HIGH(dzm24t)==HIGH(dzm24t+63)
+ASSERT LOW(dzm24t)==2
 '''+''.join(f'DW dzmm{m}\n' for m in range(1,33))
     # m >= 16 (0.13/iter of ~6): one shift-add loop for size (+~50 NOPs a call), A = the bits below m's leading one,
     # then a sentinel one (shifted out last), the code kept in A' while the product is shifted and added
@@ -1612,14 +1614,14 @@ OR 0x80
 LD D,A
 JP {e}
 {g}:
-RES 7,D
 {msub}OR A
-JP M,{t}
-JR NZ,{u}
-OR E
-JR Z,{e}
-{u}:
-SET 7,D
+JP P,{t}
+CP 0x80
+JR NZ,{e}
+LD A,E
+OR A
+JR NZ,{e}
+LD D,A
 JP {e}
 {t}:
 XOR A
@@ -1627,9 +1629,12 @@ SUB E
 LD E,A
 SBC A,A
 SUB D
+AND 0x7F
 LD D,A
 {e}:
 """
+# (speed) a negative target's path keeps the sign bit through msub (DE = &8000 + |t| - p: bit 7 set iff |t| >= p,
+# &8000 is -0 -> +0; else the magnitude is -DE AND &7FFF), no RES 7,D / SET 7,D
 # (size) the MAD's opposite-sign path (a magnitude subtract, -0 and sign fix-ups: ~89 bytes) as one subroutine
 # czmadd shared by the 12 MADs, the same-sign path (czmac) still inline: ~14 calls/iter, +8 NOPs a call, ~940 bytes less
 _czmad_full=_czmad
