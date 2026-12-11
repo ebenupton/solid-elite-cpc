@@ -348,6 +348,10 @@ static uint32_t nerr=0;
    Iterations past the end of the file are all live. */
 static uint8_t *livem; static size_t liven; static int livestride; static int poison; static uint32_t prng=0x12345679;
 static long poisoned=0, liveskip=0;
+/* DSTORE=prefix: dead-store census over flight iterations. Per writer (seg<<16|pc): .w = bytes written, .d = bytes
+   overwritten before any read or dead (gate mask) at the next snapshot; .r = the last reader (key+1) of a live
+   write, then its iteration. Low RAM and fixed RAM only (not the screen banks, not the stack page &3C00-&3DFF). */
+static uint32_t *dsw,*dsd,*dsrd,*dsri,dslw[65536]; static uint8_t dsfl[65536]; static int proffl;
 static inline int isdead(int it,int o){ size_t b=(size_t)it*livestride+(o>>3); return livem&&b<liven&&(livem[b]>>(o&7)&1); }
 static inline uint8_t prnd(void){ prng^=prng<<13; prng^=prng>>17; prng^=prng<<5; return prng>>11; }
 static void poison_dead(int it){
@@ -366,6 +370,7 @@ static int compare_state(void){
             uint16_t ba=reg_b[r]+i;
             uint8_t v=zrd(reg_z[r]+i);
             if(ba==0x36||ba==0x37){ unsigned p16=zrd(0x36)|zrd(0x37)<<8; if(p16>=A_XX21&&p16<A_XX21+0x1800){p16=p16-A_XX21+0x8000; v=ba==0x36?p16&255:p16>>8;} }
+            { uint16_t za=reg_z[r]+i; if(dsw&&za<0xC000&&dslw[za]){ if(!excl[ba]&&isdead(iter,o)&&dsfl[za]) dsd[dslw[za]-1]++; dslw[za]=0; } }
             if(excl[ba])continue;
             if(isdead(iter,o)){ liveskip++; continue; }
             if((ba==0xBE||(ba>=0x400&&ba<0x5BC&&(ba-0x400)%37==34))&&v==0x0A&&ref[o]==0x10) continue;
@@ -512,7 +517,7 @@ static void dbg(void *ud,uint64_t pins){
         aqf++; if(!aparked) aio.frame++; }
 #endif
     if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
-    if(profs) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
+    if(profs && (!proffl || (lastTTiter>=0 && iter-lastTTiter<=1 && tt100>2))) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
     if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
     /* screen row 31 (offset &7C0-&7FF of the 2K blocks 0-7 at &4000) holds the far-call thunks (link_tail.py): a
        write there is a bug (never drawn, never compared otherwise) */
@@ -560,11 +565,17 @@ static void dbg(void *ud,uint64_t pins){
         rprof[(uint32_t)a+((a>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]++; } }
     if(wprof){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
         wprof[(uint32_t)a+((a>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]++; } }
+    if(dsw){ uint64_t wm=Z80_MREQ|Z80_WR, rm=Z80_MREQ|Z80_RD; uint16_t a=Z80_GET_ADDR(pins);
+      if(!(a>=0x4000&&a<0x8000)&&a<0xC000&&!(a>=0x3C00&&a<0x3E00)){
+        if((pins&wm)==wm && (lastpins&wm)!=wm){ uint32_t key=(uint32_t)curkey+(((uint32_t)curseg)<<16); int fl=lastTTiter>=0&&iter-lastTTiter<=1&&tt100>2;
+            if(dslw[a]&&dsfl[a]) dsd[dslw[a]-1]++;
+            dslw[a]=key+1; dsfl[a]=fl; if(fl) dsw[key]++; }
+        else if((pins&rm)==rm && (lastpins&rm)!=rm && !(pins&Z80_M1)){ if(dslw[a]&&dsfl[a]){ dsrd[dslw[a]-1]=(uint32_t)curkey+(((uint32_t)curseg)<<16)+1; dsri[dslw[a]-1]=iter; } dslw[a]=0; } } }
     uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
     if((pins&want)==want && (lastpins&want)!=want){
         uint16_t pc=Z80_GET_ADDR(pins);
         curkey=pc; curseg=pc>=0xC000?((cpc.ga.ram_config>>3)&7):0;
-        if(profc) profc[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
+        if(profc && (!proffl || (lastTTiter>=0 && iter-lastTTiter<=1 && tt100>2))) profc[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
         /* zxl with a pointer into &C000-&FFFF: it reads/writes the KZSCR scratch page, not the paged segment (a
            pointer to segment data here is a link bug: tools/link.py ZXL check) */
         if(pc==A_ZXL&&A_ZXL&&cpc.cpu.h>=0xC0){ if(nzxlhi++<5) fprintf(stderr,"ZXLHI ptr=%02x%02x seg=%d ret=%02x%02x iter=%d\n",cpc.cpu.h,cpc.cpu.l,(cpc.ga.ram_config>>3)&7,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp),iter); }
@@ -701,6 +712,8 @@ int main(int argc,char**argv){
         while(q&&*q){ long t=strtol(q,&q,10); q++; int c=*q++; if(*q==':'){ q++; long h=strtol(q,&q,10); pkt[pkn]=t;pkc[pkn++]=c; pkt[pkn]=t+h;pkc[pkn++]=-c; } if(*q==',')q++; } }
     if(getenv("WCODE")) wcode=1; if(getenv("INV")) invchk=1;
     if(getenv("PROF")) profs=calloc(8*65536,4);
+    proffl=getenv("PROFFLIGHT")&&atoi(getenv("PROFFLIGHT"));   /* PROF/PROFCNT over flight iterations only (as the NOPs/iter figure) */
+    if(getenv("DSTORE")){ dsw=calloc(8*65536,4); dsd=calloc(8*65536,4); dsrd=calloc(8*65536,4); dsri=calloc(8*65536,4); }
     if(getenv("PROFCNT")) profc=calloc(8*65536,4);
     if(getenv("RPROF")) rprof=calloc(8*65536,4);
     if(getenv("WPROF")) wprof=calloc(8*65536,4);
@@ -744,6 +757,7 @@ int main(int argc,char**argv){
     while(!stopped&&us<lim){cpc_exec(&cpc,1000);us+=1000;}
     if(getenv("TAIL")) for(int i=0;i<atoi(getenv("TAIL"));i++){int j=(ringp-atoi(getenv("TAIL"))+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);}
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
+    if(dsw){char q[700]; snprintf(q,sizeof q,"%s.w",getenv("DSTORE")); FILE*f=fopen(q,"wb"); fwrite(dsw,4,8*65536,f); fclose(f); snprintf(q,sizeof q,"%s.d",getenv("DSTORE")); f=fopen(q,"wb"); fwrite(dsd,4,8*65536,f); fclose(f); snprintf(q,sizeof q,"%s.r",getenv("DSTORE")); f=fopen(q,"wb"); fwrite(dsrd,4,8*65536,f); fwrite(dsri,4,8*65536,f); fclose(f);}
     if(smap){FILE*f=fopen(getenv("SMAP"),"wb"); fwrite(smap,1,2*16384,f); fclose(f);}
     if(xcfg){FILE*f=fopen(getenv("XCFG"),"wb"); fwrite(xcfg,1,8*65536,f); fclose(f);}
     if(rprof){FILE*f=fopen(getenv("RPROF"),"wb"); fwrite(rprof,4,8*65536,f); fclose(f);}

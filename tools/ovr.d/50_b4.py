@@ -76,7 +76,7 @@ INC H
 LD A,(HL)
 EXX
 LD D,A
-LD HL,{_co}
+LD HL,{_co+2}
 CALL bzmt1
 '''
     if _i<2:
@@ -1094,17 +1094,15 @@ LD (123),A
 LD A,(122)
 LD D,A
 LD A,C
-ADD A,0x9C
+ADD A,0x9E
 LD L,A
 LD H,0
 CALL bzmt1
 LD B,0
 LD D,0
 RET
-; bzmt1: 24-bit sign-magnitude (INWK+X .. +2) += sign B, magnitude D.  HL -> lo.  Keeps C, E.
+; bzmt1: 24-bit sign-magnitude (INWK+X .. +2) += sign B, magnitude D.  HL -> the sign byte (+2).  Keeps C, E.
 bzmt1:
-INC L
-INC L
 LD A,B
 XOR (HL)
 JP M,bzmtn
@@ -1346,7 +1344,7 @@ def _czstep(rat,src,flip,coord,k0=False,a_src2=False):
     # the product by dzm24: m-specialised Horner code, x = IYL:B:C, K3..K0 = D:E:H:L
     return f"""{pre}LD A,({rat})
 LD H,A
-AND 0x7F
+ADD A,A
 JR Z,{z}
 LD L,A
 {s2}XOR H
@@ -1364,9 +1362,9 @@ LD C,H
 {zc}{d}:
 """
 def _dzm24():
-    # dzm24: A = m (1..32) -> D:E:H:L = (IYL:B:C) * m, x < 2^23.  Uses A.
+    # dzm24: A = 2m (m = 1..32: the callers' ADD A,A of |rat| doubles as their zero test) -> D:E:H:L = (IYL:B:C) * m,
+    # x < 2^23.  Uses A.
     t='''dzm24:
-ADD A,A
 ADD A,LOW(dzm24t-2)
 LD L,A
 LD H,HIGH(dzm24t)
@@ -1474,7 +1472,7 @@ LD A,D
 LD (0xA4),A
 LD A,(0x42)
 LD H,A
-AND 0x7F
+ADD A,A
 LD L,A
 LD A,D
 XOR H
@@ -1648,11 +1646,11 @@ def _czv4():
     t="""czv4:
 LD H,"""+_TLB+"""
 LD A,(0x86)
+LD C,A
 AND 0x7F
 JP Z,czv4az
 LD B,A
-LD A,(0x86)
-AND 0x80
+XOR C
 LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
@@ -1665,11 +1663,11 @@ LD C,A
             t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
     t+="""czv4b:
 LD A,(0x42)
+LD C,A
 AND 0x7F
 JP Z,czv4bz
 LD B,A
-LD A,(0x42)
-AND 0x80
+XOR C
 LD C,A
 """
     for b in (0xA5,0xAB,0xB1):

@@ -12,7 +12,7 @@ OV.pop(('B7',0xAE8B),None)      # pcr11 lives inside the range replaced below
 
 # zero page scratch (&10-&27: the frame has saved it)
 _Z=dict(zlt=0x10,tk=0x10,zltn=0x18,zlo=0x19,zhi=0x1A,zbd=0x1B,zbu=0x1C,zfd=0x1D,zfu=0x1E,zke=0x1F,
-        zK=0x20,zm1=0x21,zm2=0x22,zyc=0x23,zpast=0x25,zrn=0x26)   # zyc 2 bytes
+        zK=0x20,zm1=0x21,zm2=0x22,zyc=0x23,zpast=0x25,zrn=0x26)   # zyc 2 bytes; zpast is no longer stored (nothing read it)
 
 # A row's crossings: one copy of the routines per side, reached by JP from the row loop and leaving by JP to
 # the loop's next part (down: zkU, up: zkE).  The row is in C (down: Yc + k) or B (up: Yc - k), both stepped
@@ -541,7 +541,6 @@ LD A,0x40
 LD (zolu+1),A
 LD (zold+1),A
 XOR A
-LD (zpast),A
 LD (zK),A
 LD A,(0x1134)
 INC A
@@ -678,7 +677,6 @@ LD A,0x40
 LD (zolu+1),A
 LD (zold+1),A
 XOR A
-LD (zpast),A
 LD (zK),A
 LD A,(0x1134)
 INC A
@@ -1192,8 +1190,6 @@ JP zkCe
 zchw:
 DW 0
 zsl2:
-LD A,0x80
-LD (zpast),A
 XOR A
 LD (zs_s+1),A
 LD A,0xC3

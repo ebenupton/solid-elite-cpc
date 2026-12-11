@@ -62,6 +62,9 @@ in compiled code go through CALL zxl (slow, ~40 NOPs; hot paths should be native
 ## Debugging
 - tools/at.sh ITER: instruction+write differential vs BBC from an iteration (stops at first wrong register/screen write).
 - emu/cpce env vars: WLOG=addr (log writes), TAIL=n, TRACE=n, SHOT=iter SHOTF=file.ppm SHOTSTOP=1, PROF=file (then python3 tools/zprof.py file 50).
+  PROFFLIGHT=1 limits PROF/PROFCNT to flight iterations (their sum is then the gate's NOPs/iter); DSTORE=prefix writes a
+  dead-store census (per writer: bytes written, bytes never read before rewritten or dead at the snapshot; NOTES.md
+  "Speed headroom").
 - tools/show.py MAP:START-END prints 6502 with source. BBC source: solid-elite-bbc-master/1-source-files/main-sources/.
 - Data reached through a zero-page pointer in x6z's SCRZP goes through zxl, which sends pages &C0-&FF to a scratch page:
   such data must sit in fixed low RAM, never in a paged segment. link.py fails with "ZXL ..." if it finds a segment-data
