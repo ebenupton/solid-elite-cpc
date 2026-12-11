@@ -964,10 +964,11 @@ LD (0x6D),HL
 LD A,20
 LD (0x6F),A
 @C LM_291C
-@C LM_2076
+@C LB7c_88A1
 LD A,10
 LD (0x6F),A
-@J LM_2076
+CALL gmto7x
+@J LB7c_88A1
 gc_scol:
 '''+_gcdb(_sc)+'''LB4_B9FB:
 LD (0x81),A
@@ -1045,7 +1046,6 @@ INC HL
 INC HL
 LD (HL),A
 POP AF
-LD A,1
 @C LB4_ABD0
 EX AF,AF'
 LD HL,(0xBD)

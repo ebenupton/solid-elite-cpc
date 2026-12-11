@@ -55,7 +55,7 @@ LD C,255
 # ---- TA352 .. TACTICS .. DOCKIT (M 75EF-78A9; 78A9 is 56_dockit's). Carry into each DORND as the 6502's (TA64's is
 # VCSUB's, kept in AF' over the K3 test).
 O('M',0x75EF,0x78A9,'''LD A,(0x9C)
-LD HL,0x9F
+LD L,LOW(0x9F)
 OR (HL)
 LD L,0xA2
 OR (HL)
@@ -282,7 +282,7 @@ LD A,(0xBC)
 AND 0x81
 LD (0xBC),A
 gmtn4:
-LD HL,0x9C
+LD L,LOW(0x9C)
 LD DE,0x14
 LD BC,9
 LDIR
@@ -981,7 +981,7 @@ LD (0x38),HL
 PUSH DE
 LD HL,0x100
 LD DE,0x9C
-LD BC,37
+LD C,LOW(37)
 LDIR
 POP DE
 POP HL
@@ -1012,13 +1012,12 @@ LD (0x14),A
 LD A,0x60
 LD (0x22),A
 XOR A
-LD C,A
 LD (0x8D),A
 LD (0x15),A
 LD (0x23),A
 gmhfl5:
 @C gmhfl1
-LD HL,0x8D
+LD L,LOW(0x8D)
 INC (HL)
 LD C,(HL)
 LD L,A
@@ -1040,7 +1039,7 @@ LD A,1
 LD (0x5D),A
 LM_7B9D:
 @C LB4_9D0D
-LD HL,0x56
+LD L,LOW(0x56)
 SLA (HL)
 RET C
 LD A,(HL)
@@ -2208,8 +2207,7 @@ RET
 LM_24D4:
 LD (LM_22D3),A
 LD A,(0x0850)
-INC A
-DEC A
+OR A
 @J Z LM_2553
 LD HL,LB6_8019
 LD C,(HL)
@@ -2231,8 +2229,7 @@ SUB 2
 JR NC,gmtkf1
 LD HL,LM_22D2
 LD A,(HL)
-INC A
-DEC A
+OR A
 JR Z,gmtkf4
 DEC (HL)
 @J  LM_2553
@@ -3076,7 +3073,6 @@ def _gtr(a,fn,keep=True):
     return (f"LM_{a:04X}:\n" if a else '')+("LD L,A\nLD A,6\nLD (244),A\nLD A,L\n" if keep else "LD A,6\nLD (244),A\n")+f"@C {fn}\n@J  LM_267B\n"
 _t=_gtr(0,'LB6_8305')+_gtr(0x26AB,'LB6_9A5C')+_gtr(0x26BE,'LB6_9A2A')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
 _t+='''LM_26F1:
-LD L,A
 LD A,6
 LD (244),A
 @C LB6_AC5E
@@ -3476,7 +3472,6 @@ CCF
 gmhp1:
 @J  LB4_98B9''')
 O('M',0x2F56,0x2F79,'''LD A,(LM_2F55)
-LD C,A
 LD SP,(zspsave)
 LD A,4
 LD (244),A
@@ -3499,7 +3494,7 @@ LM_2F76:
 @C LB4_A5BA''')
 O('M',0x282A,0x282B,'RET')
 O('M',0x3111,0x3113,'LD C,0')
-O('M',0x312C,0x3130,'LD A,(133)\nINC A\nDEC A\n@J M LM_315D')
+O('M',0x312C,0x3130,'LD A,(133)\nOR A\n@J M LM_315D')
 O('M',0x74CA,0x74CF,'LD A,12\nJR LM_74CF\nLM_74CD:\nLD A,(OM_74CD)')
 
 # ---- to7/to4 (the ROM-bank byte &F4, A and flags kept), TTX66M, and the bank stubs STUBS7 (M 1F1E-2097: to7, a B7c
@@ -3535,7 +3530,7 @@ _s4=[(0x209D,'LB4_9747'),(0x20A6,'LM_74CF'),(0x20AF,'LB4_A03B'),(0x20B8,'LB4_B9F
 # stub (to4) or a STUBS7 stub's return (to4): to7 is dead. A calling stub leaves to4 as t's return address and jumps
 # on (gmto7x); the jump stubs into B7c (BAY 2007, 946B 205E), getzp's and DOSNMI's (NEWBRK: &F4 is 4 there already)
 # and DOXC's (TT27 does its LD (XC),A and to4 in line) are not emitted.
-_s7gone={0x1F4A,0x1F53,0x1F6E,0x1F77,0x1F89,0x1F92,0x1FA4,0x1FAD,0x1FB6,0x1FC8,0x1FD1,0x1FDA,0x1FE3,0x1FEC,0x1FF5,0x1FFE,0x200D,0x2016,0x201F,0x2031,0x2043,0x2055,0x207F,0x1F65,0x1F9B,0x1FBF,0x203A,0x204C,0x206D}   # sites inlined: CALL gmto7x : @J t (tail sites), @C t : CALL zto4 (leaf t, no return drop)
+_s7gone={0x1F4A,0x1F53,0x1F6E,0x1F77,0x1F89,0x1F92,0x1FA4,0x1FAD,0x1FB6,0x1FC8,0x1FD1,0x1FDA,0x1FE3,0x1FEC,0x1FF5,0x1FFE,0x200D,0x2016,0x201F,0x2031,0x2043,0x2055,0x207F,0x1F65,0x1F9B,0x1FBF,0x203A,0x204C,0x206D,0x2028,0x2076}   # sites inlined: CALL gmto7x : @J t (tail sites), @C t : CALL zto4 (leaf t, no return drop)
 O('M',0x1F1E,0x2097,'''LM_1F36:
 LD A,(244)
 PUSH AF

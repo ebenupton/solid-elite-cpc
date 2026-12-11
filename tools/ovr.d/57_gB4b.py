@@ -760,7 +760,6 @@ CCF
 SBC A,(HL)
 JR C,gbo2
 LD (0xD5),A
-CCF
 RET
 gbo2:
 LD L,LOW(0xD5)
@@ -772,7 +771,6 @@ CCF
 SBC A,(HL)
 JR C,gbo5
 LD (0xD6),A
-CCF
 RET
 gbo5:
 LD L,LOW(0xD6)
