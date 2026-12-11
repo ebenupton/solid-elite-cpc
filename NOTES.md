@@ -1353,3 +1353,18 @@ Totals: cb.py code 79229 -> 78510 (-719), data 20796 (same); runtime +13 (65 byt
   lines in other roles' hot files (left for a later pass: ~330 bytes of findings on lines run < 0.01/iter there).
 - Sessions replayed IDENTICAL (state + both framebuffers, own live masks): step 1 build: pt3 dd1 mk1 eq1 eq2 px3 md1
   pc1 pn1 tr1 pm1 dj1 sv2 dm5 py1 dm7 pr1 cr2 kc3 mf1 ps1 pb1 px1 dn1 (24); final build: see the next entry.
+Second pass (same role, same day):
+| step | bytes (cb.py code) | gate POISON=0 |
+|---|---|---|
+| 7. gmto7s (SCF : gmto7x, TT102's 11 screen keys), TT102's 'O' key (TT103, ping, TT103) and SIGHT's two TT15 calls with one to4 at the end (stubs 2028, 2076 gone), second-round findings and INC A : DEC A -> OR A where only Z/S are live (70_cold, 72_gM, 57_gB4*) | 78462 (-48) | 60246 |
+| 9. fix: nine partial loads (LD L,nn / LD C,nn trusting H / B) back to LD HL,nn / LD BC,nn: TACTICS' LM_75EF head and gmtn4 (farcheck --all: reached by G far jumps in commit 7's layout), and seven more whose H/B the forward analysis of the new build no longer knows (scratchpad lowchk.py: every LD r,LOW(n) left has its high register known = HIGH(n)) | 78471 (+9) | 60235 (live+POISON pass, farcheck 0 and --all 0) |
+- Lessons: (1) z80flow's "H already holds" is for one layout's near/far mix: farcheck --all and a re-run of the forward
+  analysis on the new build are the checks. (2) Findings are not jointly valid: a value finding ("D already 0") can
+  rest on an instruction another finding deletes as dead ("LD D,B": dead because D is reloaded by the very load the
+  value finding shortens). Apply one kind per pass (dead deletions are jointly safe; value-based ones are not), then
+  re-analyse. A batch over the other roles' files (step 8, -263 bytes by count) failed exactly so: iteration 0 (54_b4y's
+  LB4_9A5D copy set-up), 648 (31/32 planet) and 1295 (wild PC); it was dropped, and 22_raster3/51_b4dials refuse such
+  edits anyway (template asserts). Redo per kind and per file, with re-analysis between passes.
+- Sessions replayed IDENTICAL on the step-6 build (commit 8535741, frozen): all 36 sessions/cov sessions (cr2 cr3 cs2
+  dd1 dj1 dm4 dm5 dm7 dn1 eq1 eq2 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1 pb2 pc1 pl1 pm1 pn1 pn2 pr1 ps1 ps2 pt3 px1 px3 py1 sc1
+  sv1 sv2 tr1); on the final build: FINALSESS.

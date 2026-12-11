@@ -55,7 +55,7 @@ LD C,255
 # ---- TA352 .. TACTICS .. DOCKIT (M 75EF-78A9; 78A9 is 56_dockit's). Carry into each DORND as the 6502's (TA64's is
 # VCSUB's, kept in AF' over the K3 test).
 O('M',0x75EF,0x78A9,'''LD A,(0x9C)
-LD L,LOW(0x9F)
+LD HL,0x9F
 OR (HL)
 LD L,0xA2
 OR (HL)
@@ -116,7 +116,7 @@ JR NZ,gmt35
 SET 7,(HL)
 gmt35:
 LD A,(0x9C)
-LD L,LOW(0x9F)
+LD HL,0x9F
 OR (HL)
 LD L,0xA2
 OR (HL)
@@ -282,7 +282,7 @@ LD A,(0xBC)
 AND 0x81
 LD (0xBC),A
 gmtn4:
-LD L,LOW(0x9C)
+LD HL,0x9C
 LD DE,0x14
 LD BC,9
 LDIR
@@ -1017,7 +1017,7 @@ LD (0x15),A
 LD (0x23),A
 gmhfl5:
 @C gmhfl1
-LD L,LOW(0x8D)
+LD HL,0x8D
 INC (HL)
 LD C,(HL)
 LD L,A
@@ -1039,7 +1039,7 @@ LD A,1
 LD (0x5D),A
 LM_7B9D:
 @C LB4_9D0D
-LD L,LOW(0x56)
+LD HL,0x56
 SLA (HL)
 RET C
 LD A,(HL)
