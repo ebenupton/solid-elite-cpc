@@ -376,58 +376,13 @@ OR (HL)
 AND 0xC0
 JP NZ,bzscx2
 POP AF
-LD A,(0x9E)
-RLA
-LD A,(0x9D)
-JR NC,bzsc2
-NEG
-bzsc2:
-ADD A,125
-LD (0x0CC5),A
-AND 0xFE
-LD (0x0CC7),A
-LD (0x4A),A
-LD A,(0xA3)
-SRL A
-SRL A
-LD H,A
-LD A,(0xA4)
-OR A
-LD A,H
-JP P,bzsc3
-CPL
-SCF
-ADC A,35
-JR bzsc3b
-bzsc3:
-ADD A,35
-bzsc3b:
-CPL
+; (size) the blip position by czspar (this path is rare: SCAN called alone, not as MVEIT's pair), X1 Y1 from it
+CALL czspar
+LD A,C
 LD (0x4D),A
-LD L,A
-LD A,(0xA0)
-SRL A
-LD H,A
-LD A,(0xA1)
-OR A
-LD A,H
-JP M,bzsc4
-CPL
-SCF
-bzsc4:
-ADC A,L
-JP P,bzsc5
-CP 194
-JR NC,bzsc4c
-LD A,194
-bzsc4c:
-CP 247
-JR C,bzsc5b
-bzsc5:
-LD A,246
-bzsc5b:
-LD (0x0CC8),A
-LD (0x4B),A
+LD HL,(0x0CC7)
+LD (0x4A),HL
+LD B,0
 czsdf:
 @ACC set 4 -
 LD A,(0x85)
@@ -686,7 +641,6 @@ JR NZ,bzsc3bp
 NEG
 bzsc3bp:
 ADD A,220
-LD (0x4D),A
 LD C,A
 LD HL,(0xA0)
 LD A,L
@@ -735,57 +689,18 @@ LD L,0xA3
 OR (HL)
 AND 0xC0
 JR NZ,czse0
-LD HL,(0x9D)
-LD A,L
-BIT 7,H
-JR Z,czsi2
-NEG
-czsi2:
-ADD A,125
-LD (0x0CC5),A
-LD D,A
-AND 0xFE
-LD B,A
-LD HL,(0xA3)
-LD A,L
-SRL A
-SRL A
-BIT 7,H
-JR NZ,czsi3
-NEG
-czsi3:
-ADD A,220
+; (size) the position by czspar (Y2 comes back in C: the record is &CCD, Y2 itself is left alone)
+CALL czspar
+LD A,C
 LD (0x0CCD),A
-LD C,A
-LD HL,(0xA0)
-LD A,L
-SRL A
-BIT 7,H
-JR NZ,czsi4
-NEG
-czsi4:
-ADD A,C
-SUB 194
-CP 53
-JR NC,czsi5
-ADD A,194
-czsi6:
-LD H,A
-LD L,B
-LD (0x0CC7),HL
-LD L,D
+LD A,(0x0CC5)
+LD L,A
 LD (0x0CCA),HL
 LD A,1
 LD (0x0CC9),A
 LD B,0
 LD D,0
 RET
-czsi5:
-CP 190
-LD A,246
-JR C,czsi6
-LD A,194
-JR czsi6
 czse0:
 XOR A
 LD (0x0CC9),A
@@ -812,6 +727,8 @@ JR NZ,czsd1
 XOR A
 LD (0x0CC9),A
 CALL czspar
+LD A,C
+LD (0x4D),A
 LD A,(0x0CCA)
 LD HL,0x0CC5
 CP (HL)
@@ -1455,9 +1372,16 @@ JR dzmmGl
 """
     # (size) the rarer m 6, 7, 14, 15 (0.13-0.24 calls/iter each) as 2*(x*j) (+ x) on j = m>>1: CALL dzmm<j> then
     # dzsh / dzsha (+11 NOPs a call, +22 for 14 and 15 whose j = 7 is itself composed)
+    # (size) and 10, 11 (0.4-0.5 calls/iter) as 2*(x*5) (+ x): +11 NOPs a call, -56 bytes (~5.6 B/NOP)
     t+="""dzmm6:
 CALL dzmm3
 JR dzsh
+dzmm10:
+CALL dzmm5
+JR dzsh
+dzmm11:
+CALL dzmm5
+JR dzsha
 dzmm7:
 CALL dzmm3
 JR dzsha
@@ -1483,7 +1407,7 @@ RL E
 RL D
 RET
 """
-    for m in (1,2,3,4,5,8,9,10,11,12,13):
+    for m in (1,2,3,4,5,8,9,12,13):
         t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
         bits=bin(m)[3:]; first=True
         for b in bits:
@@ -1685,11 +1609,12 @@ def _czmadd():
     body=body.replace(f'JP {e}\n','RET\n').replace(f'JR NZ,{e}\n','RET NZ\n').replace(f'JR Z,{e}\n','RET Z\n')
     assert e not in body
     return 'czmadd:\n'+body+'RET\n'
+# (size) the whole MAD as one subroutine czmad (sign test, the same-sign path czmac, a tail jump to czmadd for the
+# other): 12 sites of ~50 bytes become CALLs; +5 NOPs a same-sign MAD (CALL/RET for the JP round czmadd's call),
+# ~13.7/iter; the opposite-sign path costs the same as before.  czmadn (the first MAD of each pair) negates A first
 def _czmad():
-    t=_czmad_full()
-    e=t[t.rindex('\n',0,len(t)-1)+1:-2]
-    d=t[t.index('JP M,')+5:t.index('\n',t.index('JP M,'))]
-    return t[:t.index(f'\n{d}:\n')]+f'\n{d}:\nCALL czmadd\n{e}:\n'
+    return 'CALL czmad\n'
+_CZMAD='czmadn:\nXOR 0x80\nczmad:\nLD L,A\nXOR D\nXOR C\nJP M,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\n'
 def _czv4():
     t="""czv4:
 LD H,"""+_TLB+"""
@@ -1702,7 +1627,7 @@ XOR C
 LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
-        t+=f'LD DE,({b+2})\nLD A,({b+1})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b})\n'+_czmad()+f'LD ({b}),DE\n'
+        t+=f'LD DE,({b+2})\nLD A,({b+1})\nCALL czmadn\n'+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b})\n'+_czmad()+f'LD ({b}),DE\n'
     # (size) m = 0: the six -0 -> +0 fix-ups by czm0f (alpha: INWK+9/11, +15/17, +21/23; H re-made for the beta MADs)
     t+='JP czv4b\nczv4az:\nLD HL,0xA6\nCALL czm0f\nLD H,'+_TLB+'\n'
     t+="""czv4b:
@@ -1717,7 +1642,7 @@ LD C,A
     for b in (0xA5,0xAB,0xB1):
         # the last MAD's target (INWK+25/26) before it is the leftover (S R): kept in IY for czv4l
         sv='LD IYH,D\nLD IYL,E\n' if b==0xB1 else ''
-        t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+sv+_czmad()+f'LD ({b+4}),DE\n'
+        t+=f'LD DE,({b+2})\nLD A,({b+5})\nCALL czmadn\n'+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+sv+_czmad()+f'LD ({b+4}),DE\n'
     # (beta: INWK+11/13, +17/19, +23/25)
     t+='JP czv4x\nczv4bz:\nLD IY,(0xB5)\nLD HL,0xA8\nCALL czm0f\n'
     # In flight LL9 overwrites the MAD leftovers; in the charts and other views (QQ11 <> 0) MLOOP sees them, so there
@@ -1795,7 +1720,7 @@ LD D,0
 RET
 '''
     return t
-_MVBODY+='\n'+_czv4()+_cv5neg()+_czmadd()
+_MVBODY+='\n'+_czv4()+_cv5neg()+_CZMAD+_czmadd()
 # MVT3's rare borrow (0.15/iter over its three copies): D:E:C = -(A:E:C) as a magnitude, with the sign IXH
 _MVBODY+='''
 czneg3:
