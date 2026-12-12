@@ -569,6 +569,10 @@ JP Z,szq1c_go
 JP szq2c_go
 '''
 
+# (raster R5) a tz row's old boundaries were stored with the same span (count, colour and ends unchanged), and
+# PC_ROWS (30_planet) keeps every boundary inside it: L < b <= R.  So the old boundary needs no clamp to L (moving
+# right: max(L, old) = old) or to R + 1 (moving left: min(R + 1, old) = old), and tz1s's "nothing to draw" tests
+# (old >= new, old = new: the boundary moved, so never) go; tz2's k1 / k2 (the clamp's own empty cases) with them.
 # ---- tz1s / tz2s: two-colour rows, span and count (1, 2) and colour unchanged, a boundary moved (szq1s / szq2s
 # semantics, without the generic edge chain).  Row back from IX (IXL = &D5 + row for both buffers).
 _TZPAIR="""LD B,0x0E
@@ -591,12 +595,7 @@ LD (HL),A
 LD D,A
 CP E
 JR C,tz1s_l
-LD A,(IX+0x60)
-CP E
-JR NC,$+3
 LD A,E
-CP D
-JP NC,szm_nx
 LD E,D
 DEC E
 LD D,A
@@ -626,15 +625,8 @@ OR L
 LD L,A
 JP szwx
 tz1s_l:
-LD A,(IX-0x60)
-INC A
-CP E
-JR C,$+3
+DEC E
 LD A,E
-CP D
-JP Z,szm_nx
-DEC A
-LD E,A
 JR Z,tz1s_b
 LD B,0x1D
 LD (BC),A
@@ -725,10 +717,6 @@ LD A,IYL
 CP IYH
 JR NZ,tz2_d1
 JR tz2_z1
-tz2_k1:
-CP IYH
-LD C,A
-JR C,tz2_e1
 tz2_z1:
 LD A,D
 EXX
@@ -738,10 +726,6 @@ EXX
 JR tz2_n1x
 tz2_r1:
 LD C,A
-LD A,(IX+0x60)
-CP C
-JR NC,tz2_k1
-LD A,C
 tz2_e1:
 EXX
 LD H,A
@@ -765,12 +749,6 @@ tz2_n1x:
 CP IYL
 JR Z,tz2_n2
 JR C,tz2_r2
-LD D,A
-LD A,(IX-0x60)
-INC A
-CP D
-JR C,tz2_k2
-LD A,D
 tz2_d2:
 DEC A
 LD E,A
@@ -803,10 +781,6 @@ LD B,0x10
 LD A,D
 LD (BC),A
 JP szm_nx
-tz2_k2:
-CP IYL
-JR NZ,tz2_d2
-JR tz2_n2
 tz2_r2:
 CP IYH
 JR NC,$+4
@@ -1140,12 +1114,7 @@ JR Z,szr_lx
 DEC E
 LD A,(HL)
 INC HL
-CP B
-JR C,szr_fx
-JR Z,szr_fx
-CP C
-JR Z,szr_s2
-JR NC,szr_lx
+; (raster R5) a boundary is inside the span (PC_ROWS: L < x <= R): no x <= L (flip only) or x > R (stop) case
 szr_s2:
 CP D
 JR Z,szr_fx
@@ -1300,13 +1269,7 @@ LD B,0x10
 LD A,D
 LD (BC),A
 tzoe_w:
-LD A,IYH
-CP D
-JR Z,tzoe_f
-JR C,tzoe_f
-CP E
-JR Z,tzoe_s
-JR NC,tzoe_n
+; (raster R5) the boundary is inside the new span (PC_ROWS: L < b <= R): both strips are always there
 tzoe_s:
 LD A,E
 LD IYL,A
@@ -1323,16 +1286,6 @@ LD C,A
 LD A,IYL
 LD E,A
 LD D,H
-CALL szw
-JR tzoe_x
-tzoe_f:
-LD C,D
-LD D,H
-CALL szw
-JR tzoe_x
-tzoe_n:
-LD C,D
-LD D,L
 CALL szw
 tzoe_x:
 LD A,IXL
@@ -2890,3 +2843,69 @@ if _os.environ.get('SZDUMP'):
         for (_m,_a),(_b,_t) in OV.items():
             _f.write(f'@ {_m} {_a:04X} {_b:04X}\n')
             for _l in _re.findall(r'^\s*([A-Za-z_][A-Za-z0-9_]*):',_t,_re.M): _f.write(_l+'\n')
+# (raster R5) szq's A copies (no strip yet) share their cold strips' bodies with B: A's strip at node j >= 2 is
+# B's matching strip plus the WL store (LD H,A at w<j>'s head; LD H,N<j> for m<j> / l<c+1>, whose LD A,N<j> :
+# LD H,A comes after a few instructions that touch neither; c = 3 keeps WL in szwl3: LD (szwl3),A, and for m / l
+# EX AF,AF' around LD A,N<j> : LD (szwl3),A), then JP into B's body, which ends where A's did (B's n<j>, or
+# szq_wr).  Checked here: A's body less the WL store is B's, instruction for instruction.  The j = 1 strips stay
+# (~7 a frame: +3 NOPs each), the j >= 2 ones run ~0.5 a frame.
+def _r5szq(t):
+    L=t.split('\n'); n=0
+    def blk(lab):
+        i=L.index(lab+':'); j=i+1; out=[]
+        while True:
+            s=L[j]
+            if s.endswith(':'): out.append(('lab',s[:-1])); j+=1; continue
+            out.append(('ins',s)); j+=1
+            if s.startswith(('JP ','JR ')) and ',' not in s: break
+        return i,j,out
+    for c in (1,2,3):
+        p=f'szq{c}c'; q=p+'B'; NN=['B','C','D','E','H']
+        for jj in range(2,c+2):
+            for kind in ('w','m'):
+                lab=f'{p}_{kind}{jj}' if not (kind=='m' and jj==c+1) else f'{p}_l{jj}'
+                blab=q+lab[len(p):]
+                i,j,a=blk(lab); bi,bj,b=blk(blab)
+                ai=[s for k,s in a if k=='ins']; bins=[s for k,s in b if k=='ins']
+                # B's end: JR q_n<j> where A has JP q_n<j>, or B falls into q_n<j> (blk ran on past it)
+                labs=[s for k,s in b if k=='lab']
+                if labs:
+                    assert labs[0]==f'{q}_n{jj}',(blab,labs); bins=bins[:[x for x in range(len(b)) if b[x]==('lab',labs[0])][0]]
+                    bins=[s for k,s in b[:b.index(('lab',labs[0]))] if k=='ins']
+                    bins.append(f'JP {q}_n{jj}')
+                else:
+                    if bins[-1]==f'JR {q}_n{jj}': bins[-1]=f'JP {q}_n{jj}'
+                assert all(k=='ins' for k,s in a),lab
+                wl='LD H,A' if c<3 else 'LD (szwl3),A'
+                kw=ai.index(wl); assert ai[:kw]+ai[kw+1:]==bins,(lab,ai,bins)
+                if kind=='w':
+                    assert all(s in ('EXX','LD C,A') for s in ai[:kw]),ai[:kw]
+                    new=[wl,f'JP {blab}']
+                else:
+                    Nj=NN[jj]
+                    k0=ai.index(f'LD A,{Nj}')
+                    assert k0<kw and all(s in ('EXX','LD C,A') for s in ai[k0+1:kw]),ai
+                    assert not any(('H' in s.split(' ',1)[1]) or s.startswith(('EX','CALL','PUSH','POP')) for s in ai[:k0] if ' ' in s),ai[:k0]
+                    new=[f'LD H,{Nj}',f'JP {blab}'] if c<3 else ["EX AF,AF'",f'LD A,{Nj}','LD (szwl3),A',"EX AF,AF'",f'JP {blab}']
+                L[i+1:j]=new; n+=1
+    assert n==12,n
+    return '\n'.join(L)
+_b,_t=OV[_K0]; OV[_K0]=(_b,_r5szq(_t))
+# (raster R5) the boundaries szq's chains see are ordered: PC_ROWS (30_planet) inserts a crossing x only when
+# L < x <= R (x <= L flips the colour, x > R is dropped; zrb's pair the same: E > L, E + 2D - 1 < R) in order, and
+# szg's lists for a changed count are padded with R + 1 (old: the stored R + 1) or shifted down onto L (szg_k1 /
+# szg3_vo / szg_k12), so old and new lists are both non-decreasing.  In A (no strip yet) node j's old boundary is
+# then >= N(j-1): node j-1 drew nothing, so O(j-1) = N(j-1), or O(j-1) > N(j-1) = N(j) (its k path; node 0's
+# black strip always draws), and O(j) >= O(j-1).  A's f<j> tests (old boundary left of the previous new one) never
+# take: gone.  (The k paths' equal test stays: szg's padding makes N(c+1) = N(c), its shift N1 = N0.)
+def _r5szf(t):
+    n=0; NN=['B','C','D','E','H']
+    for c in (1,2,3):
+        p=f'szq{c}c'
+        for j in range(1,c+2):
+            o=f'CP {NN[j-1]}\nJR C,{p}_f{j}\n'; assert t.count(o)==1,(o,t.count(o)); t=t.replace(o,'')
+            o=f'\n{p}_f{j}:\nLD A,{NN[j-1]}\nCP {NN[j]}\nJR C,{p}_w{j}\nJR {p}_n{j}\n'; assert t.count(o)==1,o; t=t.replace(o,'\n')
+            assert f'{p}_f{j}\n' not in t and f'{p}_f{j}:' not in t; n+=1
+    assert n==9,n
+    return t
+_b,_t=OV[_K0]; OV[_K0]=(_b,_r5szf(_t))
