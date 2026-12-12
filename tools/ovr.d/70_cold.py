@@ -310,10 +310,8 @@ LB7c_8740:
 @C LB4_9747
 @J LB7c_8F0D
 LB7c_8746:
-LD A,1
-@C LB7c_86DB
-CALL zixc
-DB 9
+CALL czhd
+DB 1,9
 LD A,163
 @C LB7c_82D2
 @C LB7c_8733
@@ -609,10 +607,8 @@ LD A,(0x0C95)
 LD E,A
 JR cz2xx
 LB7c_8A95:
-LD A,4
-@C LB7c_86DB
-CALL zixc
-DB 10
+CALL czhd
+DB 4,10
 LD A,205
 @C LB4_9747
 LD A,206
@@ -733,10 +729,8 @@ cz212d:
 LD A,0x73
 @J LM_74CF
 LB7c_8B69:
-LD A,8
-@C LB7c_86DB
-CALL zixc
-DB 11
+CALL czhd
+DB 8,11
 LD A,164
 @C LB7c_8730
 @C LB7c_82D5
@@ -1385,10 +1379,8 @@ DB 17
 LD A,255
 JR czt27
 LB7c_8F2C:
-LD A,16
-@C LB7c_86DB
-CALL zixc
-DB 5
+CALL czhd
+DB 16,5
 LD A,167
 @C LB7c_82D2
 LD A,3
@@ -2306,10 +2298,8 @@ RET''')      # (915A, JMP BAY: no caller)
 # et5..etB (items 6-11: BST, ESCP, BOMB, ENGY, DKCMP, GHYP) by one loop over czett (the flag's new value, its address
 # in page &0C): Y = 111 + item - 6 for pres, X = the flag (0, or &7F for the bomb) and Y = 118 into dn as the 6502.
 refs['B7c'].add(0x9367)    # PRXS_C
-O('B7c',0x915D,0x9367,'''LD A,32
-@C LB7c_86DB
-CALL zixc
-DB 12
+O('B7c',0x915D,0x9367,'''CALL czhd
+DB 32,12
 LD A,207
 @C LB7c_8740
 LD A,185
@@ -3109,6 +3099,12 @@ DB 0x61,0x65,0x69,0x6F,0x75''')
 # ---- B7c PDESC (system description, PDL1 over the 256 RUPLA entries as the 6502 does), PD3, PD1, BRIEF2/BRP/
 # BRIEF3/DEBRIEF2/DEBRIEF/BRIEF (missions: the Constrictor fly-by BRL1/BRL2), BRIS, PAUSE, MT23, MT29, PAS1,
 # PAUSE2, ping, 853C-8687. LL9B reads the carry: kept exact into it.
+# (R5) NRU% = 0 makes the 6502's PDL1 scan Y = 0, 255..1 over RUPLA-1/RUGAL-1, i.e. 256 bytes of BBC memory past the
+# 26-entry tables (RUTOK's text): reading the CPC's own bytes there gave spurious matches the BBC never has. Of the BBC's
+# bytes (ref init.hazel &D780-&D899), the entries past 26 that can match (RUGAL AND &7F < 8) share no (system, galaxy)
+# with entries 1-26, so a match there either prints an out-of-table RUTOK token on the BBC (bit 7 set, or TP bit 0 set:
+# the source's documented NRU% bug, garbage or a freeze) or falls to PD1 exactly as no match does. Scanning 26..1 is
+# therefore exact wherever the BBC itself is well defined.
 refs['HZ'].add(0xD781); refs['HZ'].add(0xD79B)
 O('B7c',0x853C,0x8687,'''LD HL,(0xDF)
 LD A,H
@@ -3117,7 +3113,7 @@ JR NZ,LB7c_857A
 LD A,(0x87)
 OR A
 JP P,LB7c_857A
-LD E,B
+LD E,26
 czpd1:
 LD HL,LHZ_D781-1
 ADD HL,DE
@@ -3529,7 +3525,16 @@ LB7c_86DB:
 LB7c_86E1:
 CALL zicol
 DB 0xFF
-RET''')
+RET
+;- czhd (R5): CALL czhd : DB m, x = LD A,m : @C TT66 : CALL zixc : DB x (five screens' heads); zixc reads x
+;- at the return address czhd pushed back. A plain CALL: the bytes are read from the caller's segment.
+czhd:
+POP HL
+LD A,(HL)
+INC HL
+PUSH HL
+@C LB7c_86DB
+JP zixc''')
 
 # ==== B5d (the disc window): r_disc's tail, the row-replot setup and the K-mode (dirty row) code
 # ---- pf5/plain/s1/s2/alla/tail (the rows to redraw: DYA/DYZ clipped to PRLO/PRHI in H,L), 80FB-814D (falls
