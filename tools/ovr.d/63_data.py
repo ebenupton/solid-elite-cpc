@@ -85,3 +85,31 @@ DROP('B5',0xBDF1,0xBDF5)
 # (gW) LB7_BF00 (B7 &BF00, a 256-byte gap chunk: R_NDISCR, 20_raster.py) is indexed by disc row, 0..191: its last 64
 # bytes are never read or written (cpce RPROF/WPROF, gate and all sessions/cov), so they are not emitted
 DROP('B7',0xBFC0,0xC000)
+
+# (shipsB6 R5) The planet engine's B7 workspace (&B522-&B604, fixed data) is read and written by native code only
+# (30/31/32_planet), by name or from the bases B523 (pv), B53D/B543 (pm_sg/pm_nz), B54E (pm_ scratch, indexed by
+# pz_fdiv16 up to B54E+19), B567, B575, B578, B581 (the 24-byte record), B59B (pcb_o), B5B1 (pc_tu) and B5BD (PCB):
+# these bytes have no reference (elite.asm, with offsets) and no read in the cov sessions' RPROF: B522; pv_cn B535,
+# pv_rc B537 (32_planet3 names them, no code uses them); not pv_r B52F, unused too but inside pv's block (pc_circ
+# reads LB7_B523+14 / +16: label offsets assume the BBC layout, checked for every dropped byte); pm_nz's third word B547 (pf_tilt's third tail
+# does not write it, pms_core reads the first two); B566; pc_tb B56E; B570-B571; B57B-B580 (the old
+# pct1's sums: 32_planet3's pct1 keeps them in registers); pcv B5A7-B5AC (pf_tilt writes pv / pm_sg / pm_nz directly)
+for _r in ((0xB522,0xB523),(0xB535,0xB539),(0xB547,0xB549),(0xB566,0xB567),(0xB56E,0xB56F),
+           (0xB570,0xB572),(0xB57B,0xB581),(0xB5A7,0xB5AD)):
+    DROP('B7',*_r)
+# (shipsB6 R5) k_tab (B7 &B800, EQUW r_ta, r_tb, r_ta: gfx-kept7's side-table pointers): 57_gB4c's native k_pre/zone
+# (B605-B7F8) take the tables by name; no reference, no read in the cov sessions
+DROP('B7',0xB800,0xB806)
+# (shipsB6 R5) B6 frame workspace with no reference (elite.asm, neighbours' word accesses checked) and no read in the
+# cov sessions: f_ysav2, fc_lo/fc_hi, fmk_kb (f_mark's masks are immediates), f_cy/f_r, F_PLZH/F_PLZL (61_frame2's OPFIX
+# reads &18FD/&18FE).  Not f_behind's copies fb_x .. f_bdx and f_gy (&9795-&979C, &95AB): no reference either, but
+# they sit in the 256 bytes from LHZ_D781-1 (RUPLA) that PDESC's scan reads (70_cold's czpd1: NRU% = 0, so Y runs
+# 0, 255 .. 1, as on the BBC), so the gate and kc3/pt3/px3 read them; that scan sees this layout's bytes, not the
+# BBC's, whatever is dropped here
+for _r in ((0xAE5C,0xAE5D),(0x92BC,0x92BE),(0x8259,0x825B),(0x8D67,0x8D6A),
+           (0x84A2,0x84A4)):
+    DROP('B6',*_r)
+# (shipsB6 R5) r7_yminH (A &8578): no reference in the port (64_gB6A's R_POLY), no read in the cov sessions
+DROP('A',0x8578,0x8579)
+# (shipsB6 R5) rl_b (B5 &B0E1): its stores went with its last reader (64_gB6A)
+DROP('B5',0xB0E1,0xB0E2)

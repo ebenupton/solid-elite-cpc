@@ -173,30 +173,24 @@ LD H,0x0E
 LD A,(HL)
 XOR 0x80
 LD (HL),A
-JP zput_{s}
+JR zput_{s}
 zrb_r2_{s}:
 LD A,(HL)
 CP E
 {ex('C')}
-JP zins_{s}
+JR zins_{s}
 zrb_g_{s}:
 CALL zpnc
 LD A,E
 ADD A,D
 ADD A,D
 LD E,A
-JP zins_{s}
+JR zins_{s}
 zrb1_{s}:
 LD A,L
 ADD A,D
-JP C,zflip_{s}
-LD E,A
-LD H,0x0E
-LD L,{R}
-LD A,(HL)
-XOR 0x80
-LD (HL),A
-JR zput_{s}
+JR C,zflip_{s}
+JR zbsf_{s}
 zrow_bs_{s}:
 LD A,H
 INC A
@@ -204,6 +198,7 @@ JR NZ,zbs0_{s}
 LD A,L
 ADD A,D
 {ex('NC')}
+zbsf_{s}:
 LD E,A
 LD H,0x0E
 LD L,{R}
@@ -237,7 +232,7 @@ LD E,A
 ADC A,H
 SUB E
 JR NZ,zrow_x_{s}
-{body('r')}zput_{s}:
+zput_{s}:
 {body('p')}zins_{s}:
 LD H,0x0E
 LD L,{R}
@@ -268,22 +263,27 @@ INC A
 zcm:
 CP 0
 JR NZ,zcmiss
+; the window (0x0A..0x0D) and the radius first: ztr (the records moved) needs them unchanged too
+LD HL,(0x0A)
+zck2:
+LD DE,0
+OR A
+SBC HL,DE
+JR NZ,zcmiss
+LD HL,(0x0C)
+zck3:
+LD DE,0
+SBC HL,DE
+JR NZ,zcmiss
+LD A,(LB6_80BF)
+zck6:
+CP 0
+JR NZ,zcmiss
 LD A,(zmvf)
 OR A
 JP NZ,ztr
 LD HL,(0x1133)
 zck1:
-LD DE,0
-OR A
-SBC HL,DE
-JR NZ,zcmiss
-LD HL,(0x0A)
-zck2:
-LD DE,0
-SBC HL,DE
-JR NZ,zcmiss
-LD HL,(0x0C)
-zck3:
 LD DE,0
 SBC HL,DE
 JR NZ,zcmiss
@@ -296,10 +296,6 @@ LD HL,(LB6_80BD)
 zck5:
 LD DE,0
 SBC HL,DE
-JR NZ,zcmiss
-LD A,(LB6_80BF)
-zck6:
-CP 0
 JR NZ,zcmiss
 LD A,(0x84)
 LD (zcm+1),A
@@ -403,15 +399,25 @@ INC A
 CP D
 JR C,zf5
 LD A,D
+; D = A rows from E: the first (A AND 15) by a jump into the block (past 16 - that many), then 16 a pass
 zf5:
 SUB E
 LD D,A
 LD H,0x0E
 LD L,E
 CPL
+AND 15
+INC A
 ADD A,A
-AND 30
 LD (zfrm+1),A
+LD A,D
+RRCA
+RRCA
+RRCA
+RRCA
+AND 15
+INC A
+LD B,A
 LD A,C
 zfrm:
 JR zf6
@@ -446,59 +452,18 @@ LD (HL),A
 INC L
 LD (HL),A
 INC L
-zf7:
-LD A,D
-RRCA
-RRCA
-RRCA
-RRCA
-AND 15
-JR Z,zf9
-LD B,A
-LD A,C
-zf8:
 LD (HL),A
 INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-LD (HL),A
-INC L
-DJNZ zf8
+DJNZ zf6
 zf9:
 LD E,L
 LD A,(0x1134)
 CP L
-JP NC,zf1
+JR NC,zf1
 zrec:
 LD A,(zrn)
 OR A
-JP NZ,zrec1
+JR NZ,zrec1
 LD D,A
 LD B,A
 RET
@@ -506,19 +471,6 @@ zrf1:
 LD (zkdj+1),A
 LD A,H
 LD (zkuj+1),A
-LD A,(IX+22)
-LD (zxm0+1),A
-LD (zxm4+1),A
-LD L,A
-LD A,(IX+23)
-LD (zxm1+1),A
-LD (zxm5+1),A
-XOR L
-LD L,A
-LD A,(IX+19)
-LD (zbdv+1),A
-XOR L
-LD (zbuv+1),A
 LD A,(IX+20)
 CALL zkd
 LD (tk),A
@@ -544,11 +496,6 @@ INC A
 zr2:
 LD (tk+6),A
 LD C,A
-LD A,0x40
-LD (zolu+1),A
-LD (zold+1),A
-XOR A
-LD (zK),A
 LD A,(0x1134)
 INC A
 CALL zkd
@@ -564,6 +511,15 @@ JR NC,zim2
 LD A,C
 zim2:
 JP zrqa
+zrec1:
+DEC A
+LD (zrn),A
+JR NZ,zrpi
+LD A,(vzlast)
+OR A
+JR Z,zrpi
+LD IX,LB7_B581
+JR zrpj
 zrfs:
 LD E,L
 LD D,H
@@ -580,21 +536,30 @@ LD (zkdy+1),HL
 LD A,zkdg-zkdj-2
 LD H,zkug-zkuj-2
 JP zrf1
-zrec1:
-DEC A
-LD (zrn),A
-JR NZ,zrpi
-LD A,(vzlast)
-OR A
-JR Z,zrpi
-LD IX,LB7_B581
-JR zrpj
 zrpi:
 LD IX,{_PCB}
 LD A,(zrpi+2)
 ADD A,24
 LD (zrpi+2),A
 zrpj:
+LD A,0x40
+LD (zolu+1),A
+LD (zold+1),A
+XOR A
+LD (zK),A
+LD A,(IX+22)
+LD (zxm0+1),A
+LD (zxm4+1),A
+LD H,A
+LD A,(IX+23)
+LD (zxm1+1),A
+LD (zxm5+1),A
+XOR H
+LD H,A
+LD A,(IX+19)
+LD (zbdv+1),A
+XOR H
+LD (zbuv+1),A
 LD A,(IX+20)
 LD L,(IX+21)
 CP L
@@ -625,19 +590,6 @@ LD (zkuj+4),A
 XOR A
 LD (zkdj+1),A
 LD (zkuj+1),A
-LD A,(IX+22)
-LD (zxm0+1),A
-LD (zxm4+1),A
-LD H,A
-LD A,(IX+23)
-LD (zxm1+1),A
-LD (zxm5+1),A
-XOR H
-LD H,A
-LD A,(IX+19)
-LD (zbdv+1),A
-XOR H
-LD (zbuv+1),A
 LD A,(IX+20)
 SUB E
 JR NC,zrq1
@@ -680,11 +632,6 @@ zrq6:
 INC A
 LD (tk+6),A
 LD C,A
-LD A,0x40
-LD (zolu+1),A
-LD (zold+1),A
-XOR A
-LD (zK),A
 LD A,(0x1134)
 INC A
 SUB E
@@ -788,7 +735,6 @@ EXX
 EX AF,AF'
 LD IY,0
 LD A,C
-LD B,0
 LD DE,zk_dl
 LD HL,0x9579
 OR A
@@ -1004,7 +950,6 @@ zold:
 CP 0x40
 JR Z,zk_ent
 LD (zold+1),A
-LD D,A
 ADD A,A
 JR NC,zxid
 AND 6
@@ -1386,19 +1331,6 @@ JP zcmiss
 ztr:
 XOR A
 LD (zmvf),A
-LD HL,(0x0A)
-LD DE,(zck2+1)
-SBC HL,DE
-JR NZ,ztmx
-LD HL,(0x0C)
-LD DE,(zck3+1)
-SBC HL,DE
-JR NZ,ztmx
-LD A,(zck6+1)
-LD B,A
-LD A,(LB6_80BF)
-CP B
-JR NZ,ztmx
 LD HL,(LB6_80BD)
 LD DE,(zck5+1)
 SBC HL,DE
@@ -1449,49 +1381,19 @@ LD A,(LB6_80BF)
 LD B,A
 LD HL,(LB6_80BB)
 CALL ztlc
-JP C,ztslow
+JR C,ztslow
 LD HL,(LB6_80BB)
 CALL ztrc
-JP C,ztslow
+JR C,ztslow
 LD HL,(zck4+1)
 CALL ztlc
-JP C,ztslow
+JR C,ztslow
 LD HL,(zck4+1)
 CALL ztrc
-JP C,ztslow
-CALL ztkeys
+JR C,ztslow
 ; the rows move down (B >= 0: rows Yb down to Yt, DEC E : DEC L) or up (INC E : INC L): one copy loop, its two
-; row steps patched (0x1D/0x2D DEC E/L, 0x1C/0x2C INC E/L)
-LD A,B
-OR A
-JP M,ztup
-LD HL,0x2D1D
-LD (ztmn),HL
-LD (ztmbs),HL
-LD A,(0x1133)
-LD H,A
-LD A,(0x1134)
-LD E,A
-SUB B
-LD L,A
-LD A,E
-SUB H
-JR ztm0
-ztup:
-LD HL,0x2C1C
-LD (ztmn),HL
-LD (ztmbs),HL
-LD A,(0x1134)
-LD H,A
-LD A,(0x1133)
-LD E,A
-SUB B
-LD L,A
-LD A,H
-SUB E
-ztm0:
-INC A
-LD B,A
+; row steps patched by ztkeys
+CALL ztkeys
 LD H,0x0E
 LD D,H
 ztm1:
@@ -1575,10 +1477,9 @@ zts1:
 LD HL,(zck4+1)
 CALL ztrc
 JP C,zcmiss
+; one row loop for both directions: its row step patched by ztkeys
 zts2:
-CALL ztkeys
-; one row loop for both directions: its row step patched (0x1D/0x2D DEC E/L down, 0x1C/0x2C INC E/L up)
-LD A,0
+XOR A
 LD H,zqdn-zqw-2
 BIT 7,D
 JR Z,zts3
@@ -1589,34 +1490,7 @@ LD (zqc1),A
 LD (zqc2),A
 LD A,H
 LD (zqw+1),A
-LD A,B
-OR A
-JP M,zqup
-LD HL,0x2D1D
-LD (zqnx),HL
-LD A,(0x1133)
-LD H,A
-LD A,(0x1134)
-LD E,A
-SUB B
-LD L,A
-LD A,E
-SUB H
-JR zq0
-zqup:
-LD HL,0x2C1C
-LD (zqnx),HL
-LD A,(0x1134)
-LD H,A
-LD A,(0x1133)
-LD E,A
-SUB B
-LD L,A
-LD A,H
-SUB E
-zq0:
-INC A
-LD B,A
+CALL ztkeys
 zq1:
 LD H,0x0E
 LD D,H
@@ -1695,10 +1569,10 @@ LD D,A
 RET
 zqab:
 JP zcmiss
-; the keys noted; C = dx, B = dy
+; the keys noted; C = dx; the rows' direction: down (dy >= 0: Yb down to Yt, the row steps DEC E : DEC L =
+; &1D &2D) or up (Yt up to Yb, INC E : INC L = &1C &2C) into ztr's and ztslow's loops; L = the first row - dy,
+; E = the first row, B = Yb - Yt + 1 rows
 ztkeys:
-LD HL,(0x1133)
-LD (zck1+1),HL
 LD HL,(LB6_80BB)
 LD (zck4+1),HL
 LD HL,(LB6_80BD)
@@ -1707,8 +1581,28 @@ LD A,(0x84)
 LD (zcm+1),A
 LD A,(LB7_BB0E)
 LD C,A
+LD HL,(0x1133)
+LD (zck1+1),HL
+LD A,H
+SUB L
+INC A
+LD D,A
 LD A,(LB7_BB10)
 LD B,A
+LD A,L
+BIT 7,B
+LD HL,0x2C1C
+JR NZ,ztk1
+LD A,(0x1134)
+LD HL,0x2D1D
+ztk1:
+LD (ztmn),HL
+LD (ztmbs),HL
+LD (zqnx),HL
+LD E,A
+SUB B
+LD L,A
+LD B,D
 RET
 ; dx's high byte (D) 0 or -1: NC.  (The centres need not be inside the window, nor on the screen: when the disc
 ; crosses the window's side the slow path clips each moved row again, and a row empty in the new frame (R = 0,
@@ -1791,7 +1685,6 @@ LD A,(0x1BBA)
 OR A
 JR NZ,rwss9
 rwss_ok:
-XOR A
 LD (zrwst),A
 LD HL,LB7_AEF2
 LD (HL),0x3A
@@ -1818,7 +1711,7 @@ def _divsteps():
         P[i]=[f'zvp{i}:','ADD HL,BC',f'JR NC,zvnr{i}',f'zvpr{i}:','RLA']+st(i)+['ADD HL,HL']
         N[i]=[f'zvn{i}:','ADD HL,DE',f'JR C,zvpr{i}',f'zvnr{i}:','RLA']+st(i)+['ADD HL,HL']
         Pb[i]=[f'zvpb{i}:','ADD HL,BC','SCF','RLA']+st(i)+['ADD HL,HL']
-        Nb[i]=[f'zvnb{i}:','ADD HL,DE','ADD A,A']+st(i)+['ADD HL,HL']
+        Nb[i]=[f'zvnb{i}:','ADD HL,DE']+(['ADD A,A'] if i>1 else [])+st(i)+['ADD HL,HL']   # (zvnb1: A = 0, no bits yet)
     t=['XOR A','SUB E','LD C,A','SBC A,A','SUB D','LD B,A','XOR A','ADD HL,BC','JR C,zvpr0','ADD HL,HL']   # (q0 = 0: A = 0 and carry clear, no RLA)
     for i in range(1,6): t+=[f'JR NC,zvnb{i}']+N[i]
     t+=['JP C,zvn6','JP zvnb6']
@@ -1834,8 +1727,8 @@ def _divsteps():
     for i in range(6,11): t+=N[i]+[f'JR NC,zvnb{i+1}' if i<10 else 'JR NC,zvf']
     t+=['zvn11:','ADD HL,DE','zvf:','RLA']
     return '\n'.join(t)
-_MATH=f'''CALL LB7_AA8D
-zfclamp:
+# (pm_fdiv16's own entry, LB7_AA87 = pz_fdiv16, has no caller: its callers enter at LB7_AA8D / zfas / zfdivr)
+_MATH=f'''zfclamp:
 LD A,D
 OR E
 JR NZ,zfnz
@@ -1846,21 +1739,6 @@ zfnz:
 LD A,255
 LD C,A
 RET
-zfbig:
-LD A,E
-LD B,(HL)
-DEC L
-LD D,(HL)
-DEC L
-LD E,(HL)
-LD L,A
-LD C,(HL)
-DEC L
-LD A,(HL)
-DEC L
-LD L,(HL)
-LD H,A
-JR zfa
 LB7_AA8D:
 LD A,C
 ADD A,LOW(LB7_B54E+3)
@@ -1872,7 +1750,9 @@ LD H,HIGH(LB7_B54E+3)
 LD D,H
 LD A,(DE)
 OR (HL)
-JR NZ,zfbig
+JR Z,$+4
+INC L
+INC E
 LD A,E
 DEC L
 LD B,(HL)
@@ -2040,6 +1920,7 @@ OR A
 JR NZ,zfrb
 OR (HL)
 JR NZ,zfrg
+zfrj:
 DEC L
 LD A,(HL)
 DEC L
@@ -2051,15 +1932,8 @@ LD DE,(pzv_vs)
 LD BC,(pzv_vs+2)
 JP zfuu
 zfrb:
-LD A,(HL)
-DEC L
-LD D,(HL)
-DEC L
-LD L,(HL)
-LD H,D
-LD DE,(pzv_vs)
-LD BC,(pzv_vs+2)
-JP zfuu
+INC L
+JR zfrj
 zfrg:
 LD E,16
 JP LB7_AA8D
@@ -2357,7 +2231,6 @@ LD D,A
 LD H,L
 LD A,IXL
 LD L,A
-LD B,0
 RET
 LB7_AD7C:
 LD E,A
@@ -2387,7 +2260,7 @@ LD L,B
 LD B,0
 LD D,B
 RET'''
-O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_a32:\nDS 8\npzv_tw:\nDS 4\npzv_vs:\nDS 4\npzv_zs:\nDS 23')
+O('B7',0xAA87,0xADB5,'pz_fdiv16:\n'+_pfx(_MATH)+'\npzv_tw:\nDS 4\npzv_vs:\nDS 4\npzv_zs:\nDS 2')   # (pzv_a32 and pzv_zs+2.. had no reader)
 
 # ---- the loops of pc_circ and pms_core
 for _a in (0xB1AD,0xB581,0xB589,0xB575,0xB578,0xB579,0xB57A,0xB57B,0xB57E,0xB580,0xB54E,0xB550,0xB552,0xB554,0xB556,0xB558,0xB55E,0xB560,0xB562,0xB564,
