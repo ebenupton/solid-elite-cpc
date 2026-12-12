@@ -1830,9 +1830,9 @@ Priced and left (under 5 B/NOP, or not mine):
   table-driven loop (~2-3.5: the patch slots are not evenly spaced); f_gkeep/f_gback by an (address, length) table
   (~2); lv_ll's three LLT chains as a loop (~1.6); czscan_e/d and bzscan's three validity heads as one test (~1.7);
   dzmm12/13 composed (2-3.5); MALW's TYPE < 0 tail merged behind a TYPE test (~2.8); czCVnegA into czCVnegB (B holds y).
-- A dead chain for 72_gM's owner: with STARS1's GFORCE exit gone, M 3B69-3B8B, 3BBC-3BCD and 3BEE-3C5B (72_gM, the
-  compiled PIX1 / kill / respawn tail) are reached only from each other; 40_logic keeps LM_39AF's block and LM_3BCD
-  (~70 bytes) only because that chain names them.  Removing it all together is ~250 bytes at 0 NOPs.
+- (Done on fcbbba8, "stardust tail" below.)  A dead chain for 72_gM's owner: with STARS1's GFORCE exit gone, M
+  3B69-3B8B, 3BBC-3BCD and 3BEE-3C5B (72_gM, the compiled PIX1 / kill / respawn tail) are reached only from each
+  other; 40_logic keeps LM_39AF's block and LM_3BCD (~70 bytes) only because that chain names them.
 - pxpat (45_hot) is not a no-op: nWq and FLIP call it outside record mode, so the STARS passes must re-patch.
 - WPLS2's line-list redraw (57_gB4b gbl1/gbl2, 70 bytes) never runs in any session, but CIRCLE fills LSX2/LSY2 in
   the charts, so it is not provably dead.
@@ -1920,3 +1920,19 @@ Priced and left:
 - R_SETBUF slots at n ~1.1-1.2 (rzx35/36/52): -1 byte each for ~+0.5 NOP.
 - R_SETBUF's list keeps only labels defined when it is built (22_raster3 "R_SETBUF again"): a slot variable moved
   into a hole filled after that point loses its updates (found the hard way: gate SCREEN diff at iter 63).
+
+## Stardust tail removed (12 December 2026, on master fcbbba8)
+With STARS1's GFORCE exit gone (logicB4 round 4), the hand-written copy of the 6502's slow stardust tail (72_gM M
+3B69-3B8B, 3BBC-3BCD, 3BEE-3C5B: stld/stpa/stps/stle, STC1/stlm, KILL1), 40_logic's M 3BCD-3BEE (stle1) and the
+loop-back block LM_39AF in front of lz_body (only gmstmn's JP named it) are deleted; M 3B69-3C6D is now one empty
+override in 40_logic (with mlbz..stlb and mlqr, empty before), and x6z's JSLOT drops the stle/stlm slots (3BCB, 3BEE).
+Proof of deadness on fcbbba8's build: (1) no label of the chain (LM_39AF LM_3B69 LM_3B81 LM_3B86 LM_3BBC LM_3BC5
+LM_3BCB LM_3BCD LM_3BEE LM_3C3B, gmstm1-4/gmstmo/gmstmn/gmstlm9, zstk0/1, zj35-38) is named in elite.asm outside the
+chain, nor in src/rt.asm or any tools/*.py; (2) no 16-bit word in elite.lst equal to an address in the chain
+(seg1 C40D-C429, CA0D-CB0E) other than other segments' own labels at the same paged addresses and math-table bytes;
+(3) in the BBC listing the only absolute references into 3B69-3C5B are STARS1's STA stle / STA stlm (3943/3946, in
+the native 392C-3B69) and the chain's own JMP STL1; (4) zreach lists LM_3B69 / LM_3BBC as unreachable runs; (5)
+PROFCNT: 0 M1 fetches in the chain (config 1, where lz_body runs 198,800 times) in the gate and in all 36 replayable
+cov sessions (lz_body 41K-239K each, 0 in pb2 / pn1).
+cb.py code 69068 -> 68783 (-285), data 21792; gate POISON=0 59494 -> 59497 (+3, relayout), live+POISON pass,
+farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.

@@ -642,8 +642,8 @@ LD D,A'''
 # (size) No GFORCE exit: STARS1 runs only from STARS with QQ11 = 0 (MA66 and its two port copies test it), and
 # GFORCE is non-zero only inside HFS1 (set &FF, drawn, cleared), which never reaches STARS, so record mode always
 # holds here: the QQ11 OR GFORCE test, its set-up (mzs_g1: lz_c1 patched into JP lz_fb) and lz_fb / lz_qq are gone.
-# LM_39AF (the compiled PIX1 path's loop back, M 3B69-3C5B in 72_gM) and LM_3BCD stay only because that dead
-# chain still names them.
+# The 6502's slow tail (stld..KILL1, M 3B69-3C5B: GFORCE / PIX1 path, reached only from STL1's GFORCE exit) and
+# its loop back into STL1 (LM_39AF) are gone with it: M 3B69-3C6D is one empty override below.
 # Table pages carried between stars: at lz_st2 the main H is HIGH mzqc (= HIGH mzTL - 1: the X MAC's INC H) and
 # H' is HIGH mzTL + 1 (the Y MAC's DEC H): mz4's products leave it there, mz4z / mz_a0 step it from the Y MAC's
 # HIGH mzTL, lz_vz (no Y MAC) sets HIGH mzTL, the loop entries set it.
@@ -1700,18 +1700,6 @@ JR lz_r
 lz_r0:
 XOR A
 JR lz_r
-LM_39AF:
-EXX
-LD H,{_TL}+1
-EXX
-LD IX,0x0BA0
-ADD IX,DE
-LD A,(IX+0)
-LD (74),A
-LD A,(IX+42)
-LD (75),A
-LD A,(IX+84)
-LD (130),A
 {_body}
 {_exit}
 {_rare}
@@ -1931,7 +1919,7 @@ lzvadd:
 {_mvsadd('lzva')}
 RET''')
 
-O('M',0x3B8B,0x3BBC)            # mlbz mlbr mlbk stlb: reached only from the native STL1
+O('M',0x3B69,0x3C6D)            # stld..KILL1, mlbz mlbr mlbk stlb, mlqr: reached only from the 6502 STL1 (native here)
 # ---- STARS (the view dispatch): as compiled (X = VIEW-1 for STARS2, carry kept), and the side views clear R_STARPLOT's
 # no-clip flag at &1100 (see the stardust notes): their records are not the native loop's.
 O('M',0x38DE,0x38F0,'''LD A,250
@@ -1946,37 +1934,7 @@ LD (0x1100),A
 DEC C
 @J NZ LM_7BAB
 @J LM_3C80''')
-O('M',0x3C5B,0x3C6D)            # mlqr: likewise (to its last JMP: the key buffer that follows is no item)
 
-# ---- Stardust tail after PIX1. KILL1 goes straight to DORND, which reads carry, so each exit hands it
-# the 6502 value: set after the two BCS, clear after the BCC. X is dead at STC1 and KILL1.
-O('M',0x3BCD,0x3BEE,'''LD HL,0x0BA0
-ADD HL,DE
-LD A,(HL)
-LD (74),A
-AND 127
-CP 120
-JR NC,zstk1
-LD A,(63)
-LD BC,42
-ADD HL,BC
-LD (HL),A
-LD (75),A
-AND 127
-CP 120
-JR NC,zstk1
-ADD HL,BC
-LD A,(HL)
-CP 16
-JR C,zstk0
-LD (130),A
-JP LM_3BEE
-zstk1:
-SCF
-JP LM_3C3B
-zstk0:
-OR A
-JP LM_3C3B''')
 
 # ---- PIX1 / PIXEL2 in place. The JSR MU8K and JMP H_STAR stay compiled so the linker routes them, and
 # the pxr RET/NOP slot at &893A stays between the two overrides. Only Y is live at pxr. In PX22 the

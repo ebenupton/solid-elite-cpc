@@ -832,7 +832,7 @@ RUNSLOT=set()   # (rebase: the old JSR-into-run sites are gone upstream; every r
 SKIPIT=set()
 NOREL={'r_run0'}
 # opcode slots: address -> (kind)
-JSLOT={('M',0x283B),('M',0x285F),('B6',0x8AF1),('B6',0x8B08),('M',0x3BCB),('M',0x3BEE)}   # (+ stle, stlm: STARS1 copies hstp's opcode into them)
+JSLOT={('M',0x283B),('M',0x285F),('B6',0x8AF1),('B6',0x8B08)}
 IMMFIX={}   # (map,addr) -> z80 value
 def imfix(mp,a,v): IMMFIX[(mp,a)]=v
 for a,v in ((0x2FAB,0x00),(0x2FB4,0xC9)): imfix('M',a,v)            # pxr: NOP / RET
