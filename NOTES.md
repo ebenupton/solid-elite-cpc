@@ -2057,6 +2057,9 @@ Commit 68bace7; all 35 replayable cov sessions IDENTICAL on its build.
 Totals for the round: cb.py code 68608 -> 67975 (-633), data 21462; segs 67074 -> 66389 (-685); gate POISON=0
 59530 -> 59304 (-226), live+POISON pass, farcheck 0 / --all 0; all 35 replayable cov sessions IDENTICAL on the
 final build (s36f has no snaps).
+Merged with master 0d513f6 (shipsB6 R5): cb.py code 68259 (master) -> 67626 (-633), data 21421; segs 66923 (master)
+-> 66313 (-610); gate POISON=0 59514 (master) -> 59294 (-220), live+POISON pass, farcheck 0 / --all 0; all 36
+replayable cov sessions IDENTICAL on the merged build.
 Not kept: szq's k0 / k<c> equality tests looked dead by (B) (N1 > N0, N(c+1) > Nc) but szg's padding and shift
 make both equalities real.  The j = 1 strips' sharing (~80 bytes, ~7 strips/iter at +3 NOPs: 3.8 B/NOP).
 Left for other roles: 30_planet's PC_ROWS cache key (zck2 / zck3) compares the window too, and PC_ROWS runs in
