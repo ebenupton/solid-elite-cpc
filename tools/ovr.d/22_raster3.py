@@ -192,87 +192,9 @@ LD (IX+0x60),D
 LD A,H
 CP L
 JP C,sz1_on
-CP D
-JR C,sz1_ap
-LD A,E
-CP L
-JR C,sz1_ap
-; overlapping: D = nl, E = nr, H = or, L = ol, C = row
-LD A,E
-CP H
-JR Z,sz1_r0
-JR NC,sz1_w1
-LD A,H
-sz1_w1:
-OR 3
-LD B,0x1D
-LD (BC),A
-LD A,D
-CP L
-JR Z,sz1_l0
-JR C,sz1_w2
-LD A,L
-sz1_w2:
-AND 0xFC
-LD B,0x10
-LD (BC),A
-PUSH HL
-PUSH DE
-CALL sz1_left
-POP DE
-POP HL
-LD C,IYL
-JR sz1_right
-; no left strip (right only): WL = (min(nr, or) + 1) AND &FC
-sz1_l0:
-LD A,E
-CP H
-JR C,sz1_w3
-LD A,H
-sz1_w3:
-INC A
-AND 0xFC
-LD B,0x10
-LD (BC),A
-JR sz1_right
-; no right strip: left only, WL = min(nl, ol) AND &FC, WR = (max(nl, ol) - 1) OR 3
-sz1_r0:
-LD A,D
-CP L
-JR Z,szm_rl
-JR NC,sz1_w4
-LD A,L
-sz1_w4:
-DEC A
-OR 3
-LD B,0x1D
-LD (BC),A
-LD A,D
-CP L
-JR C,sz1_w5
-LD A,L
-sz1_w5:
-AND 0xFC
-LD B,0x10
-LD (BC),A
-CALL sz1_left
-JR szm_rl
-; right strip: nr > or: or+1 .. nr in the colour; nr < or: nr+1 .. or black
-sz1_right:
-LD A,E
-CP H
-JR C,sz1_rs
-{_szcol()}LD D,A
-LD C,H
-INC C
-CALL szw
-JR szm_rl
-sz1_rs:
-INC A
-LD C,A
-LD E,H
-LD D,0
-CALL szw
+; (raster R4) both spans there: they are apart (tzl / tzr / sz1_cf take every overlapping pair, and with the spans
+; inside CL..CR, below, sz1_d changes none; was sz1's own overlapping-spans strips, ~120 bytes)
+JR sz1_ap
 szm_rl:
 LD C,IYL
 JP szm_nx
@@ -337,23 +259,6 @@ LD E,H
 LD D,0
 CALL szw
 JR szm_rl
-; left strip (D = nl <> L = ol; C = row): nl < ol: nl .. ol-1 in the colour; nl > ol: ol .. nl-1 black
-sz1_left:
-LD A,D
-CP L
-JR NC,sz1_ls
-LD A,L
-DEC A
-LD E,A
-{_szcol()}LD C,D
-LD D,A
-JP szw
-sz1_ls:
-DEC A
-LD E,A
-LD C,L
-LD D,0
-JP szw
 ; count 1..3, the same count and colour (A = 2 count)
 ; (L = C throughout: szm_lp's LD L,C; the _ndx loads below need no LD L,C of their own)
 szm_nz:
@@ -1870,9 +1775,9 @@ assert _SZKX.count(_SZWX_EXIT)==3
 # black sites: LD D,0 then a strip -> szk (D is not needed after any of them: audited; tzl's second black strip,
 # tzb_lb2, ran on that D = 0 and goes to szk too); szq's reload of D = szc0 after its j = 0 black strip stays.
 # tzl's right-end strip (nr+1 .. or, black) keeps D = nl through szk: the left end's test reads D, not IYH
-_n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==12,_n
+_n=_tzt.count('LD D,0\nCALL szw\n'); assert _n==11,_n
 _tzt=_tzt.replace('LD D,0\nCALL szw\n','CALL szk\n')
-assert _tzt.count('LD D,0\nJP szw\n')==1; _tzt=_tzt.replace('LD D,0\nJP szw\n','JP szk\n')
+assert _tzt.count('LD D,0\nJP szw\n')==0
 _a='LD C,D\nLD D,0\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szwx\n'
 assert _tzt.count(_a)==2,_tzt.count(_a)
 _tzt=_tzt.replace(_a,'LD C,D\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\nJP szkx\n')
@@ -1883,7 +1788,7 @@ _tzt=_tzt.replace('CALL szk\nLD A,(szc0)\nLD D,A\n','CALL szk\n')
 # operand, falling into szwx / szkx: no CALL / RET, and the sz1 paths' JR szm_rl exit (C = IYL = row) goes too
 _szxe=_SZWX_EXIT
 _n=[_tzt.count(x) for x in ('CALL szw\n'+_szxe,'CALL szk\n'+_szxe,'CALL szw\nJR szm_rl\n','CALL szk\nJR szm_rl\n')]
-assert _n==[0,0,2,1],_n
+assert _n==[0,0,1,1],_n
 _tzt=_tzt.replace('CALL szw\n'+_szxe,'JP szwt\n').replace('CALL szk\n'+_szxe,'JP szkt\n')
 _tzt=_tzt.replace('CALL szw\nJR szm_rl\n','JP szwt\n').replace('CALL szk\nJR szm_rl\n','JP szkt\n')
 _i=_tzt.index('szq_blk:\nDS (-$)&255,0\nszqx:')
@@ -2009,12 +1914,18 @@ def _hole(blks,n,lab_next):
     assert sz<=n,(sz,n)
     return t+(f'DS {n-sz},0\n' if n>sz else '')+f' ASSERT $=={lab_next}\n'
 _hb={}
-for _l in ('szm_go','sz1_left','sz1_ls','LB5d_82C2','rzm_gg','szg_nk2','szo3','rzm1_rl2'):
+for _l in ('szm_go','LB5d_82C2','rzm_gg','szg_nk2','szo3','rzm1_rl2'):
     _tzt,_hb[_l]=_cutblk(_tzt,_l)
+_szgv='szgok:\nDB 0\nszgnk:\nDB 0\nszgv:\nDB 0\nszgcf:\nDB 0\nszgk:\nDB 0\nszgO:\nDS 4\nszgN:\nDS 8\n'
+assert _tzt.count(_szgv)==1; _tzt=_tzt.replace(_szgv,'')
+assert _tzt.count('szck0:\nDW 0\nszck1:\nDW 0\n')==1; _tzt=_tzt.replace('szck0:\nDW 0\nszck1:\nDW 0\n','')
 _i=_tzt.index('szyp:\n'); _j=_tzt.index('szcol:\nDS 512,0\n')
 _pt=lambda x:str(int(bool(x&0x40) or (x&7)>=3))
 _tb='szpt:\nDB '+','.join(_pt(x) for x in range(5))+'\n'
-_tb+=_hole([(_hb['szm_go'],33),(_hb['sz1_left']+_hb['sz1_ls'],26)],0x3B,'szpt+0x40')
+# (raster R4) szg's variables (17 bytes, read and written only by this block's code, absolute addresses) into the
+# room sz1_left / sz1_ls left
+_szck='szck0:\nDW 0\nszck1:\nDW 0\n'
+_tb+=_hole([(_hb['szm_go'],33),(_szgv,17),(_szck,4),('szv_dl:\nDW 0x11F5\nszv_dr:\nDW 0x12B5\nszv_ix:\nDB 19\n',5)],0x3B,'szpt+0x40')
 _tb+='DB '+_pt(0x40)+'\n'
 _tb+=_hole([(_hb['LB5d_82C2']+_hb['rzm_gg'],30),(_hb['szg_nk2'],11),(_hb['szo3'],10),(_hb['rzm1_rl2'],9)],0x3F,'szpt+0x80')
 _tb+='DB '+','.join(_pt(x) for x in range(0x80,0x85))+'\n;@SZH3\nDB '+_pt(0xC0)+'\n;@SZH4\n'
@@ -2023,6 +1934,186 @@ _tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n'
 _tzt=_tzt[:_i]+_tb+_tzt[_j+len('szcol:\nDS 512,0\n'):]
 assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szyp:')<_tzt.index('szcol:')
 XASSERT.append('HIGH(szpt)==HIGH(szqx)+4 && LOW(szpt)==0 && HIGH(szyp)==HIGH(szpt)+1 && HIGH(szcol)==HIGH(szyp)+1 && LOW(szcol)==0')
+# (raster R4) no clip in the one-colour rows: every span R_NDISCL/R_NDISCR hold when r_dmb runs is inside CL..CR or
+# empty (255, 0): f_discspans' rows are clipped by construction (fzfast only when cx-r >= CL and cx+r <= CR; fzslow's
+# thresholds give L = CL once n >= cx-CL and R = CR once n >= CR-cx, rows empty below ET; fzsl_all, R_DISCROWS' and
+# f_disc2's fills write 255 / 0), kept rows were built under the same window (fdk_chk's key holds CL..CB), and F_FRAME
+# sets the window (2..253) before them.  sz1_d's clamps (sz_cl / sz_cl2 / sz_cr) never ran in the gate or any cov
+# session; so sz1_c's and tzr's clip tests go, szm_lp jumps to sz1_cf / tzrf always (no RWS_FAST switch: the frame
+# layer no longer publishes it) and sz1_d falls straight into sz1_f
+for _o,_r in (('LD (sz_cl+1),A\nLD (sz_cl2+1),A\nLD (tzl_cl+1),A\n',''),
+              ('LD (sz_cr+1),A\nLD (tzr_cr+1),A\nLD (tzl_cr+1),A\n',''),
+              (f'''LD A,({RWS_FAST})
+OR A
+LD HL,sz1_c
+JR Z,$+5
+LD HL,sz1_cf
+LD (szjc+1),HL
+LD HL,tzr
+JR Z,$+5
+LD HL,tzrf
+LD (szjr+1),HL
+LD HL,0xFE7A
+JR Z,$+5
+LD HL,0x18+256*(sz1_f-sz1_d-2)
+LD (sz1_d),HL
+ASSERT sz1_f-sz1_d-2<128
+''',''),
+              ('szjc:\nJP NZ,sz1_c\n','JP NZ,sz1_cf\n'),
+              ('szjr:\nJP tzr\n','JP tzrf\n'),
+              ('''sz1_c:
+tzl_cl:
+CP 0
+JR C,sz1_dt
+LD H,(IX-0x60)
+LD A,E
+CP H
+JR Z,tz_d2
+tzl_cr:
+LD A,0
+CP E
+JR C,sz1_dt
+LD L,B
+LD A,E
+CP D
+JR C,sz1_dt
+LD A,H
+JP tzl
+NOP
+NOP
+NOP
+NOP
+tz_d2:
+JP tzl_1
+sz1_dt:
+JP sz1_d
+''',''),
+              ('sz1_d:\nLD A,D\nsz_cl:\nCP 0\nJR NC,sz1_e\nsz_cl2:\nLD D,0\nsz1_e:\nsz_cr:\nLD A,0\nCP E\nJR NC,sz1_f\nLD E,A\nsz1_f:\n','sz1_d:\nsz1_f:\n'),
+              ('tzr:\ntzr_cr:\nLD A,0\nCP E\nJR C,tzr_d\ntzrf:\n','tzrf:\n')):
+    assert _tzt.count(_o)==1,_o
+    _tzt=_tzt.replace(_o,_r)
+for _l in ('sz_cl','sz_cr','tzl_cl','tzl_cr','tzr_cr','sz1_c:','sz1_dt','szjc','szjr','RWS','6399'):
+    assert _l not in _tzt,_l
+# tzrf's exits to sz1_d through tz_d1 (after tzr_b, in reach): one trampoline, not two
+assert _tzt.count('tzr_d:\nJP sz1_d\n')==1 and _tzt.count('JR C,tzr_d\n')==2 and _tzt.count('tzr_d')==3
+_tzt=_tzt.replace('tzr_d:\nJP sz1_d\n','').replace('JR C,tzr_d\n','JR C,tz_d1\n')
+# (raster R4) tzl_1's two strips end in tzr's: the colour strip (x0 = D .. x1 = E) joins tzr's at its WL store
+# (tzr_cm), the black one at tzr_b's (tzr_bm, LD E,H moved above it): one copy of each tail (+3 NOPs a tzl_1 row)
+_a='''LD (IX-0x60),E
+CP H
+JR C,tzr_b
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,H
+INC A
+LD D,A
+AND 0xFC
+'''
+assert _tzt.count(_a)==1; _tzt=_tzt.replace(_a,_a.replace('AND 0xFC','tzr_cm:\nAND 0xFC'))
+_a='''tzr_b:
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,E
+INC A
+LD D,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD E,H
+LD H,HIGH szyp
+'''
+assert _tzt.count(_a)==1
+_tzt=_tzt.replace(_a,'''tzr_b:
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,E
+INC A
+LD E,H
+tzr_bm:
+LD D,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD H,HIGH szyp
+''')
+_i=_tzt.index('\ntzl_1:\n'); _j=_tzt.index('JP szkx\n',_i)+len('JP szkx\n')
+_a=_tzt[_i:_j]
+_b='''
+tzl_1:
+LD L,B
+CP D
+JP C,sz1_d
+LD A,E
+CP L
+JP C,sz1_d
+LD (IX+0x60),D
+LD A,D
+CP L
+JR NC,tzl_b
+LD A,L
+DEC A
+LD E,A
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD B,0x0E
+'''
+assert _a.startswith(_b) and _a.count('tzl_b:\nLD A,D\nDEC A\nLD E,A\nOR 3\nLD B,0x1D\nLD (BC),A\nLD A,L\nLD D,A\n')==1,_a
+assert _tzt.count('tzl_b')==2
+_tzt=_tzt[:_i]+'''
+tzl_1:
+LD L,B
+CP D
+JP C,sz1_d
+LD A,E
+CP L
+JP C,sz1_d
+LD (IX+0x60),D
+LD A,D
+CP L
+JR NC,tzl_b
+LD A,L
+DEC A
+LD E,A
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+JP tzr_cm
+tzl_b:
+DEC A
+LD E,A
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,L
+JP tzr_bm
+'''+_tzt[_j:]
+# (raster R4) tzl's black right-end tail (tzb_lb2) is tzh_ge's (tzb_lb): one copy, after tzh_ge (JR NC either way)
+_a='tzb_lb2:\nDEC A\nLD E,A\nLD C,IYL\nPOP HL\nJP szkt_h\ntzh_ge:\n'
+_b='tzb_lb:\nDEC A\nLD E,A\nLD A,IYL\nLD C,A\nPOP HL\nJP szkt_h\n'
+assert _tzt.count(_a)==1 and _tzt.count(_b)==1 and _tzt.count('tzb_lb2')==2
+_tzt=_tzt.replace(_a,'tzh_ge:\n').replace(_b,'tzb_lb:\nDEC A\nLD E,A\nLD C,IYL\nPOP HL\nJP szkt_h\n').replace('JR NC,tzb_lb2\n','JR NC,tzb_lb\n')
+# (raster R4) szwx / szkx (a row's last strip) with two or more whole middle bytes: CALL szw_r / szk_r (the jump-in
+# run, then the right edge) and the row exit, in place of their own copies of the run (128 bytes each) and edge:
+# +8 NOPs a strip (CALL / RET), ~3.3 such strips of each kind an iteration
+def _r4run(t,x,w):
+    i=t.index(f'\n{x}_r:\n')+1; j=t.index(f'\n{x}_l:\n',i)+1
+    e='LD A,IXL\nSUB 0xD4\nLD C,A\nINC IX\nJP szm_lp\n'
+    k=t.index(e,j)+len(e)
+    a=t[i:k]; b0=t.index(f'\n{w}_r:\n')+1; b1=t.index(f'\n{w}_l:\n',b0)+1; b2=t.index('RET\n',b1)+4
+    assert a.replace(x,w).replace(e,'RET\n')==t[b0:b2],(a,t[b0:b2])
+    return t[:i]+f'{x}_r:\nCALL {w}_r\n'+e+t[k:]
+_tzt=_r4run(_r4run(_tzt,'szwx','szw'),'szkx','szk')
 O('B5d',0x8242,0x8411,_tzt)
 # (data role) szw_1 / szk_1's masks: page k of LB5_9E00 holds r_lm[x] AND r_rm[3-k]; page 0 is r_lm itself (asserted
 # above), so r_lm is emitted here with pages 1..3 after it, and r_rm (B5 &9F00) the page before it: one 1280-byte fixed
@@ -2416,13 +2507,36 @@ def _szvconv(t):
 for _k,(_b,_t) in list(OV.items()):
     if _k[0] in ('B5d','B5') and ('rzx' in _t or 'rz2_ixh' in _t): OV[_k]=(_b,_szvconv(_t))
 assert _szvn[0]>=16,_szvn[0]     # (21_raster2 rzldc: one copy of _ldc, not four; rzf and szq3s gone)
-_k=('B5d',0x8242); OV[_k]=(OV[_k][0],OV[_k][1]+'\nszv_x0:\nDB 0,HIGH(LB5_9000+0x100)\nszv_x1:\nDB 0,HIGH(LB5_9000+0x200)\nszv_b:\nDB 0,HIGH(LB5_9000)\nszv_dl:\nDW 0x11F5\nszv_dr:\nDW 0x12B5\nszv_ix:\nDB 19\n')
+_k=('B5d',0x8242); OV[_k]=(OV[_k][0],OV[_k][1]+'\nszv_x0:\nDB 0,HIGH(LB5_9000+0x100)\nszv_x1:\nDB 0,HIGH(LB5_9000+0x200)\nszv_b:\nDB 0,HIGH(LB5_9000)\n')   # (raster R4: szv_dl / dr / ix in hole 1; these three stay here: R_SETBUF's slot list, below, keeps only labels defined by now)
 rzslot('szv_x0+1','HIGH(LB5_9000+0x100)','HIGH(LB5_9000+0x400)')
 rzslot('szv_x1+1','HIGH(LB5_9000+0x200)','HIGH(LB5_9000+0x500)')
 rzslot('szv_b+1','HIGH(LB5_9000)','HIGH(LB5_9300)')
 rzslot('szv_dl+1','0x11','0x14')
 rzslot('szv_dr+1','0x12','0x15')
 rzslot('szv_ix',19,22)
+# (raster R4) more R_SETBUF slots read from the per-buffer variables: sites run n < ~1.1 times an iteration, where
+# the slot's store in R_SETBUF (4 NOPs, 3 bytes, every iteration) costs more than the site's extra NOPs (3n or 4n)
+_szv4=[('LD L,C\nrzx13:\nLD H,HIGH(LB5_9000)\nLD (HL),A\n','LD HL,(szv_b)\nLD L,C\nLD (HL),A\n'),
+ ('LD L,C\nrzx6:\nLD H,HIGH(LB5_9000)\nCP (HL)\n','LD HL,(szv_b)\nLD L,C\nCP (HL)\n'),
+ ('LD L,C\nrzx56:\nLD H,HIGH(LB5_9000)\nLD (HL),E\n','LD HL,(szv_b)\nLD L,C\nLD (HL),E\n'),
+ ('rzx58:\nLD H,HIGH(LB5_9000)\nCP (HL)\n','LD HL,(szv_b)\nLD L,C\nCP (HL)\n'),
+ ('rzx30:\nLD H,HIGH(LB5_9000+0x200)\nCP (HL)\n','LD HL,(szv_x1)\nLD L,C\nCP (HL)\n'),
+ ('rzx31:\nADD A,HIGH(LB5_9000)\nLD H,A\n','LD HL,szv_b+1\nADD A,(HL)\nLD H,A\n'),
+ ('rzx37:\nADD A,HIGH(LB5_9000)\nLD H,A\n','LD HL,szv_b+1\nADD A,(HL)\nLD H,A\n'),
+ ('rzx48:\nADD A,HIGH(LB5_9000)\nLD H,A\n','LD HL,szv_b+1\nADD A,(HL)\nLD H,A\n'),
+ ('rzx51:\nADD A,HIGH(LB5_9000)\nLD H,A\n','LD HL,szv_b+1\nADD A,(HL)\nLD H,A\n'),
+ ('rzm_ixh:\nLD A,19\nADC A,0\n','LD A,(szv_ix)\nADC A,0\n'),
+ ('LD L,C\nrzx12:\nLD H,HIGH(LB5_9000)\nLD D,(HL)\n','LD HL,(szv_b)\nLD L,C\nLD D,(HL)\n'),
+ ('rzx7:\nLD H,HIGH(LB5_9000+0x100)\nCP (HL)\n','LD HL,(szv_x0)\nLD L,C\nCP (HL)\n'),
+ ('rzx8:\nLD H,HIGH(LB5_9000+0x200)\nCP (HL)\n','LD HL,(szv_x1)\nLD L,C\nCP (HL)\n'),
+ ('tzbs0:\nLD H,HIGH(LB5_9000+0x100)\nLD (HL),A\n','LD HL,(szv_x0)\nLD L,E\nLD (HL),A\n'),
+ ('tzbs1:\nLD H,HIGH(LB5_9000+0x200)\nLD (HL),A\n','LD HL,(szv_x1)\nLD L,E\nLD (HL),A\n')]   # (tzbs2 keeps its slot: L is live there)
+for _o,_r in _szv4:
+    _n=0
+    for _k,(_b,_t) in list(OV.items()):
+        if _k[0] in ('B5d','B5') and _o in _t:
+            _n+=_t.count(_o); OV[_k]=(_b,_t.replace(_o,_r))
+    assert _n==1,(_o,_n)
 # ---- R_SETBUF again: drop the slots whose code was replaced above, then re-emit (keep last)
 _szdef=set()
 for (_m,_a),(_b,_t) in OV.items():
@@ -2704,15 +2818,73 @@ _hz={'rzcol':(_ovcut(('B5d',0x8507),('rzcol','rzcol3','rzcol1','rzcol4')),57),
      'rzq_g':(_ovcut(('B5d',0x8507),('rzq_g',)),48),
      'rz2_pw':(_ovcut(('B5d',0x88B2),('rz2_pw',)),15)}
 _b0,_t0=OV[_K0]
+# (raster R4) szr's variables (9 bytes), rzp's counts and colours (rzok, rznk, rzc0, rzc1: two words) and zrow1's (3)
+# into hole 5's spare room (absolute addresses only; not R_SETBUF slots, whose labels must be defined before its list)
+_szrv='szr_nd:\nDB 0\nszr_nl:\nDB 0\nszr_nr:\nDB 0\nszr_ol:\nDB 0\nszr_or:\nDB 0\nszr_b:\nDB 0,0,0,0\n'
+assert _t0.count(_szrv)==1; _t0=_t0.replace(_szrv,'')
+_rzv='rzok:\nDB 0\nrznk:\nDB 0\nrzc0:\nDB 0\nrzc1:\nDB 0\n'
+_b1,_t1=OV[('B5d',0x8507)]; assert _t1.count(_rzv)==1; OV[('B5d',0x8507)]=(_b1,_t1.replace(_rzv,''))
+_hz['szrv']=(_szrv,9); _hz['rzv']=(_rzv,4)
+_zr1v='zr1_l:\nDB 0\nzr1_r:\nDB 0\nzr1_n:\nDB 0\n'
+_b1,_t1=OV[('B5d',0x8DE5)]; assert _t1.count(_zr1v)==1; OV[('B5d',0x8DE5)]=(_b1,_t1.replace(_zr1v,''))
+_hz['zr1v']=(_zr1v,3)
 # szcae / szcao (4-aligned: tz2s indexes them by a 2-bit sum) into hole 5's spare room at a multiple of 4
 _szc='ALIGN 4\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n'
 assert _t0.count(_szc)==1; _t0=_t0.replace(_szc,'')
 _hz['szcae']=('DS 1,0\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n',5)
 for _mk,_bl,_n,_nx in ((';@SZH3',('rzcol',),59,'szpt+0xC0'),(';@SZH4',('rze0','szcol_f'),63,'szpt+0x100'),
-                       (';@SZH5',('zr1_eg','rzput','rzp_rp','szcae'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
+                       (';@SZH5',('zr1_eg','rzput','rzp_rp','szcae','szrv','rzv','zr1v'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
     assert _t0.count(_mk+'\n')==1,_mk
     _t0=_t0.replace(_mk+'\n',_hole([_hz[x] for x in _bl],_n,_nx))
 OV[_K0]=(_b0,_t0)
+# (raster R4) rzs (the disc window's span core) ends in szw's jump-in run: both patch a JR at 128 - 2k (k = whole
+# bytes after the first) with the run's end 126 bytes on and the same right edge (B = r_rm's page, C = E, RET), so
+# rzs patches szw_j and jumps to szw_lw (its last LD (HL),A / INC L) in place of its own run (62 pairs) and edge:
+# +3 NOPs a call (JP), ~3.3 calls an iteration
+_k=('B5d',0x88B2); _b,_t=OV[_k]
+_a='LD (HL),A\nINC L\nrzs_j:\nJR $\nDW 0\n'+'LD (HL),D\nINC L\n'*62+'\nDEC B\nLD C,E\nLD A,(BC)\nLD B,A\nLD A,D\nXOR (HL)\nAND B\nXOR (HL)\nLD (HL),A\nRET\n'
+assert _t.count(_a)==1 and _t.count('LD (rzs_j+1),A\n')==1 and _t.count('rzs_j')==2
+OV[_k]=(_b,_t.replace(_a,'JP szw_lw\n').replace('LD (rzs_j+1),A\n','LD (szw_j+1),A\n'))
+_b,_t=OV[_K0]
+_a='XOR (HL)\nLD (HL),A\nINC L\nszw_j:\nJR $\n'+'LD (HL),D\nINC L\n'*63+'szw_l:\nLD B,HIGH(LB5_9F00)\nLD C,E\n'
+assert _t.count(_a)==1,_t.count(_a)
+OV[_K0]=(_b,_t.replace(_a,_a.replace('LD (HL),A\nINC L\nszw_j:','szw_lw:\nLD (HL),A\nINC L\nszw_j:')))
+# (raster R4) dummy operand words (_dum: labels + DW 0) for replaced code that nothing reads or writes any more
+# (no reference left in the linked code): dropped (an undefined label would fail the assembly if one were used)
+_r4dead=['OB5d_8000','OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26',
+ 'OB5_964A','OB5_9650','OB5_9656','OB5d_88C3','OB5d_88C8','OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E']+_RZOLD
+for _k,(_b,_t) in list(OV.items()):
+    if _k[0] not in ('B5','B5d'): continue
+    _ls=_t.split('\n'); _o=[]; _i=0
+    while _i<len(_ls):
+        _j=_i
+        while _j<len(_ls) and _ls[_j].strip().endswith(':') and _ls[_j].strip()[:-1] in _r4dead: _j+=1
+        if _j>_i and _j<len(_ls) and _ls[_j].strip()=='DW 0': _i=_j+1; continue
+        _o.append(_ls[_i]); _i+=1
+    OV[_k]=(_b,'\n'.join(_o))
+# (raster R4) rz2 (r_dp2's general one-colour row: rzp's one-colour rows, r_dla / r_dlb) reads the same R_NDISCL /
+# R_NDISCR, always inside CL..CR (see the szm loop above; its clamps never ran either): no clamp, no CL / CR patching
+_n=0
+for _k,(_b,_t) in list(OV.items()):
+    if _k[0]!='B5d': continue
+    _o='rz2:\nLD IYL,C\nrz2_cl:\nLD D,0\nLD B,0x0F\nLD A,(BC)\nCP D\nJR C,rz2_a\nLD D,A\nrz2_a:\nLD L,C\nLD H,HIGH(LB7_BF00)\nrz2_cr:\nLD A,0\nCP (HL)\nJR C,rz2_b\nLD A,(HL)\nrz2_b:\n'
+    _n+=_t.count(_o)*100
+    _t=_t.replace(_o,'rz2:\nLD IYL,C\nLD B,0x0F\nLD A,(BC)\nLD D,A\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\n')
+    for _o in ('LD A,(10)\nLD (rz2_cl+1),A\nLD A,(11)\nLD (rz2_cr+1),A\n','LD A,(10)\nLD (rz2_cl+1),A\n','LD A,(11)\nLD (rz2_cr+1),A\n'):
+        _n+=_t.count(_o); _t=_t.replace(_o,'')
+    OV[_k]=(_b,_t)
+assert _n==103,_n
+# the same for szr's and tzdg's (r_drg's) clamps of the new span
+_n=0
+for _k,(_b,_t) in list(OV.items()):
+    if _k[0]!='B5d': continue
+    for _o,_r in (('LD D,A\nLD A,(10)\nCP D\nJR C,$+3\nLD D,A\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD E,(HL)\nLD A,(11)\nCP E\nJR NC,$+3\nLD E,A\nLD A,E\n',
+                   'LD D,A\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD E,(HL)\nLD A,E\n'),
+                  ('LD A,(10)\nLD D,A\nLD H,0x0F\nLD L,C\nLD A,(HL)\nCP D\nJR C,$+3\nLD D,A\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD A,(11)\nCP (HL)\nJR C,$+3\nLD A,(HL)\nLD E,A\n',
+                   'LD H,0x0F\nLD L,C\nLD D,(HL)\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nLD E,A\n')):
+        _n+=_t.count(_o); _t=_t.replace(_o,_r)
+    OV[_k]=(_b,_t)
+assert _n==2,_n
 if _os.environ.get('SZDUMP'):
     with open(_os.environ['SZDUMP'],'w') as _f:
         for (_m,_a),(_b,_t) in OV.items():

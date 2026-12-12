@@ -261,6 +261,7 @@ LD A,H
 INC A
 DEC A
 RET
+; (raster R4) one T_DISCROWS call (carry clear) for the three ways out
 gzdb9:
 OR A
 @C LB5d_8019
@@ -275,10 +276,7 @@ LD (0x0F),A
 @C LB6_8915
 XOR A
 LD (0x17F5),A
-@C LB5d_8019
-INC A
-DEC A
-RET
+JR gzdb9
 gzds9:
 LD A,(zrwst)
 OR A
@@ -289,10 +287,7 @@ LD A,1
 LD (0x1133),A
 XOR A
 LD (0x1134),A
-@C LB5d_8019
-INC A
-DEC A
-RET''')
+JR gzdb9''')
 _gzO('B6',0x88F7,0x8915,'''gz_dd:
 LD A,(LB6_8000)
 LD HL,LB6_8865
