@@ -1975,3 +1975,139 @@ cb.py code 69068 -> 68783 (-285), data 21792; gate POISON=0 59494 -> 59497 (+3, 
 farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.
 Merged with master 7a6d593 (shipsB6 R4): cb.py code 68893 (master) -> 68608 (-285), data 21462; gate POISON=0 59522
 (master) -> 59530 (+8, relayout), live+POISON pass, farcheck 0 / --all 0.
+
+## Ships, frame layer and planet files for size, round 5, 12 December 2026 (role shipsB6, fresh eyes, on master 19101db)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3.  Base: cb.py 68608 + 21462, link
+"segs" after fixed-hole packing 67074, gate POISON=0 59530.  Method: flight PROF/PROFCNT of the base (NOPs/iter by
+override and by label), PROFCNT and RPROF of the cov replays and the gate on the base build (never-executed code,
+unread bytes), z80flow findings and zreach read by hand, every data label of the maps checked for references (label,
+label+offset, a neighbour's word access) and reads, and the hot planet code read for copies that a fall-through or a
+reordering removes at no cost.  (Bytes per row counted from the edits; the totals below are measured.)
+| change | bytes | NOPs/iter |
+|---|---|---|
+| PC_ROWS' record set-up (30_planet): the zxm0/1/4/5, zbdv/zbuv patches and the zolu/zold/zK reset done once before the near/far split (zrf1, the far records' path, had its own copy); zrfs moved next to its two JRs | -42 | 0 |
+| the row fill (zf6, 15 pairs entered part way, then zf8's 16-pair DJNZ loop) as one 16-pair block: enter at 16 - (n AND 15) pairs, B = n/16 + 1 passes | -33 | +2.5 |
+| ztr / ztslow: their identical "rows move down or up" set-ups (row step patched into the copy loops) folded into ztkeys, which both call; L/E/B from (0x1133) as one word | -55 | ~0 |
+| ztr's window and radius checks (0x0A..0x0D, LB6_80BF against zck2/3/6): the cache's hit path makes them first, before the moved-records test, so ztr starts at the centre check | -32 | ~-1 |
+| zrow_r_d/u fell through a copy of the row body into zput's identical copy: the copy goes (zrow_r falls into zput) | -66 | 0 |
+| zrb1 shares zrow_bs's flip-and-put tail (JR) | -16 | +1 |
+| pm_fdiv's 24-bit inputs (zfbig) and zfdivr's high operand (zfrb): INC L / INC E into the normal path's loads (both cold) | -27 | 0 |
+| pzv_a32 (8 bytes) and pzv_zs's unused 21 bytes (DS in the maths override); pz_fdiv16's CALL (no caller) | -32 | 0 |
+| z80flow, each read by hand: pc_abdfq's LD B,0 (all four callers reload B), zr6's LD B,0, zold's LD D,A, qzhold's LD D,0 (PF_HOOK pops DE), pm_isqrt's LD A,C x2 / LD E,0 (its callers read C), zvnb1's ADD A,A (A = 0 there), rwss_ok's XOR A (A = 0), zts2's LD A,0 -> XOR A | -17 | -9 |
+| JP -> JR now in range in the row sides (x2 sides), zf9, zrec, ztr's four JP C,ztslow | -14 | ~-1 |
+| F_CHAR's two XC-1/YC/K3 loads as gbf_xy; f_delchar0's removal tail jumps to f_char1's identical gbf_c2 | -17 | 0 (cold) |
+| rl_b (LB5_B0E1): stored by rl_gen and rl_line, read by nothing (no reference, no read in the gate or the sessions): the stores and the byte | -12 code, -1 data | 0 |
+| unread data (no reference with offsets, no read in the gate or any session): the planet's B7 workspace B522, pv_cn/pv_rc B535-B538, B547, B566, pc_tb B56E, B570-B571, B57B-B580, pcv B5A7-B5AC; k_tab (B7 B800, 6); B6 f_ysav2, fc_lo/hi, fmk_kb, f_cy/f_r, F_PLZH/L; A r7_yminH | -40 data | 0 |
+Not dropped: pv_r (B52F: unused, but pc_circ reads LB7_B523+14/+16 across it; x6z keeps label+offset references at
+their BBC distance, so a dropped byte inside such a span moves the target: this cost one failing gate, screen wrong at
+iter 62; every dropped byte is now checked against all label+offset references, scratch cross.py); f_behind's copies
+fb_x..f_bdx and f_gy (B6 9795-979C, 95AB: no reference, but they lie in the 256 bytes from LHZ_D781-1 (RUPLA) that
+PDESC's scan reads: 70_cold's czpd1, NRU% = 0, so Y runs 0, 255 .. 1 as on the BBC; found with a cpce RWATCH, scratch
+shipsR5_cpce).  That scan compares bytes of THIS layout (fixed data after RUPLA/RUGAL) with ZZ where the BBC compares
+its own memory after RUPLA: a byte equal to the system number there whose RUGAL partner passes would show a mission
+description on one machine and not the other (latent; no session hit it).
+Totals: cb.py code 68608 -> 68259 (-349), data 21462 -> 21421 (-41): -390; link "segs" after fixed-hole packing 67074
+-> 66923 (-151; g3, before the data drops, gave 66888); gate POISON=0 59530 -> 59514 (-16), live+POISON pass,
+farcheck 0 findings (575 far sites) / --all 0 (1261); all 35 replayable sessions/cov IDENTICAL (s36f has no snaps).  By
+annotation (flight PROF, NOPs/iter): 30_planet 8300.0 -> 8288.8, 31_planet2 873.7 -> 870.8, 64_gB6A 122.6 -> 122.1,
+67_gB6F 1080.1 -> 1079.0: about -16, none of the role's 150 spent.
+Never executed in the gate or any cov session (PROFCNT, base build), in these files: f_unstar's body (gbf_u1, 76),
+F_DSTAR (50), f_behind's hit path (gbf_b2, 38), pms_core's and pm_fdiv's wide-operand paths (zcb1/2, zcr1/2, zfrb,
+zfb's shifts), zsat: all reachable by construction (pv up to 6144, a ship behind the planet, stardust in the docked
+views), so kept.
+Priced and left: the PC_ROWS cache keys as a ztkeys call from zcmiss (-17 B, ~+7 NOPs); zrow_l's body copy as a JR to
+zput's (-33 B per side, +3 NOPs x ~10 rows/iter); vzm1/vzm's two R_F/PC_ST/R_M1 tails as one (-19 B, ~+6 NOPs);
+zins as a jump into zput's body (-9 B a side, +4 NOPs x 2/iter); f_lasers' four lines as a loop (-6 B: its table would
+be code-segment data named by one routine); F_LINE/F_CLOUD/F_SHPPT's record stores as one subroutine (net ~0).
+The fb_x..f_gy drop on top of this (-9 data; the PDESC scan reads this layout's bytes there either way) was linked and
+gated (59514, pass): segs 66937, +14 against without it (the partition moved), so it was left out.
+## Raster and frame files for size, round 5, 12 December 2026 (role raster R5, on master 19101db)
+Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Angle: producer/consumer invariants between
+the frame layer (and PC_ROWS) and the raster, each proved from the BBC source and checked by PROFCNT over the gate
+and the 36 replayable cov sessions on 19101db's build (the removed tests never took / the removed code never ran).
+Two invariants:
+- (W) the clip window is a constant wherever f_discspans and R_POLY run: F_FRAME sets R_CL, R_CR, R_CT, R_CB = 2, 253,
+  1, 191, and before f_dots nothing writes them (the only writers in the BBC source are F_FRAME, R_INIT and F_PDOT,
+  which f_dots calls; T_GAME puts R_CT, FMLTU's P, back; LL42P leaves &06-&0F alone).  f_discspans runs only in
+  f_discs / f_disc2, T_POLY's callers (f_ship, f_item's fins and details, the hangar's fh_rect) only in f_ships /
+  ff_lin.  Checked: fdk_chk's window compares never failed (gate 967 / sessions 324-5615 keys each, all equal).
+- (B) disc boundaries are inside their span and sorted: PC_ROWS (30_planet) inserts a crossing x only for
+  L < x <= R (x <= L flips the colour, x > R is dropped; zrb's pair likewise) in order, so a row's new list is
+  L < N1 <= .. <= Nc <= R, and the old list (a previous frame's new list, kept with its span and count) the same.
+  szg's lists for a changed count stay non-decreasing (padded with R + 1, or shifted down onto L).
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| (W) fdk_chk's key without the window (four compares; gzdc_end's two stores; fdk_k 7 -> 3 bytes) | -44 | ~-38 |
+| (W) f_discspans: gz_crcl gone (the clipped loops' CL / CR slots assembled as 2 / 253), the clip tests and fzclamp set-ups as immediates | -68 | ~-6 |
+| (W) R_POLY phase A: B = CL, C = CR + 1 - CL, r_cr1, the 1..191 row clamp and fzq's CL as immediates | -17 | ~-10 |
+| (B) szq's A copies: f<j> (old boundary left of the previous new one) never takes in A: node j-1 drew nothing, so O(j-1) >= N(j-1), and O(j) >= O(j-1); 9 tests and blocks gone | -45 | ~-3 |
+| szq's A copies share their cold strips (node j >= 2: 12 strips) with B: WL store (LD H,A / LD H,N<j>; c = 3: LD (szwl3),A, EX AF,AF' round LD A,N<j>) then JP into B's identical body (checked instruction for instruction at link time) | -187 | ~+2 (0.5 strips/iter) |
+| (B) tz1s / tz2s: the old boundary's clamps to L / R + 1 and tz1s's "nothing to draw" tests (span unchanged: never), tz2_k1 / k2 | -49 | ~-15 |
+| (B) tzoe: both strips always there (tzoe_f / tzoe_n and their tests gone); szr's loop: no x <= L or x > R case | -36 | ~-5 |
+Totals: cb.py code 68608 -> 68126 (-482), data 21462 (same); link.log segs after packing 67074 -> 66679 (-395);
+gate POISON=0 59530 -> 59340 (-190), live+POISON pass, farcheck 0 / --all 0.
+Commit 68bace7; all 36 replayable cov sessions IDENTICAL on its build.
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| (W) the stars (21_raster2 stw): no per-frame window compare and no stw_new (the clip operands remade on a window change): CL 2, CR - CL 251, CT 1, CB + 1 - CT 191, CB 191, stw_wh 1 assembled in.  T_STARPLOT runs at F_FRAME's end, after f_dots, where R_CT is F_PDOT's GPCT (T_GAME's copy of R_CT, 1 in the frame); checked on a build that wrote row 31 (cpce stops) on any other window at the star set-up and in the text overlay: gate and all 36 sessions clean | -117 | ~-30 |
+| (B) tzoe: count 1 means L < b <= R, so no empty-span / R = 0 tests | -6 | ~-1 |
+| szq3c's A w1 strip shared with B as well (0.5/iter, +3 NOPs each: ~8 B/NOP; the other j = 1 strips are ~4 B/NOP, left) | -12 | ~+2 |
+| (W) the text overlay (f_text1's fzt13, f_glyph's fast-path test and fzgk_y's clip) with CT = 1, CB = 191: a row r
+(0..23) is wholly inside unless r = 0 (same trap build) | -16 | ~-3 |
+Totals for the round: cb.py code 68608 -> 67975 (-633), data 21462; segs 67074 -> 66389 (-685); gate POISON=0
+59530 -> 59304 (-226), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL on the
+final build (s36f has no snaps).
+Merged with master 0d513f6 (shipsB6 R5): cb.py code 68259 (master) -> 67626 (-633), data 21421; segs 66923 (master)
+-> 66313 (-610); gate POISON=0 59514 (master) -> 59294 (-220), live+POISON pass, farcheck 0 / --all 0; all 36
+replayable cov sessions IDENTICAL on the merged build.
+Not kept: szq's k0 / k<c> equality tests looked dead by (B) (N1 > N0, N(c+1) > Nc) but szg's padding and shift
+make both equalities real.  The j = 1 strips' sharing (~80 bytes, ~7 strips/iter at +3 NOPs: 3.8 B/NOP).
+Left for other roles: 30_planet's PC_ROWS cache key (zck2 / zck3) compares the window too, and PC_ROWS runs in
+f_discs under (W): those compares never fail either (shipsB6's file).
+
+## Flight logic, ship AI, lighting, dials and B4 for size, round 5 (role logicB4, fresh eyes, 12 December 2026, on master 19101db)
+Files as rounds 3/4.  Angle: leftovers.  Much of these files was written when the gate compared every byte, so they
+make the 6502's temporaries (P Q R S T T1 K, SC, RAT2 ...) exactly where a reader might see them; under live masks most
+are dead.  Evidence for each store dropped: (1) every cov session's live masks (bbc.snaps + live.dead; scratch
+logicR5_tools/qlive.py) have P Q R S T T1 K COL X1 Y1 Y2 SC dead at every snapshot, QQ11 <> 0 included; (2) cpce's
+dead-store census (DSTORE) on the gate and on cov session replays (scratch dsrun.sh: PROFCNT + DSTORE per session on the
+base build; dsj.py / dsread.py join the censuses by (file, label, k-th instruction) and list each writer's recorded
+readers): a store goes only when no reader is recorded anywhere and the code after it was read to see why.  The census
+covers flight iterations only, so docked callers were checked by hand (BOX's second LOIN reads X1, so LOIN's swapped
+X1 stays; COL, read by PIXEL outside record mode, stays wherever a non-record caller exists).
+| change | cb.py bytes (~, by step) | NOPs/iter (annotation, ~) |
+|---|---|---|
+| czv4 (MVS4 x3) and MVEIT's MVS5 pairs: no QQ11 <> 0 leftovers (czv4l's Q R S T T1 P, the last pair's out-of-line call through bzm5c); the inline MVS5's T (ADD's fallback sign) and LM_3E62's K and (S R) / T not stored; RAT2 (146) stored only for the out-of-line pitch group (LM_3E62 reads it; TACTICS and HAL5 set it before their reads) | -235 | -140 |
+| LOIN: UP and DOWN as one loop (the row step dzLst, its H delta &F8 / 8 patched per line; the exit tests it); the row step itself 16 bytes, not 21 (bit 6 of H after the step says "wrapped"; the L borrow / carry folds into one SBC / ADC); the SWAP exchange shared (dzLswp); the pixel mask made in dzLxy; SC, S and R not left at the exit (dzLsc gone; Y = E still made: BOX's tail call hands it on) | -137 | -5 |
+| SPS2 (compass): the quotient is \|A\| / 10, a function of \|A\| >> 1: 64-entry table, not 128; Y by LD E,0 : RET Z | -69 | -2 |
+| GFORCE tests in pxpat and PIXEL: GFORCE is non-zero only inside HFS1, which draws circles (no stardust pass, no PIXEL) | -15 | -3 |
+| MA15's FAROF / MA27 head (43_logic4 M:3292, nz15m/nz15t) jump into MALW's copy (40_logic _mwtail: zmw_far, zmw_t) by plain JP | -35 | ~+1 |
+| face loop (LL9): XX12+2..5 not made at the exit (XX12 / XX12+1 are read: 72_gM gmbl1); bzf94's Q R S (bzf89 rewrites them) and bzf89's P R S T; MV40's m = 0 K; DVID3B2's first K+3; LL61's S; PROJ's negated K | -70 | -4 |
+| maths leftovers: FMLTU's P = X, MULT1's T1 = q-1, DV's T, SQUA's T, PX22's T x2, LL5's S = T = 0, DVIDT's (P+1 P) / \|Q\| / T, CHKON's P+1, DOT's X1 and Y1-1, BUMP2/REDU2's T | -53 | -12 |
+| dials: DIL's SCH += 2 (every bar sets SC first) and &CB2 (never read: bzqdseg takes the line count from &CB1); SCAN's &CB4 and &CCC, DOT's &CAC (never read) | -31 | -3 |
+Totals: cb.py code 68608 -> 67957 (-651), data 21462 (same); gate POISON=0
+59530 -> 59346 (-184), live+POISON pass, farcheck 0 / --all 0.  Sessions IDENTICAL: pn2 dm5 py1 kc2 mf1 cr2 (after the
+MVS5/czv4 step); mf1 md1 tr1 kc2 dm5 pt3 with POISON=1 on this commit's build.
+Second step: LL17 takes log 197 as a build-time constant (LD IX,nn; was the table lookup) and leaves no Q / R; LL10 does
+not mark XX3 (the gun vertex's &FF, &FF at &100 + C, never read) nor store T; the vertex loop does not store CNT; the
+explosion cloud does not set COL per particle (drawn in record mode only: PIXEL's H_DOT hook takes the dot to the frame
+layer, COL unread; 33,110 stores in the sessions' census, none read).  cb.py code 67957 -> 67910 (-47); gate POISON=0
+59340, live+POISON pass, farcheck 0 / --all 0; pn1 pb2 kc2 dd1 cr2 eq1 IDENTICAL with POISON=1.
+Third step: SCAN's rare own path leaves no X1/Y1; LL51's exit no R/S; f_gkeep/f_gback no longer keep Q (its restore is
+never read); MVT1's SFS2 entry no S/T; the autopilot's ASL INWK+29/+30 are not written back (INWK is the docking
+computer's scratch copy, reloaded by MAL1 first).  cb.py code 67910 -> 67869 (-41); gate POISON=0 59336, live+POISON
+pass, farcheck 0 / --all 0; dm7 dm5 py1 kc2 mf1 sv2 IDENTICAL with POISON=1, and 26 more cov sessions IDENTICAL on
+this build (the full 36 on the merge with master, below).
+Round 5 totals (three commits, against master 19101db): cb.py code 68608 -> 67869 (-739), data 21462 (same); link.log
+segs after fixed-hole packing 67074 -> 66302 (-772); gate POISON=0 59530 -> 59336 (-194); these files by annotation -211 NOPs/iter
+(52_b4light -137: czv4's QQ11 test and IY saves, MVS5's QQ11 tests and T stores, RAT2), so the role's budget is
+untouched.  Checked and left: COL stores (MSBAR and non-record PIXEL / LOIN read it: LL9's head for the hangar, SIGHT's
+fallback); LOIN's swapped X1 (BOX's second call reads it); ZES's SCH (its slow path reads it); the census also lists
+dead stores in cold code that resets state (WPLS2's LSP / LSX2, TT66's LSP) which a docked chart may read, so they stay;
+the never-run code left in these files (union of the gate and 26 sessions' PROFCNT) is rare paths of 10-45 bytes each
+(CHPR's scroll, WPLS2's redraw, CIRCLE's H_CIRC drop path, KILLSHP's sun branch).
+Tools (scratch logicR5_tools): qlive.py (snapshot liveness of temporaries per session), dsrun.sh (cov replays with
+PROFCNT + DSTORE), dsj.py / dsread.py / dsall2.sh (census join and recorded readers), dsrd.py, never.py, dbl.py.
+Merged with master a619f8e (shipsB6 R5, raster R5): cb.py code 67626 (master) -> 66887 (-739), data 21421; segs after
+fixed-hole packing 65621 on the merged build; gate POISON=0 59294 (master) -> 59088 (-206), live+POISON pass, farcheck
+0 / --all 0; all 36 replayable cov sessions IDENTICAL on the merged build.

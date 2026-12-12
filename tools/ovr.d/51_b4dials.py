@@ -577,16 +577,13 @@ XOR A
 LD (0x0CAF),A
 LD A,2
 LD (0x0CB1),A
-LD A,3
-LD (0x0CB2),A
 LD HL,LB4_8F92
 ADD HL,BC
 LD E,(HL)
 CALL bzqdseg
+; (size) the 6502's SCH += 2 at DIL's exit is not made: every bar sets SC first, and COMPAS's DOT after the bars
+; sets it too, so the leftover is dead (as &CB2, the segment count: bzqdseg takes the line count from &CB1)
 bzqdl9:
-LD HL,0x0B
-INC (HL)
-INC (HL)
 RET
 bzqdil2:
 LD (0x0CAF),A
@@ -627,14 +624,9 @@ bzqd24:
 LD (HL),D
 LD A,1
 LD (0x0CB1),A
-LD A,5
-LD (0x0CB2),A
 LD E,6
 CALL bzqdseg
 bzqd29:
-LD HL,0x0B
-INC (HL)
-INC (HL)
 RET
 bzqdseg:
 LD A,(zaccv)

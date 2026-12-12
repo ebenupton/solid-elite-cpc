@@ -27,7 +27,8 @@ RET''')
 # ---- DOKEY .. DK4 (flight controls; DOKEY's only caller is TT17). Hot path: no autopilot, no joystick, none of
 # KY3/KY4/KY5/KY6: then JSTX and JSTY are stored back unchanged and Y = KY6 = 0. BUMP2/REDU2 (only called from
 # here) are in line as hk_bump/hk_redu. Exit as the 6502's DK4 BNE DK2: X = KL, carry = KL >= &8B, Z clear; A is
-# dead (TT17 does TXA or reloads A). Hooks: JOY0 at LB4_A4FD, JOY1 at LB4_A507 (before the JOPOS reads).
+# dead (TT17 does TXA or reloads A).  (size) The autopilot's ASL INWK+29 / +30 are not written back (INWK is the docking
+# computer's scratch copy: MAL1 reloads it before any read; the sessions' dead-store census).  Hooks: JOY0 at LB4_A4FD, JOY1 at LB4_A507 (before the JOPOS reads).
 O('B4',0xA496,0xA54E,'''@C LB4_BB71
 LD A,(2161)
 OR A
@@ -60,7 +61,6 @@ LD (HL),0xFF
 hk_d11:
 LD A,(0xB9)
 ADD A,A
-LD (0xB9),A
 LD C,A
 LD A,128
 JR Z,hk_d12
@@ -80,7 +80,6 @@ hk_d12:
 LD (0xC1),A
 LD A,(0xBA)
 ADD A,A
-LD (0xBA),A
 LD A,128
 JR Z,hk_d13
 LD HL,0xC3+6
@@ -113,7 +112,6 @@ hk_dkr:
 CCF
 RET
 hk_bump:
-LD (124),A
 ADD A,C
 JR NC,hk_bp1
 LD A,255
@@ -129,7 +127,6 @@ LD C,128
 hk_bpr:
 RET
 hk_redu:
-LD (124),A
 LD L,A
 LD A,C
 SUB L
@@ -363,15 +360,12 @@ RET NZ
 
 # ---- pxpat (M 2FA4-2FC2): the SMC opcode stores for the dust plotters; QQ11 OR GFORCE tested without the carry
 # (INC/DEC: the compiled code kept it with PUSH AF). Values as x6z's IMMFIX'd compiled form.
-refs['M'].add(0x22BE); refs['M'].add(0x283B); refs['M'].add(0x285F); refs['B4'].add(0x8929)
-O('M',0x2FA4,0x2FC2,'''LD A,(LM_22BE)
-LD L,A
-LD A,(129)
+refs['M'].add(0x283B); refs['M'].add(0x285F); refs['B4'].add(0x8929)
+# (size) GFORCE is not tested: it is non-zero only inside HFS1 (set, the rings drawn by CIRCLE2, cleared), and no
+# pass that calls pxpat (STARS1/2/6, nWq, FLIP) runs there
+O('M',0x2FA4,0x2FC2,'''LD A,(129)
 INC A
 DEC A
-JR NZ,hpx_n
-INC L
-DEC L
 JR NZ,hpx_n
 LD A,201
 LD (LB4_8929),A
@@ -468,7 +462,8 @@ RET''')
 # XX19 round the frame's ship draw, by 16-bit moves where the bytes pair up. Exits as the 6502: A = XX19+1;
 # f_gkeep's flags from DEC f_gz (taken without touching carry: INC/DEC test of f_gz bit 7).
 for _a in range(0x994B,0x995F): refs['B6'].add(_a)
-_gz=[(2,2),(4,2),(0x79,1),(0x36,2),(0x9C,9),(0xBB,1),(0xBD,2)]
+# (size) Q (&79) is not kept: its restore is never read (the gate's and the sessions' dead-store census)
+_gz=[(2,2),(4,2),(0x36,2),(0x9C,9),(0xBB,1),(0xBD,2)]
 # (size) INWK+0..8 by LDIR (E is dead at both exits, C at f_gkeep's (f_gback keeps it in A), D is put back to 0), INWK+31 then
 # through the pointer LDIR leaves (DE in f_gkeep, HL in f_gback): +16 NOPs a call (0.23 calls/iter), -36 bytes
 def _gmv(back):

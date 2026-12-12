@@ -613,8 +613,6 @@ CP (HL)
 JR NC,$+3
 LD (HL),A
 gba_lyn:
-LD A,(LB5_99C9)
-LD (LB5_B0E1),A
 LD HL,(0x0FC4)
 LD DE,(0x0FC0)
 OR A
@@ -881,10 +879,9 @@ O('A',0x86F5,0x8D98,_XOK)
 # rl_lpat (A 8D98-8DD2, 20_raster): its only callers (rl_line, rl_gen) are above and store rl_lbuf themselves
 O('A',0x8D98,0x8DD2,'')
 
-# ---- rl_line (A 8DD2-8E46): falls into rl_lgo (LA_8E46, 20_raster)
-O('A',0x8DD2,0x8E46,'''LD A,(LB5_99C9)
-LD (LB5_B0E1),A
-LD A,(0x0FC0)
+# ---- rl_line (A 8DD2-8E46): falls into rl_lgo (LA_8E46, 20_raster).  (R5) rl_b (LB5_B0E1, the line's buffer) is no
+# longer stored here or in rl_gen: the native rl_lgo / rl_long never read it (no reference, no read in the cov sessions)
+O('A',0x8DD2,0x8E46,'''LD A,(0x0FC0)
 LD E,A
 LD A,(0x0FC2)
 LD D,A

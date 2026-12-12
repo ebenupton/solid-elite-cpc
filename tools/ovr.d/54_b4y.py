@@ -55,11 +55,13 @@ def _dzdv4(a,q=20):
     c=1 if r>=0 else 0
     return p,c
 assert all(_dzdv4(2*i)[1]==0 for i in range(128))
-_dzs2t='dzs2t:\n'+''.join('DB '+','.join(str(_dzdv4(2*i)[0]) for i in range(j,j+16))+'\n' for j in range(0,128,16))
-O('B4',0x9A32,0x9A84,'''ADD A,A
-LD E,0
-RR E
-RRCA
+# (size) the quotient depends only on |A| >> 1 (it is |A| / 10 rounded down): 64 entries; Y = E = the sign (0 / &FF),
+# carry clear (OR A), the other flags dead (both callers reload A from X)
+assert all(_dzdv4(4*j)[0]==_dzdv4(4*j+2)[0] for j in range(64))
+_dzs2t='dzs2t:\n'+''.join('DB '+','.join(str(_dzdv4(4*i)[0]) for i in range(j,j+16))+'\n' for j in range(0,64,16))
+O('B4',0x9A32,0x9A84,'''LD E,A
+AND 0x7F
+SRL A
 LD HL,dzs2t
 LD C,A
 ADD HL,BC
@@ -69,14 +71,12 @@ LD A,(HL)
 OR A
 LD C,A
 BIT 7,E
-JR Z,dzsp1
-LD E,0xFF
+LD E,0
+RET Z
+DEC E
 CPL
 INC A
 LD C,A
-RET
-dzsp1:
-LD E,0
 RET
 '''+_dzs2t+'''LB4_9A5D:
 LD HL,0x425
@@ -184,11 +184,7 @@ LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 LD C,A
-LD L,A
-LD H,1
-LD (HL),255
-INC HL
-LD (HL),255
+; (size) the 6502's XX3 gun marks (&FF, &FF at &100 + C) and T are not made: never read (dead-store census)
 LD HL,(0xA2)
 LD A,L
 SRL H
@@ -197,7 +193,6 @@ SRL H
 RRA
 SRL H
 RRA
-LD (0x7C),A
 LD L,A
 LD A,H
 CP 2
@@ -231,7 +226,6 @@ AND 0x20
 _dzdt='dzdt_t:\nDB '+','.join(str(snapbyte('B4',_b+0x1C+_j)) for _b in (0x8A85,0x8AA9,0x8ACD,0x8AF1) for _j in range(8))+'\n'
 O('B4',0x89BA,0x8A85,'''@ACC set 4 -
 LD A,(0x0C82)
-LD (0x4A),A
 CP 186
 JR NC,dzdt1
 LD A,186
@@ -265,8 +259,6 @@ OR 0x1C
 LD C,A
 LD A,2
 LD (0x0CB5),A
-LD HL,0x4B
-DEC (HL)
 JR dzdt6
 dzdt5:
 LD A,C
@@ -329,7 +321,6 @@ LD A,(IX+24)
 dzddn:
 OR A
 JR Z,dzddz
-LD (0x0CAC),A
 INC L
 XOR (HL)
 LD (HL),A
@@ -371,17 +362,16 @@ O('B4',0x953C,0x9553)
 
 # DVIDT (A7CC-A7F3): (P+1 P) = (A P) / |Q| by 16 restoring steps (the dividend's sign bit dropped, as the 6502's
 # ASL P/ROL P+1 does); the quotient bits go in inverted (carry after CP/SUB) and are complemented at the end.
-# A = P OR T, X = 0, carry 0; Q = |Q| and T stored.  Two steps a pass of a D-counted loop (DEC D keeps the
+# A = P OR T, X = 0, carry 0; (size) the 6502's leftovers (P+1 P), Q = |Q| and T are not stored (dead: the gate's
+# and the sessions' dead-store census).  Two steps a pass of a D-counted loop (DEC D keeps the
 # carry for the next RLA): 19 bytes, not 112, for ~32 NOPs a call (0.22 calls/iter).
 O('B4',0xA785,0xA7AC,'''LD (13),A
 LD HL,121
 XOR (HL)
 AND 0x80
-LD (124),A
 LD C,A
 LD A,(HL)
 AND 0x7F
-LD (HL),A
 LD B,A
 LD HL,(12)
 ADD HL,HL
@@ -392,12 +382,6 @@ dvidt1:
 JR NZ,dvidt1
 LD A,L
 CPL
-LD L,A
-LD A,H
-CPL
-LD H,A
-LD (12),HL
-LD A,L
 OR C
 RET''')
 
@@ -462,8 +446,7 @@ LD (0x6A),A''')
 
 # ---------------- LOIN/LOINQ (823F-8851): the Elite line, drawn straight into the CPC screen ----------------
 # The 6502 keeps SC/SCH (the BBC cell base, minus 248 in the DOWN variant) and steps them; here HL is the CPC byte
-# address and SC/SCH are rebuilt at the exit from it (BBC base = &4000 + 8 * (row*64 + col), which is the CPC
-# address's low 11 bits times 8).  S runs in D, the step (Q or P) in E, the count (X) in C, STPY's mask R in B.
+# address, and (size) SC/SCH, S and R are not left at the exit (dead: nothing reads them before writing them).  S runs in D, the step (Q or P) in E, the count (X) in C, STPY's mask R in B.
 # The 6502's two carry-in quirks (DOWN with R = 0, RIGHT starting on line 0: its first S update adds 1) are kept.
 def _dzlog(a,b,lab):
     # A = alogh[log a - log b], 255 if a >= b in logs (a != 0); uses the shadow set (body: dzlg)
@@ -474,33 +457,20 @@ LD A,({a})
 CALL dzlg
 EXX
 """
+# One pixel row up (H in &40-&7F; dzLst below steps either way): the step leaves &40-&7F exactly when bit 6 stays set (up: &38-&3F
+# wraps, down: &80-&87); a wrap moves H back by &40 with the L step's borrow / carry folded into one SBC / ADC.
 def _dzup(nxt):
     return f"""LD A,H
 SUB 8
 LD H,A
-CP 0x40
-JR NC,{nxt}
-ADD A,0x40
-LD H,A
+BIT 6,A
+JR NZ,{nxt}
 LD A,L
 SUB 64
 LD L,A
-JR NC,{nxt}
-DEC H
-"""
-def _dzdn(nxt):
-    return f"""LD A,H
-ADD A,8
+LD A,H
+SBC A,0xC0
 LD H,A
-CP 0x80
-JR C,{nxt}
-SUB 0x40
-LD H,A
-LD A,L
-ADD A,64
-LD L,A
-JR NC,{nxt}
-INC H
 """
 _dzt="""LD A,E
 LD (0x7E),A
@@ -514,9 +484,7 @@ DEC E
 LD A,9
 RET
 """
-_dzt2="""LD A,128
-LD (123),A
-XOR A
+_dzt2="""XOR A
 LD (0x0C22),A
 LD HL,(0x4A)
 LD DE,(0x4C)
@@ -537,32 +505,14 @@ CP B
 JP NC,dzLstpy
 LD A,L
 CP E
-JR C,dzLb1
-LD A,0xFF
-LD (0x0C22),A
-EX DE,HL
-LD (0x4A),HL
-LD (0x4C),DE
-dzLb1:
-LD A,L
-AND 3
-LD (122),A
+CALL NC,dzLswp
 LD A,(121)
 OR A
 JR Z,dzLb2
 """+_dzlog(121,12,'dzLg1')+"""dzLb2:
 LD (121),A
 LD A,(0x11)
-LD (dzLcu+1),A
-LD (dzLcd+1),A
-LD A,(122)
-LD B,0x88
-OR A
-JR Z,dzLm1
-dzLm0:
-RRC B
-DEC A
-JR NZ,dzLm0
+LD (dzLc+1),A
 dzLm1:
 LD A,D
 CP H
@@ -574,51 +524,8 @@ LD A,(121)
 LD E,A
 LD D,128
 JR NC,dzLdown
-LD A,(0x0C22)
-OR A
-JR NZ,dzLsu
-DEC C
-dzLpu:
-LD A,B
-dzLcu:
-AND 0
-XOR (HL)
-LD (HL),A
-dzLsu:
-RRC B
-JR C,dzL3u
-DEC C
-JR Z,dzLeu
-LD A,D
-ADD A,E
-LD D,A
-JR NC,dzLpu
-"""+_dzup('dzLpu')+"""JR dzLpu
-dzL3u:
-LD A,D
-ADD A,E
-LD D,A
-JR NC,dzL4u
-"""+_dzup('dzL4u')+"""dzL4u:
-DEC C
-JR Z,dzLeu
-INC HL
-JR dzLpu
-dzLeu:
-LD A,H
-RRCA
-RRCA
-RRCA
-AND 7
-LD E,A
-CALL dzLsc
-dzLfin:
-LD (0x0A),HL
-LD A,D
-LD (123),A
-LD B,0
-LD D,B
-RET
+LD A,0xF8
+JR dzLud
 ; DOWN from phase 0 (R = 0): the 6502's first S step adds 1: S = 129 (as RIGHT's), or 128 if the line ends
 ; before that step (no SWAP, P = 1)
 dzLdown:
@@ -628,38 +535,64 @@ INC D
 dzLd1:
 LD A,(0x0C22)
 OR A
-JR NZ,dzLsd
-DEC C
+JR NZ,dzLd2
 LD A,C
-DEC A
-JR NZ,dzLpd
+SUB 2
+JR NZ,dzLd2
 LD D,128
-dzLpd:
+dzLd2:
+LD A,8
+; (size) one loop for UP and DOWN: the row step dzLst's H delta (dzLs1: &F8 up, 8 down) says which; the exit
+; tests it too (the steep loop's exit dzLey is always up)
+dzLud:
+LD (dzLs1+1),A
+LD A,(0x0C22)
+OR A
+JR NZ,dzLs
+DEC C
+dzLp:
 LD A,B
-dzLcd:
+dzLc:
 AND 0
 XOR (HL)
 LD (HL),A
-dzLsd:
+dzLs:
 RRC B
-JR C,dzL3d
+JR C,dzL3
 DEC C
-JR Z,dzLed
+JR Z,dzLe
 LD A,D
 ADD A,E
 LD D,A
-JR NC,dzLpd
-"""+_dzdn('dzLpd')+"""JR dzLpd
-dzL3d:
+JR NC,dzLp
+CALL dzLst
+JR dzLp
+dzL3:
 LD A,D
 ADD A,E
 LD D,A
-JR NC,dzL4d
-"""+_dzdn('dzL4d')+"""dzL4d:
+CALL C,dzLst
 DEC C
-JR Z,dzLed
+JR Z,dzLe
 INC HL
-JR dzLpd
+JR dzLp
+dzLe:
+LD A,(dzLs1+1)
+ADD A,A
+JR NC,dzLed
+; (size) Y = E as the 6502 leaves it (BOX's tail call hands it on); SC, S (and R at the steep exit) are not made:
+; nothing reads them before they are written again (the gate's and the sessions' dead-store census, live masks)
+dzLeu:
+LD A,H
+RRCA
+RRCA
+RRCA
+AND 7
+dzLe1:
+LD E,A
+LD B,0
+LD D,B
+RET
 dzLed:
 LD A,H
 RRCA
@@ -667,12 +600,40 @@ RRCA
 RRCA
 AND 7
 OR 0xF8
-LD E,A
-CALL dzLsc
-LD BC,0xFF08
-ADD HL,BC
-LD C,0
-JR dzLfin
+JR dzLe1
+; SWAP = &FF, the end points exchanged
+dzLswp:
+LD A,0xFF
+LD (0x0C22),A
+EX DE,HL
+LD (0x4A),HL
+LD (0x4C),DE
+RET
+; one pixel row up (dzLs1 = &F8, as _dzup) or down (8: bit 6 clear at &80-&87, H -= &40 with the L carry)
+dzLst:
+LD A,H
+dzLs1:
+ADD A,8
+LD H,A
+BIT 6,A
+RET NZ
+LD A,(dzLs1+1)
+ADD A,A
+LD A,L
+JR C,dzLsw
+ADD A,64
+LD L,A
+LD A,H
+ADC A,0xC0
+LD H,A
+RET
+dzLsw:
+SUB 64
+LD L,A
+LD A,H
+SBC A,0xC0
+LD H,A
+RET
 dzlg:
 LD L,A
 LD B,A
@@ -692,19 +653,18 @@ INC H
 INC H
 LD A,(HL)
 RET
-dzLsc:
-LD A,H
-AND 7
-LD H,A
-ADD HL,HL
-ADD HL,HL
-ADD HL,HL
-LD A,H
-OR 0x40
-LD H,A
-RET
+; dzLxy: HL = the CPC address of (L, H), B = the pixel mask for L AND 3 (&88 rotated right); F kept
 dzLxy:
 PUSH AF
+LD A,L
+AND 3
+LD B,0x88
+JR Z,dzLx1
+dzLx0:
+RRC B
+DEC A
+JR NZ,dzLx0
+dzLx1:
 LD A,H
 AND 0x18
 RLCA
@@ -726,24 +686,7 @@ RET
 dzLstpy:
 LD A,H
 CP D
-JR NC,dzLc1
-LD A,0xFF
-LD (0x0C22),A
-EX DE,HL
-LD (0x4A),HL
-LD (0x4C),DE
-dzLc1:
-LD A,L
-AND 3
-LD B,0x88
-JR Z,dzLc3
-dzLc2:
-RRC B
-DEC A
-JR NZ,dzLc2
-dzLc3:
-LD A,B
-LD (122),A
+CALL C,dzLswp
 LD A,(12)
 OR A
 JR Z,dzLc4
@@ -820,15 +763,11 @@ dzLri:
 INC HL
 JR dzLrp
 dzLey:
-LD A,B
-LD (122),A
 JP dzLeu
 dzLq0:
 LD C,A
 LD A,(0x4B)
 LD E,A
-CALL dzLsc
-LD (0x0A),HL
 LD B,0
 LD D,B
 RET
@@ -903,7 +842,6 @@ LD HL,(0x22)
 LD A,(0x56)
 LD B,A
 ADD A,L
-LD (13),A
 LD A,H
 ADC A,0
 JP M,LB4_9DEB

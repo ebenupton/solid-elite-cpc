@@ -447,7 +447,9 @@ LB4_9833:
 RET''')
 
 # ---- EX2, DOEXP, PTCLS/PTCLR (explosion cloud), EXS1. The cloud's random steps call DORND (its body is the
-# 6502's in-line copy) after clearing the carry.
+# 6502's in-line copy) after clearing the carry.  (size) COL from coltabl is not set per particle: the cloud is only
+# drawn in record mode (QQ11 = 0 in flight), where PIXEL's H_DOT hook takes the dot to the frame layer and COL is
+# not read (the sessions' dead-store census: 33,110 stores, none read).
 O('B4',0x9848,0x9992,'''LD HL,0xBB
 LD A,(HL)
 OR 0xA0
@@ -586,12 +588,6 @@ gbda:
 OR A
 @C LB4_A03B
 LD (0x82),A
-AND 3
-LD C,A
-LD HL,LB4_9994
-ADD HL,BC
-LD A,(HL)
-LD (0x11),A
 LD A,(0x15)
 LD (0x7A),A
 LD A,(0x14)

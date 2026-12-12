@@ -386,30 +386,10 @@ JR NZ,nz15r
 nz15m:
 LD HL,133
 BIT 7,(HL)
-JR NZ,nz15t
-LD A,224
-LD L,157
-CP (HL)
-JR C,nz15f
-LD L,160
-CP (HL)
-JR C,nz15f
-LD L,163
-CP (HL)
-CCF
-@J NC LM_32C9
-LD A,(187)
-nz15t:
-LD (IX+31),A
-LD E,31
-LD L,125
-INC (HL)
-LD C,(HL)
-EX AF,AF'
-LD A,C
-@J zm1_c
-nz15f:
-@J LM_32C9
+; (size) the FAROF test and MA27's head are MALW's copies (40_logic _mwtail: zmw_far, zmw_t; plain JPs bind the
+; units into one segment)
+JP Z,zmw_far
+JP zmw_t
 nz15r:
 @J LM_32A0''')
 

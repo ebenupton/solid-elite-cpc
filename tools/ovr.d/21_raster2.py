@@ -999,18 +999,13 @@ _NU=21
 # the clip window (&0A-&0D) is patched into stqb/zstrow, and whether it holds the native stardust's stars (stw_wh,
 # for stq_go), only when it changes (stw_w0/stw_w1 hold the last one; their initial 0s match the initial operands);
 # the colour likewise (stw_cv).  stw_sub (the record base's low byte) and stw_kp (R_SK's address) per bank.
+# (raster R5) the window is a constant for the stars too: T_STARPLOT runs only at F_FRAME's end (and f_slot, in the
+# frame), with R_CL, R_CR, R_CT, R_CB = 2, 253, 1, 191 as F_FRAME set them (after f_dots, R_CT is F_PDOT's GPCT: T_GAME's
+# copy of R_CT, 1 in the frame).  So stw_new (the clip operands remade when the window changed) and the per-frame
+# window compare are gone: the operands are assembled with CL = 2, CR - CL = 251, CT = 1, CB + 1 - CT = 191, CB = 191,
+# stw_wh = 1 (the whole window).  Checked on a build that trapped (a row 31 write) on any other window at the star
+# set-up and in the text overlay: the gate and every replayable cov session ran without one.
 _RZSP=f'''LB5_B866:
-LD HL,(10)
-stw_w0:
-LD DE,0
-OR A
-SBC HL,DE
-JP NZ,stw_new
-LD HL,(12)
-stw_w1:
-LD DE,0
-SBC HL,DE
-JP NZ,stw_new
 stw_c:
 LD A,({_SCOL})
 stw_cv:
@@ -1105,7 +1100,7 @@ LD (HL),0
 OR A
 JR Z,stq_m0
 stw_wh:
-LD A,0
+LD A,1
 stq_m0:
 stq_md:
 CP 0
@@ -1185,7 +1180,7 @@ _RZSP+="""; type 3, both rows in the window (y < CB) and not split: as rzsp_t1x'
 stq3:
 LD A,L
 stq3c:
-CP 0
+CP 191
 JR NC,stq3g
 LD A,(DE)
 OR A
@@ -1260,15 +1255,15 @@ LD (HL),0
 _RZSP+=f'''stqb:
 LD A,E
 rzsp_cl:
-SUB 0
+SUB 2
 rzsp_cr:
-CP 0
+CP 251
 JP NC,rzsp_sl
 LD A,B
 rzsp_ct:
-SUB 0
+SUB 1
 rzsp_cb:
-CP 1
+CP 191
 JP NC,rzsp_sl
 BIT 0,D
 JR NZ,rzsp_t1x
@@ -1337,7 +1332,7 @@ JP Z,rzsp_split
 LD D,A
 LD A,B
 rzsp_c3:
-CP 0
+CP 191
 JP NC,rzsp_sl3
 ; 3-row case, first row: inline copy of the one-row paint (rzsp_col = the patched colour, read by rzsp_split)
 LD L,B
@@ -1428,51 +1423,6 @@ SUB 0
 RRCA
 AND 127
 RET
-stw_new:
-LD HL,(10)
-LD (stw_w0+1),HL
-LD HL,(12)
-LD (stw_w1+1),HL
-LD A,(10)
-LD (rzsp_cl+1),A
-LD (zsw_cl+1),A
-LD L,A
-LD A,(11)
-SUB L
-JR NC,rzsp_w0
-XOR A
-rzsp_w0:
-LD (rzsp_cr+1),A
-LD A,(12)
-LD (rzsp_ct+1),A
-LD L,A
-LD A,(13)
-LD (rzsp_c3+1),A
-LD (stq3c+1),A
-INC A
-SUB L
-JR NC,rzsp_w1
-XOR A
-rzsp_w1:
-LD (rzsp_cb+1),A
-LD B,0
-LD A,(10)
-CP 3
-JR NC,stw_n0
-LD A,(11)
-CP 253
-JR C,stw_n0
-LD A,(12)
-CP 2
-JR NC,stw_n0
-LD A,(13)
-CP 191
-JR C,stw_n0
-INC B
-stw_n0:
-LD A,B
-LD (stw_wh+1),A
-JP stw_c
 stw_cnew:
 LD (stw_cv+1),A
 LD (rzsp_col+1),A

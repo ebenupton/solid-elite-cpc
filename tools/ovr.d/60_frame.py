@@ -51,6 +51,10 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # Main set in the symmetric loop: DE = &HW[k], H = HIGH(R_NDISCR) (Grind6: page-aligned), B = cy-k, C = cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
 # (Grind6 rows) fzfast / fzslow published RWS_FAST (&18FF) for the raster's clip tests; (raster R4) gone with them
+# (raster R5) the window is a constant here: f_discspans and its loops run only in f_discs / f_disc2, inside
+# F_FRAME after it sets R_CL, R_CR, R_CT, R_CB = 2, 253, 1, 191 (and nothing writes them before f_dots: see fdk_chk),
+# so the loops' CL / CR slots hold 2 / 253 from the start (gz_crcl, which patched them when the window changed, gone)
+# and the clip tests read immediates
 _DS=f'''LD HL,(7647)
 LD DE,(7649)
 LD A,(LM_22C4)
@@ -124,7 +128,7 @@ ADD HL,BC
 LD A,H
 OR A
 JP M,fzds_none
-LD A,(0x0D)
+LD A,191
 JR NZ,fzdx1
 CP L
 JR NC,fzdx2
@@ -133,7 +137,7 @@ LD L,A
 fzdx2:
 LD A,D
 OR A
-LD A,(0x0C)
+LD A,1
 JP M,fzdx3
 JR NZ,fzds_none
 CP E
@@ -154,15 +158,13 @@ LD HL,fzv_r
 LD A,(fzv_cx)
 SUB (HL)
 JR C,fzslow
-LD HL,0x0A
-CP (HL)
+CP 2
 JR C,fzslow
 LD HL,fzv_r
 LD A,(fzv_cx)
 ADD A,(HL)
 JR C,fzslow
-LD HL,0x0B
-CP (HL)
+CP 253
 JR Z,fzfast
 JR NC,fzslow
 fzfast:
@@ -206,19 +208,14 @@ SCF
 RLA
 LD (gzs_c2a+1),A
 LD (gzt_c2a+1),A
-CALL gz_crcl
 LD DE,(fzv_cx)
-LD A,(0x0A)
-LD L,A
-LD H,0
+LD HL,2
 OR A
 SBC HL,DE
 CALL fzclamp
 JP C,fzsl_all
 LD (gzv_et),A
-LD A,(0x0B)
-LD C,A
-LD B,0
+LD BC,253
 EX DE,HL
 PUSH HL
 OR A
@@ -231,18 +228,14 @@ CP (HL)
 JR C,fzsl2
 LD (HL),A
 fzsl2:
-LD A,(0x0B)
-LD L,A
-LD H,0
+LD HL,253
 OR A
 SBC HL,DE
 CALL fzclamp
 LD (gzv_bt),A
 SBC A,A
 LD (gzv_bn),A
-LD A,(0x0A)
-LD C,A
-LD B,0
+LD BC,2
 LD H,D
 LD L,E
 OR A
@@ -263,6 +256,10 @@ JP gzdc_end
 ; may have overwritten them since: the BBC reuses them all the same, and so must we), R_NDT/R_NDB put back; else
 ; built and, when not moved, noted (fdk_nt) by gzdc_end with F_DROK = &80.  R_POLY clears F_DROK (_PA, gzsh_dr).
 ; Z: kept.  NZ: build.
+; (raster R5) the window is not in the key: f_discspans runs only in f_discs / f_disc2, inside F_FRAME after it sets
+; R_CL..R_CB = 2, 253, 1, 191 and before f_dots, and nothing between writes them (their only writers are F_FRAME,
+; R_INIT and F_PDOT, which f_dots calls later; T_GAME puts R_CT, FMLTU's P, back; LL42P leaves &06-&0F alone):
+; the key's window always equals the window, so those four compares never failed
 fdk_chk:
 LD HL,fdk_y
 LD A,(fzv_cy)
@@ -289,22 +286,6 @@ CP (HL)
 JR NZ,fdk_new
 INC HL
 LD A,(fzv_tab+1)
-CP (HL)
-JR NZ,fdk_new
-INC HL
-LD A,(0x0A)
-CP (HL)
-JR NZ,fdk_new
-INC HL
-LD A,(0x0B)
-CP (HL)
-JR NZ,fdk_new
-INC HL
-LD A,(0x0C)
-CP (HL)
-JR NZ,fdk_new
-INC HL
-LD A,(0x0D)
 CP (HL)
 JR NZ,fdk_new
 LD HL,(fdk_t)
@@ -339,10 +320,6 @@ LD A,(fzv_cx+1)
 LD (fdk_k+1),A
 LD A,(fzv_tab+1)
 LD (fdk_k+2),A
-LD HL,(0x0A)
-LD (fdk_k+3),HL
-LD HL,(0x0C)
-LD (fdk_k+5),HL
 LD HL,(0x1133)
 LD (fdk_t),HL
 LD A,0x80
@@ -358,7 +335,7 @@ DB 0
 fdk_r:
 DB 0
 fdk_k:
-DS 7
+DS 3
 fdk_t:
 DB 0
 fdk_b:
@@ -634,29 +611,6 @@ gzd_c2:
 LD A,IYH
 OR A
 RET
-; CR and CL into the clipped loops (when changed)
-gz_crcl:
-LD A,(0x0B)
-LD HL,gzv_lcr
-CP (HL)
-JR Z,gzcc1
-LD (HL),A
-LD (gzs_cr1+1),A
-LD (gzs_cr3+1),A
-LD (gzs_cr4+1),A
-LD (gzt_cr1+1),A
-LD (gzt_cr3+1),A
-gzcc1:
-LD A,(0x0A)
-INC HL
-CP (HL)
-RET Z
-LD (HL),A
-LD (gzs_cl2+1),A
-LD (gzs_cl3+1),A
-LD (gzt_cl2+1),A
-LD (gzt_cl3+1),A
-RET
 ; gzs loops: main set DE = &HW[k], HL = R_NDISCR+cy-k, BC = R_NDISCR+cy+k (H = B = its page);
 ; shadow HL = &0F00+cy-k, DE = &0F00+cy+k, B = count, C = CL in gzs_b2.  D' restored from L' on return.
 gzs_go:
@@ -691,7 +645,7 @@ gzs_d2:
 LD A,(gzv_t)
 LD (gzs_t2+1),A
 gzs_cl2:
-LD A,0
+LD A,2
 EXX
 LD C,A
 EXX
@@ -759,7 +713,7 @@ DEC L
 INC E
 EXX
 gzs_cr1:
-LD A,0
+LD A,253
 LD (HL),A
 LD (BC),A
 INC E
@@ -802,12 +756,12 @@ CP 0
 JP C,gzs_disp
 gzs_p3:
 gzs_cr3:
-LD (HL),0
+LD (HL),253
 gzs_cr4:
-LD A,0
+LD A,253
 LD (BC),A
 gzs_cl3:
-LD A,0
+LD A,2
 INC E
 DEC L
 INC C
@@ -898,22 +852,22 @@ gzt_c1b:
 ADD A,0
 LD (BC),A
 gzt_cr1:
-LD (HL),0
+LD (HL),253
 JR gzt_n
 gzt_p2:
 gzt_c1c:
 ADD A,0
 LD (HL),A
 gzt_cl2:
-LD A,0
+LD A,2
 LD (BC),A
 NOP
 JR gzt_n
 gzt_p3:
 gzt_cr3:
-LD (HL),0
+LD (HL),253
 gzt_cl3:
-LD A,0
+LD A,2
 LD (BC),A
 gzt_n:
 INC DE
@@ -945,8 +899,6 @@ gzv_t:
 DB 0
 gzv_dir:
 DB 0
-gzv_lcr:
-DB 0,0
 ; the disc's centre, radius and half-width table (f_cx/f_cxh, f_cy, f_r, fpr_ld2+2: fdk_chk's key)
 fzv_cx:
 DW 0
@@ -1098,12 +1050,11 @@ ADD A,A
 ADD A,A
 LD E,A
 fzt13:
+; (raster R5) CT = 1, CB = 191: F_FRAME's window (f_text1 runs before f_discs: see fdk_chk)
 LD A,E
-LD HL,0x0C
-CP (HL)
+CP 1
 JR C,fzt14
-INC L
-LD A,(HL)
+LD A,191
 CP E
 JR C,fzt16
 PUSH DE
@@ -1516,23 +1467,16 @@ LD A,(LM_22CB)
 OR A
 JP M,fzgk_km
 ; fast path: not an edge column, all 8 lines inside R_CT..R_CB
+; (raster R5) the window is F_FRAME's (CT = 1, CB = 191: f_text2 runs in the frame; see 21_raster2's stars), so a
+; text row r (0..23: lines 8r..8r+7) is inside unless r = 0 (line 0 is above CT)
 LD A,E
 DEC A
 CP 30
 JR NC,fzgk
 LD A,(0xDE)
 LD D,A
-ADD A,A
-ADD A,A
-ADD A,A
-LD HL,(0x0C)
-CP L
-JR C,fzgk_y
-LD B,A
-LD A,H
-SUB B
-CP 7
-JR C,fzgk_y
+OR A
+JR Z,fzgk_y
 ; screen &4000 + (row >> 2) * 256 + (row AND 3) * 64 + 2 * column, font &2C00 + (char - 32) * 8
 LD A,D
 RRCA
@@ -1591,13 +1535,12 @@ ADD A,A
 ADD A,A
 ADD A,A
 LD B,A
-LD HL,(0x0C)
-LD A,L
+LD A,1
 SUB B
 JR NC,$+3
 XOR A
 LD IXH,A
-LD A,H
+LD A,191
 SUB B
 RET C
 CP 7
@@ -2834,6 +2777,10 @@ gzp_f8:
 LD A,(0x0FC8)
 LD (LB5_AAC2),A
 LD C,A
+; (raster R5) the window is a constant in R_POLY: T_POLY's callers (f_ship's faces, f_item's fins and polygon
+; details, the hangar's fh_rect) all run in F_FRAME between its window set-up (CL, CR, CT, CB = 2, 253, 1, 191) and
+; f_dots (F_PDOT, which writes R_CT, comes after them; see fdk_chk): B = CL, C = CR + 1 - CL, r_cr1 = CR + 1 and the
+; row clamp 1..191 as immediates
 ; the scan (C = n), unrolled (entered at vertex n - 1, downwards): D = ymin, E = ymax, C = top (the last of the
 ; minima), IXL = vertices outside CL..CR (B = CL, C = CR + 1 - CL or 0)
 gzp_8:
@@ -2844,14 +2791,7 @@ LD L,A
 LD H,0x0E
 LD D,(HL)
 LD E,D
-LD A,(0x0A)
-LD B,A
-LD A,(0x0B)
-INC A
-SUB B
-JR NC,$+3
-XOR A
-LD C,A
+LD BC,0x02FC
 LD IXL,0
 ; (size) one loop over the vertices n-1 .. 0 (L = &E0 + k: y at &0EE0 + k, x at &0EC0 + k); the first vertex's y
 ; test changes nothing (D = E = its y, IYL = its index already).  0.2 polygons/iter, ~5 NOPs a vertex more.
@@ -2889,21 +2829,17 @@ LD (gzp_w1+1),A
 LD (gzp_w2+1),A
 LD A,IXL
 LD (0x0FCE),A
-LD A,(0x0B)
-INC A
+LD A,254
 LD (0x0FCF),A
 LD A,E
 LD (hzp_ym+1),A
 LD A,D
-LD HL,0x0C
-CP (HL)
-JR NC,$+3
-LD A,(HL)
+OR A
+JR NZ,$+3
+INC A
 CP E
 JR NC,hzp_r0
-INC L
-CP (HL)
-JR Z,gzp_y2
+CP 192
 JR C,gzp_y2
 ; no rows in the window: B = D = 0 on the way out (f_item's compiled fit8 adds DE as Y)
 hzp_r0:
@@ -2915,9 +2851,9 @@ LD (0x0FCB),A
 LD IYL,A
 LD A,E
 DEC A
-CP (HL)
-JR C,$+3
-LD A,(HL)
+CP 191
+JR C,$+4
+LD A,191
 LD (0x0FCC),A
 INC A
 LD (0x0FCD),A
@@ -3150,8 +3086,7 @@ LD A,(0x0FCD)
 SUB E
 LD B,A
 PUSH BC
-LD A,(0x0A)
-LD C,A
+LD C,2
 LD A,(0x0FCF)
 LD D,A
 LD A,E
