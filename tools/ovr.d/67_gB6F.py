@@ -249,7 +249,28 @@ for _o,_p,_nf in ((11,24,13),(12,26,13),(7,15,14)):
     assert len(_fb)==_nf,(_p,len(_fb))
     _gbfprt+=list(reversed(_fb))
     DROP('B6',_b,_e); LALIAS[f'LB6_{_b:04X}']=f'LB6_{_a:04X}'
+# The Cobra pirate's details (FC_S24_D) are the Cobra's (FC_S11_D) with colour 3 as 8: FC_S11_D serves both, gbf_iv's
+# CP at gbf_ivj (patched by gbf_pir to type - 21: 3 for type 24 only) turns 3 into 8.  Checked: no other type's fin or
+# detail colour equals its type - 21.
+def _gbfdl(t):
+    d=_gbfpl(f'FC_S{t}_D'); out=[]; p=d
+    for _ in range(2):
+        k=snapbyte('B6',p); p+=1
+        for _ in range(k):
+            n=snapbyte('B6',p+3); out.append(p+2); p+=4+n
+    return d,p,out
+_a,_ae,_ac=_gbfdl(11); _b,_be,_bc=_gbfdl(24)
+assert _ae-_a==_be-_b
+for _k in range(_be-_b):
+    _x,_y=snapbyte('B6',_a+_k),snapbyte('B6',_b+_k)
+    assert _x==_y or (_a+_k in _ac and _x==3 and _y==8),(_k,_x,_y)
+for _t in range(1,34):
+    if _t!=24: assert all(snapbyte('B6',_c)!=(_t-21)&255 for _c in _gbfdl(_t)[2]),_t
+DROP('B6',_b,_be); LALIAS[f'LB6_{_b:04X}']=f'LB6_{_a:04X}'
 _gbfpir=f'''gbf_pir:
+LD A,E
+ADD A,235
+LD (gbf_ivj+1),A
 LD HL,0x2323
 LD A,E
 CP 15
@@ -487,6 +508,10 @@ LD HL,(0xD4)
 INC HL
 INC HL
 LD A,(HL)
+gbf_ivj:
+CP 0
+JR NZ,$+4
+LD A,8
 PUSH HL
 @C LB6_922F
 POP HL
@@ -1049,7 +1074,7 @@ CALL gbf_dfl
 @C LB6_82D8
 LD A,E
 LD (LB6_81CF),A
-LD A,0
+XOR A
 LD (LB6_AD66),A
 LD A,0x80
 LD (LB6_BC23+16),A

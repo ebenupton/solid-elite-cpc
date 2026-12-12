@@ -2027,8 +2027,6 @@ LD HL,0
 LD D,H
 LD E,H
 RET
-zf_s:
-LD B,0
 zf_s0:
 LD HL,0xFFFF
 LD D,H
@@ -2323,7 +2321,6 @@ LD B,0
 RET
 LB7_AD29:
 ASSERT (HIGH(LM_7000)&1)==0
-LD BC,(0x10)
 LD A,C
 SUB B
 JR NC,zqp9
@@ -2514,8 +2511,8 @@ LD D,B""")
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB523); refs['B7'].add(0xB567)
 # pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
-_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
-_p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
+_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\n'))
+_p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\n'
 assert _tt.count(_p2)==1
 if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p2,_p2+'pc_abdfq:\n'))
 _e,_tt=OV.get(('B7',0xAA87),(0,''))
