@@ -2007,8 +2007,11 @@ Commit 68bace7; all 35 replayable cov sessions IDENTICAL on its build.
 | (W) the stars (21_raster2 stw): no per-frame window compare and no stw_new (the clip operands remade on a window change): CL 2, CR - CL 251, CT 1, CB + 1 - CT 191, CB 191, stw_wh 1 assembled in.  T_STARPLOT runs at F_FRAME's end, after f_dots, where R_CT is F_PDOT's GPCT (T_GAME's copy of R_CT, 1 in the frame); checked on a build that wrote row 31 (cpce stops) on any other window at the star set-up and in the text overlay: gate and all 35 sessions clean | -117 | ~-30 |
 | (B) tzoe: count 1 means L < b <= R, so no empty-span / R = 0 tests | -6 | ~-1 |
 | szq3c's A w1 strip shared with B as well (0.5/iter, +3 NOPs each: ~8 B/NOP; the other j = 1 strips are ~4 B/NOP, left) | -12 | ~+2 |
-Totals for the round: cb.py code 68608 -> 67991 (-617), data 21462; segs 67074 -> 66405 (-669); gate POISON=0
-59530 -> 59310 (-220), live+POISON pass, farcheck 0 / --all 0.
+| (W) the text overlay (f_text1's fzt13, f_glyph's fast-path test and fzgk_y's clip) with CT = 1, CB = 191: a row r
+(0..23) is wholly inside unless r = 0 (same trap build) | -16 | ~-3 |
+Totals for the round: cb.py code 68608 -> 67975 (-633), data 21462; segs 67074 -> 66389 (-685); gate POISON=0
+59530 -> 59304 (-226), live+POISON pass, farcheck 0 / --all 0; all 35 replayable cov sessions IDENTICAL on the
+final build (s36f has no snaps).
 Not kept: szq's k0 / k<c> equality tests looked dead by (B) (N1 > N0, N(c+1) > Nc) but szg's padding and shift
 make both equalities real.  The j = 1 strips' sharing (~80 bytes, ~7 strips/iter at +3 NOPs: 3.8 B/NOP).
 Left for other roles: 30_planet's PC_ROWS cache key (zck2 / zck3) compares the window too, and PC_ROWS runs in

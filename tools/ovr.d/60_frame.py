@@ -1050,12 +1050,11 @@ ADD A,A
 ADD A,A
 LD E,A
 fzt13:
+; (raster R5) CT = 1, CB = 191: F_FRAME's window (f_text1 runs before f_discs: see fdk_chk)
 LD A,E
-LD HL,0x0C
-CP (HL)
+CP 1
 JR C,fzt14
-INC L
-LD A,(HL)
+LD A,191
 CP E
 JR C,fzt16
 PUSH DE
@@ -1468,23 +1467,16 @@ LD A,(LM_22CB)
 OR A
 JP M,fzgk_km
 ; fast path: not an edge column, all 8 lines inside R_CT..R_CB
+; (raster R5) the window is F_FRAME's (CT = 1, CB = 191: f_text2 runs in the frame; see 21_raster2's stars), so a
+; text row r (0..23: lines 8r..8r+7) is inside unless r = 0 (line 0 is above CT)
 LD A,E
 DEC A
 CP 30
 JR NC,fzgk
 LD A,(0xDE)
 LD D,A
-ADD A,A
-ADD A,A
-ADD A,A
-LD HL,(0x0C)
-CP L
-JR C,fzgk_y
-LD B,A
-LD A,H
-SUB B
-CP 7
-JR C,fzgk_y
+OR A
+JR Z,fzgk_y
 ; screen &4000 + (row >> 2) * 256 + (row AND 3) * 64 + 2 * column, font &2C00 + (char - 32) * 8
 LD A,D
 RRCA
@@ -1543,13 +1535,12 @@ ADD A,A
 ADD A,A
 ADD A,A
 LD B,A
-LD HL,(0x0C)
-LD A,L
+LD A,1
 SUB B
 JR NC,$+3
 XOR A
 LD IXH,A
-LD A,H
+LD A,191
 SUB B
 RET C
 CP 7
