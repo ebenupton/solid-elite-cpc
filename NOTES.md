@@ -2021,6 +2021,49 @@ zins as a jump into zput's body (-9 B a side, +4 NOPs x 2/iter); f_lasers' four 
 be code-segment data named by one routine); F_LINE/F_CLOUD/F_SHPPT's record stores as one subroutine (net ~0).
 The fb_x..f_gy drop on top of this (-9 data; the PDESC scan reads this layout's bytes there either way) was linked and
 gated (59514, pass): segs 66937, +14 against without it (the partition moved), so it was left out.
+## Raster and frame files for size, round 5, 12 December 2026 (role raster R5, on master 19101db)
+Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Angle: producer/consumer invariants between
+the frame layer (and PC_ROWS) and the raster, each proved from the BBC source and checked by PROFCNT over the gate
+and the 36 replayable cov sessions on 19101db's build (the removed tests never took / the removed code never ran).
+Two invariants:
+- (W) the clip window is a constant wherever f_discspans and R_POLY run: F_FRAME sets R_CL, R_CR, R_CT, R_CB = 2, 253,
+  1, 191, and before f_dots nothing writes them (the only writers in the BBC source are F_FRAME, R_INIT and F_PDOT,
+  which f_dots calls; T_GAME puts R_CT, FMLTU's P, back; LL42P leaves &06-&0F alone).  f_discspans runs only in
+  f_discs / f_disc2, T_POLY's callers (f_ship, f_item's fins and details, the hangar's fh_rect) only in f_ships /
+  ff_lin.  Checked: fdk_chk's window compares never failed (gate 967 / sessions 324-5615 keys each, all equal).
+- (B) disc boundaries are inside their span and sorted: PC_ROWS (30_planet) inserts a crossing x only for
+  L < x <= R (x <= L flips the colour, x > R is dropped; zrb's pair likewise) in order, so a row's new list is
+  L < N1 <= .. <= Nc <= R, and the old list (a previous frame's new list, kept with its span and count) the same.
+  szg's lists for a changed count stay non-decreasing (padded with R + 1, or shifted down onto L).
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| (W) fdk_chk's key without the window (four compares; gzdc_end's two stores; fdk_k 7 -> 3 bytes) | -44 | ~-38 |
+| (W) f_discspans: gz_crcl gone (the clipped loops' CL / CR slots assembled as 2 / 253), the clip tests and fzclamp set-ups as immediates | -68 | ~-6 |
+| (W) R_POLY phase A: B = CL, C = CR + 1 - CL, r_cr1, the 1..191 row clamp and fzq's CL as immediates | -17 | ~-10 |
+| (B) szq's A copies: f<j> (old boundary left of the previous new one) never takes in A: node j-1 drew nothing, so O(j-1) >= N(j-1), and O(j) >= O(j-1); 9 tests and blocks gone | -45 | ~-3 |
+| szq's A copies share their cold strips (node j >= 2: 12 strips) with B: WL store (LD H,A / LD H,N<j>; c = 3: LD (szwl3),A, EX AF,AF' round LD A,N<j>) then JP into B's identical body (checked instruction for instruction at link time) | -187 | ~+2 (0.5 strips/iter) |
+| (B) tz1s / tz2s: the old boundary's clamps to L / R + 1 and tz1s's "nothing to draw" tests (span unchanged: never), tz2_k1 / k2 | -49 | ~-15 |
+| (B) tzoe: both strips always there (tzoe_f / tzoe_n and their tests gone); szr's loop: no x <= L or x > R case | -36 | ~-5 |
+Totals: cb.py code 68608 -> 68126 (-482), data 21462 (same); link.log segs after packing 67074 -> 66679 (-395);
+gate POISON=0 59530 -> 59340 (-190), live+POISON pass, farcheck 0 / --all 0.
+Commit 68bace7; all 36 replayable cov sessions IDENTICAL on its build.
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| (W) the stars (21_raster2 stw): no per-frame window compare and no stw_new (the clip operands remade on a window change): CL 2, CR - CL 251, CT 1, CB + 1 - CT 191, CB 191, stw_wh 1 assembled in.  T_STARPLOT runs at F_FRAME's end, after f_dots, where R_CT is F_PDOT's GPCT (T_GAME's copy of R_CT, 1 in the frame); checked on a build that wrote row 31 (cpce stops) on any other window at the star set-up and in the text overlay: gate and all 36 sessions clean | -117 | ~-30 |
+| (B) tzoe: count 1 means L < b <= R, so no empty-span / R = 0 tests | -6 | ~-1 |
+| szq3c's A w1 strip shared with B as well (0.5/iter, +3 NOPs each: ~8 B/NOP; the other j = 1 strips are ~4 B/NOP, left) | -12 | ~+2 |
+| (W) the text overlay (f_text1's fzt13, f_glyph's fast-path test and fzgk_y's clip) with CT = 1, CB = 191: a row r
+(0..23) is wholly inside unless r = 0 (same trap build) | -16 | ~-3 |
+Totals for the round: cb.py code 68608 -> 67975 (-633), data 21462; segs 67074 -> 66389 (-685); gate POISON=0
+59530 -> 59304 (-226), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL on the
+final build (s36f has no snaps).
+Merged with master 0d513f6 (shipsB6 R5): cb.py code 68259 (master) -> 67626 (-633), data 21421; segs 66923 (master)
+-> 66313 (-610); gate POISON=0 59514 (master) -> 59294 (-220), live+POISON pass, farcheck 0 / --all 0; all 36
+replayable cov sessions IDENTICAL on the merged build.
+Not kept: szq's k0 / k<c> equality tests looked dead by (B) (N1 > N0, N(c+1) > Nc) but szg's padding and shift
+make both equalities real.  The j = 1 strips' sharing (~80 bytes, ~7 strips/iter at +3 NOPs: 3.8 B/NOP).
+Left for other roles: 30_planet's PC_ROWS cache key (zck2 / zck3) compares the window too, and PC_ROWS runs in
+f_discs under (W): those compares never fail either (shipsB6's file).
 
 ## Flight logic, ship AI, lighting, dials and B4 for size, round 5 (role logicB4, fresh eyes, 12 December 2026, on master 19101db)
 Files as rounds 3/4.  Angle: leftovers.  Much of these files was written when the gate compared every byte, so they
