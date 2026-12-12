@@ -2019,3 +2019,5 @@ Priced and left: the PC_ROWS cache keys as a ztkeys call from zcmiss (-17 B, ~+7
 zput's (-33 B per side, +3 NOPs x ~10 rows/iter); vzm1/vzm's two R_F/PC_ST/R_M1 tails as one (-19 B, ~+6 NOPs);
 zins as a jump into zput's body (-9 B a side, +4 NOPs x 2/iter); f_lasers' four lines as a loop (-6 B: its table would
 be code-segment data named by one routine); F_LINE/F_CLOUD/F_SHPPT's record stores as one subroutine (net ~0).
+The fb_x..f_gy drop on top of this (-9 data; the PDESC scan reads this layout's bytes there either way) was linked and
+gated (59514, pass): segs 66937, +14 against without it (the partition moved), so it was left out.
