@@ -72,7 +72,9 @@ BIT 7,A
 JR NZ,zmw_r{e}
 """
     if not neg:
-        t+=f"""LD A,224
+        # zmw_far / zmw_t: also MA15's (43_logic4 M:3292, nz15m / nz15t: H = 0, A = INWK+31 there too)
+        t+=f"""zmw_far{k}:
+LD A,224
 LD L,157
 CP (HL)
 JR C,zmw_f{k}
@@ -85,7 +87,8 @@ CCF
 @J NC LM_32C9
 LD A,(187)
 """
-    t+=f"""LD IX,(56)
+    t+=f"""zmw_t{k}:
+LD IX,(56)
 LD (IX+31),A
 LD E,31
 LD L,125
@@ -256,10 +259,6 @@ LD (124),A
 LD A,H
 AND 127
 JR Z,zmu10
-LD H,A
-DEC A
-LD (6),A
-LD A,H
 zm1b:
 LD H,A
 LD A,L
@@ -382,12 +381,11 @@ LD A,(123)
 OR A
 RET''')
 
-# ---- tail of the 7EA4 routine (TAX..RTS of DVL3 divide-by-96): T = sign, T1 = 7-bit quotient built in C
+# ---- tail of the 7EA4 routine (TAX..RTS of DVL3 divide-by-96): (size) T = sign not stored (dead), T1 = 7-bit quotient built in C
 # (inverted: RL C takes the Z80 CP borrow = NOT the 6502 carry; CPL at the end). Unrolled x8; the last
 # step needs no subtraction (A is discarded). Exit: A = T1 OR T, Z80 carry = 0 as before; C/H/L dead.
 O('M',0x7FE3,0x7FFD,'''LD L,A
 AND 128
-LD (124),A
 LD H,A
 LD A,L
 ADD A,A
@@ -441,12 +439,9 @@ LD (6),A
 OR H
 RET''')
 
-# ---- FMLTU: A = alogh[log(A)+log(Q)]. Exits keep X = P. Entry carry survives both zero exits, so the
+# ---- FMLTU: A = alogh[log(A)+log(Q)]. Exits keep X ((size) the 6502's P = X is not made: dead). Entry carry survives both zero exits, so the
 # zero tests use INC/DEC. The FMLA operand slot is gone: the second log lookup is direct.
 O('M',0x7E67,0x7E8E,'''LD L,A
-LD A,C
-LD (12),A
-LD A,L
 INC L
 DEC L
 RET Z
@@ -1771,10 +1766,11 @@ RET''')
 
 # ---- MVS5: rotate vectors INWK+X (a) and INWK+Y (b) by 1/16 rad: a' = a - |a|/512 (+) (b EOR RAT2)/16,
 # b' = b - |b|/512 (+) -(a EOR RAT2)/16, with ADD's exact sign-magnitude rules (lzvs). IY -> a, IX -> b.
-# Leftovers as the 6502: Q = X, (T1 P) = the second term, K(1 0) = a', (S R) = b - |b|/512, and T = the
-# term's sign whenever the 6502 fell back to ADD (opposite signs with a result below 256).
+# Q = X and (T1 P) = the second term as the 6502 leaves them (used as temporaries here); (size) not K(1 0) = a',
+# (S R) = b - |b|/512, nor T (ADD's fallback sign): dead (every session's live masks have them dead at each snapshot,
+# and MVEIT's tail / the hangar's LL9 write them before any read).
 def _mvsadd(t):
-    # HL (+) DE, A bit 7 = term sign; T is written on ADD's fallback cases
+    # HL (+) DE, A bit 7 = term sign
     return f'''XOR H
 JP M,{t}o
 LD A,H
@@ -1799,13 +1795,10 @@ JR {t}d
 {t}s:
 AND 128
 LD H,A
-XOR 128
-LD (124),A
 JR {t}d
 {t}n:
 AND 128
 XOR 128
-LD (124),A
 LD E,A
 XOR A
 SUB L
@@ -1856,11 +1849,9 @@ LD A,C
 CALL lzvadd
 LD (IY+0),L
 LD (IY+1),H
-LD (86),HL
 LD H,(IX+1)
 LD L,(IX+0)
 CALL lzvb
-LD (122),HL
 LD A,(12)
 LD E,A
 LD A,(6)
@@ -1974,7 +1965,6 @@ CP 96
 JR NC,zpxoff
 CPL
 ADD A,1
-LD (124),A
 CPL
 ADC A,97
 JP LB4_894E
@@ -1984,7 +1974,6 @@ JP LB4_89AF
 zpx23:
 CP 96
 JR NC,zpxoff
-LD (124),A
 CPL
 ADD A,97''')
 
@@ -2159,14 +2148,11 @@ RET''')
 # (no caller in the port: dropped)
 O('M',0x7E8E,0x7F10)
 
-# ---- SQUA / SQUA2: (A P) = A^2 = QS(2A), T = A-1, X = 0, C clear; A = 0 gives 0 as MU1.
+# ---- SQUA / SQUA2: (A P) = A^2 = QS(2A), X = 0 ((size) not T = A-1: dead), C clear; A = 0 gives 0 as MU1.
 O('M',0x7DD7,0x7DFC,'''LM_7DD9:
 LD (12),A
 OR A
 JR Z,zsq0
-DEC A
-LD (124),A
-INC A
 ADD A,A
 LD L,A
 LD A,HIGH(LM_7000)

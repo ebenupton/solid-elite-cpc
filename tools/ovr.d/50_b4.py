@@ -142,25 +142,16 @@ AND 7
 LD H,A
 """
 def _cv5sub(sgn):   # base raw HL (its sign from sgn: a register, or 'AF' = saved in A') minus magnitude DE
-    # Where the 6502's MVS5 takes its rare path (|base| - |term| < 256: mvs5r/mvs5sm redo the sum with ADD) ADD
-    # leaves T = the term's sign (the opposite of the base's): stored here, as nothing overwrites T before MLOOP
-    # in the charts and other views (QQ11 <> 0)
-    n=_cv5l('n'); z=_cv5l('z'); p=_cv5l('p')
-    if sgn=='AF':
-        ga="EX AF,AF'"; gb=ga
-        ts="EX AF,AF'\nXOR 0x80\nLD (0x7C),A\nXOR 0x80\nEX AF,AF'\n"
-    else:
-        ga=f'LD A,{sgn}\nAND 0x80'; gb=ga
-        ts=f'LD A,{sgn}\nAND 0x80\nXOR 0x80\nLD (0x7C),A\n'
+    # (size) Where the 6502's MVS5 takes its rare path (|base| - |term| < 256: mvs5r/mvs5sm redo the sum with ADD)
+    # ADD leaves T = the term's sign: not made, T is dead (LL9 rewrites it in flight; with QQ11 <> 0 every cov
+    # session's live masks have it dead at every snapshot)
+    n=_cv5l('n'); z=_cv5l('z')
+    ga="EX AF,AF'" if sgn=='AF' else f'LD A,{sgn}\nAND 0x80'
     return f"""RES 7,H
 OR A
 SBC HL,DE
 JR C,{n}
 JR Z,{n}
-LD A,H
-OR A
-JR NZ,{p}
-{ts}{p}:
 {ga}
 OR H
 JP {z}
@@ -173,12 +164,9 @@ LD H,A
 def _cv5neg():
     t=''
     for sgn in ('B','AF'):
-        if sgn=='AF':
-            ts="EX AF,AF'\nXOR 0x80\nLD (0x7C),A\nXOR 0x80\nEX AF,AF'\n"; gb="EX AF,AF'"
-        else:
-            ts=f'LD A,{sgn}\nAND 0x80\nXOR 0x80\nLD (0x7C),A\n'; gb=f'LD A,{sgn}\nAND 0x80'
+        gb="EX AF,AF'" if sgn=='AF' else f'LD A,{sgn}\nAND 0x80'
         t+=f"""czCVneg{'A' if sgn=='AF' else sgn}:
-{ts}XOR A
+XOR A
 SUB L
 LD L,A
 SBC A,A
@@ -266,27 +254,19 @@ def _cv5s(pl):
     return ('czcv5p' if pl else 'czcv5s')+':\n'+t[:i]
 def _cv5c(x,y,pl):
     return f'LD DE,({x})\nLD BC,({y})\nCALL {"czcv5p" if pl else "czcv5s"}\nLD ({y}),HL\nLD ({x}),DE\n'
-# QQ11 <> 0 (a chart or other screen in flight: no gate iteration) needs the 6502's leftovers from the last pair:
-# the out-of-line MVS5 (40_logic LM_3E62, which makes them and tests TYPE for the planet's half steps itself) does
-# that pair, for size, instead of four inline copies; it uses IX and IY, and C and E are kept as the inline copy did
-def _mvs5call(x,y):
-    # (size) through bzm5c (MVEIT's body, the same unit): H = X, L = Y (HL is read before bzm5c's @C)
-    return f'LD HL,{x*256+y}\nCALL bzm5c\n'
 def _mvs5(rat,pairs,pl=False,ool=False):
-    # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11; the leftovers
-    # are always made (one planet an iteration: smaller code)
+    # pl: a planet (TYPE bit 7), upstream's half steps (b4c11a0/deb6a50): terms /32, shrink >> 11
+    # (size) RAT2 (146) is stored only for the out-of-line MVS5 (LM_3E62 reads it); the inline copies take its sign in
+    # IXH, and nothing else reads RAT2 before MVEIT writes it again (the gate's and the sessions' dead-store census)
     if pl:
         t=f"""LD A,({rat})
 ADD A,A
 JR NZ,bzNZp{rat}
-RRA
-LD (146),A
 JP {{done}}
 bzNZp{rat}:
 RRA
 LD L,A
 AND 0x80
-LD (146),A
 LD IXH,A
 XOR L
 CP 0x7F
@@ -294,23 +274,19 @@ LD A,L
 SBC A,0
 LD ({rat}),A
 """
-        for x,y in pairs[:-1]: t+=_cv5c(0x9C+x,0x9C+y,True)
-        x,y=pairs[-1]
-        # the leftovers only for QQ11 <> 0 (in flight LL9 rewrites them first), as for ships
-        t+=f'LD A,(0x81)\nOR A\nJR NZ,g4s_pv{rat}\n'+_cv5c(0x9C+x,0x9C+y,True)+f'JP g4s_pw{rat}\ng4s_pv{rat}:\n'+_mvs5call(x,y)+f'g4s_pw{rat}:\n'
+        for x,y in pairs: t+=_cv5c(0x9C+x,0x9C+y,True)
         return t+'LD B,0\nLD D,0\n'
     t=f"""LD A,({rat})
 ADD A,A
 JR NZ,bzNZ{rat}
 RRA
-LD (146),A
 LD IXH,A
 JP {{done}}
 bzNZ{rat}:
 RRA
 LD L,A
 AND 0x80
-LD (146),A
+{'LD (146),A' if ool else ''}
 LD IXH,A
 XOR L
 CP 0x7F
@@ -324,11 +300,9 @@ LD ({rat}),A
         assert pairs==((15,9),(17,11),(19,13))
         # (C and E are the caller's X and Y, kept round the loop as round each call)
         return t+f'LD HL,15*256+9\nbzol{rat}:\nCALL bzm5c\nINC H\nINC H\nINC L\nINC L\nLD A,H\nCP 21\nJR NZ,bzol{rat}\n'+'LD B,0\nLD D,0\n'
-    # the last pair makes the 6502's leftovers (P T1 K Q S R) only for QQ11 <> 0, where MLOOP sees them; in flight
-    # LL9 rewrites them first
-    for n,(x,y) in enumerate(pairs[:-1]): t+=_cv5c(0x9C+x,0x9C+y,False)
-    x,y=pairs[-1]
-    t+=f'LD A,(0x81)\nOR A\nJR NZ,bzlv{rat}\n'+_cv5c(0x9C+x,0x9C+y,False)+f'JP bzlw{rat}\nbzlv{rat}:\n'+_mvs5call(x,y)+f'bzlw{rat}:\n'
+    # (size) no leftovers (P T1 K Q S R from the last pair): LL9 rewrites them in flight, and with QQ11 <> 0 they are
+    # dead as well (every cov session's live masks: dead at every snapshot; nothing reads them before MLOOP)
+    for x,y in pairs: t+=_cv5c(0x9C+x,0x9C+y,False)
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
@@ -366,7 +340,6 @@ JP M,bzscx1
 LD HL,LM_37E2
 ADD HL,BC
 LD A,(HL)
-LD (0x0CCC),A
 LD (0x11),A
 LD A,(0x9D)
 LD HL,0xA0
@@ -392,7 +365,6 @@ ADD HL,BC
 LD A,(0x0CC5)
 AND 3
 OR (HL)
-LD (0x0CB4),A
 LD D,A
 AND 3
 LD C,A
@@ -1528,15 +1500,10 @@ JP LB4_B6BC
 {_czs[_czs.rindex("JP "):].split(chr(10))[1]}
 LD A,(0x9C)
 LD C,A
-LD (87),A
 LD A,(0x9D)
 LD E,A
-LD (88),A
-LD A,(0x9E)
-LD (89),A
 XOR A
 LD IXL,A
-LD (86),A
 LD B,A
 LD D,A
 JP LB4_B6BC'''
@@ -1643,15 +1610,14 @@ XOR C
 LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
-        # the last MAD's target (INWK+25/26) before it is the leftover (S R): kept in IY for czv4l
-        sv='LD IYH,D\nLD IYL,E\n' if b==0xB1 else ''
-        t+=f'LD DE,({b+2})\nLD A,({b+5})\nCALL czmadn\n'+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+sv+_czmad()+f'LD ({b+4}),DE\n'
+        t+=f'LD DE,({b+2})\nLD A,({b+5})\nCALL czmadn\n'+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+_czmad()+f'LD ({b+4}),DE\n'
     # (beta: INWK+11/13, +17/19, +23/25)
-    t+='JP czv4x\nczv4bz:\nLD IY,(0xB5)\nLD HL,0xA8\nCALL czm0f\n'
-    # In flight LL9 overwrites the MAD leftovers; in the charts and other views (QQ11 <> 0) MLOOP sees them, so there
-    # they are made as the 6502's last MAD (MVS4's mvs4d on INWK+21) leaves them: Q = BETA, (S R) = INWK+25/26 before
-    # it, and with m = |BETA| <> 0, T = sign(INWK+24 ^ BETA), (T1 P) = m * |INWK+24| with T1 |= T; m = 0: P = T1 = T = 0
-    t+='''JR czv4x
+    t+='LD B,0\nLD D,0\nRET\nczv4bz:\nLD HL,0xA8\nCALL czm0f\n'
+    # (size) no leftovers: the 6502's last MAD leaves Q, R, S, T, T1, P, which LL9 overwrites in flight; in the charts
+    # and other views (QQ11 <> 0) they are dead too (no read before the next write: every cov session's live masks
+    # have them dead at every snapshot with QQ11 <> 0, and nothing between MVEIT and MLOOP reads them)
+    t+='''LD D,0
+RET
 ; czm0f: the -0 -> +0 fix-ups of three vectors' two words (HL -> the first high byte; words at +0 and +2, vectors 6
 ; apart): a target -0 that a zero MAD (m = 0) leaves as +0.  Exit B = 0, HL and A changed, C D E kept.
 czm0f:
@@ -1685,42 +1651,6 @@ INC L
 INC L
 DJNZ czm0fa
 RET
-czv4x:
-LD A,(0x81)
-OR A
-JR NZ,czv4l
-LD B,0
-LD D,0
-RET
-czv4l:
-LD A,(0x42)
-LD (0x79),A
-LD (0x7A),IY
-AND 0x7F
-LD HL,0
-JR Z,czv4l2
-LD B,A
-LD A,(0xB4)
-AND 0x7F
-LD E,A
-LD D,0
-czv4l1:
-ADD HL,DE
-DJNZ czv4l1
-LD A,(0x42)
-LD E,A
-LD A,(0xB4)
-XOR E
-AND 0x80
-czv4l2:
-LD (0x7C),A
-OR H
-LD (0x06),A
-LD A,L
-LD (0x0C),A
-LD B,0
-LD D,0
-RET
 '''
     return t
 _MVBODY+='\n'+_czv4()+_cv5neg()+_CZMAD+_czmadd()
@@ -1749,7 +1679,7 @@ RET
 O('B4',0xA715,0xA766)
 
 # LL5: Q = SQRT(R Q), bit-pair method on HL = (remainder : incoming bits), root in D.  Exit A = X = remainder,
-# Y = 0, T = S = 0 as the 6502.
+# Y = 0 as the 6502; (size) the 6502's T = S = 0 is not made (dead: the gate's and the sessions' dead-store census).
 _sq='OR A\nSBC HL,DE\nJR NC,$+3\nADD HL,DE\nCCF\nRL D\nADD HL,HL\nADD HL,HL\n'
 O('B4',0xA7E1,0xA81B,'''LD HL,(121)
 LD C,L
@@ -1762,8 +1692,6 @@ CALL bzsq4
 LD A,D
 LD (121),A
 XOR A
-LD (123),A
-LD (124),A
 LD D,A
 LD E,A
 LD A,H
@@ -2914,8 +2842,6 @@ SRL A
 INC B
 CP C
 JR NC,bzl63
-LD HL,123
-LD (HL),B
 @C LB4_A81B
 LD HL,0x78
 bzl64:
@@ -3251,20 +3177,9 @@ AND 0x1F
 CP (HL)
 JR C,czfxs
 czfxf:
-LD A,(BC)
-ADD A,A
-LD (0x53),A
-ADD A,A
-LD (0x55),A
 INC BC
 LD A,(BC)
 LD (0x50),A
-INC BC
-LD A,(BC)
-LD (0x52),A
-INC BC
-LD A,(BC)
-LD (0x54),A
 CALL bzcp6
 czfx1:
 EXX
@@ -3384,7 +3299,6 @@ SRL A
 JR bzf93
 bzf94:
 LD C,0xFF
-LD (122),A
 LD IYH,A
 LD A,H
 LD (0x4A),A
@@ -3403,15 +3317,8 @@ LD IYH,A
 {_ovl('IYH',0x67,0x69,0x53)}LD (0x4C),A
 LD A,IXH
 LD (0x4D),A
-LD A,B
-LD (121),A
-LD A,IYH
-LD (122),A
-LD A,IXH
-LD (123),A
+; (size) Q R S are not stored here: bzf89 rewrites all three before anything reads them
 bzf89:
-LD A,C
-LD (12),A
 LD A,(0x50)
 LD B,A
 LD A,(0x4A)
@@ -3437,16 +3344,11 @@ LD A,(0x4E)
 CALL bzfmlb
 LD B,A
 LD (121),A
-LD A,IXL
-LD (124),A
-LD (122),A
 LD A,(0x4F)
 LD HL,0x55
 XOR (HL)
 XOR IXH
 {_l38(0)}LD L,A
-LD A,IXH
-LD (123),A
 LD A,E
 RRCA
 RRCA
@@ -3799,7 +3701,6 @@ LD (0x57),A
 LD (0x58),A
 BIT 7,E
 JR Z,czCDv12
-LD (0x59),A
 LD A,L
 LD H,B
 LD L,B
@@ -3954,7 +3855,6 @@ JR NC,czCPS4
 XOR A
 SUB L
 LD L,A
-LD (0x56),A
 SBC A,A
 SUB H
 LD H,A
@@ -3971,7 +3871,6 @@ JR NC,czCPS4
 XOR A
 SUB L
 LD L,A
-LD (0x56),A
 SBC A,A
 SUB H
 LD H,A

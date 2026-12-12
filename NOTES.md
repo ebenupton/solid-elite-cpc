@@ -1975,3 +1975,27 @@ cb.py code 69068 -> 68783 (-285), data 21792; gate POISON=0 59494 -> 59497 (+3, 
 farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.
 Merged with master 7a6d593 (shipsB6 R4): cb.py code 68893 (master) -> 68608 (-285), data 21462; gate POISON=0 59522
 (master) -> 59530 (+8, relayout), live+POISON pass, farcheck 0 / --all 0.
+
+## Flight logic, ship AI, lighting, dials and B4 for size, round 5 (role logicB4, fresh eyes, 12 December 2026, on master 19101db)
+Files as rounds 3/4.  Angle: leftovers.  Much of these files was written when the gate compared every byte, so they
+make the 6502's temporaries (P Q R S T T1 K, SC, RAT2 ...) exactly where a reader might see them; under live masks most
+are dead.  Evidence for each store dropped: (1) every cov session's live masks (bbc.snaps + live.dead; scratch
+logicR5_tools/qlive.py) have P Q R S T T1 K COL X1 Y1 Y2 SC dead at every snapshot, QQ11 <> 0 included; (2) cpce's
+dead-store census (DSTORE) on the gate and on cov session replays (scratch dsrun.sh: PROFCNT + DSTORE per session on the
+base build; dsj.py / dsread.py join the censuses by (file, label, k-th instruction) and list each writer's recorded
+readers): a store goes only when no reader is recorded anywhere and the code after it was read to see why.  The census
+covers flight iterations only, so docked callers were checked by hand (BOX's second LOIN reads X1, so LOIN's swapped
+X1 stays; COL, read by PIXEL outside record mode, stays wherever a non-record caller exists).
+| change | cb.py bytes (~, by step) | NOPs/iter (annotation, ~) |
+|---|---|---|
+| czv4 (MVS4 x3) and MVEIT's MVS5 pairs: no QQ11 <> 0 leftovers (czv4l's Q R S T T1 P, the last pair's out-of-line call through bzm5c); the inline MVS5's T (ADD's fallback sign) and LM_3E62's K and (S R) / T not stored; RAT2 (146) stored only for the out-of-line pitch group (LM_3E62 reads it; TACTICS and HAL5 set it before their reads) | -235 | -140 |
+| LOIN: UP and DOWN as one loop (the row step dzLst, its H delta &F8 / 8 patched per line; the exit tests it); the row step itself 16 bytes, not 21 (bit 6 of H after the step says "wrapped"; the L borrow / carry folds into one SBC / ADC); the SWAP exchange shared (dzLswp); the pixel mask made in dzLxy; SC, S and R not left at the exit (dzLsc gone; Y = E still made: BOX's tail call hands it on) | -137 | -5 |
+| SPS2 (compass): the quotient is \|A\| / 10, a function of \|A\| >> 1: 64-entry table, not 128; Y by LD E,0 : RET Z | -69 | -2 |
+| GFORCE tests in pxpat and PIXEL: GFORCE is non-zero only inside HFS1, which draws circles (no stardust pass, no PIXEL) | -15 | -3 |
+| MA15's FAROF / MA27 head (43_logic4 M:3292, nz15m/nz15t) jump into MALW's copy (40_logic _mwtail: zmw_far, zmw_t) by plain JP | -35 | ~+1 |
+| face loop (LL9): XX12+2..5 not made at the exit (XX12 / XX12+1 are read: 72_gM gmbl1); bzf94's Q R S (bzf89 rewrites them) and bzf89's P R S T; MV40's m = 0 K; DVID3B2's first K+3; LL61's S; PROJ's negated K | -70 | -4 |
+| maths leftovers: FMLTU's P = X, MULT1's T1 = q-1, DV's T, SQUA's T, PX22's T x2, LL5's S = T = 0, DVIDT's (P+1 P) / \|Q\| / T, CHKON's P+1, DOT's X1 and Y1-1, BUMP2/REDU2's T | -53 | -12 |
+| dials: DIL's SCH += 2 (every bar sets SC first) and &CB2 (never read: bzqdseg takes the line count from &CB1); SCAN's &CB4 and &CCC, DOT's &CAC (never read) | -31 | -3 |
+Totals: cb.py code 68608 -> 67957 (-651), data 21462 (same); link.log segs (after packing) 69869 -> 69218; gate POISON=0
+59530 -> 59346 (-184), live+POISON pass, farcheck 0 / --all 0.  Sessions IDENTICAL: pn2 dm5 py1 kc2 mf1 cr2 (after the
+MVS5/czv4 step); mf1 md1 tr1 kc2 dm5 pt3 with POISON=1 on this commit's build.

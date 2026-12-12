@@ -113,7 +113,6 @@ hk_dkr:
 CCF
 RET
 hk_bump:
-LD (124),A
 ADD A,C
 JR NC,hk_bp1
 LD A,255
@@ -129,7 +128,6 @@ LD C,128
 hk_bpr:
 RET
 hk_redu:
-LD (124),A
 LD L,A
 LD A,C
 SUB L
@@ -363,15 +361,12 @@ RET NZ
 
 # ---- pxpat (M 2FA4-2FC2): the SMC opcode stores for the dust plotters; QQ11 OR GFORCE tested without the carry
 # (INC/DEC: the compiled code kept it with PUSH AF). Values as x6z's IMMFIX'd compiled form.
-refs['M'].add(0x22BE); refs['M'].add(0x283B); refs['M'].add(0x285F); refs['B4'].add(0x8929)
-O('M',0x2FA4,0x2FC2,'''LD A,(LM_22BE)
-LD L,A
-LD A,(129)
+refs['M'].add(0x283B); refs['M'].add(0x285F); refs['B4'].add(0x8929)
+# (size) GFORCE is not tested: it is non-zero only inside HFS1 (set, the rings drawn by CIRCLE2, cleared), and no
+# pass that calls pxpat (STARS1/2/6, nWq, FLIP) runs there
+O('M',0x2FA4,0x2FC2,'''LD A,(129)
 INC A
 DEC A
-JR NZ,hpx_n
-INC L
-DEC L
 JR NZ,hpx_n
 LD A,201
 LD (LB4_8929),A

@@ -557,19 +557,15 @@ gc_hl6:
 JP zacc_clr6''')
 
 # ---- B4 PIXEL2's JMP H_STAR and PIXEL / PX2 / PXOFF (894E-89B2): H_DOT's test in line (QQ11 OR GFORCE = 0: hdA,
-# then G_PDOT as H_DOT's return drop would), else the dot (or two rows when ZZ < 80) straight into the CPC screen.
+# then G_PDOT as H_DOT's return drop would; (size) GFORCE is non-zero only inside HFS1, whose rings are circles:
+# no PIXEL there), else the dot (or two rows when ZZ < 80) straight into the CPC screen.
 # Exit as the 6502: A = the last screen byte written, X = x AND 3, Y kept.  (63_data's ylookup site at 895E is in here.)
-refs['M'].add(0x2F54); refs['M'].add(0x22BE); refs['B4'].add(0x8259)
+refs['M'].add(0x2F54); refs['B4'].add(0x8259)
 _O('B4',0x894E,0x89B2,'''@J LM_2838
 LB4_8951:
 LD (LM_2F54),A
 LD D,A
-EX AF,AF'
-LD A,(0x81)
-LD HL,LM_22BE
-OR (HL)
-LD L,A
-EX AF,AF'
+LD HL,(0x81)
 INC L
 DEC L
 JR NZ,gc_px1
