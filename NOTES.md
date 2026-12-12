@@ -1851,3 +1851,33 @@ Priced and left:
 - an inline-token helper for the 16 LD A,n : @C DETOK sites: needs an F_ thunk in the runtime, nets ~+3.
 - the remaining cold UI code (70_cold, 72_gM) is at ~2.2-2.5 bytes per 6502 instruction; DOENTRY (3.1) keeps BIT
   tests for BAY's carry, HME2 (3.1) and the MA tails (2.8-3.0) are tests between calls.
+## Raster and frame files for size, round 4, 12 December 2026 (role raster R4, on master dfb809c, merged 63c3b31)
+Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Method as round 3 (flight PROF/PROFCNT per label,
+the never-run union of the gate and the 35 replayable cov sessions); the new angle was "defensive" code that the
+frame layer makes impossible, and runs/tails that one copy can serve.  Edits to generated text are post-passes on the
+final override text (asserted counts), at the end of 22_raster3.py.
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| no clip in the disc rows: every R_NDISCL/R span is inside CL..CR or empty (fzfast only inside the window; fzslow's thresholds give L = CL, R = CR; the fills write 255/0; kept rows have the same window in fdk_chk's key; F_FRAME sets 2..253).  sz1_d's clamps never ran in the gate or any session.  Gone: sz1_d / rz2 / szr / tzdg clamps and their CL/CR patching, sz1_c and tzr's clip tests (szm_lp jumps to sz1_cf / tzrf), the RWS_FAST switch (and fzfast/fzslow's &18FF stores), and sz1's overlapping-spans strips (only a changed clip could make an overlap reach sz1_d: now JR sz1_ap) | ~-330 | ~-220 |
+| szwx_r / szkx_r: CALL szw_r / szk_r then the row exit, in place of their own 128-byte runs and edges | -307 | ~+30 (3.3 strips of each/iter, +8 each) |
+| rzs (the disc span core) patches szw_j and jumps to szw_lw: the same jump-in run (offset 128-2k, end 126 on) and right edge | -139 | ~+10 |
+| f_glyph's edge columns through gzgu's loop with a font-byte mask (fzgm_m: AND &3F for column 0 = screen AND &33, AND &FC for column 31 = AND &CC) in place of OR A; fzgl's masked copy gone | -65 | ~+4 |
+| f_hwbuild without the 6502's leftovers (&D2, &E0, Y, A: its two callers reload A and always rebuild the rows after it; F_FRAME restores &D2-&E1) | -56 | -1 |
+| tzl_1's colour / black strips end in tzr's (tzr_cm / tzr_bm); tzb_lb2 = tzb_lb; one T_SPAN call for the sight's two spans (fzsg_spn); f_discs' three T_DISCROWS exits as one; tzrf's exits through tz_d1 | ~-115 | ~+5 |
+| R_SETBUF slots read from szv_* at sites run under ~1.1/iter (rzx6/7/8/12/13/30/31/37/48/51/56/58, rzm_ixh, tzbs0/1) | -24 | ~-5 |
+| dummy operand words (_dum) nothing references (incl. rep's, gone with 63c3b31) dropped; szg's, szr's, rzp's, zrow1's, szck and szv_dl/dr/ix variables into the szpt / szyp table holes (sz1_left's old room) | ~-75 | 0 |
+Totals on dfb809c: cb.py code 71743 -> 70682 (-1061), data 21792 (same); gate POISON=0 59652 -> 59457 (-195);
+live+POISON pass; farcheck 0 / --all 0.  Merged with 63c3b31 (rep's dummy-word stores gone, so its five dummies
+dropped too): cb.py code 70158, gate POISON=0 59417 (master 59625), live+POISON pass, farcheck 0 / --all 0, all 36
+replayable cov sessions IDENTICAL (s36f has no snaps).
+Priced and left:
+- szr by tzdg (rzp's rzp_rq path), tried: -359 bytes for +463 NOPs (szr is 1.18/iter and tzdg's dirty-extent set-up
+  is far slower); tzdg taking clean rows the other way saves nothing.
+- szq's A copies' cold nodes (~400 bytes, <10 NOPs): A sets WL (H') at its first strip and B never does, so handing
+  A's node k to B needs WL found ahead (the node conditions again); no cheap form found.
+- szk's run as szw's (A = colour run, one tail): ~3.4 B/NOP; zpb_s by zspan: zspan's unit is fixed only by layout
+  and its L (row) cannot cross an @C; the gzs class copies, the fzfs fast loops and fzl_dot's three axes as loops:
+  1.2-2 B/NOP; fzsl_all, f_disc2's second-planet case, the edge columns: plausible, kept.
+- R_SETBUF slots at n ~1.1-1.2 (rzx35/36/52): -1 byte each for ~+0.5 NOP.
+- R_SETBUF's list keeps only labels defined when it is built (22_raster3 "R_SETBUF again"): a slot variable moved
+  into a hole filled after that point loses its updates (found the hard way: gate SCREEN diff at iter 63).

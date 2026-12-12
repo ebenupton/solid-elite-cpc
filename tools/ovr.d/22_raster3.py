@@ -2852,7 +2852,7 @@ OV[_K0]=(_b,_t.replace(_a,_a.replace('LD (HL),A\nINC L\nszw_j:','szw_lw:\nLD (HL
 # (raster R4) dummy operand words (_dum: labels + DW 0) for replaced code that nothing reads or writes any more
 # (no reference left in the linked code): dropped (an undefined label would fail the assembly if one were used)
 _r4dead=['OB5d_8000','OB5d_8A4A','OB5d_8C0E','OB5d_8A50','OB5d_8C13','OB5d_8A3E','OB5d_8C03','OB5d_8A44','OB5d_8C09','OB5d_8A26',
- 'OB5_964A','OB5_9650','OB5_9656','OB5d_88C3','OB5d_88C8','OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E']+_RZOLD
+ 'OB5_964A','OB5_9650','OB5_9656','OB5d_88C3','OB5d_88C8','OB5d_8D79','OB5d_8E05','OB5d_8E0F','OB5d_8E1C','OB5d_8E21','OB5d_8854','OB5d_885C','OB5d_8878','OB5d_8881','OB5d_8889','OB5d_889E']+_RZOLD
 for _k,(_b,_t) in list(OV.items()):
     if _k[0] not in ('B5','B5d'): continue
     _ls=_t.split('\n'); _o=[]; _i=0
