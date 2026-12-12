@@ -1945,27 +1945,13 @@ JP M,zfr
 LD E,A
 AND 7
 JR Z,zfb
-XOR 7
-ADD A,A
-LD (zfsj+1),A
+; (R4) the shift by E AND 7 (1..7) as a DJNZ loop (1.4/iter; zfsk above, 4.2/iter, stays unrolled)
+LD B,A
 XOR A
-zfsj:
-JR zfsh
 zfsh:
 ADD HL,HL
 ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
+DJNZ zfsh
 LD D,A
 zfb:
 LD A,E

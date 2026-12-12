@@ -1800,3 +1800,39 @@ Priced and left:
 - R_SETBUF slots at warm sites (LD H,page -> LD HL,(szv_x) : LD L,C): -2 bytes and +3n-4 NOPs a slot (n = uses/iter),
   ~15 slots under n = 1.3: ~30 bytes, not done.
 - edge-column glyphs (fzgk_x / fzgl, 79 bytes, never run): columns 0 and 31 are not provably unused; left.
+
+## Ships, frame layer and planet files for size, round 4, 12 December 2026 (role shipsB6, fresh eyes, on master dfb809c)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3 (one label added in 60_frame, below).
+Base: cb.py 71743 + 21792, link "segs" (after fixed-hole packing) 70820, gate POISON=0 59652.  Method: flight PROF/PROFCNT
+of the base and of each step's build, NOPs/iter by override and by label (scratch shipsR4_w/oheat.py), the FC face data
+searched for shared lists (fcdup.py, fcsub.py), zreach and z80flow findings read by hand, and the compact-but-slower forms
+of code written for speed where it is cold.
+| change | cb.py bytes | NOPs/iter (annotation) |
+|---|---|---|
+| the pirates' and the hermit's face lists (FC_S24_F, FC_S26_F, FC_S15_F) are the Cobra's, Python's and asteroid's (FC_S11_F, FC_S12_F, FC_S7_F) but for each face's first byte (n + 16 * ramp; not a function of the original's ramp): the three lists go (DROP + LALIAS, 292 bytes), the 40 first bytes are gbf_prt (67_gB6F).  The ramp's only reader is the face loop's gzsh_rd (60_frame: LD A,(HL) : INC HL : INC HL; the one change there is that label); f_ship's set-up (gbf_pir) patches those 3 bytes to CALL gbf_prc for types 24, 26, 15 (gbf_prt[B - 1 + 0/13/26], B = the faces left) and back for the others.  L_REC and f_behind read n and the normals only | -195 | +5 (gbf_pir, 0.11 ships/iter) |
+| the Cobra pirate's details (FC_S24_D) are the Cobra's with colour 3 as 8: FC_S11_D serves both, gbf_iv's CP (patched to type - 21 by gbf_pir: 3 for type 24 only; asserted: no other type has a fin or detail colour equal to its type - 21) turns 3 into 8 | -25 | ~0 |
+| pf_tilt's y <> 0 components (31_planet2): the three unrolled x/y terms as one subroutine qzb, IXH/IYH (the components' addresses + &A0) stepped down by 2 per call, each call followed by its own tail as before | -164 | +20 (0.47/iter x 3 x ~13) |
+| TT20_C (B7c 86EB, 32_planet3): TT54 four times by CALL $+3 : CALL TT54 (the 6502's JSR P%+3 x2), was a 41-byte closed form | -34 | +1.6 (docked charts ~35 ms slower a chart) |
+| R_DOT (65_gB6B5): r_dotg's two-pixels-in-one-byte fast path gone, every pixel by r_pclip (same bytes, extents and exits) | -57 | +3.5 |
+| zf_s's LD B,0 and LB7_AD29's LD BC,(0x10) (30_planet: no entry reaches them), pm_isqrt's dead E/D exits and its callers' LD C,A (C = A on every exit), F_DIRECT's LD A,0 -> XOR A | -12 | ~-1 |
+| zfsh (30_planet, 1.4/iter): the shift by E AND 7 as a DJNZ loop (was a patched JR into 7 unrolled ADD HL,HL : ADC A,A) | -17 | +2 |
+Totals: cb.py code 71743 -> 71568 (-175), data 21792 -> 21462 (-330): -505; link "segs" after fixed-hole packing 70820 ->
+70576 (-244; the partition differs, g1 alone gave 70525); gate POISON=0 59652 -> 59655, live+POISON pass, farcheck 0
+findings in both modes at each commit.  By annotation (flight PROF of base and final, NOPs/iter): 31_planet2 854 -> 874,
+32_planet3 1601 -> 1602, 65_gB6B5 24 -> 28, 30_planet 8303 -> 8300, gbf_pir +5: about +28 of the role's 150.
+Sessions replayed IDENTICAL (own live masks): g1 build tr1 kc2 kc3 cr2 pt3 dm7 px3 sc1; g3 build sv1 mk1 pm1 eq1 md1 mn1
+dd1 cs2; final build all 36 sessions/cov (s36f has no snaps).
+Priced and left:
+- zfsk (30_planet's zfdiv shift by A, 4.2/iter, 15 shifts/iter) as the same DJNZ loop: -15 bytes for +45 NOPs (built:
+  gate 59704); dupseq's count for it was the label's, not the loop's.
+- the Python pirate's details (FC_S26_D, 26 bytes): its colour changes (&83 -> &82) are on two of four lines with the
+  same colour in the original, not a function of the colour; Asp/others have no twin.  Other FC data: no list is a
+  substring or a suffix/prefix overlap of another (fcsub.py), the empty detail lists were already one.
+- pf_tilt's y = 0 components (three ~22-byte bodies, 0.59/iter) by the same subroutine or by qzb with the y term
+  skipped: ~2 B/NOP.  PC_ROWS' row-side down/up copies as one (rows in C and B, exits zkU/zkE): CALL/RET per row side
+  (32/iter) or patching both: ~3-5 B/NOP before the B/C swap.  vzflush's 24 LDI, zfn2's 7 normalisation steps,
+  ztmb's 3 crossings, the zf6/zf8 fills: under 2 B/NOP.
+- 64-67 cold code (R_DISC2 0.9K, the flare 0.9K, the text map, f_enter, rl_gen): already within ~1.1x of the 6502's
+  size; their repeats (span table loads, (IX+d) row walks) are 3-4 byte idioms that a CALL does not shrink.
+- z80flow's B/D zeroings at RET (z80flow says dead at today's callers) and the "H already holds" partial loads:
+  convention/layout dependent, not taken.
