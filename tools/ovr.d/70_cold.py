@@ -3527,13 +3527,16 @@ CALL zicol
 DB 0xFF
 RET
 ;- czhd (R5): CALL czhd : DB m, x = LD A,m : @C TT66 : CALL zixc : DB x (five screens' heads); zixc reads x
-;- at the return address czhd pushed back. A plain CALL: the bytes are read from the caller's segment.
+;- at the return address czhd pushed back. A plain CALL: the bytes are read from the caller's segment. (HL is set
+;- before zixc only for farcheck: zixc's EX (SP),HL passes the caller's HL through, which it counts as a read.)
 czhd:
 POP HL
 LD A,(HL)
 INC HL
 PUSH HL
 @C LB7c_86DB
+LD L,A
+LD H,A
 JP zixc''')
 
 # ==== B5d (the disc window): r_disc's tail, the row-replot setup and the K-mode (dirty row) code
