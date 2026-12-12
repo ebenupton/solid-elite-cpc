@@ -54,11 +54,7 @@ LD C,255
 
 # ---- TA352 .. TACTICS .. DOCKIT (M 75EF-78A9; 78A9 is 56_dockit's). Carry into each DORND as the 6502's (TA64's is
 # VCSUB's, kept in AF' over the K3 test).
-O('M',0x75EF,0x78A9,'''LD A,(0x9C)
-LD HL,0x9F
-OR (HL)
-LD L,0xA2
-OR (HL)
+O('M',0x75EF,0x78A9,'''CALL gmtz
 JR NZ,gmt872
 SCF
 LD A,80
@@ -115,11 +111,7 @@ BIT 5,(HL)
 JR NZ,gmt35
 SET 7,(HL)
 gmt35:
-LD A,(0x9C)
-LD HL,0x9F
-OR (HL)
-LD L,0xA2
-OR (HL)
+CALL gmtz
 JR NZ,gmt87
 LD A,(0xBC)
 CP 0x82
@@ -139,6 +131,13 @@ SLA (HL)
 SCF
 RR (HL)
 RET
+gmtz:
+LD A,(0x9C)
+LD HL,0x9F
+OR (HL)
+LD L,0xA2
+OR (HL)
+RET
 gmt64:
 EX AF,AF'
 @C LB4_A03B
@@ -153,10 +152,8 @@ SRL A
 gmt19s:
 @J  gmt19
 LM_767E:
-LD A,3
-LD (0x91),A
-INC A
-LD (0x92),A
+LD HL,0x0403
+LD (0x91),HL
 LD A,22
 LD (0x8B),A
 LD A,C
@@ -254,9 +251,9 @@ LD A,(0x0C68)
 CP 40
 LD A,L
 JR C,gmtn2
-LD A,(0xC0)
-OR 4
-LD (0xC0),A
+LD HL,0xC0
+SET 2,(HL)
+LD A,(HL)
 SRL A
 SRL A
 gmtn2:
@@ -402,9 +399,8 @@ ADD HL,DE
 LD A,(HL)
 AND 0xF8
 JR Z,gmt4
-LD A,(0xBB)
-OR 0x40
-LD (0xBB),A
+LD HL,0xBB
+SET 6,(HL)
 LD A,C
 CP 0xA3
 JR C,gmt4
@@ -520,10 +516,8 @@ JR gmt152
 gmopls:
 @J  gmopl
 LM_7886:
-LD A,6
-LD (0x92),A
-SRL A
-LD (0x91),A
+LD HL,0x0603
+LD (0x91),HL
 LD A,29
 LD (0x8B),A
 LD A,(0x0850)
@@ -662,10 +656,10 @@ XOR 0x80
 LD (0x59),A
 DEC HL
 LD A,(HL)
-LD (0x58),A
 DEC HL
-LD A,(HL)
-LD (0x57),A
+LD L,(HL)
+LD H,A
+LD (0x57),HL
 DEC E
 DEC E
 LD A,E
@@ -702,9 +696,9 @@ LD (0x79),A
 LD A,(0x4B)
 LM_798E:
 @C LM_7F79
-LD (0x7B),A
-LD A,C
-LD (0x7A),A
+LD H,A
+LD L,C
+LD (0x7A),HL
 LD HL,0x0429
 ADD HL,DE
 LD A,(HL)
@@ -784,9 +778,10 @@ RET''')
 # SESCP/SFS1, SFS2, HFS2/HFS1/HFL5/HFL1/HFL2 (M 7A1C-7BAB)
 O('M',0x7A1C,0x7BAB,'''LD A,(0x9C)
 @C LM_7DD9
-LD (0x7B),A
+LD H,A
 LD A,(0x0C)
-LD (0x7A),A
+LD L,A
+LD (0x7A),HL
 LD A,(0x9F)
 LM_7A29:
 @C LM_7DD9
@@ -814,8 +809,6 @@ LD A,(HL)
 LD HL,0x7A
 CP (HL)
 gmhi1:
-CCF
-RET
 gmtn10:
 CCF
 RET
@@ -823,10 +816,8 @@ LM_7A4A:
 @C LB4_9FD3
 LD A,28
 LD (0x9F),A
-SRL A
-LD (0xA2),A
-LD A,0x80
-LD (0xA1),A
+LD HL,0x0E80
+LD (0xA1),HL
 LD A,(0x5B)
 ADD A,A
 SET 7,A
@@ -866,18 +857,14 @@ CP 2
 JR Z,gman2c
 CCF
 EX AF,AF'
-LD E,36
-LD HL,(0x38)
-ADD HL,DE
-BIT 5,(HL)
+LD IX,(0x38)
+BIT 5,(IX+36)
 JR Z,gman1
 LD HL,0x0449
 SET 2,(HL)
 gman1:
 LD E,32
-LD HL,(0x38)
-ADD HL,DE
-LD A,(HL)
+LD A,(IX+32)
 OR A
 JR NZ,gman1b
 EX AF,AF'
@@ -885,25 +872,17 @@ LD A,0
 RET
 gman1b:
 OR 0x80
-LD (HL),A
-LD E,28
-LD HL,(0x38)
-ADD HL,DE
-LD (HL),2
-INC HL
-INC HL
-LD (HL),4
+LD (IX+32),A
+LD (IX+28),2
+LD (IX+30),4
 LD E,30
 LD A,(0x85)
 CP 11
 CCF
 RET NC
 LD E,36
-LD HL,(0x38)
-ADD HL,DE
-LD A,(HL)
-OR 4
-LD (HL),A
+SET 2,(IX+36)
+LD A,(IX+36)
 SCF
 RET
 gman2c:
@@ -1010,14 +989,12 @@ LD (0x81),A
 LM_7B6C:
 LD HL,LM_22BE
 LD (HL),0xFF
-LD A,0x80
-LD (0x14),A
-LD A,0x60
-LD (0x22),A
+LD HL,0x0080
+LD (0x14),HL
+LD L,0x60
+LD (0x22),HL
 XOR A
 LD (0x8D),A
-LD (0x15),A
-LD (0x23),A
 gmhfl5:
 @C gmhfl1
 LD HL,0x8D
@@ -1051,24 +1028,25 @@ JR C,gmhfl2
 RET''')
 
 # ---- STARS2 (side-view stardust, M 7BAB-7CB2). ST2 keeps PIXEL2's carry (M%'s exit carry reaches the main loop's DORND at
-# B4 A092 when MCNT wraps). IX = SX+Y for the tail's table stores (no flags: KILL2/ST5/STF1
-# chain DORND's carry from one call to the next, as the 6502 does)
+# B4 A092 when MCNT wraps). IX = SX+Y for the star's table bytes, set once per star (none of the callees touches IX);
+# its table stores keep the flags (KILL2/ST5/STF1 chain DORND's carry from one call to the next, as the 6502 does)
 O('M',0x7BAB,0x7CB2,"""@C LM_2FA4
 LD A,C
 CP 2
 CCF
 LD A,0
 RRA
-LD (0x91),A
+LD L,A
 XOR 0x80
-LD (0x92),A
+LD H,A
+LD (0x91),HL
 @C gmst2
 LD A,(0xE3)
 LD E,A
 gmstl2:
-LD HL,0x0BF4
-ADD HL,DE
-LD A,(HL)
+LD IX,0x0BA0
+ADD IX,DE
+LD A,(IX+84)
 LD (0x82),A
 SRL A
 SRL A
@@ -1080,22 +1058,16 @@ LD (0x9B),A
 LD HL,0x92
 XOR (HL)
 LD (0x7B),A
-LD HL,0x0BB5
-ADD HL,DE
-LD A,(HL)
+LD A,(IX+21)
 LD (0x0C),A
-LD HL,0x0BA0
-ADD HL,DE
-LD A,(HL)
+LD A,(IX+0)
 LD (0x4A),A
 LM_7BDB:
 @C LM_7FB3
-LD (0x7B),A
-LD A,C
-LD (0x7A),A
-LD HL,0x0BCA
-ADD HL,DE
-LD A,(HL)
+LD H,A
+LD L,C
+LD (0x7A),HL
+LD A,(IX+42)
 LD (0x4B),A
 LD HL,0x73
 XOR (HL)
@@ -1108,9 +1080,7 @@ LD H,A
 LD L,C
 LD (0x3C),HL
 LD A,H
-LD HL,0x0BDF
-ADD HL,DE
-LD C,(HL)
+LD C,(IX+63)
 LD HL,(0x4A)
 LD L,C
 LD (0x7A),HL
@@ -1137,24 +1107,19 @@ XOR 0x80
 LM_7C1F:
 @C LM_7F79
 LD (0x3D),A
-LD A,C
-LD HL,0x0BB5
-ADD HL,DE
-LD (HL),A
+LD (IX+21),C
 LD HL,(0x3E)
 LD (0x7A),HL
 LD A,H
 @C LM_7F79
-LD (0x7B),A
-LD A,C
-LD (0x7A),A
+LD H,A
+LD L,C
+LD (0x7A),HL
 XOR A
 LD (0x0C),A
 LD A,(0x86)
 LM_7C3D:
 @C LB4_890B
-LD IX,0x0BA0
-ADD IX,DE
 LD A,(0x3D)
 LD (IX+0),A
 LD (0x4A),A
@@ -1228,11 +1193,13 @@ LD (IX+84),A
 JR gmstc2""")
 
 # ---- STARS6 (rear-view stardust, M 3C80-3D82). MLU1/MLU2 return the 6502 carry clear (MU11's CLC), so the SBC
-# chains after them start with SCF (Z80 borrow); IY = SX+Y for the table bytes the carry chains touch.
+# chains after them start with SCF (Z80 borrow); IY = SX+Y for the star's table bytes (no callee touches IY).
 O('M',0x3C80,0x3D82,"""@C LM_2FA4
 LD A,(0xE3)
 LD E,A
 gmstl6:
+LD IY,0x0BA0
+ADD IY,DE
 @C LB4_9400
 LD A,(0x7A)
 LD HL,0x0C
@@ -1242,15 +1209,11 @@ SRL (HL)
 RRA
 OR 1
 LD (0x79),A
-LD HL,0x0BA0
-ADD HL,DE
-LD A,(HL)
+LD A,(IY+0)
 LD (0x4A),A
 LM_3C99:
 @C LM_7E06
 LD (0x3D),A
-LD IY,0x0BA0
-ADD IY,DE
 LD A,(IY+21)
 LD HL,0x0C
 SCF
@@ -1262,8 +1225,6 @@ SBC A,(HL)
 LD (HL),A
 @C LM_7E01
 LD (0x3F),A
-LD IY,0x0BA0
-ADD IY,DE
 LD A,(IY+63)
 LD HL,0x0C
 SCF
@@ -1324,10 +1285,7 @@ LD L,0x7C
 OR (HL)
 @C LM_7FB3
 LD (0x3D),A
-LD A,C
-LD IY,0x0BA0
-ADD IY,DE
-LD (IY+21),A
+LD (IY+21),C
 LD HL,(0x3E)
 LD (0x7A),HL
 XOR A
@@ -1335,8 +1293,6 @@ LD (0x0C),A
 LD A,(0x42)
 LM_3D22:
 @C LB4_890B
-LD IY,0x0BA0
-ADD IY,DE
 LD A,(0x3D)
 LD (0x4A),A
 LD (IY+0),A
@@ -1390,12 +1346,11 @@ JR gmstc6""")
 O('M',0x3D82,0x3DD2,"""LD HL,0x9C
 ADD HL,DE
 LD A,(HL)
-ADD A,A
-LD (0x57),A
 INC HL
-LD A,(HL)
-RLA
-LD (0x58),A
+LD H,(HL)
+LD L,A
+ADD HL,HL
+LD (0x57),HL
 LD A,0
 RRA
 LD (0x59),A
@@ -1509,8 +1464,9 @@ RET Z
 OR 0x80
 RET
 gmmu6:
-LD (0x0D),A
-LD (0x0C),A
+LD H,A
+LD L,A
+LD (0x0C),HL
 RET""")
 
 # ---- MU1, MLU1/MLU2/MLU3, MULTU/MU11 (M 7DFC-7E5D): P*Q by quarter squares, X = P+T+1 as the 6502 (T = Q-1;
@@ -1593,9 +1549,10 @@ LD C,(HL)
 LD L,0x7A
 LD (HL),C""")
 O('M',0x7F53,0x7F5D,"""@C LM_7F14
-LD (0x7B),A
+LD H,A
 LD A,(0x0C)
-LD (0x7A),A
+LD L,A
+LD (0x7A),HL
 RET""")
 O('M',0x7FDC,0x7FE3,"""LD HL,0x79
 LD (HL),C
@@ -1843,11 +1800,7 @@ DEC A
 RET NZ
 LM_360B:
 @C LM_2948
-LD E,1
-LD A,(LM_3677)
-LD (0x50),A
-LD A,(LM_3681)
-LD (0x51),A
+LD E,0
 gmbl1:
 LD HL,(0x50)
 LD (0x4A),HL
@@ -1861,8 +1814,12 @@ ADD HL,DE
 LD A,(HL)
 LD (0x4D),A
 LD (0x51),A
+INC E
+DEC E
+JR Z,gmbl0
 LM_3630:
 @C LM_2953
+gmbl0:
 INC E
 LD A,E
 CP 10
@@ -1916,10 +1873,9 @@ ADD A,A
 LD (LM_74C7),A
 RET""")
 
-# ---- HLOIN2 (RTS), BLINE (the entry carry feeds ADC K4; every path reaches BL7 with the 6502 carry clear, so its
+# ---- HLOIN2 (RTS: no caller, dropped), BLINE (the entry carry feeds ADC K4; every path reaches BL7 with the 6502 carry clear, so its
 # ADC STP is an ADD; CLIP2 is entered with A = XX15+5 = K6+1, as CLIP leaves it for its second entry), FLIP (M 3822-38DE); pxpatd (M 2FA0-2FA4, falls into 45_hot's pxpat)
-O('M',0x3822,0x38DE,"""RET
-LM_3823:
+O('M',0x3822,0x38DE,"""LM_3823:
 LD HL,(0x66)
 LD (0x4C),HL
 LD A,C
@@ -1976,8 +1932,7 @@ LD HL,0x087E
 ADD HL,DE
 LD A,(0x4A)
 LD (HL),A
-LD HL,0x097E
-ADD HL,DE
+INC H
 LD A,(0x4B)
 LD (HL),A
 INC E
@@ -1986,8 +1941,7 @@ LD HL,0x087E
 ADD HL,DE
 LD A,(0x4C)
 LD (HL),A
-LD HL,0x097E
-ADD HL,DE
+INC H
 LD A,(0x4D)
 LD (HL),A
 INC E
@@ -2137,7 +2091,9 @@ gmtfl9:
 @J  LM_22D4""")
 
 # ---- tk_y, tk_line, T_KFRAME (M 2468-2551); T_KOFF, T_KCOMMIT, T_KROWS, T_KPRE, k_setbuf7 (M 2553-25C4).
-# A at each exit as the 6502 leaves it (T_KFRAME's tkf3 paths hand it on); tX/tY by PUSH (dead bytes).
+# A at each exit as the 6502 leaves it (T_KFRAME's tkf3 paths hand it on); tX/tY by PUSH (dead bytes). k_setbuf7
+# writes two words: 57_gB4c's k_pre reads its seven k_pd operands as two (gc_kdl, gc_kdr; asserted), and its one
+# caller (T_KFRAME) reads no flag after it.
 O('M',0x2468,0x2551,"""LD HL,LM_22CB
 BIT 7,(HL)
 RET Z
@@ -2320,24 +2276,17 @@ LD HL,244
 LD (HL),C
 RET
 LM_25A7:
+ASSERT ({_kpd[0]})==({_kpd[1]}) && ({_kpd[0]})==({_kpd[2]}) && ({_kpd[3]})==({_kpd[4]}) && ({_kpd[3]})==({_kpd[5]}) && ({_kpd[3]})==({_kpd[6]})
+ASSERT LM_25C6==LM_25C4+2
 LD C,A
-EX AF,AF'
 LD HL,LM_25C4
 ADD HL,BC
-EX AF,AF'
 LD A,(HL)
 LD ({_kpd[0]}),A
-LD ({_kpd[1]}),A
-LD ({_kpd[2]}),A
-EX AF,AF'
-LD HL,LM_25C6
-ADD HL,BC
-EX AF,AF'
+INC HL
+INC HL
 LD A,(HL)
 LD ({_kpd[3]}),A
-LD ({_kpd[4]}),A
-LD ({_kpd[5]}),A
-LD ({_kpd[6]}),A
 RET""")
 
 # ---- MA (M 3141-315D: BOMB's kill test before MA21, falls into it)
@@ -2593,19 +2542,19 @@ LM_32C9:
 
 # ---- pr2/TT11/BPRNT/TT30, TT35's shift (M 7400-7437, 7440-7454), TT37's tail (M 748A-74C3). BPRNT's PHP (PUSH AF)
 # is popped once, at XX17 = 0: the jumps inside that loop are plain JP (they bind the pieces: a far @J frame would
-# sit on top of the pushed flags).
+# sit on top of the pushed flags). The 5-byte K:S doubling (TT35's three ASL/ROL runs, two in these ranges) is one
+# subroutine, gmk2x (plain CALL; its carry out is dead at both sites: ASL or SLA next).
 O('M',0x7400,0x7437,"""LD A,3
 LM_7402:
 LD E,0
 LM_7404:
 LD (0x78),A
-LD A,0
-LD (0x56),A
-LD (0x57),A
-LD A,E
-LD (0x58),A
+LD HL,0
+LD (0x56),HL
+LD H,C
+LD L,E
+LD (0x58),HL
 LD A,C
-LD (0x59),A
 LM_7410:
 LD HL,0x7C
 LD (HL),11
@@ -2625,7 +2574,7 @@ LD E,0
 XOR A
 LD (0x7B),A
 JP LM_746C
-LM_742D:
+gmk2x:
 LD HL,0x59
 SLA (HL)
 DEC L
@@ -2635,19 +2584,13 @@ RL (HL)
 DEC L
 RL (HL)
 LD L,0x7B
-RL (HL)""")
+RL (HL)
+RET
+LM_742D:
+CALL gmk2x""")
 O('M',0x7440,0x7454,"""LD A,(0x7B)
 LD (0x4E),A
-LD HL,0x59
-SLA (HL)
-DEC L
-RL (HL)
-DEC L
-RL (HL)
-DEC L
-RL (HL)
-LD L,0x7B
-RL (HL)
+CALL gmk2x
 LD L,0x59
 SLA (HL)
 DEC L
@@ -2921,13 +2864,11 @@ LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 LD (0x8E),A
-LD A,(0xBB)
-OR 8
-LD (0xBB),A
-BIT 6,A
+LD HL,0xBB
+SET 3,(HL)
+BIT 6,(HL)
 JR Z,gmhee9
-RES 6,A
-LD (0xBB),A
+RES 6,(HL)
 LD E,6
 LD HL,(0x36)
 ADD HL,DE
@@ -2952,12 +2893,11 @@ INC HL
 LD C,(HL)
 LD A,C
 LD (0x4D),A
-XOR A
-LD (0x4E),A
-LD (0x4F),A
-LD (0x51),A
+LD HL,0
+LD (0x4E),HL
 LD A,(0xA2)
-LD (0x50),A
+LD L,A
+LD (0x50),HL
 LD A,(0x9E)
 OR A
 JP P,gmhee1
@@ -3073,8 +3013,9 @@ LD E,1
 # ---- G_ trampolines (M 2698-2738, 274B-2758, 2765-27BB, 27D0-27E7) and gback (M 267B-2683): A rides in L over the
 # bank byte (gA is dead: only these wrote and read it); gback leaves A = 4 with N/Z from it and the carry kept.
 O('M',0x267B,0x2683,"LD A,4\nINC A\nDEC A\nLD (244),A\nRET")
+# (a trampoline is CALL gmg6 : @J fn, rt.asm: gmg6 maps &F4 = 6 and leaves gback's copy gmgb as fn's return address)
 def _gtr(a,fn,keep=True):
-    return (f"LM_{a:04X}:\n" if a else '')+("LD L,A\nLD A,6\nLD (244),A\nLD A,L\n" if keep else "LD A,6\nLD (244),A\n")+f"@C {fn}\n@J  LM_267B\n"
+    return (f"LM_{a:04X}:\n" if a else '')+("CALL gmg6\n" if keep else "CALL gmg6a\n")+f"@J  {fn}\n"
 _t=_gtr(0,'LB6_8305')+_gtr(0x26AB,'LB6_9A5C')+_gtr(0x26BE,'LB6_9A2A')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
 _t+='''LM_26F1:
 LD A,6
@@ -3198,11 +3139,11 @@ LD HL,10
 SLA (HL)
 ADC A,64
 LD (11),A
-LD A,(10)
+LD HL,(10)
+LD A,L
 ADD A,8
-LD (14),A
-LD A,(11)
-LD (15),A
+LD L,A
+LD (14),HL
 LD HL,(12)
 LD A,(HL)
 AND 15

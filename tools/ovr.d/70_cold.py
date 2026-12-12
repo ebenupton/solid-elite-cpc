@@ -37,7 +37,7 @@ LD (0x82),A
 CALL zicol
 DB 15
 LD A,(0x5F)
-@C LB7c_86AD
+SRL A
 ADD A,0x18
 @C LB4_8951
 @C LB7c_86EB
@@ -108,10 +108,11 @@ BIT 7,C
 JR NZ,cz15g
 LD A,152
 cz15g:
-LD (0x4D),A
+LD H,A
 LD A,(0x6D)
+LD L,A
+LD (0x4C),HL
 LD (0x4A),A
-LD (0x4C),A
 @J LB4_823F
 LB7c_8901:
 LD HL,0x5A68
@@ -130,16 +131,15 @@ RLCA
 JR C,LB7c_8901
 LD A,(0x0C41)
 SRL A
-@C LB7c_86AD
+SRL A
 LD (0x56),A
 LD A,(0x0C35)
-@C LB7c_86AF
 LD (0x6D),A
 LD A,(0x0C36)
-@C LB7c_86AD
-LD (0x6E),A
-LD A,7
-LD (0x6F),A
+SRL A
+LD L,A
+LD H,7
+LD (0x6E),HL
 CALL zicol
 DB 255
 @C LB7c_88A1
@@ -148,13 +148,11 @@ ADD A,24
 LD (0x6E),A
 cz14t:
 LD HL,(0x6D)
-LD A,L
-LD (0x14),A
 LD A,H
-LD (0x22),A
-LD A,0
-LD (0x23),A
-LD (0x15),A
+LD H,0
+LD (0x14),HL
+LD L,A
+LD (0x22),HL
 LD C,1
 LD A,C
 LD (0x5D),A
@@ -196,13 +194,12 @@ LD A,(0x81)
 RLCA
 JR C,cz105
 LD A,(0xE1)
-@C LB7c_86AF
 LD (0x6D),A
 LD A,(0xE2)
-@C LB7c_86AD
-LD (0x6E),A
-LD A,4
-LD (0x6F),A
+SRL A
+LD L,A
+LD H,4
+LD (0x6E),HL
 @J LB7c_88A1
 LB7c_8BD2:
 LD (0x71),A
@@ -253,9 +250,9 @@ LD A,(0xE2)
 SUB (HL)
 ADD A,A
 ADD A,90
-LD (0x6E),A
-LD A,8
-LD (0x6F),A
+LD L,A
+LD H,8
+LD (0x6E),HL
 CALL zicol
 DB 0xAF
 @J LB7c_88A1
@@ -524,9 +521,9 @@ JR Z,cz222
 cz222:
 LD A,(0x0C95)
 ADD A,5
-@C LB7c_86D8
+LD (0x12),A
 XOR A
-@C LB7c_86D5
+LD (0x10),A
 LD HL,0x0C95
 INC (HL)
 LD A,(HL)
@@ -652,7 +649,7 @@ LD A,(0x0C95)
 ADD A,208
 @C LB4_9747
 LD A,14
-@C LB7c_86D5
+LD (0x10),A
 POP HL
 LD A,H
 LD C,A
@@ -759,9 +756,8 @@ SCF
 # ---- B7c SOS1, SOLAR (new system: tribbles, sun and planet), YESNO, RESET, RES2 (reset the flight state),
 # 9383-9465. The carry is kept where NWSHP/NWSTARS/SPBLB... may read it (AND under a live carry: PUSH AF ... POP AF).
 O('B7c',0x9383,0x9465,'''@C LB4_9FE8
-LD A,127
-LD (0xB9),A
-LD (0xBA),A
+LD HL,0x7F7F
+LD (0xB9),HL
 LD A,(0x0C97)
 AND 2
 OR 0x80
@@ -815,8 +811,9 @@ LD A,L
 LD (0xA4),A
 LD A,(0x63)
 AND 3
-LD (0x9E),A
-LD (0x9D),A
+LD H,A
+LD L,A
+LD (0x9D),HL
 LD HL,0
 LD (0xB9),HL
 LD A,0x81
@@ -1202,20 +1199,21 @@ LD C,A
 LD HL,0+(LHZ_C000-2)
 ADD HL,BC
 LD A,(HL)
-LD (0x36),A
 INC HL
-LD A,(HL)
-LD (0x37),A
+LD H,(HL)
+LD L,A
+LD (0x36),HL
+LD A,H
 OR A
 RET Z
 LD E,1
-LD HL,(0x36)
-ADD HL,DE
-LD A,(HL)
-LD (0x79),A
 INC HL
 LD A,(HL)
-LD (0x7A),A
+INC HL
+LD H,(HL)
+LD L,A
+LD (0x79),HL
+LD A,H
 @C LB4_A7E1
 CCF
 LD A,100
@@ -1261,9 +1259,8 @@ czg1l:
 RLC (HL)
 DEC HL
 DJNZ czg1l
-LD A,96
-LD (0xE1),A
-LD (0xE2),A
+LD HL,0x6060
+LD (0xE1),HL
 @C LB7c_9058
 @C LB7c_8D18
 LD A,E
@@ -1278,10 +1275,9 @@ LD (0xDF),HL
 LD A,116
 @C LB4_A5DC
 LB7c_8E72:
-LD A,(0xE1)
-LD (0x0C35),A
-LD A,(0xE2)
-LD (0x0C36),A
+LD HL,(0xE1)
+LD (0x0C35),HL
+LD A,H
 RET
 LB7c_8E7D:
 OR A
@@ -1308,7 +1304,7 @@ POP HL
 RET
 czt151:
 LD A,1
-@C LB7c_86D5
+LD (0x10),A
 POP HL
 LD A,H
 ADC A,208
@@ -1365,7 +1361,7 @@ JR Z,czt172
 JR LB7c_8F00
 czt172:
 LD A,25
-@C LB7c_86D5
+LD (0x10),A
 LD A,0x2D
 JR czt27
 LB7c_8F00:
@@ -1395,7 +1391,7 @@ LD A,0x67
 @J LM_74CF
 LB7c_8F23:
 LD A,17
-@C LB7c_86D5
+LD (0x10),A
 LD A,255
 JR czt27
 LB7c_8F2C:
@@ -1617,10 +1613,9 @@ LD A,0
 LD (0x75),A
 LD (0x0879),A
 LD (0x45),A
-LD A,255
-LD (0xD5),A
-LD (0xD6),A
-LD (0xD7),A
+LD HL,0xFFFF
+LD (0xD5),HL
+LD (0xD6),HL
 @C LB7c_8459
 LD E,44
 @C LM_2965
@@ -1914,9 +1909,10 @@ LD E,LOW(0x5E)
 LD C,LOW(6)
 LDIR
 LD A,(0x5F)
-LD (0xE2),A
+LD H,A
 LD A,(0x61)
-LD (0xE1),A
+LD L,A
+LD (0xE1),HL
 LB7c_8D6B:
 LD HL,0x0C35
 SUB (HL)
@@ -1924,9 +1920,10 @@ JR NC,cz111c
 NEG
 cz111c:
 @C LM_7DD9
-LD (0x57),A
+LD H,A
 LD A,(0x0C)
-LD (0x56),A
+LD L,A
+LD (0x56),HL
 LD A,(0x5F)
 LD HL,0x0C36
 SUB (HL)
@@ -2004,10 +2001,8 @@ LDIR
 POP DE
 CALL zixc
 DB 7
-LD A,22
-LD (0x12),A
-LD A,B
-LD (0x13),A
+LD HL,0x0016
+LD (0x12),HL
 LD A,189
 @C LB4_9747
 LD A,(0xE0)
@@ -3368,12 +3363,10 @@ LDIR
 POP DE
 LD A,B
 LD (0x087B),A
+LD HL,(0xD9)
+LD (0x0C96),HL
 LD A,(0xD8)
 LD (0x0C94),A
-LD A,(0xDA)
-LD (0x0C97),A
-LD A,(0xD9)
-LD (0x0C96),A
 RET
 LB7c_94C9:
 PUSH DE
@@ -3446,10 +3439,11 @@ JR NZ,czhm3
 LD A,215
 @J LB7c_8124
 czhm5:
-LD A,(0x61)
-LD (0xE1),A
 LD A,(0x5F)
-LD (0xE2),A
+LD H,A
+LD A,(0x61)
+LD L,A
+LD (0xE1),HL
 @C LB7c_8D18
 @C LB7c_8BB5
 @C LM_368E
@@ -3503,14 +3497,10 @@ SCF
 RET''')
 
 # ---- B7c SCALEY/SCALEY2/SCALEX, tnpr1/tnpr/Tml/kg (cargo room: A kept in D while summing), DOXC, DOYC,
-# TRADEMODE/TRADEMODE2, 86AD-86EB
-# (SCALEY2/SCALEX, LB7c_86AE, are a bare RET: the three @C to it are gone; one kept H across it, farcheck --all)
-O('B7c',0x86AD,0x86EB,'''SRL A
-LB7c_86AE:
-RET
-LB7c_86AF:
-RET
-LB7c_86B0:
+# TRADEMODE/TRADEMODE2, 86AD-86EB (DOXC/DOYC, a bare STA, are done in line by their callers)
+# (SCALEY is SRL A and SCALEY2/SCALEX a bare RET: their callers do the SRL A in line or nothing, and they are gone;
+# one kept H across a call, farcheck --all)
+O('B7c',0x86AD,0x86EB,'''LB7c_86B0:
 LD (0x0C95),A
 LD A,1
 LB7c_86B5:
@@ -3548,12 +3538,6 @@ ADD HL,DE
 ADD A,(HL)
 CP 200
 JR cztnx
-LB7c_86D5:
-LD (0x10),A
-RET
-LB7c_86D8:
-LD (0x12),A
-RET
 LB7c_86DB:
 @C LB4_B9FB
 @C LB7c_82D1
@@ -3662,8 +3646,9 @@ LD (HL),A
 RET''')
 
 # ---- r7_crep (row replot over the band c_BT..c_BB; the R_PRCWB = 0 and DYZ >= DYA test are done by its one
-# caller, 20_raster's r_disc head), b1/b2/band/k1/k9/p1/p2/p3/nar/n1..n5, rep, r7_rowrep (dlh/drh into the frow
-# and krow operands), fnb (was ovr.py's 8D3B-8D51), 8D51 (X = Y, krow if K mode), 8C3F-8D58
+# caller, 20_raster's r_disc head), b1/b2/band/k1/k9/p1/p2/p3/nar/n1..n5, rep, r7_rowrep (dlh/drh into frow's
+# three live operands; the 6502's other five (r_ftail's 8E05..8E21, 8D79, krow's two) are 20_raster's dummy words or
+# read from frow's, and are not written), fnb (was ovr.py's 8D3B-8D51), 8D51 (X = Y, krow if K mode), 8C3F-8D58
 refs['B5d'].add(0x8EC2); refs['B5d'].add(0x8EC4)
 for _a in (0x99CE,0x99D0,0x99D6,0x99E0): refs['B5'].add(_a)
 for _a in (0x22CB,0x22CC,0x22CD,0x22CE,0x22CF,0x22D0): refs['M'].add(_a)
@@ -3793,19 +3778,12 @@ LD C,A
 LD HL,LB5d_8EC2
 ADD HL,BC
 LD A,(HL)
-LD (OB5d_8E0F+1),A
-LD (OB5d_8E1C+1),A
 LD (OB5d_8D6C+1),A
-LD (OB5d_8D79+1),A
-LD (OB5d_8DCB+1),A
 LD HL,LB5d_8EC4
 ADD HL,BC
 LD A,(HL)
-LD (OB5d_8E05+1),A
-LD (OB5d_8E21+1),A
 LD (OB5d_8D58+1),A
 LD (OB5d_8D7C+1),A
-LD (OB5d_8DC3+1),A
 LD HL,LB5d_8D58
 LD A,(LM_22CB)
 OR A
@@ -3817,7 +3795,8 @@ LD C,E
 LD A,E
 @J M LB5d_8DB0''')
 
-# ---- krow/kp/r_kd3/r_kd1/kp1 (K mode: mark the row dirty; OB5d_8DC3 and OB5d_8DCB are rep's operand slots), 8DB0-8DE5
+# ---- krow/kp/r_kd3/r_kd1/kp1 (K mode: mark the row dirty; it reads frow's operand words OB5d_8D58 / OB5d_8D6C, which
+# rep patches, instead of two slots of its own), 8DB0-8DE5
 O('B5d',0x8DB0,0x8DE5,'''LD HL,0x1C00
 ADD HL,BC
 LD A,(LM_22CC)
@@ -3828,18 +3807,14 @@ OR 0x80
 LD (HL),A
 LD HL,LM_22D0
 INC (HL)
-DB 0x21
-OB5d_8DC3:
-DW 0x12B5
+LD HL,(OB5d_8D58)
 ADD HL,BC
 LD A,(HL)
 OR 3
 LD HL,0x1D00
 ADD HL,BC
 LD (HL),A
-DB 0x21
-OB5d_8DCB:
-DW 0x11F5
+LD HL,(OB5d_8D6C)
 ADD HL,BC
 LD A,(HL)
 AND 0xFC

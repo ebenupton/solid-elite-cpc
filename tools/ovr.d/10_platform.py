@@ -308,7 +308,7 @@ zsnl: DB 0
 zsnvn: DB 0
 zsnf: DB 0,0,0,0
 zsnr: DB 3,7,14,14
-; SN76489 byte in A -> AY registers
+; SN76489 byte in A -> AY registers (A, flags and HL BC DE out: no caller reads A or the flags)
 zsn:
     PUSH BC
     PUSH DE
@@ -317,11 +317,9 @@ zsn:
     JR Z,zsn_d
     LD (zsnl),A
     LD C,A
-    RRCA
-    RRCA
-    RRCA
-    RRCA
-    RRCA
+    RLCA
+    RLCA
+    RLCA
     AND 3
     LD E,A              ; channel
     LD A,C
@@ -336,7 +334,7 @@ zsn:
     LD A,C
     AND 15
     LD (HL),A           ; low 4 bits of the period
-    JP zsn9
+    JR zsn9
 zsn_n:                  ; noise control: rate from the low two bits
     LD A,C
     AND 3
@@ -346,11 +344,9 @@ zsn_n:                  ; noise control: rate from the low two bits
     JR NC,zsn_n1
     INC H
 zsn_n1:
-    LD A,(HL)
-    LD C,A
+    LD C,(HL)
     LD A,6
-    CALL zay
-    JP zsn9
+    JR zsn_ay
 zsn_v:                  ; volume: 0 loud .. 15 off
     LD A,C
     AND 15
@@ -361,31 +357,18 @@ zsn_v:                  ; volume: 0 loud .. 15 off
     JR NZ,zsn_v1
     LD A,C              ; noise: on channel C
     LD (zsnvn),A
-    LD C,A
-    LD A,7
-    PUSH BC
-    LD C,0x18
-    OR A
-    LD A,C
-    LD C,A
-    LD A,7
-    POP BC
     LD A,10
-    CALL zay
-    JP zsn9
+    JR zsn_ay
 zsn_v1:
     ADD A,8
-    CALL zay
-    JP zsn9
+    JR zsn_ay
 zsn_d:                  ; data byte: top six bits of the period of the latched channel
     AND 63
     LD D,A
     LD A,(zsnl)
-    RRCA
-    RRCA
-    RRCA
-    RRCA
-    RRCA
+    RLCA
+    RLCA
+    RLCA
     AND 3
     CP 3
     JR Z,zsn9
@@ -396,21 +379,7 @@ zsn_d:                  ; data byte: top six bits of the period of the latched c
     JR NC,zsn_d1
     INC H
 zsn_d1:
-    LD A,(HL)           ; N = D<<4 | low ; AY period = N/2
-    LD H,D
-    LD L,A
-    SLA L
-    SLA L
-    SLA L
-    SLA L
-    SRL H
-    RR L
-    SRL H
-    RR L
-    SRL H
-    RR L
-    SRL H
-    RR L
+    LD L,(HL)           ; the low 4 bits: N = D<<4 | L ; AY period = N/2
     LD A,D
     RRCA
     RRCA
@@ -434,6 +403,7 @@ zsn_d1:
     LD A,E
     ADD A,A
     INC A
+zsn_ay:
     CALL zay
 zsn9:
     POP HL
