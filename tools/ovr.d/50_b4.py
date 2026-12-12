@@ -1703,12 +1703,8 @@ LD C,A
 """
     for b in (0xA5,0xAB,0xB1):
         t+=f'LD DE,({b+2})\nLD A,({b+1})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b})\n'+_czmad()+f'LD ({b}),DE\n'
-    t+='JP czv4b\nczv4az:\n'
-    for b in (0xA5,0xAB,0xB1):
-        z=_czl('z')
-        for o in (2,0):
-            z=_czl('z')
-            t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
+    # (size) m = 0: the six -0 -> +0 fix-ups by czm0f (alpha: INWK+9/11, +15/17, +21/23; H re-made for the beta MADs)
+    t+='JP czv4b\nczv4az:\nLD HL,0xA6\nCALL czm0f\nLD H,'+_TLB+'\n'
     t+="""czv4b:
 LD A,(0x42)
 LD C,A
@@ -1722,16 +1718,46 @@ LD C,A
         # the last MAD's target (INWK+25/26) before it is the leftover (S R): kept in IY for czv4l
         sv='LD IYH,D\nLD IYL,E\n' if b==0xB1 else ''
         t+=f'LD DE,({b+2})\nLD A,({b+5})\nXOR 0x80\n'+_czmad()+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b+4})\n'+sv+_czmad()+f'LD ({b+4}),DE\n'
-    t+='JP czv4x\nczv4bz:\nLD IY,(0xB5)\n'
-    for b in (0xA5,0xAB,0xB1):
-        z=_czl('z')
-        for o in (2,4):
-            z=_czl('z')
-            t+=f'LD A,({b+o+1})\nCP 0x80\nJR NZ,{z}\nLD A,({b+o})\nOR A\nJR NZ,{z}\nLD ({b+o+1}),A\n{z}:\n'
+    # (beta: INWK+11/13, +17/19, +23/25)
+    t+='JP czv4x\nczv4bz:\nLD IY,(0xB5)\nLD HL,0xA8\nCALL czm0f\n'
     # In flight LL9 overwrites the MAD leftovers; in the charts and other views (QQ11 <> 0) MLOOP sees them, so there
     # they are made as the 6502's last MAD (MVS4's mvs4d on INWK+21) leaves them: Q = BETA, (S R) = INWK+25/26 before
     # it, and with m = |BETA| <> 0, T = sign(INWK+24 ^ BETA), (T1 P) = m * |INWK+24| with T1 |= T; m = 0: P = T1 = T = 0
-    t+='''czv4x:
+    t+='''JR czv4x
+; czm0f: the -0 -> +0 fix-ups of three vectors' two words (HL -> the first high byte; words at +0 and +2, vectors 6
+; apart): a target -0 that a zero MAD (m = 0) leaves as +0.  Exit B = 0, HL and A changed, C D E kept.
+czm0f:
+LD B,3
+czm0fa:
+LD A,(HL)
+CP 0x80
+JR NZ,czm0fb
+DEC L
+LD A,(HL)
+INC L
+OR A
+JR NZ,czm0fb
+LD (HL),A
+czm0fb:
+INC L
+INC L
+LD A,(HL)
+CP 0x80
+JR NZ,czm0fc
+DEC L
+LD A,(HL)
+INC L
+OR A
+JR NZ,czm0fc
+LD (HL),A
+czm0fc:
+INC L
+INC L
+INC L
+INC L
+DJNZ czm0fa
+RET
+czv4x:
 LD A,(0x81)
 OR A
 JR NZ,czv4l

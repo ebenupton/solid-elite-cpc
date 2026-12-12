@@ -2102,7 +2102,7 @@ CPL
 ADD A,97''')
 
 # ---- ZES1 / ZES2: zero-fill (X SC)+Y .. (X SC)+&FF. A whole screen page (SC = Y = 0, the TTX66 clear) is
-# 8 CPC lines of 32 bytes (bases as zxl computes them); anything else goes byte by byte through zxl. Exit as
+# 8 CPC lines of 32 bytes (bases as zxl computes them; (size) each line by 4 x 8 stores, 0.02 calls/iter); anything else goes byte by byte through zxl. Exit as
 # the 6502: A = 0, Y = 0, Z set, carry kept.
 O('M',0x2BF2,0x2BFF,'''LD E,0
 LD A,E
@@ -2137,6 +2137,8 @@ LD C,0
 LD H,D
 zes_1:
 LD L,E
+LD D,4
+zes_2:
 LD (HL),C
 INC L
 LD (HL),C
@@ -2153,53 +2155,8 @@ LD (HL),C
 INC L
 LD (HL),C
 INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
+DEC D
+JR NZ,zes_2
 LD A,H
 ADD A,8
 LD H,A
