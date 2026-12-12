@@ -116,7 +116,6 @@ EX DE,HL
 LD ({R_K0}+2),HL
 LD (0x20),HL
 CALL LB7_ADB5
-LD C,A
 LD HL,(0x20)
 LD A,H
 OR A
@@ -234,7 +233,6 @@ CALL LB7_AC45
 PUSH HL
 LD (0x20),DE
 CALL LB7_ADB5
-LD C,A
 LD HL,(0x20)
 LD A,H
 OR L
@@ -535,32 +533,11 @@ def _rz(t):
 # (PF_HOOK: compiled from the new 6502, see 31)
 
 # ---- B7c TT54_C (twist the system seeds): QQ15 += 2 words; A, X, Y, C, Z, N as the 6502 leaves them
-O('B7c',0x86EB,0x8718,'''LD A,B
-LD HL,(0x5E)
-LD DE,(0x60)
-LD BC,(0x62)
-ADD HL,DE
-ADD HL,BC
-EX DE,HL
-ADD HL,BC
-ADD HL,DE
-LD (0x5E),HL
-ADD HL,DE
-EX DE,HL
-LD H,B
-LD L,C
-ADD HL,DE
-LD (0x60),HL
-ADD HL,DE
-LD (0x62),HL
-LD B,A
-LD C,E
-LD E,D
-LD D,0
-LD A,H
-INC A
-DEC A
-RET
+# (R4) TT20_C (86EB) is TT54 four times, as the 6502's JSR P%+3 : JSR P%+3 (was a 41-byte closed form; 0.026/iter in
+# the gate, ~130 NOPs more a call: 34 bytes for ~3.5 NOPs/iter; the docked charts' loops ~35 ms a chart slower)
+O('B7c',0x86EB,0x8718,'''CALL zt54a
+zt54a:
+CALL LB7c_86F1
 LB7c_86F1:
 LD HL,(0x5E)
 LD DE,(0x60)

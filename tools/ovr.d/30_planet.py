@@ -1945,27 +1945,13 @@ JP M,zfr
 LD E,A
 AND 7
 JR Z,zfb
-XOR 7
-ADD A,A
-LD (zfsj+1),A
+; (R4) the shift by E AND 7 (1..7) as a DJNZ loop (1.4/iter; zfsk above, 4.2/iter, stays unrolled)
+LD B,A
 XOR A
-zfsj:
-JR zfsh
 zfsh:
 ADD HL,HL
 ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
-ADD HL,HL
-ADC A,A
+DJNZ zfsh
 LD D,A
 zfb:
 LD A,E
@@ -2027,8 +2013,6 @@ LD HL,0
 LD D,H
 LD E,H
 RET
-zf_s:
-LD B,0
 zf_s0:
 LD HL,0xFFFF
 LD D,H
@@ -2323,7 +2307,6 @@ LD B,0
 RET
 LB7_AD29:
 ASSERT (HIGH(LM_7000)&1)==0
-LD BC,(0x10)
 LD A,C
 SUB B
 JR NC,zqp9
@@ -2514,8 +2497,8 @@ LD D,B""")
 # ---- pc_mul, pc_sq: operands straight to the multiplier; PF_HOOK's zero page save and restore by block
 refs['B7'].add(0xB523); refs['B7'].add(0xB567)
 # pc_mul/pc_sq arrive with the operands in registers: enter the multiplier past its reloads of them
-_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'))
-_p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\nLD BC,(0x10)\n'
+_e,_tt=OV.get(('B7',0xAA87),(0,'LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\n'))
+_p2='LB7_AD29:\nASSERT (HIGH(LM_7000)&1)==0\n'
 assert _tt.count(_p2)==1
 if ('B7',0xAA87) in OV: OV[('B7',0xAA87)]=(_e,_tt.replace(_p2,_p2+'pc_abdfq:\n'))
 _e,_tt=OV.get(('B7',0xAA87),(0,''))

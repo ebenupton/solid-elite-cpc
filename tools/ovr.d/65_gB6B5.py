@@ -785,47 +785,12 @@ JR gbr_ll''')
 # r_pm, r_dotg; r_dotg -> r_pclip), so B1C0-B1FC and AEC0-AEF5 are left empty.  A = size (1-3), X, Y; nothing is
 # live at the exits (T_DOT's callers f_dots, f_sdot, F_PDOT reload).  r_dotg's r_dsz/r_dx/r_dy (written before
 # every read) are not kept: the size stays in RZ_T5 (R_DOT's own store), X and Y in C and E (r_psetm keeps them).
+# (R4) r_dotg's fast path (both pixels of a row in one byte and the dot inside the window: one masked write a row)
+# gone: every pixel by r_pclip (the same bytes, extents and exits; 0.07 dots/iter)
 O('B5',0xB3C0,0xB3FC,'''ASSERT HIGH(LB5_99CA)==HIGH(LB5_99CA+3)
 LD (0x25),A
 CP 2
 JR C,gbr_pc
-LD HL,0x0A
-LD A,C
-CP (HL)
-JR C,gbr_gen
-INC L
-CP (HL)
-JR NC,gbr_gen
-INC L
-LD A,E
-CP (HL)
-JR C,gbr_gen
-INC L
-CP (HL)
-JR NC,gbr_gen
-LD B,HIGH(LB5_9E00)
-LD A,(BC)
-LD L,A
-DEC B
-INC C
-LD A,(BC)
-DEC C
-LD B,0
-AND L
-JR Z,gbr_gen
-LD (0x26),A
-CALL gbr_two
-LD A,(0x25)
-CP 3
-RET C
-INC E
-gbr_two:
-CALL gbr_pm
-INC C
-LD A,C
-DEC C
-LB5_B3F0:
-@J  LB5_AFF6
 gbr_gen:
 CALL gbr_pc
 LD A,(0x25)

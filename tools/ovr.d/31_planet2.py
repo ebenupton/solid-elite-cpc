@@ -350,10 +350,15 @@ LD A,B
 AND 0x80
 LD C,A
 '''+tail(i,f'{i}','E')
+    # (R4) y <> 0: the three components' x/y terms by one subroutine qzb (IXH, IYH = the components' addresses,
+    # x + &9C + i and y + &9C + i, stepped down by 2 per call), each followed by its own tail
     t+="LD A,E\nLD "+f"({_q(0xB56B)})"+",A\nLD B,0\nLD D,B\nRET\nqzt2:\nEX AF,AF'\nPUSH AF\nXOR A\nEX AF,AF'\n"
+    t+="LD A,IXH\nADD A,0xA0\nLD IXH,A\nLD A,IYH\nADD A,0xA0\nLD IYH,A\n"
     for i in (4,2,0):
-        t+=f'''LD A,IXH
-ADD A,{0x9C+i}
+        t+="CALL qzb\n"+tail(i,f'{i}t','A')
+    t+="EX AF,AF'\nLD "+f"({_q(0xB56B)})"+",A\nPOP AF\nEX AF,AF'\nLD B,0\nLD D,B\nRET\n"
+    t+='''qzb:
+LD A,IXH
 LD L,A
 LD H,0
 LD C,(HL)
@@ -369,18 +374,17 @@ LD A,IXL
 RRCA
 XOR B
 RLA
-JR C,qzu{i}
+JR C,qzbu
 EX DE,HL
-JR qzv{i}
-qzu{i}:
+JR qzbv
+qzbu:
 EX DE,HL
 LD HL,0
 OR A
 SBC HL,DE
 EX DE,HL
-qzv{i}:
+qzbv:
 LD A,IYH
-ADD A,{0x9C+i}
 LD L,A
 LD H,0
 LD C,(HL)
@@ -391,28 +395,28 @@ AND 0x7F
 LD H,A
 LD L,C
 LD A,IYL
-qzw{i}:
+qzbw:
 SRL H
 RR L
 DEC A
-JR NZ,qzw{i}
+JR NZ,qzbw
 LD A,IXL
 RRCA
 RRCA
 XOR B
 RLA
-JR C,qzx{i}
+JR C,qzbx
 ADD HL,DE
-JR qzy{i}
-qzx{i}:
+JR qzby
+qzbx:
 EX DE,HL
 OR A
 SBC HL,DE
-qzy{i}:
+qzby:
 LD C,0
 LD A,H
 OR A
-JP P,qzz{i}
+JP P,qzbz
 XOR A
 SUB L
 LD L,A
@@ -420,21 +424,25 @@ SBC A,A
 SUB H
 LD H,A
 LD C,0x80
-qzz{i}:
-'''+tail(i,f'{i}t','A')
-    t+="EX AF,AF'\nLD "+f"({_q(0xB56B)})"+",A\nPOP AF\nEX AF,AF'\nLD B,0\nLD D,B\nRET\n"
+qzbz:
+DEC IXH
+DEC IXH
+DEC IYH
+DEC IYH
+RET
+'''
     return t
 O('B7',0xBA01,0xBA9A,_tilt())
 O('B7',0xBAA6,0xBB02)      # pft_add (in line in pf_tilt)
 
 # ---- pm_isqrt: A = X = floor(sqrt(pm_tt)), pm_tt = the remainder, Y = 0 (pis_sq inline as a QS lookup)
+# (R4: its two callers, pc_circ's, read A = C only: E and D are left as they fall, C = A on every exit)
 refs['B7'].add(0xAE32)
 O('B7',0xADB5,0xAE32,f'''LD HL,(0x20)
 LD A,H
 OR L
 JR NZ,qzi0
 LD C,A
-LD E,A
 RET
 qzi0:
 LD A,H
@@ -498,7 +506,6 @@ SBC HL,DE
 LD (0x20),HL
 LD A,C
 LD E,0
-LD D,E
 RET
 qzs:
 LD A,L
@@ -543,7 +550,6 @@ LD (0x25),DE
 LD A,B
 LD (0x23),A
 LD A,C
-LD E,B
 RET''')
 
 # ---- B7c Ghy: BEQ into the operand of zZ_C's LDA #&60 (an RTS): RET Z
