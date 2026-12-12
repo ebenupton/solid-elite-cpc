@@ -619,50 +619,41 @@ JP P,cz4a10''')
 # ---- TT102 (A1EC) .. LABEL_3/NWDAV5/HME1/TT107/T95, BAD (A1EC-A2DE; EQUB &2C at A256/A259 = the LD C,n : DB &21
 # skips). The screen stubs get the carry the 6502 CMP leaves (SCF); LABEL_3's flight case (KL >= 'D', not H/D/F,
 # QQ11 & &C0 = 0, no countdown) is short: its RTS exits read nothing but X/Y (kept).
-O('B4',0xA1EC,0xA2DE,"""CP 0x88
-LB4_A1EE:
-JR NZ,LB4_A1F3
+# (size) the six plain screen keys (&88 &84 &85 &89 &87 &80) by CPIR over cz4tk: B = 6 - index counts down to the
+# target, so B = 0 there; gmto7s's SCF is the carry the 6502's CMP leaves, A and C (X) are kept.  The single-space
+# '@J LB7c_8311' is no split point: the table stays in this piece (LD HL,cz4tk).
+O('B4',0xA1EC,0xA2DE,"""LD HL,cz4tk
+PUSH BC
+LD BC,6
+CPIR
+LD H,C
+POP BC
+JR NZ,cz4b0
+LD B,H
+INC B
 CALL gmto7s
+DEC B
+@J Z LB7c_9058
+DEC B
+@J Z LB7c_8F2C
+DEC B
+@J Z LB7c_8B69
+DEC B
+@J Z LB7c_8C33
+DEC B
+@J Z LB7c_8842
+DEC B
 @J LB7c_8311
-LB4_A1F3:
-CP 0x84
-LB4_A1F5:
-JR NZ,LB4_A1FA
-CALL gmto7s
-@J LB7c_8842
-LB4_A1FA:
-CP 0x85
-LB4_A1FC:
-JR NZ,LB4_A201
-CALL gmto7s
-@J LB7c_8C33
-LB4_A201:
+cz4tk:
+DB 0x88,0x84,0x85,0x89,0x87,0x80
+cz4b0:
 CP 0x86
-LB4_A203:
-JR NZ,LB4_A20B
+JR NZ,LB4_A220
 SCF
 @C LB7c_8D18
 CALL zto4
 CALL gmto7x
 @J LB7c_8746
-LB4_A20B:
-CP 0x89
-LB4_A20D:
-JR NZ,LB4_A212
-CALL gmto7s
-@J LB7c_8B69
-LB4_A212:
-CP 0x87
-LB4_A214:
-JR NZ,LB4_A219
-CALL gmto7s
-@J LB7c_8F2C
-LB4_A219:
-CP 0x80
-LB4_A21B:
-JR NZ,LB4_A220
-CALL gmto7s
-@J LB7c_9058
 LB4_A220:
 LD HL,0x87
 BIT 7,(HL)

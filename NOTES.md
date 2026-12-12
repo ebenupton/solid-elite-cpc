@@ -1800,6 +1800,45 @@ Priced and left:
 - R_SETBUF slots at warm sites (LD H,page -> LD HL,(szv_x) : LD L,C): -2 bytes and +3n-4 NOPs a slot (n = uses/iter),
   ~15 slots under n = 1.3: ~30 bytes, not done.
 - edge-column glyphs (fzgk_x / fzgl, 79 bytes, never run): columns 0 and 31 are not provably unused; left.
+## Flight logic, ship AI, lighting, dials and B4 for size, round 4 (role logicB4, 12 December 2026, on master dfb809c)
+Files as round 3 (40_logic 43_logic4 45_hot 50_b4 51_b4dials 52_b4light 53_b4misc 54_b4y 56_dockit 57_gB4a/b/c).
+Angle: not peepholes (round 3 took those) but structure: inline copies of one job folded into a shared routine where
+the profile prices it at >= 5 B/NOP, duplicate computations of one value given one home, and paths that a global
+invariant makes dead.  Priced by flight-only PROF/PROFCNT of each build (scratch logicR4_tools: ann.py, labs.py,
+rows.py, and cmpf.py for per-file bytes/NOPs between two builds; covlab.py for label counts in sessions' PROFCNT).
+| change | cb.py bytes | NOPs/iter (annotation) |
+|---|---|---|
+| czv4 (MVEIT's MVS4): the twelve MADs (sign test, same-sign czmac inline, opposite-sign CALL czmadd) as one subroutine czmad (tail-jumps to czmadd); czmadn is the pair's first MAD (its XOR &80 folded in).  +5 NOPs a same-sign MAD (13.7/iter); the opposite sign costs the same as before | ~-386 | +70 |
+| czv4's twelve -0 fix-ups for m = 0 (alpha 0.19/iter, beta 0.28) by one loop czm0f over three vectors' two words (HL = the first high byte: alpha &A6, beta &A8) | ~-141 | +17 |
+| SCAN's blip position was made three times (bzscan's rare own copy, czspar, czscan_e's).  Now czspar returns Y2 in C instead of storing it, czscan_e and bzscan call it, and czscan_d stores Y2 itself | -140 | +~6 |
+| STARS1's QQ11 OR GFORCE test, its GFORCE set-up (mzs_g1), lz_fb and lz_qq: dead by construction.  STARS1 runs only from STARS, reached with QQ11 = 0 (MA66 and its two port copies test it), and GFORCE is non-zero only inside HFS1, which never reaches STARS | -108 | -10 |
+| MVT3 (not in the gate; docking computer, MAS1, ~40K calls in kc2): the add and the subtract's low bytes as loops (DE -> K+1, Y kept by PUSH/POP DE), T by BIT 7,(HL) to keep the carry, the sign test by RLA.  (A first version tested S after DEC L: dm5 dm7 kc2 pt3 diverged; the gate never runs MVT3) | -21 | 0 |
+| RRL1 (CHPR's glyph, not in the gate): all 8 rows in one loop; W (row 0's low nibble: the 6502 counts Y down) made first | -78 | 0 |
+| dzmm9/10/11 (MV40's m-specialised products, 0.4-0.5 calls/iter each) as 2*(x*4)+x, 2*(x*5), 2*(x*5)+x through dzsh / dzsha (+11 NOPs a call) | -80 | +15 |
+| TT102's six plain screen keys by CPIR over a 6-byte table, B counting down to the target (DEC B : @J Z: B = 0 there, the carry gmto7s's) | -12 | 0 |
+| TA2 (A3DC, the docking computer's entry) loads HL BC DE unshifted and shares TAS2's stores (NORM writes B C D E first) | -23 | 0 |
+| ZES1's page clear: 4 x 8 stores a line (0.02 calls/iter) | -42 | +3 |
+| DIALS: the changed-span bounds as min/max (two copies), the seven CP 33 clamps by czcl33 | -55 | +2 |
+Totals (commits 541a89a, bed5faf and the last): cb.py code 71743 -> 70653 (-1090), data 21792 (same); link.log segs (after
+fixed-hole packing) 73131 -> 72041 (six segments now hold code).  Gate POISON=0 59652 -> 59715 (+63; by annotation these
+files +85: czmad +70, czm0f +17, dzmm +15, SCAN +6, the STARS1 head -10; the rest is relayout), live+POISON pass,
+farcheck 0 / --all 0 at every commit.  Sessions IDENTICAL: dd1 eq2 dn1 (RRL1/TT102 build); pt3 dm7 dm5 kc2 pn2 eq2 dd1
+mf1 (bed5faf); all 36 replayable cov sessions on the final build.
+Priced and left (under 5 B/NOP, or not mine):
+- czv4's per-vector MAD pairs by one routine over IX (~1 B/NOP); NORM's three inline TIS copies as calls (~3); the
+  mu16/m8 copies of MVEIT's rotation (~2.2); the planet MVS5 heads as a routine (~1.7); LL48's nine log patches by a
+  table-driven loop (~2-3.5: the patch slots are not evenly spaced); f_gkeep/f_gback by an (address, length) table
+  (~2); lv_ll's three LLT chains as a loop (~1.6); czscan_e/d and bzscan's three validity heads as one test (~1.7);
+  dzmm12/13 composed (2-3.5); MALW's TYPE < 0 tail merged behind a TYPE test (~2.8); czCVnegA into czCVnegB (B holds y).
+- A dead chain for 72_gM's owner: with STARS1's GFORCE exit gone, M 3B69-3B8B, 3BBC-3BCD and 3BEE-3C5B (72_gM, the
+  compiled PIX1 / kill / respawn tail) are reached only from each other; 40_logic keeps LM_39AF's block and LM_3BCD
+  (~70 bytes) only because that chain names them.  Removing it all together is ~250 bytes at 0 NOPs.
+- pxpat (45_hot) is not a no-op: nWq and FLIP call it outside record mode, so the STARS passes must re-patch.
+- WPLS2's line-list redraw (57_gB4b gbl1/gbl2, 70 bytes) never runs in any session, but CIRCLE fills LSX2/LSY2 in
+  the charts, so it is not provably dead.
+Merged with master 5c8bee4 (cold R4, raster R4): cb.py code 70158 (master) -> 69068 (-1090), data 21792; gate POISON=0
+59417 (master) -> 59494 (+77), live+POISON pass, farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.
+
 
 ## Ships, frame layer and planet files for size, round 4, 12 December 2026 (role shipsB6, fresh eyes, on master dfb809c)
 Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3 (one label added in 60_frame, below).

@@ -512,79 +512,64 @@ RET''')
 # (LL38, B4:A845, has no caller in the port: 99_dead.py)
 
 # ---- MVT3: K(1-3) += INWK,X (sign-magnitude). AND/ORA keep the 6502 carry, so bit 7 is set with
-# RES/SET, which leave flags alone. Z80 carry is a borrow on the subtract path, hence SCF/CCF on exit.
-O('M',0x3DD2,0x3E2E,'''LD A,C
+# RES/SET, which leave flags alone (T's bit tested by BIT 7,(HL)). Z80 carry is a borrow on the subtract path, hence
+# the CCFs.  The sign test goes through RLA (the DEC Ls change S; the add path's clear carry is the 6502's CLC).
+# (size) the add and the subtract's low two bytes as loops, DE -> K+1 (Y kept by PUSH/POP DE): not in
+# the gate (the docking computer and the mis-jump; ~40K calls in session kc2).
+O('M',0x3DD2,0x3E2E,'''PUSH DE
+LD A,C
 ADD A,156
 LD L,A
 LD H,0
+LD DE,87
 LD A,(89)
 LD (123),A
-LD D,A
 AND 128
 LD (124),A
-LD B,A
 INC L
 INC L
 XOR (HL)
-JP M,zmv13
 DEC L
 DEC L
-LD A,(87)
-ADD A,(HL)
-LD (87),A
-INC L
-LD A,(88)
-ADC A,(HL)
-LD (88),A
-INC L
-LD A,D
-ADC A,(HL)
-RES 7,A
-INC B
-DEC B
-JR Z,zmv1
-SET 7,A
+RLA
+JR C,zmv13
+LD B,3
 zmv1:
-LD (89),A
-LD B,0
-LD D,B
-RET
+LD A,(DE)
+ADC A,(HL)
+LD (DE),A
+INC E
+INC L
+DJNZ zmv1
+RES 7,A
+JR zmv4
 zmv13:
-DEC L
-DEC L
-LD A,D
+LD A,(123)
 AND 127
 LD (123),A
-LD A,(87)
-LD D,A
-LD A,(HL)
-SUB D
-LD (87),A
-INC L
-LD A,(88)
-LD D,A
-LD A,(HL)
-SBC A,D
-LD (88),A
-INC L
-LD A,(123)
-LD D,A
-LD A,(HL)
-RES 7,A
-SBC A,D
-SET 7,A
-INC B
-DEC B
-JR Z,zmv2
-RES 7,A
+LD B,2
 zmv2:
-LD (89),A
-JR C,zmv3
-SCF
-LD B,0
-LD D,B
-RET
+LD A,(HL)
+EX DE,HL
+SBC A,(HL)
+LD (HL),A
+EX DE,HL
+INC E
+INC L
+DJNZ zmv2
+LD A,(HL)
+RES 7,A
+LD HL,123
+SBC A,(HL)
+SET 7,A
+LD L,124
+BIT 7,(HL)
+JR Z,zmv3
+RES 7,A
 zmv3:
+LD (89),A
+CCF
+JR C,zmv5
 LD L,87
 XOR A
 SUB (HL)
@@ -597,15 +582,17 @@ INC L
 LD A,0
 SBC A,(HL)
 RES 7,A
-INC B
-DEC B
-JR Z,zmv4
-SET 7,A
-zmv4:
-LD (HL),A
 CCF
+zmv4:
+LD HL,124
+BIT 7,(HL)
+JR Z,zmv6
+SET 7,A
+zmv6:
+LD (89),A
+zmv5:
 LD B,0
-LD D,B
+POP DE
 RET''')
 
 _QS='HIGH(LM_7000)'
@@ -639,8 +626,8 @@ SBC A,C
 LD D,A'''
 # ---- Stardust, front view: STARS1 + STL1 + PIX1 + PIXEL2 + H_STAR as one native loop (record mode).
 # IX = SX+y (tables 21 apart: SX 0, SXL 21, SY 42, SYL 63, SZ 84, SZL 105), IY = R_SS+y (R_SX at +21).
-# The X chain runs in the main registers, the Y chain in the shadow set: Y' (S R) in DE', then YY in DE'
-# (left there for lz_fb, the GFORCE exit, whose compiled PIX1 reads R S), X' X'' in DE, X''' in HL.
+# The X chain runs in the main registers, the Y chain in the shadow set: Y' (S R) in DE', then YY in DE',
+# X' X'' in DE, X''' in HL.
 # Coordinates are 16-bit sign-magnitude words. Products m*k (m <= 127, k <= 63) come from mzTL/mzTH, a
 # symmetric quarter-square table (QS(i), and QS(256-i) for i >= 193, so m-k may be negative) accumulated
 # straight into the word: raw adds (the 6502's MLUQ, and MLSA's same-sign add, whose sign bit is re-set),
@@ -651,8 +638,12 @@ LD D,A'''
 # R_SS/R_SX/R_SY are stored; the 6502's zero-page leftovers (XX X1 Y1 ZZ T T1 YY P Q R S widget) are dead
 # after STARS (TT100, then MLOOP, rewrite them before reading) and are not made.  Of the exit's registers only
 # the carry is live (hframe and TT100 keep it into DORND when MCNT wraps): PIXEL2's for star 1, C = |Y1| >= 96
-# OR ZZ >= 80 (Y1 = SY+1, ZZ = SZ+1; YY+1, the killed star's, is dead). With GFORCE set (pxr NOP, hstp BRA) lz_c1 is patched into JP lz_fb, so each star
-# leaves to the compiled PIX1 / kill / PIXEL2 path at &39F4, which loops to LM_39AF.
+# OR ZZ >= 80 (Y1 = SY+1, ZZ = SZ+1; YY+1, the killed star's, is dead).
+# (size) No GFORCE exit: STARS1 runs only from STARS with QQ11 = 0 (MA66 and its two port copies test it), and
+# GFORCE is non-zero only inside HFS1 (set &FF, drawn, cleared), which never reaches STARS, so record mode always
+# holds here: the QQ11 OR GFORCE test, its set-up (mzs_g1: lz_c1 patched into JP lz_fb) and lz_fb / lz_qq are gone.
+# LM_39AF (the compiled PIX1 path's loop back, M 3B69-3C5B in 72_gM) and LM_3BCD stay only because that dead
+# chain still names them.
 # Table pages carried between stars: at lz_st2 the main H is HIGH mzqc (= HIGH mzTL - 1: the X MAC's INC H) and
 # H' is HIGH mzTL + 1 (the Y MAC's DEC H): mz4's products leave it there, mz4z / mz_a0 step it from the Y MAC's
 # HIGH mzTL, lz_vz (no Y MAC) sets HIGH mzTL, the loop entries set it.
@@ -1245,50 +1236,6 @@ LD A,IXL
 CP 0xA0
 JP NZ,lz_body
 JP lz_xx
-lz_qq:
-LD A,(123)
-AND 127
-JR Z,lz_qz
-LD C,A
-LD A,(lzm5s+1)
-LD B,A
-LD A,C
-SUB B
-LD E,A
-ADD A,B
-ADD A,B
-LD D,A
-LD L,A
-LD H,{_TL}
-LD A,(HL)
-LD L,E
-CP (HL)
-INC H
-LD C,(HL)
-LD L,D
-LD A,(HL)
-SBC A,C
-LD C,A
-LD A,(123)
-lz_s3:
-XOR 0
-AND 128
-OR C
-lz_qz:
-LD (121),A
-RET
-lz_fb:
-EXX
-LD (122),DE
-LD (62),DE
-EXX
-CALL lz_qq
-LD A,IXL
-SUB 0xA0
-LD E,A
-LD D,0
-LD B,D
-JP LM_3B69
 lz_dvs:
 LD A,C
 LD (121),A
@@ -1655,10 +1602,6 @@ mzs_e1:
 LD A,(227)
 LD E,A
 LD D,0
-LD A,(129)
-LD HL,LM_22BE
-OR (HL)
-JP NZ,mzs_g1
 LD A,(66)
 mzl_c:
 CP 0
@@ -1757,20 +1700,6 @@ JR lz_r
 lz_r0:
 XOR A
 JR lz_r
-mzs_g1:
-XOR A
-LD (0x1100),A
-LD A,(116)
-LD (lz_s3+1),A
-LD HL,0xC3+((lz_fb&255)<<8)
-LD A,lz_fb>>8
-LD (lz_c1),HL
-LD (lz_c1+2),A
-XOR A
-LD (mzl_g+1),A
-LD A,(LM_283B)
-LD (LM_3BCB),A
-LD (LM_3BEE),A
 LM_39AF:
 EXX
 LD H,{_TL}+1
@@ -2102,7 +2031,7 @@ CPL
 ADD A,97''')
 
 # ---- ZES1 / ZES2: zero-fill (X SC)+Y .. (X SC)+&FF. A whole screen page (SC = Y = 0, the TTX66 clear) is
-# 8 CPC lines of 32 bytes (bases as zxl computes them); anything else goes byte by byte through zxl. Exit as
+# 8 CPC lines of 32 bytes (bases as zxl computes them; (size) each line by 4 x 8 stores, 0.02 calls/iter); anything else goes byte by byte through zxl. Exit as
 # the 6502: A = 0, Y = 0, Z set, carry kept.
 O('M',0x2BF2,0x2BFF,'''LD E,0
 LD A,E
@@ -2137,6 +2066,8 @@ LD C,0
 LD H,D
 zes_1:
 LD L,E
+LD D,4
+zes_2:
 LD (HL),C
 INC L
 LD (HL),C
@@ -2153,53 +2084,8 @@ LD (HL),C
 INC L
 LD (HL),C
 INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
-INC L
-LD (HL),C
+DEC D
+JR NZ,zes_2
 LD A,H
 ADD A,8
 LD H,A
@@ -2239,8 +2125,9 @@ def _rrl1_row(i):
     if i < 7:
         s += 'DEC L\nINC E\nLD A,H\nADD A,8\nLD H,A\n'
     return s
-# rows 1-6 in a loop counted in IXH (row 7 sets IXH itself): 9 NOPs/iter for 200 bytes
-O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(17)\nLD C,A\n'+_rrl1_row(0)+'LD IXH,6\nzrr_l:\n'+_rrl1_row(1)+'DEC IXH\nJR NZ,zrr_l\n'+_rrl1_row(7)+'LD B,0\nLD D,B')
+# (size) all 8 rows in one loop counted in IXH (cold: no gate iteration prints); W (the 6502's last row, row 0's low
+# nibble: it counts Y down) is made first.  RR4 restores X and Y.
+O('M',0x2BBA,0x2BE1,'LD HL,(10)\nCALL zxl\nLD DE,(12)\nLD A,(DE)\nAND 0x0F\nLD (128),A\nLD A,(17)\nLD C,A\nLD IXH,8\nzrr_l:\n'+_rrl1_row(1)+'DEC IXH\nJR NZ,zrr_l\nLD B,0\nLD D,B')
 
 # ---- DVID4 (+DVID4z, DVdiv): (P R) = 256*A/Q. A >= Q: 8 restoring-division steps on (A P) = 2A, the
 # 6502's 8-bit compares and dropped ROL A carries included, P = quotient; then R from the remainder by
