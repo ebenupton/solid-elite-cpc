@@ -3236,10 +3236,9 @@ CCF
 @J  LM_26E4
 gmhp1:
 @J  LB4_98B9''')
+# (R6) NEWBRK no longer calls getzp (gone: 70_cold), nor loads A = 4 for it (XOR A follows)
 O('M',0x2F56,0x2F79,'''LD SP,(zspsave)
-LD A,4
 LM_2F61:
-@C LB7c_8040
 LM_2F64:
 XOR A
 LD (LM_2F13),A

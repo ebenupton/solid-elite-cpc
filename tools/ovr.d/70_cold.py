@@ -487,8 +487,6 @@ DEC A
 JR Z,cz219a
 JR C,czc
 cz219a:
-LD A,(0x0C92)
-LD (0x79),A
 @C LB7c_914D
 @C LB7c_9105
 LD E,197
@@ -676,8 +674,6 @@ ADC A,(HL)
 LD (HL),A
 LD A,(0x7A)
 LD (0x0C),A
-LD A,(0x0C92)
-LD (0x79),A
 @C LB7c_914D
 @C LB7c_912C
 XOR A
@@ -1657,6 +1653,7 @@ czen4:
 # ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
 # (czfn takes HL across @C: the @J before it has one space and czfn leaves by JR to the block's last RET, so there is
 # no split point and wfile, czfn and rfile stay one piece: the @C is a plain CALL; a far call's thunk would load HL)
+# (R6) rfile keeps no X over its copy (getzp's X = &F0 is gone; X is reloaded at both of LOD's exits)
 refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
 O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
 LD DE,0x087E
@@ -1673,7 +1670,7 @@ LD B,7
 CALL czfn
 LD C,LOW(LB7c_97BE)
 LD E,HIGH(LB7c_97BE)
-JP czosc
+JP LB7c_98E7
 czfn:
 LD A,(HL)
 CP 13
@@ -1702,13 +1699,11 @@ LD B,7
 CALL czfn
 LD C,LOW(LB7c_97DE)
 LD E,HIGH(LB7c_97DE)
-CALL czosc
-LD A,C
+CALL LB7c_98E7
 LD HL,0x087E
 LD DE,0x0791
 LD BC,77
 LDIR
-LD C,A
 LD D,B
 LD E,255
 czfnr:
@@ -2012,7 +2007,8 @@ JR LB7c_8DE1''')
 
 # ---- B7c TT154 (var's tail), hyp1/TT112/GVL/hy9 (new system's market), GTHG, ptg/MJP (mis-jump), TT18
 # (hyperspace arrival), TT110 (launch), TT114, SUNLAU, LCASH/MCASH, GCASH/GC2, bay, 8F75-915D. DORND reads the
-# carry (ROL), so the carry is kept exact on every path that can reach it.
+# carry (ROL), so the carry is kept exact on every path that can reach it.  (R6) GC2 (914D) loads A = QQ29 and Q = A
+# itself: both callers (TT219's buy, TT210's sell) did, the same two instructions.
 O('B7c',0x8F75,0x915D,'''LD (0x70),A
 RET
 LB7c_8F78:
@@ -2279,6 +2275,8 @@ LD (HL),A
 OR A
 RET
 LB7c_914D:
+LD A,(0x0C92)
+LD (0x79),A
 @C LM_7E11
 LB7c_9150:
 LD H,A
@@ -2679,7 +2677,7 @@ LD (LM_2F13),A
 LD (0x10),A
 LD C,LOW(LB7c_97A6)
 LD E,HIGH(LB7c_97A6)
-CALL czosc
+CALL LB7c_98E7
 LD HL,LM_2F13
 LD (HL),B
 OR A
@@ -2703,11 +2701,9 @@ LDIR
 LD D,B
 LD C,LOW(LB7c_97AC)
 LD E,HIGH(LB7c_97AC)
-CALL czosc
+CALL LB7c_98E7
 LB7c_96B7:
 LD (zspsave),SP
-LD HL,LM_2F55
-LD (HL),C
 @C LB7c_86E1
 LD A,1
 @C LB7c_8124
@@ -2798,18 +2794,10 @@ cz96x9:
 @C LB7c_94C9
 OR A
 RET
-; (warm, merge fix) czosc and DOSCLI (LB7c_98E7) are reached by plain CALL/JP: DOSCLI reads the OSCLI string
-; through (E C), an address in its callers' segment (the LB7c_97A6.. blocks), so all of them must share one segment;
-; with far calls it read another segment's bytes there whenever the layout split them (sc1: LOAD failed, 'not a
-; commander file', an extra RDKEY)
-czosc:
-PUSH BC
-PUSH DE
-@C LB7c_8040
-POP DE
-POP BC
-CALL LB7c_98E7
-@J  LB7c_8040''')
+; (warm, merge fix) DOSCLI (LB7c_98E7) is reached by plain CALL/JP: it reads the OSCLI string through (E C), an
+; address in its callers' segment (the LB7c_97A6.. blocks), so all of them must share one segment; with far calls it
+; read another segment's bytes there whenever the layout split them (sc1: LOAD failed, 'not a commander file', an
+; extra RDKEY).  (R6) No getzp around it (czosc gone): see getzp below''')
 
 # ---- B7c GTDRV (drive number), LOD, LOR, ELT2F, 976D-97A6
 O('B7c',0x976D,0x97A6,'''LD A,2
@@ -3456,26 +3444,16 @@ INC A
 DEC A
 RET''')
 
-# ---- B7c getzp (swap zero page &90-&EF with its copy at &0300: zswap), 8040-805E
-O('B7c',0x8040,0x805E,'''CALL zacc_set6
-LD HL,0x90
-czgz:
-LD A,(HL)
-LD H,3
-LD E,(HL)
-LD (HL),A
-LD H,B
-LD (HL),E
-INC L
-LD A,L
-CP 0xF0
-JR NZ,czgz
-LD C,L
-CALL zacc_clr6
-LD A,9
-OR A
-SCF
-RET''')
+# ---- B7c getzp (swap zero page &90-&EF with a copy at &0300), 8040-805E: gone (R6).  The BBC swaps because the MOS
+# and DFS use &90-&EF during a disc command; the CPC's native disc code (11_disc) uses none of it, and nothing that
+# runs between the two swaps (DOSCLI, zdos, zcat's CHPR / F_CHAR / glyph calls) writes or reads &90-&EF (checked by
+# hand, and by a write/read watch on &90-&EF between the swaps over all 36 cov sessions: none).  So the pair is the
+# identity on the game's zero page.  Exit registers: A = 9, X = &F0 are dead at all four DOSCLI sites and in NEWBRK
+# (each reloads A and C before reading them); the carry (set) is kept by DOSCLI's exit SCF; Y was the BBC MOS's &EF
+# byte (not reproducible: unread).  &0390-&03EF stops being swapped, which also ends a latent hazard: link.py puts
+# fixed code and data there (57_gB4c's PLUT gc_pu*, 50_b4's B83A in this layout), and the swap overwrote them for the
+# length of every disc command.
+O('B7c',0x8040,0x805E)
 
 # ---- B7c SCALEY/SCALEY2/SCALEX, tnpr1/tnpr/Tml/kg (cargo room: A kept in D while summing), DOXC, DOYC,
 # TRADEMODE/TRADEMODE2, 86AD-86EB (DOXC/DOYC, a bare STA, are done in line by their callers)
