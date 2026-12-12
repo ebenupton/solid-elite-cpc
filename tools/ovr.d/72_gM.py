@@ -563,12 +563,9 @@ gmph2:
 LM_78D1:
 @C LM_7876
 gmph22:
-LD C,0
-LD HL,0xB8
-LD (HL),C
-INC C
-LD L,0xB7
-LD (HL),C
+LD HL,0x0001
+LD (0xB7),HL
+LD C,L
 RET
 gmph1:
 @C LM_7945
@@ -1427,7 +1424,6 @@ LD A,C
 AND 31
 LD D,A
 ADD A,B
-LD C,A
 LD L,A
 LD A,B
 SUB D
@@ -1792,8 +1788,8 @@ RET""")
 # 6502's (CPY #10 clear on the loop branch); BOMBOFF keeps the carry it was given when QQ11 is set (INC/DEC) and
 # leaves it set after its loop, as the 6502.
 for _a in (0x3677,0x3680,0x3681,0x366D,0x74C6,0x74C7): refs['M'].add(_a)
-O('M',0x3603,0x366D,"""LD A,0xFF
-LD (0x11),A
+O('M',0x3603,0x366D,"""CALL zicol
+DB 0xFF
 LD A,(0x81)
 INC A
 DEC A
@@ -2031,9 +2027,9 @@ gmtd1:
 LM_2406:
 @C LB5_B3C0
 @J  LM_22D4""")
-O('M',0x240C,0x2440,"""LD (gmtgm+1),A
-LD A,C
-LD (gmtgm+2),A
+O('M',0x240C,0x2440,"""LD L,A
+LD H,C
+LD (gmtgm+1),HL
 LD A,4
 LD (244),A
 LD A,(12)
@@ -2066,7 +2062,8 @@ LD A,5
 LD (244),A
 LD HL,LM_22D3
 LD (HL),C
-LD HL,LM_22CB
+ASSERT HIGH(LM_22CB)==HIGH(LM_22D3)
+LD L,LOW(LM_22CB)
 BIT 7,(HL)
 JR Z,gmtfl1
 PUSH DE
@@ -2193,7 +2190,8 @@ JR Z,gmtkf4
 DEC (HL)
 @J  LM_2553
 gmtkf4:
-LD HL,LM_22CB
+ASSERT HIGH(LM_22CB)==HIGH(LM_22D2) && HIGH(LM_22D1)==HIGH(LM_22CB)
+LD L,LOW(LM_22CB)
 BIT 7,(HL)
 JR Z,gmtkf6
 LD A,(LM_22D1)
@@ -2208,7 +2206,7 @@ LD (LM_22D2),A
 gmtkf6:
 LD (LM_22D1),A
 gmtkf5:
-LD HL,LM_22D1
+LD L,LOW(LM_22D1)
 INC (HL)
 gmtkf7:
 XOR A
@@ -2738,18 +2736,11 @@ SBC A,0x1E
 LD (LM_74C7),A
 LD C,A
 JR Z,gmda6b
-LD E,0
 INC C
-gmdal4:
 LD HL,0x0B65
-ADD HL,DE
-LD A,(HL)
-LD HL,0x0B46
-ADD HL,DE
-LD (HL),A
-INC E
-DEC C
-JR NZ,gmdal4
+LD DE,0x0B46
+LDIR
+LD D,B
 JP gmda5
 gmdas1:
 LD E,0
@@ -2901,7 +2892,7 @@ LD (0x50),HL
 LD A,(0x9E)
 OR A
 JP P,gmhee1
-LD HL,0x4E
+LD L,0x4E
 DEC (HL)
 gmhee1:
 LM_28DB:
@@ -3128,7 +3119,8 @@ LD A,(0x81)
 LD HL,LM_22BE
 OR (HL)
 JR Z,gmhcr
-LD HL,LM_22B6
+ASSERT HIGH(LM_22B6)==HIGH(LM_22BE)
+LD L,LOW(LM_22B6)
 BIT 7,(HL)
 JR Z,gmhcd
 gmhcr:
@@ -3171,7 +3163,7 @@ RET''')
 
 # ---- ELASNO, LASNO, NOISE (M 29B3-2A19; the VIA writes are the sound layer's, 10_platform), SOUR1 (M 2992)
 for _a in (0x2F15,0x2A7A,0x2A7D,0x2A80,0x2A83,0x2A86,0x2A89,0x2A8C,0x2A8F,0x2A9B,0x2AA7,0x2AB3): refs['M'].add(_a)
-O('M',0x2992,0x2993,'RET')
+O('M',0x2992,0x2993)        # (SOUR1's RTS: 10_platform's SOUS1 tail-jumps to zsn)
 O('M',0x29B3,0x2A19,'''LD E,9
 CALL LM_29C3
 LD E,5

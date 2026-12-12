@@ -37,7 +37,7 @@ zkline:
     OUT (C),C
     LD BC,0xF6C0
     OUT (C),C
-    LD BC,0xF600
+    LD C,0
     OUT (C),C
     LD BC,0xF792
     OUT (C),C
@@ -151,7 +151,7 @@ zfill:
     OUT (C),C
     LD BC,0xF6C0
     OUT (C),C
-    LD BC,0xF600
+    LD C,0
     OUT (C),C
     LD BC,0xF792
     OUT (C),C
@@ -328,8 +328,7 @@ zsn:
     LD A,E
     CP 3
     JR Z,zsn_n
-    LD D,0
-    LD HL,zsnf
+    LD HL,zsnf          ; (D = 0: the callers' convention)
     ADD HL,DE
     LD A,C
     AND 15
@@ -416,7 +415,7 @@ zay:                    ; AY register A := C
     OUT (C),A
     LD BC,0xF6C0
     OUT (C),C
-    LD BC,0xF600
+    LD C,0
     OUT (C),C
     POP BC
     LD A,C
@@ -424,7 +423,7 @@ zay:                    ; AY register A := C
     OUT (C),A
     LD BC,0xF680
     OUT (C),C
-    LD BC,0xF600
+    LD C,0
     OUT (C),C
     RET
 ''')
@@ -433,14 +432,15 @@ O('B4',0xBAD5,0xBB4C,'JP zfill')     # a plain JP: binds the keyboard RTX code i
 O('B4',0xBB4E,0xBB5F,'@C zdks')
 # (a plain CALL, not @C: the interrupt reaches it (SOINT) with the interrupted segment's (zsid) parked in C' (link_tail.py
 # _zirqin), and a far call's zfN/zret thunks load BC' with their own config: kzpart keeps zsn in this segment)
-O('M',0x297C,0x2992,'CALL zsn')      # (SOUS1's exit X = &FF, A = 8: no caller reads them (z80flow): dropped)
+O('M',0x297C,0x2992,'JP zsn')        # (SOUS1's exit X = &FF, A = 8: no caller reads them (z80flow): dropped; a tail
+                                      # call: the RTS after it (SOUR1, 72_gM) has no other entry and is not emitted)
 # Grind6 calls: the dashboard text-row clear (B4 8CD1-8CF2, the 6502's STA (SC),Y loops over BBC &6A08-&6FF7 through
 # zxl) straight into the CPC screen: char rows 21-23, columns 1-62 of each of the 8 lines (the BBC skips the first
 # column of each even page and the last of each odd one), A = 0 stored.  Leaves SC = &7000, X = Y = 0 as the 6502;
 # carry untouched (INC H steps the line).
 # (a counted loop, not 62 stores in line: 3.8 NOPs/iter for 112 bytes; DEC C keeps the carry)
 O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\nLD C,62\ngclr_b:\nLD (HL),A\nINC L\nDEC C\nJR NZ,gclr_b\n'
-  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJP NZ,gclr_ln\nLD (0x0A),A\nLD A,0x70\nLD (0x0B),A\nLD C,B\nLD E,B')
+  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJR NZ,gclr_ln\nLD (0x0A),A\nLD A,0x70\nLD (0x0B),A\nLD C,B\nLD E,B')
 # Grind6 calls: the hottest compiled LDA #4 : TSB/TRB &FE34 sites in line (x6z ACCINL -> link.py @ACC): the frame's
 # back-buffer select (B6 860C) and the text plotter's (M 2B26/2BE3)
 ACCINL.update({('B6',0x860C),('M',0x2B26),('M',0x2BE3)})
@@ -507,6 +507,6 @@ POP DE
 LD B,0
 CP 3
 JR Z,cpf_ok
-LD A,0
+XOR A
 RET
 cpf_ok:''')

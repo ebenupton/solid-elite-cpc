@@ -192,7 +192,7 @@ zst2:
     ADD A,0xC1+9
     LD (zsec),A
     LD A,B
-    JP zseek
+    JR zseek
 zmoton:
     LD A,1
     CALL zmot
@@ -234,8 +234,8 @@ zseek:
     CALL zfout
 zseek1:
     LD A,8
-    CALL zfout
-    LD BC,0xFB7E
+    CALL zfout          ; (B = &FB)
+    LD C,0x7E
 zseek2:
     IN A,(C)
     CP 0xC0
@@ -269,9 +269,9 @@ zcmd1:
     RET
 zrd:
     LD A,0x46
-    CALL zcmdrw
+    CALL zcmdrw         ; (B = &FB: zfout)
     LD HL,zbuf
-    LD BC,0xFB7E
+    LD C,0x7E
 zrd1:
     IN A,(C)
     JP P,zrd1
@@ -283,8 +283,7 @@ zrd1:
     DEC C
     INC HL
     JR zrd1
-zfres:                  ; read result bytes
-    LD BC,0xFB7E
+zfres:                  ; read result bytes (from zrd1 / zwr1 only: BC = &FB7E)
 zfres1:
     IN A,(C)
     CP 0xC0
@@ -303,7 +302,7 @@ zwr:
     LD A,0x45
     CALL zcmdrw
     LD HL,zbuf
-    LD BC,0xFB7E
+    LD C,0x7E
 zwr1:
     IN A,(C)
     JP P,zwr1

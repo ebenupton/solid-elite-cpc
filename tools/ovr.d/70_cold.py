@@ -648,8 +648,8 @@ PUSH AF
 LD A,(0x0C95)
 ADD A,208
 @C LB4_9747
-LD A,14
-LD (0x10),A
+CALL zixc
+DB 14
 POP HL
 LD A,H
 LD C,A
@@ -889,7 +889,8 @@ LD (0x0C98),HL
 @J LB4_9FD3''')
 
 # ---- B7c FLKB, NLIN3/NLIN4/NLIN/NLIN5 (title underline), STATUS (status screen), plf2, 82D1-83DD. The equipment
-# flags are tested in line (LD A,(flag) : INC A : DEC A keeps the carry plf's TT27 reads; czq took HL across a far @C).
+# flags are tested in line (LD A,(flag) : INC A : DEC A keeps the carry plf's TT27 reads; czq took HL across a far @C);
+# czp2 (plf's TT27 and XC = 6) is called by plain CALL NZ where a flag picks it (it binds into STATUS's segment).
 O('B7c',0x82D1,0x83DD,'''RET
 LB7c_82D2:
 @C LB4_9747
@@ -1001,22 +1002,19 @@ LD A,(0x0C62)
 INC A
 DEC A
 LD A,112
-JR Z,czqT1
-@C czp2
+CALL NZ,czp2
 czqT1:
 LD A,(0x0C5D)
 INC A
 DEC A
 LD A,111
-JR Z,czqT2
-@C czp2
+CALL NZ,czp2
 czqT2:
 LD A,(0x0C5C)
 INC A
 DEC A
 LD A,108
-JR Z,czqT3
-@C czp2
+CALL NZ,czp2
 czqT3:
 LD A,113
 LD (0x8D),A
@@ -1029,8 +1027,7 @@ EX AF,AF'
 LD C,(HL)
 INC C
 DEC C
-JR Z,czqv1
-@C czp2
+CALL NZ,czp2
 czqv1:
 LD HL,0x8D
 INC (HL)
@@ -1124,7 +1121,6 @@ LD (0x4A),A
 INC C
 INC C
 INC C
-LD E,255
 LD A,C
 PUSH AF
 @C LB7c_84B0
@@ -1303,8 +1299,8 @@ JR Z,czt151
 POP HL
 RET
 czt151:
-LD A,1
-LD (0x10),A
+CALL zixc
+DB 1
 POP HL
 LD A,H
 ADC A,208
@@ -1360,8 +1356,8 @@ JR Z,czt172
 @C LM_7402
 JR LB7c_8F00
 czt172:
-LD A,25
-LD (0x10),A
+CALL zixc
+DB 25
 LD A,0x2D
 JR czt27
 LB7c_8F00:
@@ -1390,8 +1386,8 @@ czt16a:
 LD A,0x67
 @J LM_74CF
 LB7c_8F23:
-LD A,17
-LD (0x10),A
+CALL zixc
+DB 17
 LD A,255
 JR czt27
 LB7c_8F2C:
@@ -1443,8 +1439,7 @@ refs['M'].add(0x2F18); refs['M'].add(0x2F1C)      # PATG, JSTK
 O('B7c',0x94F1,0x9597,'''LD HL,0x0C29
 LD (HL),E
 PUSH AF
-LD L,0x85
-LD H,0
+LD HL,0x85
 LD (HL),C
 @C LB7c_93FB
 @C LB4_BB67
@@ -1549,10 +1544,9 @@ JR NZ,czck1
 LD B,0
 RET
 LB7c_95A5:
-LD A,C
 LD HL,0+(LM_375C)
 LD DE,0+(LM_36F7)
-LD BC,97
+LD C,97
 LDIR
 LD D,B
 LD E,7
@@ -2071,7 +2065,7 @@ JP P,cz154d
 XOR A
 cz154d:
 AND 0x3F
-LD HL,0x8D
+LD L,0x8D
 LD E,(HL)
 LD HL,0x0C69
 ADD HL,DE
@@ -2368,9 +2362,8 @@ DB 25
 LD A,6
 @C LM_7404
 LD A,(0x83)
+INC A
 LD C,A
-INC C
-LD A,C
 LD HL,0x79
 CP (HL)
 CCF
@@ -2865,7 +2858,7 @@ cz97l:
 PUSH BC
 LD HL,0x0791
 LD DE,LM_36F7+8
-LD BC,77
+LD C,77
 LDIR
 POP BC
 LD DE,0x00FF
@@ -3394,8 +3387,8 @@ DEC A
 RET''')
 
 # ---- B7c HME2 (find a system by name: HME3/HME4 compare, zero-page wrap of INWK+5,X kept), HME6, HME5, 83DD-8435
-O('B7c',0x83DD,0x8435,'''LD A,0xFF
-LD (0x11),A
+O('B7c',0x83DD,0x8435,'''CALL zicol
+DB 0xFF
 LD A,14
 @C LB7c_8124
 @C LB7c_8BB5
@@ -3728,8 +3721,7 @@ LD A,E
 LD (0x1A),A
 LD A,(LB5_99DF)
 CP E
-JR C,czcr8
-@C LB5d_8D06
+CALL NC,LB5d_8D06
 czcr8:
 LD HL,(LB5_99DC)
 LD DE,(0x24)
@@ -3827,7 +3819,8 @@ CP (HL)
 JR NC,czkp1
 LD (HL),C
 czkp1:
-LD HL,LM_22CF
+ASSERT HIGH(LM_22CF)==HIGH(LM_22CE)
+LD L,LOW(LM_22CF)
 CP (HL)
 @J C LB5d_8DA4
 LD (HL),C

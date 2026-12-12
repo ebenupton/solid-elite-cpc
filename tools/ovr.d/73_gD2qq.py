@@ -57,8 +57,9 @@ LD A,1
 DEC A
 LB4_9833:
 RET
-''')
+;-
+zqx:
+'''+_db(bytes(_qln[:-1])))
 # gV: the stream lives in bank 1's dashboard rows (link.py SCRH1), after DETOK's: zqst is its linear offset there
 SCRH1.append(('zqst',bytes(_qst)))
-# and the group lengths and the code-length counts in row 31 of block 7 (link.py SCR31), with DETOK's counts
-SCR31.append(('zqx',bytes(_qln[:-1])))
+# (its group lengths zqx are with ex, above: row 31 of block 7 holds the shared code's counts and symbols)

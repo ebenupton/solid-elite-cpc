@@ -61,8 +61,8 @@ def _hlen(cnt):
         k+=1; _hq.heappush(h,(a[0]+b[0],k,a[2]+b[2]))
     return L
 # symbols seen at most _th times are sent as the escape symbol (_ESC) and then their 8 bits; _th is the one that
-# makes the segment bytes (symbol table) smallest while the streams still fit bank 1's hole (3584 bytes) and the
-# count table row 31 (64 bytes, with the QQ18 group lengths)
+# makes the symbol table smallest while the streams still fit bank 1's hole (3584 bytes) and the count and symbol
+# tables row 31 of block 7 (64 bytes)
 def _build(th):
     c=_col.Counter({s:v for s,v in _cnt.items() if v>th})
     e=sum(v for s,v in _cnt.items() if v<=th)
@@ -86,7 +86,7 @@ def _build(th):
         return bytes(out),lens
     st1,ln1=stream(_T1,4); sru,lnr=stream(_RU,4); sq,lq=stream(_Q,_QG)
     zmin=next(k for k in range(len(tab)//2) if tab[2*k])
-    fits=len(st1)+len(sru)+len(sq)<=8*448 and len(tab)-2*zmin+len(lq)-1<=64 and max(lq)<256
+    fits=len(st1)+len(sru)+len(sq)<=8*448 and len(tab)-2*zmin+len(syms)<=64 and max(lq)<256
     return (0 if fits else 1,len(syms),len(st1)+len(sru)+len(sq)),syms,tab,maxl,st1,ln1,sru,lnr,sq,lq
 _th=min(range(40),key=lambda th:_build(th)[0])
 _,_syms,_tab,_maxl,_st1,_ln1,_sru,_lnr,_qst,_qln=_build(_th)
@@ -128,11 +128,12 @@ for _i,_t in enumerate(_Q):
 ZHMIN=next(k for k in range(len(_tab)//2) if _tab[2*k])   # code lengths 1..ZHMIN have no symbol
 def _db(b):
     return ''.join('DB '+','.join(str(x) for x in b[k:k+32])+'\n' for k in range(0,len(b),32))
-_zhdata=('zhx:\n'+_db(bytes(_ln1[:-1]))+'zhs:\n'+_db(bytes(_syms)))
+_zhdata=('zhx:\n'+_db(bytes(_ln1[:-1])))
 # gV: the stream lives in bank 1's dashboard rows (link.py SCRH1): zhst is its linear offset there, zh1t makes the
 # group's address from it, zh1r reads it
 SCRH1.append(('zhst',bytes(_st1)))
 SCR31.append(('zhcnt',bytes(_tab[2*ZHMIN:])))     # (in row 31 of block 7: link.py SCR31)
+SCR31.append(('zhs',bytes(_syms)))                # (the symbols there too: any segment reads them, as zhcnt)
 print('gD2 text: escape at',_th,'symbols',len(_syms),'maxlen',_maxl,'streams',len(_st1),len(_sru),len(_qst),'index',len(_ln1)-1,len(_qln)-1,'table',len(_tab)+len(_syms))
 
 # the tables are gone (their only reader was DETOK's scan)

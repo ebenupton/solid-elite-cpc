@@ -1826,3 +1826,28 @@ gated build.
 Sessions IDENTICAL (own live masks): dd1 dj1 dn1 dm4 kc2 mf1 eq2 cr2 md1 sv2 tr1 pt3 on the build before the
 trampoline / k_setbuf7 / rep / zxsk / gmk2x steps (MDISC sessions: the disc RTX; text, sound, stars, tactics), and
 pt3 md1 mf1 cr2 on this build.
+Second step (same role, on 094bbda):
+| change | bytes | gate NOPs/iter |
+|---|---|---|
+| zhs (the 45 symbols) to row 31 of block 7 with zhcnt (any segment reads it, as zhcnt), ex's group lengths zqx (36) from there to ex's segment; the escape threshold's fit test is now counts + symbols <= 64 | cb -9 | 0 |
+| TT26's word wrap DAL4 (BUF shift down by LL+1) by LDIR (Y and X dead after: DA5/DA6 reload them); TT37/T_GAME's patch pair, PH22's INWK+27/28 and TITLE's LD L/LD H pair as words; EQSHP's X+1; STATUS's four flag-picked czp2 calls as CALL NZ (czp2 binds to STATUS), crep's rep call as CALL NC; six more inline XC/COL set-ups (zixc/zicol: DOXC's new in-line sites, BOMBOFF, HME2) | cb ~-30 | ~0 |
+| z80flow findings on these files, read and applied by hand, one kind per pass: dead E/C/A loads (HALL's LD E,255, MULTS's LD C,A, JAMESON's LD A,C), B = 0 / B = &F6 / B = &FB already held (LD C,n for LD BC,n: zfill, zkline, zay x2, zseek, zrd, zwr, JAMESON, LOD), zfres's BC (both entries hold &FB7E), zsn's LD D,0 (D = 0 by the callers' convention), cpf's LD A,0 : RET as XOR A (flags dead), H_CHAR's LD L,LOW (H asserted equal), SOUS1's CALL zsn : RTS as JP zsn (SOUR1's RTS not emitted), zslotts's JP zseek and gclr's JP NZ as JR. Not taken: the FDC's INC C (ports differ in the low byte), B/D zeroings after LDIR, and H/L-already-holds loads whose value comes from another piece (layout) | cb ~-15, RTX ~-15 | ~-2 |
+| H or HL already set by the same block (no call, no other entry): LD L,LOW(...) for LD HL,... with the high bytes asserted equal (T_FLARE's and T_KFRAME's KMODE tests x3, H_EE31's XX15+4, TT154's QQ29 index, krow's k_hi) | cb -6 | 0 |
+| this commit | cb.py code 71269 -> 71223, data 21792 (same); RTX 1083 -> 1070; segs after packing 70182 -> 69873 | 59618 -> 59625 (layout) |
+Totals for the round (master dfb809c -> this commit): cb.py code 71743 -> 71223 (-520), data 21792 (same); RTX blocks
+1193 -> 1070 (-123); the k_setbuf7 zw expansions (5 x 3) and the zw0_3 thunk on top; listing bytes of these files
+(thunks excluded, scratch files.py) -604; runtime +22 (gmg6/gmgb; 94 bytes free in this layout); bank 1's hole
+3415 -> 3583 of 3584, row 31 of block 7 61 -> 59 of 64; segs after packing 70820 -> 69873 (layout-dependent: the
+fixed-hole packing moved 1314 bytes here, 913 on master). Gate POISON=0 59652 -> 59625 (-27), live+POISON pass;
+farcheck 0 and --all 0 at both commits.
+Sessions: all 36 replayable sessions/cov sessions IDENTICAL on this build (own live masks): cr2 cr3 cs2 dd1 dj1 dm4 dm5
+dm7 dn1 eq1 eq2 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1 pb2 pc1 pl1 pm1 pn1 pn2 pr1 ps1 ps2 pt3 px1 px3 py1 sc1 sv1 sv2 tr1.
+Priced and left:
+- DETOK's groups of 8 tokens (zhx 70 -> 35 bytes, ~16 bytes of the hole back): ~+13 NOPs/iter (DETOK skips 2 more
+  tokens a call, 0.0054 calls/iter), ~3 B/NOP: not taken.
+- zfill's 16-byte logger clear by PUSH (SP in zero page under DI, SPOK): -13 bytes for +3 NOPs/iter: not taken.
+- G_CHAR/G_DELCHAR/G_CLRTEXT's shared &F4 save head (a runtime helper like gmg6): -7 for ~+3 NOPs (0.32 calls/iter).
+- NOISE's two table groups by IX/IY (-7): every caller would have to tolerate IX/IY changing; not checked.
+- an inline-token helper for the 16 LD A,n : @C DETOK sites: needs an F_ thunk in the runtime, nets ~+3.
+- the remaining cold UI code (70_cold, 72_gM) is at ~2.2-2.5 bytes per 6502 instruction; DOENTRY (3.1) keeps BIT
+  tests for BAY's carry, HME2 (3.1) and the MA tails (2.8-3.0) are tests between calls.
