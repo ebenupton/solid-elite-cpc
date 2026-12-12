@@ -2108,3 +2108,6 @@ the never-run code left in these files (union of the gate and 26 sessions' PROFC
 (CHPR's scroll, WPLS2's redraw, CIRCLE's H_CIRC drop path, KILLSHP's sun branch).
 Tools (scratch logicR5_tools): qlive.py (snapshot liveness of temporaries per session), dsrun.sh (cov replays with
 PROFCNT + DSTORE), dsj.py / dsread.py / dsall2.sh (census join and recorded readers), dsrd.py, never.py, dbl.py.
+Merged with master a619f8e (shipsB6 R5, raster R5): cb.py code 67626 (master) -> 66887 (-739), data 21421; segs after
+fixed-hole packing 65621 on the merged build; gate POISON=0 59294 (master) -> 59088 (-206), live+POISON pass, farcheck
+0 / --all 0; all 36 replayable cov sessions IDENTICAL on the merged build.
