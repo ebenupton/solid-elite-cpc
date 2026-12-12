@@ -7,85 +7,80 @@ RTX.append(r'''
 zdos:
     DI
     CALL zmoton
-    LD A,39
-    CALL zseek
-    LD A,39
-    LD (ztrk),A
     LD A,0xC1
     LD (zsec),A
+    LD A,39
+    CALL zseek          ; (ztrk = 39)
     CALL zrd
     LD A,(zcmd)
     CP 'C'
     JP Z,zcat
     CALL zname
-    CALL zfind          ; HL = entry or 0, A = slot
+    CALL zfind          ; Z: HL = the entry, C = its slot
     LD A,(zcmd)
-    CP 'S'
-    JP Z,zsave
+    JR NZ,zdnew
     CP 'L'
-    JP Z,zload
-    ; DELETE
-    LD A,H
-    OR L
-    JP Z,zdend
-    LD (HL),0
+    JR Z,zload
+    CP 'S'
+    JR Z,zsave2
+    LD (HL),0           ; DELETE
     CALL zwr
-    JP zdend
-zsave:                  ; (zfind's slot is in C as well as A: keep it for zsave2, as zload)
-    LD A,H
-    OR L
-    LD A,C
-    JR NZ,zsave2
-    ; a free entry
-    LD HL,zbuf
-    LD B,32
-    LD A,0
+    JR zdend
+zdnew:                  ; no such name
+    CP 'L'
+    JR Z,zdnf
+    CP 'S'
+    JR NZ,zdend
+    LD HL,zbuf          ; SAVE: the first free entry
+    LD BC,0x2000
 zsave1:
-    LD C,A
     LD A,(HL)
     CP 0xAA
-    LD A,C
     JR NZ,zsave3
-    LD DE,16
-    ADD HL,DE
-    INC A
+    CALL znext
     DJNZ zsave1
-    JP zdend            ; full
+    JR zdend            ; full
 zsave3:
-    LD (zslot),A
-    PUSH HL
+    PUSH BC
     LD (HL),0xAA
     INC HL
     EX DE,HL
     LD HL,znam
     LD BC,15
     LDIR
-    POP HL
     CALL zwr
-    JR zsave4
+    POP BC
 zsave2:
-    LD (zslot),A
-zsave4:
+    LD A,C
     CALL zslotts
     LD HL,0x087E
     LD DE,zbuf
     LD BC,256
     LDIR
     CALL zwr
-    JP zdend
-zload:                  ; (the slot from C: A = H OR L made every load read slot &E2 OR &7C)
-    LD A,H
-    OR L
+    JR zdend
+zload:
     LD A,C
-    JP Z,zdnf
-    LD (zslot),A
     CALL zslotts
     CALL zrd
     LD HL,zbuf
     LD DE,0x087E
     LD BC,256
     LDIR
-    JP zdend
+    JR zdend
+zdnf:
+    CALL zmotoff
+    LD B,0
+    LD D,0
+    EI
+    LD HL,zdnfm
+    LD (0xFD),HL
+    @J  LM_2F56
+zdend:                  ; (B, C, D, E: DOSCLI's override zeroes them after @C zdos)
+    CALL zmotoff
+    EI
+    RET
+zdnfm: DB 214,70,105,108,101,32,110,111,116,32,102,111,117,110,100,0
 zcat:
     CALL zmotoff
     EI
@@ -121,24 +116,10 @@ zcat3:
     @C LM_2B19
 zcat4:
     POP HL
-    LD DE,16
-    ADD HL,DE
     POP BC
+    CALL znext
     DJNZ zcat1
     RET
-zdnf:
-    CALL zmotoff
-    LD B,0
-    LD D,0
-    EI
-    LD HL,zdnfm
-    LD (0xFD),HL
-    @J  LM_2F56
-zdend:                  ; (B, C, D, E: DOSCLI's override zeroes them after @C zdos)
-    CALL zmotoff
-    EI
-    RET
-zdnfm: DB 214,70,105,108,101,32,110,111,116,32,102,111,117,110,100,0
 zname:                  ; znam := the name after ":d." (dir prefix kept), padded with spaces
     LD HL,zcmd
 zname1:
@@ -168,10 +149,9 @@ zname5:
     INC DE
     DJNZ zname5
     RET
-zfind:                  ; -> HL entry (0 = none), A slot
+zfind:                  ; -> Z: HL = the entry named znam, C = its slot (NZ: none)
     LD HL,zbuf
-    LD B,32
-    LD C,0
+    LD BC,0x2000
 zfind1:
     LD A,(HL)
     CP 0xAA
@@ -184,43 +164,38 @@ zfind1:
 zfind2:
     LD A,(DE)
     CP (HL)
-    JR NZ,zfind4
     INC HL
     INC DE
+    JR NZ,zfind4
     DJNZ zfind2
-    POP HL
-    POP BC
-    LD A,C
-    RET
 zfind4:
     POP HL
     POP BC
+    RET Z
 zfind3:
+    CALL znext
+    DJNZ zfind1
+    RET                 ; (NZ: znext's INC C)
+znext:                  ; the next entry: HL += 16, C = its slot
     LD DE,16
     ADD HL,DE
     INC C
-    DJNZ zfind1
-    LD HL,0
     RET
-zslotts:                ; slot -> track, sector, seek
-    LD A,(zslot)
+zslotts:                ; A = slot -> track 38 - A/9, sector C1 + A%9, seek
     LD B,38
 zst1:
-    CP 9
-    JR C,zst2
     SUB 9
+    JR C,zst2
     DEC B
     JR zst1
 zst2:
-    ADD A,0xC1
+    ADD A,0xC1+9
     LD (zsec),A
     LD A,B
-    LD (ztrk),A
-    JP zseek
+    JR zseek
 zmoton:
-    LD BC,0xFA7E
     LD A,1
-    OUT (C),A
+    CALL zmot
     LD HL,0
 zmot1:
     NOP
@@ -231,8 +206,9 @@ zmot1:
     JR NZ,zmot1
     RET
 zmotoff:
-    LD BC,0xFA7E
     XOR A
+zmot:
+    LD BC,0xFA7E
     OUT (C),A
     RET
 zfout:                  ; send A to the FDC
@@ -248,22 +224,6 @@ zfout1:
     INC C
     OUT (C),A
     RET
-zfres:                  ; read result bytes
-    LD BC,0xFB7E
-zfres1:
-    IN A,(C)
-    CP 0xC0
-    JR C,zfres1
-    INC C
-    IN A,(C)
-    DEC C
-    NOP
-    NOP
-    NOP
-    IN A,(C)
-    AND 0x10
-    JR NZ,zfres1
-    RET
 zseek:
     LD (ztrk),A
     LD A,0x0F
@@ -274,8 +234,8 @@ zseek:
     CALL zfout
 zseek1:
     LD A,8
-    CALL zfout
-    LD BC,0xFB7E
+    CALL zfout          ; (B = &FB)
+    LD C,0x7E
 zseek2:
     IN A,(C)
     CP 0xC0
@@ -309,44 +269,54 @@ zcmd1:
     RET
 zrd:
     LD A,0x46
-    CALL zcmdrw
+    CALL zcmdrw         ; (B = &FB: zfout)
     LD HL,zbuf
-    LD BC,0xFB7E
+    LD C,0x7E
 zrd1:
     IN A,(C)
     JP P,zrd1
     AND 0x20
-    JR Z,zrd9
+    JR Z,zfres
     INC C
     IN A,(C)
     LD (HL),A
     DEC C
     INC HL
-    JP zrd1
-zrd9:
-    JP zfres
+    JR zrd1
+zfres:                  ; read result bytes (from zrd1 / zwr1 only: BC = &FB7E)
+zfres1:
+    IN A,(C)
+    CP 0xC0
+    JR C,zfres1
+    INC C
+    IN A,(C)
+    DEC C
+    NOP
+    NOP
+    NOP
+    IN A,(C)
+    AND 0x10
+    JR NZ,zfres1
+    RET
 zwr:
     LD A,0x45
     CALL zcmdrw
     LD HL,zbuf
-    LD BC,0xFB7E
+    LD C,0x7E
 zwr1:
     IN A,(C)
     JP P,zwr1
     AND 0x20
-    JR Z,zwr9
+    JR Z,zfres
     INC C
     LD A,(HL)
     OUT (C),A
     DEC C
     INC HL
-    JP zwr1
-zwr9:
-    JP zfres
+    JR zwr1
 zcb: DB 0,0
 ztrk: DB 0,0
 zsec: DB 0,2,0,0x2A,0xFF
-zslot: DB 0
 znam: DS 16
 zbuf EQU LB6_B604
 ''')

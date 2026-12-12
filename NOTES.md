@@ -1836,3 +1836,53 @@ Priced and left:
   size; their repeats (span table loads, (IX+d) row walks) are 3-4 byte idioms that a CALL does not shrink.
 - z80flow's B/D zeroings at RET (z80flow says dead at today's callers) and the "H already holds" partial loads:
   convention/layout dependent, not taken.
+## Cold code R4: one text code, platform RTX, cross-segment and dead stores, 16-bit pairs (role cold, round 4, 12 December 2026, on master dfb809c)
+Files: 70_cold 72_gM 72_gD2text 73_gD2qq 10_platform 11_disc, and 22 bytes in src/rt.asm (gmg6/gmg6a/gmgb).  The
+cold UI code was already ~2.3 bytes per 6502 instruction with its peepholes taken (R2, R3): the bytes here came from
+structure the earlier passes did not look at: two Huffman codes doing one job, the platform RTX blocks (in segments,
+but outside cb.py's count), stores that link.py expands into cross-segment calls or that land in dummy words, byte
+pairs that are one word, and a dozen trivial calls.  Measured: cb.py (code + data), the RTX blocks' bytes from the
+listing (scratch rtxsz.py: bytes between '; @rtx' and the next marker), link.log segs; gate POISON=0 by cpce on the
+gated build.
+| change | bytes | gate NOPs/iter |
+|---|---|---|
+| one Huffman code for TKN1+RUTOK and QQ18 (72_gD2text builds both): one symbol table zhs (45 symbols; was 87 + 46), one count table, one decoder zhsym (ex's zqsym and zqs gone). Every token ends in a symbol of its own (_XEND, a byte no token prints; zhsym's Z = CP _XEND, its carry is read by neither caller). The escape threshold is now the one that makes the symbol table smallest while both streams still fit bank 1's hole (3583 of 3584) and row 31 its 64 bytes; QQ18's per-symbol decode cost is unchanged (~88 NOPs, scratch thr.py) | cb -151 | (gate -35 with the sound fix) |
+| DETOK's and ex's group sum + token skip as one subroutine zxsk (both use groups of 4); TT47 (no caller left) dropped | cb -32 | ~0 |
+| sound (zsn, 0.43 calls/iter): N = D<<4 \| low computed once (a 27-byte SLA/SRL block whose result the next lines overwrote), a dead 12-byte block on the noise-volume path, RRCA x5 as RLCA x3 (twice), the three AY register tails one CALL zay | RTX -56 | faster |
+| disc RTX: zfind returns Z with HL and C (no HL = 0 tests), one dispatch on the command after it, the free-entry walk and zcat by znext, zslotts takes the slot in A (zslot gone) and leaves ztrk to zseek, zdos's second ztrk store, zmoton/zmotoff share zmot, zrd/zwr end in JR Z,zfres (zfres moved between them) | RTX -54 | 0 |
+| k_setbuf7 (M 25A7): 57_gB4c's k_pre reads the seven k_pd operands as two words (asserted), so two stores; link.py had made each of the seven a 6-byte call of the zw0_3 cross-segment write thunk | cb -36 (+~15 zw) | 0 |
+| rep (B5d 8D06): five of its ten operand stores went to 20_raster's dummy words (r_ftail's 8E05..8E21, frow's 8D79), two to krow's own slots; krow now reads frow's operand words (LD HL,(OB5d_8D58) / (OB5d_8D6C)) | cb -21 | ~0 |
+| the ten G_ trampolines (M 2698-27BB) as CALL gmg6 : @J fn: gmg6 (rt.asm) maps &F4 = 6 keeping A and the flags (gmg6a: A = 6, as the 6502 passes it) and leaves gmgb, gback's copy, as fn's return address (gmto7x's trick); G_HLL9 (27D0) left as it was | cb -67, rt +22 | ~+1.5 |
+| STARS2/STARS6 (0 in the gate): IX / IY = SX+Y once per star, the star's table bytes (SX SXL SY SYL SZ at +0 +21 +42 +63 +84) as (IX+d); ANGRY's (INF) bytes by IX | cb -41 | 0 |
+| byte pairs as words: copies and constant stores to adjacent addresses by LD HL,(nn) / LD (nn),HL (jmp, TT112's copy, cz14t, the TT15 set-ups of TT14/TT105/TT23, HFS1, TT11, H_EE31, FRS1, STARS2's RAT/RAT2, SOS1, MULTS, MULT12, HITCH, TAS1, TAS4, TACTICS/DOCKIT's RAT/RAT2, HALL's XX0 and Q/R, TT111, TT111's E1/E2, cz111f, gmhcr, MAS1 by ADD HL,HL, cz15g, BLINE's 087E/097E rows by INC H); one-bit read-modify-writes as SET/RES/BIT (HL) (TN1, TA3, H_EE31) | cb ~-120 | ~-2 |
+| trivial calls: SCALEY (SRL A) and SCALEX (RET) by @C, now in line / dropped; DOXC/DOYC (a store and RET) in line at their six callers; BOMBOFF's table head from the loop; TACTICS's two INWK OR tests one subroutine (gmtz); HITCH's two CCF : RET tails one; HLOIN2's RET (no caller) | cb ~-50 | ~0 |
+| TT35's K:S doubling, two of its three runs, one subroutine gmk2x | cb -11 | ~+2 |
+| commit (this build) | cb.py code 71743 -> 71269 (-474), data 21792 (same); RTX 1193 -> 1083 (-110); segs after packing 70820 -> 70182 (layout: +-300) | POISON=0 59652 -> 59618 |
+Sessions IDENTICAL (own live masks): dd1 dj1 dn1 dm4 kc2 mf1 eq2 cr2 md1 sv2 tr1 pt3 on the build before the
+trampoline / k_setbuf7 / rep / zxsk / gmk2x steps (MDISC sessions: the disc RTX; text, sound, stars, tactics), and
+pt3 md1 mf1 cr2 on this build.
+Second step (same role, on 094bbda):
+| change | bytes | gate NOPs/iter |
+|---|---|---|
+| zhs (the 45 symbols) to row 31 of block 7 with zhcnt (any segment reads it, as zhcnt), ex's group lengths zqx (36) from there to ex's segment; the escape threshold's fit test is now counts + symbols <= 64 | cb -9 | 0 |
+| TT26's word wrap DAL4 (BUF shift down by LL+1) by LDIR (Y and X dead after: DA5/DA6 reload them); TT37/T_GAME's patch pair, PH22's INWK+27/28 and TITLE's LD L/LD H pair as words; EQSHP's X+1; STATUS's four flag-picked czp2 calls as CALL NZ (czp2 binds to STATUS), crep's rep call as CALL NC; six more inline XC/COL set-ups (zixc/zicol: DOXC's new in-line sites, BOMBOFF, HME2) | cb ~-30 | ~0 |
+| z80flow findings on these files, read and applied by hand, one kind per pass: dead E/C/A loads (HALL's LD E,255, MULTS's LD C,A, JAMESON's LD A,C), B = 0 / B = &F6 / B = &FB already held (LD C,n for LD BC,n: zfill, zkline, zay x2, zseek, zrd, zwr, JAMESON, LOD), zfres's BC (both entries hold &FB7E), zsn's LD D,0 (D = 0 by the callers' convention), cpf's LD A,0 : RET as XOR A (flags dead), H_CHAR's LD L,LOW (H asserted equal), SOUS1's CALL zsn : RTS as JP zsn (SOUR1's RTS not emitted), zslotts's JP zseek and gclr's JP NZ as JR. Not taken: the FDC's INC C (ports differ in the low byte), B/D zeroings after LDIR, and H/L-already-holds loads whose value comes from another piece (layout) | cb ~-15, RTX ~-15 | ~-2 |
+| H or HL already set by the same block (no call, no other entry): LD L,LOW(...) for LD HL,... with the high bytes asserted equal (T_FLARE's and T_KFRAME's KMODE tests x3, H_EE31's XX15+4, TT154's QQ29 index, krow's k_hi) | cb -6 | 0 |
+| this commit | cb.py code 71269 -> 71223, data 21792 (same); RTX 1083 -> 1070; segs after packing 70182 -> 69873 | 59618 -> 59625 (layout) |
+Totals for the round (master dfb809c -> this commit): cb.py code 71743 -> 71223 (-520), data 21792 (same); RTX blocks
+1193 -> 1070 (-123); the k_setbuf7 zw expansions (5 x 3) and the zw0_3 thunk on top; listing bytes of these files
+(thunks excluded, scratch files.py) -604; runtime +22 (gmg6/gmgb; 94 bytes free in this layout); bank 1's hole
+3415 -> 3583 of 3584, row 31 of block 7 61 -> 59 of 64; segs after packing 70820 -> 69873 (layout-dependent: the
+fixed-hole packing moved 1314 bytes here, 913 on master). Gate POISON=0 59652 -> 59625 (-27), live+POISON pass;
+farcheck 0 and --all 0 at both commits.
+Sessions: all 36 replayable sessions/cov sessions IDENTICAL on this build (own live masks): cr2 cr3 cs2 dd1 dj1 dm4 dm5
+dm7 dn1 eq1 eq2 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1 pb2 pc1 pl1 pm1 pn1 pn2 pr1 ps1 ps2 pt3 px1 px3 py1 sc1 sv1 sv2 tr1.
+Priced and left:
+- DETOK's groups of 8 tokens (zhx 70 -> 35 bytes, ~16 bytes of the hole back): ~+13 NOPs/iter (DETOK skips 2 more
+  tokens a call, 0.0054 calls/iter), ~3 B/NOP: not taken.
+- zfill's 16-byte logger clear by PUSH (SP in zero page under DI, SPOK): -13 bytes for +3 NOPs/iter: not taken.
+- G_CHAR/G_DELCHAR/G_CLRTEXT's shared &F4 save head (a runtime helper like gmg6): -7 for ~+3 NOPs (0.32 calls/iter).
+- NOISE's two table groups by IX/IY (-7): every caller would have to tolerate IX/IY changing; not checked.
+- an inline-token helper for the 16 LD A,n : @C DETOK sites: needs an F_ thunk in the runtime, nets ~+3.
+- the remaining cold UI code (70_cold, 72_gM) is at ~2.2-2.5 bytes per 6502 instruction; DOENTRY (3.1) keeps BIT
+  tests for BAY's carry, HME2 (3.1) and the MA tails (2.8-3.0) are tests between calls.
