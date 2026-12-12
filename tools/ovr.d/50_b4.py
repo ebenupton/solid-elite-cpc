@@ -1372,7 +1372,7 @@ JR dzmmGl
 """
     # (size) the rarer m 6, 7, 14, 15 (0.13-0.24 calls/iter each) as 2*(x*j) (+ x) on j = m>>1: CALL dzmm<j> then
     # dzsh / dzsha (+11 NOPs a call, +22 for 14 and 15 whose j = 7 is itself composed)
-    # (size) and 10, 11 (0.4-0.5 calls/iter) as 2*(x*5) (+ x): +11 NOPs a call, -56 bytes (~5.6 B/NOP)
+    # (size) and 10, 11 (0.4-0.5 calls/iter) as 2*(x*5) (+ x), 9 as 2*(x*4) + x: +11 NOPs a call, -80 bytes (~5.3 B/NOP)
     t+="""dzmm6:
 CALL dzmm3
 JR dzsh
@@ -1381,6 +1381,9 @@ CALL dzmm5
 JR dzsh
 dzmm11:
 CALL dzmm5
+JR dzsha
+dzmm9:
+CALL dzmm4
 JR dzsha
 dzmm7:
 CALL dzmm3
@@ -1407,7 +1410,7 @@ RL E
 RL D
 RET
 """
-    for m in (1,2,3,4,5,8,9,12,13):
+    for m in (1,2,3,4,5,8,12,13):
         t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
         bits=bin(m)[3:]; first=True
         for b in bits:

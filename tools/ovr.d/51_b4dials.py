@@ -553,29 +553,22 @@ ADD HL,BC
 LD A,(HL)
 CP D
 JR Z,bzqdl9
-JR C,bzqdq1
-ADD A,3
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAE),A
+; (size) the changed span: &CAD = min(old, new) >> 2, &CAE = (max + 3) >> 2 (A = max, E = min)
+LD E,D
+JR NC,bzqdq1
+LD E,A
 LD A,D
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAD),A
-JR bzqdl4
 bzqdq1:
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAD),A
-LD A,D
 ADD A,3
 RRCA
 RRCA
 AND 0x3F
 LD (0x0CAE),A
+LD A,E
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
 bzqdl4:
 LD HL,LB4_8F82
 ADD HL,BC
@@ -608,29 +601,22 @@ CP 0xFF
 JR Z,bzqd23
 CP D
 JR Z,bzqd29
-JR C,bzqd21
-ADD A,5
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAE),A
+; (size) as bzqdil's: &CAD = min >> 2, &CAE = (max + 5) >> 2
+LD E,D
+JR NC,bzqd21
+LD E,A
 LD A,D
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAD),A
-JR bzqd24
 bzqd21:
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAD),A
-LD A,D
 ADD A,5
 RRCA
 RRCA
 AND 0x3F
 LD (0x0CAE),A
+LD A,E
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
 JR bzqd24
 bzqd23:
 XOR A
@@ -882,6 +868,10 @@ CALL bzqdil
 POP DE
 RET
 '''
+# (size) the bars' clamp to 32 (CP 33 : JR C : LD A,32, seven copies, ~0.09 runs an iteration) by CALL czcl33
+_DIALS,_cln=_re.subn(r'CP 33\nJR C,(\w+)\nLD A,32\n\1:\n',lambda m:f'CALL czcl33\n{m.group(1)}:\n',_DIALS)
+assert _cln>=7, _cln
+_DIALS+='czcl33:\nCP 33\nRET C\nLD A,32\nRET\n'
 O('B4',0x8D0C,0x8F82,_DIALS)
 O('B4',0x8FA2,0x9054)                 # DSEG (no caller)
 
