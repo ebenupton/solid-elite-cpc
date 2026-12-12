@@ -50,7 +50,7 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # thresholds on n: row empty if n < ET; R = CR if n >= BT else cx+n; L = CL if n >= LT else cx-n.
 # Main set in the symmetric loop: DE = &HW[k], H = HIGH(R_NDISCR) (Grind6: page-aligned), B = cy-k, C = cy+k;
 # shadow: H' = &0F, D' = cy-k, E' = cy+k, B' = count.  Tail loop: DE, HL = R_NDISCR+y, BC = R_NDISCL+y.
-# (Grind6 rows) fzfast / fzslow publish RWS_FAST (&18FF, 22_raster3.py): 1 = the rows are inside CL..CR
+# (Grind6 rows) fzfast / fzslow published RWS_FAST (&18FF) for the raster's clip tests; (raster R4) gone with them
 _DS=f'''LD HL,(7647)
 LD DE,(7649)
 LD A,(LM_22C4)
@@ -166,8 +166,6 @@ CP (HL)
 JR Z,fzfast
 JR NC,fzslow
 fzfast:
-LD A,1
-LD (0x18FF),A
 LD A,(fzv_cx)
 LD (fzfs_c1+1),A
 LD (fzfs_c3+1),A
@@ -190,8 +188,6 @@ XOR A
 LD (0x1134),A
 JP gzdc_end
 fzslow:
-XOR A
-LD (0x18FF),A
 fzsl1:
 LD HL,(fzv_cx)
 LD A,H
@@ -964,8 +960,10 @@ DW 0
 _fzO('B6',0x8915,0x8D64,_DS)
 
 # f_hwbuild: A = r, DE = table: table[d] = x for d = 0..r (x walked down from r while x*x + d*d > r*r).
-# e (16-bit) in HL, 2d+1 in DE, 2x-1 in BC; shadow HL' = table pointer, D' = x, B' = r - d, C' = last step
-# (0 d, 1 x, 2 none) for the fz_t/fz_u the 6502 leaves.
+# e (16-bit) in HL, 2d+1 in DE, 2x-1 in BC; shadow HL' = table pointer, B' = r - d.
+# (raster R4) the 6502's leftovers (fz_p &D2, fz_t &E0, Y, A) are not made: its only callers (f_discspans' fzds_go
+# and fz38_c) reload A and go on to build the rows (a rebuilt table changes the key: fdk_chk never keeps rows after
+# it), and nothing reads &D2-&E1 before F_FRAME restores them (as for the rows' own leftovers, Grind5)
 _fzO('B6',0x8D6C,0x8DC1,'''PUSH DE
 LD L,A
 LD H,0
@@ -977,14 +975,11 @@ LD HL,0
 LD DE,0xFFFF
 EXX
 POP HL
-LD D,A
 LD B,A
-LD C,2
-LD (HL),D
+LD (HL),A
 INC HL
 OR A
-JR Z,fzhwz
-LD C,0
+JR Z,fzhwt
 fzhw6:
 EXX
 ADD HL,DE
@@ -1008,41 +1003,7 @@ LD (HL),A
 INC HL
 DJNZ fzhw6
 fzhwt:
-LD D,A
-DEC HL
-DEC HL
-CP (HL)
-INC HL
-INC HL
-JR Z,fzhw0
-INC C
 EXX
-LD (0xD2),HL
-LD HL,2
-ADD HL,BC
-LD (0xE0),HL
-XOR A
-SUB E
-LD E,A
-LD B,0
-LD D,B
-RET
-fzhw0:
-EXX
-LD A,L
-LD (0xD2),HL
-LD HL,0xFFFD
-OR A
-SBC HL,DE
-LD (0xE0),HL
-LD E,A
-LD B,0
-LD D,B
-RET
-fzhwz:
-EXX
-LD (0xD2),HL
-LD E,1
 LD B,0
 LD D,B
 RET''')
@@ -1534,24 +1495,19 @@ LD C,A
 LD B,0
 LD D,B
 RET
+; (raster R4) an edge column (E = 0 or 31) through gzgu's loop with its font-byte mask fzgm_m patched: the left
+; screen byte is the font byte's high nibble doubled, so its AND &33 (column 0) is the font byte AND &3F; the right
+; byte's AND &CC (column 31) is the font byte AND &FC (was its own masked copy of the loop, fzgl)
 fzgk_x:
 LD A,E
 OR A
-LD A,0xFF
-JR NZ,$+4
-LD A,0x33
-LD (fzgl_lm+1),A
-LD A,E
-CP 31
-LD A,0xFF
-JR NZ,$+4
-LD A,0xCC
-LD (fzgl_rm+1),A
-LD A,0x3E
-LD (fzgj),A
+LD A,0x3F
+JR Z,$+4
+LD A,0xFC
+LD (fzgm_m+1),A
 CALL fzgk_y
-LD A,0x18
-LD (fzgj),A
+LD A,0xFF
+LD (fzgm_m+1),A
 RET
 ; f_glyph: A = character, E = column, (fz_i) = text row
 fzt_glyph:
@@ -1682,53 +1638,13 @@ ADD A,A
 ADD A,0x40
 ADD A,H
 LD H,A
-fzgj:
-JR gzgu
-; glyph line C = font byte: left screen byte = high nibble doubled ((C AND &F0) OR C>>4), right = low nibble
-; doubled, from the nibble swap in B (XOR/AND/XOR merges): no fzgt_l/r tables (512 bytes and their page pad, ~8
-; NOPs a line more). B ends as the swap: LD B,0 on exit.
-fzgl:
-LD A,(DE)
-INC E
-OR A
-JR Z,fzgl3
-LD C,A
-RRCA
-RRCA
-RRCA
-RRCA
-LD B,A
-XOR C
-AND 0x0F
-XOR C
-fzgl_lm:
-AND 0xFF
-OR (HL)
-LD (HL),A
-INC L
-LD A,B
-XOR C
-AND 0xF0
-XOR C
-fzgl_rm:
-AND 0xFF
-OR (HL)
-LD (HL),A
-DEC L
-fzgl3:
-LD A,H
-ADD A,8
-LD H,A
-DEC IXL
-JR NZ,fzgl
-LD B,0
-LD D,B
-RET
+; (raster R4) falls into gzgu (fzgl gone)
 fzgm:
 gzgu:
 LD A,(DE)
 INC E
-OR A
+fzgm_m:
+AND 0xFF
 JR Z,fzgm3
 LD C,A
 RRCA
@@ -2301,19 +2217,24 @@ LD A,108
 LD (8),A
 LD A,117
 LD (9),A
-LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0',False)+'''LD A,139
+CALL fzsg_spn
+LD A,139
 LD (8),A
 LD A,148
 LD (9),A
-LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0',False)+'''LD A,(LB6_80C6)
+CALL fzsg_spn
+LD A,(LB6_80C6)
 AND 0x88
 LD C,A
 '''+_varm()+'''LD C,0
 LD D,C
 SCF
-RET'''
+RET
+; (raster R4) the sight's two spans (row 96, x 108..117 and 139..148) through one copy of the T_SPAN call (A = the
+; span's right end, as before)
+fzsg_spn:
+LD E,96
+'''+_hzTk('LM_2331','LB5_B0C0',False)+'''RET'''
 _fzO('B6',0x9618,0x96BB,_SG)
 _fzO('B6',0xAE8E,0xAEB1,'')   # f_sgs (frame_cold): the native f_sight2 above checks the rows itself
 
