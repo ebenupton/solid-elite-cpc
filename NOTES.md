@@ -1875,6 +1875,8 @@ Priced and left:
   size; their repeats (span table loads, (IX+d) row walks) are 3-4 byte idioms that a CALL does not shrink.
 - z80flow's B/D zeroings at RET (z80flow says dead at today's callers) and the "H already holds" partial loads:
   convention/layout dependent, not taken.
+Merged with master fcbbba8 (cold, raster and logicB4 round 4): cb.py 69068+21792 (master) -> 68893+21462 (-505); segs
+67771 -> 67634; gate POISON=0 59494 -> 59522, live+POISON pass, farcheck 0 / --all 0; all 36 sessions/cov IDENTICAL.
 ## Cold code R4: one text code, platform RTX, cross-segment and dead stores, 16-bit pairs (role cold, round 4, 12 December 2026, on master dfb809c)
 Files: 70_cold 72_gM 72_gD2text 73_gD2qq 10_platform 11_disc, and 22 bytes in src/rt.asm (gmg6/gmg6a/gmgb).  The
 cold UI code was already ~2.3 bytes per 6502 instruction with its peepholes taken (R2, R3): the bytes here came from
