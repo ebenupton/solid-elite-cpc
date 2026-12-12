@@ -1259,10 +1259,7 @@ LD A,(HL)
 LD (IX-0x60),A
 LD E,A
 POP HL
-CP D
-JR C,tzoe_x
-OR A
-JR Z,tzoe_w
+; (raster R5) count 1: L < b <= R, so the new span is there and R > 0 (no empty / R = 0 case)
 LD B,0x1D
 LD (BC),A
 LD B,0x10
@@ -2848,7 +2845,7 @@ if _os.environ.get('SZDUMP'):
 # LD H,A comes after a few instructions that touch neither; c = 3 keeps WL in szwl3: LD (szwl3),A, and for m / l
 # EX AF,AF' around LD A,N<j> : LD (szwl3),A), then JP into B's body, which ends where A's did (B's n<j>, or
 # szq_wr).  Checked here: A's body less the WL store is B's, instruction for instruction.  The j = 1 strips stay
-# (~7 a frame: +3 NOPs each), the j >= 2 ones run ~0.5 a frame.
+# (~7 a frame: +3 NOPs each), but for szq3c's w1 (0.5 a frame); the j >= 2 ones run ~0.5 a frame.
 def _r5szq(t):
     L=t.split('\n'); n=0
     def blk(lab):
@@ -2861,8 +2858,8 @@ def _r5szq(t):
         return i,j,out
     for c in (1,2,3):
         p=f'szq{c}c'; q=p+'B'; NN=['B','C','D','E','H']
-        for jj in range(2,c+2):
-            for kind in ('w','m'):
+        for jj in range(1 if c==3 else 2,c+2):
+            for kind in (('w',) if jj==1 else ('w','m')):
                 lab=f'{p}_{kind}{jj}' if not (kind=='m' and jj==c+1) else f'{p}_l{jj}'
                 blab=q+lab[len(p):]
                 i,j,a=blk(lab); bi,bj,b=blk(blab)
@@ -2888,7 +2885,7 @@ def _r5szq(t):
                     assert not any(('H' in s.split(' ',1)[1]) or s.startswith(('EX','CALL','PUSH','POP')) for s in ai[:k0] if ' ' in s),ai[:k0]
                     new=[f'LD H,{Nj}',f'JP {blab}'] if c<3 else ["EX AF,AF'",f'LD A,{Nj}','LD (szwl3),A',"EX AF,AF'",f'JP {blab}']
                 L[i+1:j]=new; n+=1
-    assert n==12,n
+    assert n==13,n
     return '\n'.join(L)
 _b,_t=OV[_K0]; OV[_K0]=(_b,_r5szq(_t))
 # (raster R5) the boundaries szq's chains see are ordered: PC_ROWS (30_planet) inserts a crossing x only when

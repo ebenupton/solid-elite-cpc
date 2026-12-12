@@ -1346,7 +1346,7 @@ CP 2
 JR NC,zsw_two
 LD A,C
 zsw_cl:
-CP 0
+CP 2
 RET C
 LD A,(11)
 CP C
