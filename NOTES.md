@@ -2042,7 +2042,7 @@ X1 stays; COL, read by PIXEL outside record mode, stays wherever a non-record ca
 | face loop (LL9): XX12+2..5 not made at the exit (XX12 / XX12+1 are read: 72_gM gmbl1); bzf94's Q R S (bzf89 rewrites them) and bzf89's P R S T; MV40's m = 0 K; DVID3B2's first K+3; LL61's S; PROJ's negated K | -70 | -4 |
 | maths leftovers: FMLTU's P = X, MULT1's T1 = q-1, DV's T, SQUA's T, PX22's T x2, LL5's S = T = 0, DVIDT's (P+1 P) / \|Q\| / T, CHKON's P+1, DOT's X1 and Y1-1, BUMP2/REDU2's T | -53 | -12 |
 | dials: DIL's SCH += 2 (every bar sets SC first) and &CB2 (never read: bzqdseg takes the line count from &CB1); SCAN's &CB4 and &CCC, DOT's &CAC (never read) | -31 | -3 |
-Totals: cb.py code 68608 -> 67957 (-651), data 21462 (same); link.log segs (after packing) 69869 -> 69218; gate POISON=0
+Totals: cb.py code 68608 -> 67957 (-651), data 21462 (same); gate POISON=0
 59530 -> 59346 (-184), live+POISON pass, farcheck 0 / --all 0.  Sessions IDENTICAL: pn2 dm5 py1 kc2 mf1 cr2 (after the
 MVS5/czv4 step); mf1 md1 tr1 kc2 dm5 pt3 with POISON=1 on this commit's build.
 Second step: LL17 takes log 197 as a build-time constant (LD IX,nn; was the table lookup) and leaves no Q / R; LL10 does
@@ -2056,7 +2056,7 @@ computer's scratch copy, reloaded by MAL1 first).  cb.py code 67910 -> 67869 (-4
 pass, farcheck 0 / --all 0; dm7 dm5 py1 kc2 mf1 sv2 IDENTICAL with POISON=1, and 26 more cov sessions IDENTICAL on
 this build (the full 36 on the merge with master, below).
 Round 5 totals (three commits, against master 19101db): cb.py code 68608 -> 67869 (-739), data 21462 (same); link.log
-segs after packing 68699 -> 67918 (-781); gate POISON=0 59530 -> 59336 (-194); these files by annotation -211 NOPs/iter
+segs after fixed-hole packing 67074 -> 66302 (-772); gate POISON=0 59530 -> 59336 (-194); these files by annotation -211 NOPs/iter
 (52_b4light -137: czv4's QQ11 test and IY saves, MVS5's QQ11 tests and T stores, RAT2), so the role's budget is
 untouched.  Checked and left: COL stores (MSBAR and non-record PIXEL / LOIN read it: LL9's head for the hangar, SIGHT's
 fallback); LOIN's swapped X1 (BOX's second call reads it); ZES's SCH (its slow path reads it); the census also lists
