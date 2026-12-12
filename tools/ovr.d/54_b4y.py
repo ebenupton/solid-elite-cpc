@@ -184,11 +184,7 @@ LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 LD C,A
-LD L,A
-LD H,1
-LD (HL),255
-INC HL
-LD (HL),255
+; (size) the 6502's XX3 gun marks (&FF, &FF at &100 + C) and T are not made: never read (dead-store census)
 LD HL,(0xA2)
 LD A,L
 SRL H
@@ -197,7 +193,6 @@ SRL H
 RRA
 SRL H
 RRA
-LD (0x7C),A
 LD L,A
 LD A,H
 CP 2

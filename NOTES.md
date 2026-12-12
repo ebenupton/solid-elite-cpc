@@ -1999,3 +1999,8 @@ X1 stays; COL, read by PIXEL outside record mode, stays wherever a non-record ca
 Totals: cb.py code 68608 -> 67957 (-651), data 21462 (same); link.log segs (after packing) 69869 -> 69218; gate POISON=0
 59530 -> 59346 (-184), live+POISON pass, farcheck 0 / --all 0.  Sessions IDENTICAL: pn2 dm5 py1 kc2 mf1 cr2 (after the
 MVS5/czv4 step); mf1 md1 tr1 kc2 dm5 pt3 with POISON=1 on this commit's build.
+Second step: LL17 takes log 197 as a build-time constant (LD IX,nn; was the table lookup) and leaves no Q / R; LL10 does
+not mark XX3 (the gun vertex's &FF, &FF at &100 + C, never read) nor store T; the vertex loop does not store CNT; the
+explosion cloud does not set COL per particle (drawn in record mode only: PIXEL's H_DOT hook takes the dot to the frame
+layer, COL unread; 33,110 stores in the sessions' census, none read).  cb.py code 67957 -> 67910 (-47); gate POISON=0
+59340, live+POISON pass, farcheck 0 / --all 0; pn1 pb2 kc2 dd1 cr2 eq1 IDENTICAL with POISON=1.

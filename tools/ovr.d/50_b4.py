@@ -2808,8 +2808,7 @@ CP 0
 JP C,bzv48
 SCF
 bzv72:
-LD A,IYL
-LD (0x8A),A
+; (size) CNT (IYL) is not stored: no reader before DOEXP / the next LL9 rewrite it (dead-store census)
 LD A,IYH
 LD (0x7F),A
 PUSH DE
@@ -3736,7 +3735,8 @@ RET
 ''')
 
 # LL17/LL15/LL21/ll91 (AA97-AACA): XX16 = the orientation vectors (rows reordered), each entry normalised by
-# LL28 against Q = 197 (log Q once, in IX), XX18 = XX1.  R/Q left as the 6502 leaves them (widget is dead); X/Y dead.
+# LL28 against Q = 197 (log 197 a build-time constant, in IX), XX18 = XX1.  (size) R/Q are not left as the 6502 leaves
+# them (dead: the gate's and the sessions' dead-store census); widget, X and Y are dead.
 # (size) the 18-byte XX16 copy as three LDIRs, XX18 = XX1 as one: +~50 NOPs a call (0.12 calls/iter), -50 bytes
 O('B4',0xAC32,0xAC61,'''LD HL,0xB1
 LD DE,0x24
@@ -3748,15 +3748,7 @@ LDIR
 LD L,0xA5
 LD C,6
 LDIR
-LD A,197
-LD (121),A
-LD L,A
-LD H,HIGH(LB4_9200)
-LD A,(HL)
-LD IXL,A
-DEC H
-LD A,(HL)
-LD IXH,A
+LD IX,'''+str(snapbyte('B4',0x9100+197)*256+snapbyte('B4',0x9200+197))+'''
 ; (size) the nine entries (52, 50 .. 36) by a loop, DE = the entry: +~10 NOPs an entry (0.12 calls/iter), ~290 bytes less
 LD DE,52
 czt_l:
@@ -3792,8 +3784,6 @@ DEC E
 LD A,E
 CP 34
 JR NZ,czt_l
-LD A,(36)
-LD (122),A
 LD HL,0x9C
 LD E,0x64
 LD C,9
