@@ -1973,3 +1973,5 @@ PROFCNT: 0 M1 fetches in the chain (config 1, where lz_body runs 198,800 times) 
 cov sessions (lz_body 41K-239K each, 0 in pb2 / pn1).
 cb.py code 69068 -> 68783 (-285), data 21792; gate POISON=0 59494 -> 59497 (+3, relayout), live+POISON pass,
 farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.
+Merged with master 7a6d593 (shipsB6 R4): cb.py code 68893 (master) -> 68608 (-285), data 21462; gate POISON=0 59522
+(master) -> 59530 (+8, relayout), live+POISON pass, farcheck 0 / --all 0.
