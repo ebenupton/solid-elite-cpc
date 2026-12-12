@@ -804,13 +804,7 @@ LD (LB6_80F0),A
 @C LB6_81CB
 RET Z
 RET M
-@C LB6_81C1
-LD A,(LB6_80F0)
-LD C,A
-LD HL,LB6_B5D5
-ADD HL,BC
-DEC (HL)
-@J  LB6_80F7
+@J  gbf_c2
 LB6_8288:
 LD A,E
 LD (LB6_81CF),A
@@ -1000,12 +994,7 @@ OR (HL)
 JR NZ,gbf_hd
 LB6_AC10:
 CALL gbf_sy1
-LD A,(0x10)
-DEC A
-LD C,A
-LD A,(0x12)
-LD E,A
-LD A,(0x14)
+CALL gbf_xy
 @J  LB6_8110
 gbf_hd:
 LD A,(LB6_AD66)
@@ -1026,13 +1015,17 @@ INC (HL)
 RET
 gbf_hd2:
 CALL gbf_dfl
+CALL gbf_xy
+@J  LB6_AD71
+; C = XC - 1, E = YC, A = K3
+gbf_xy:
 LD A,(0x10)
 DEC A
 LD C,A
 LD A,(0x12)
 LD E,A
 LD A,(0x14)
-@J  LB6_AD71
+RET
 LB6_AC45:
 LD A,(0x10)
 LD C,A

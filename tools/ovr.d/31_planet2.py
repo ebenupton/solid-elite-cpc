@@ -251,7 +251,6 @@ LD A,({_q(0xBB0C)})
 LD ({_q(0xB5A0)}),A
 LD A,({_q(0xBB0D)})
 LD ({_q(0xB5A1)}),A
-LD D,0
 SCF
 RET
 qzk1a:
@@ -436,7 +435,8 @@ O('B7',0xBA01,0xBA9A,_tilt())
 O('B7',0xBAA6,0xBB02)      # pft_add (in line in pf_tilt)
 
 # ---- pm_isqrt: A = X = floor(sqrt(pm_tt)), pm_tt = the remainder, Y = 0 (pis_sq inline as a QS lookup)
-# (R4: its two callers, pc_circ's, read A = C only: E and D are left as they fall, C = A on every exit)
+# (R4: its two callers, pc_circ's, read A = C only: E and D are left as they fall, C = A on every exit; R5: they
+# read C, not A: A is left as it falls too)
 refs['B7'].add(0xAE32)
 O('B7',0xADB5,0xAE32,f'''LD HL,(0x20)
 LD A,H
@@ -504,8 +504,6 @@ LD (0x25),DE
 LD HL,(0x20)
 SBC HL,DE
 LD (0x20),HL
-LD A,C
-LD E,0
 RET
 qzs:
 LD A,L
@@ -549,7 +547,6 @@ LD D,B
 LD (0x25),DE
 LD A,B
 LD (0x23),A
-LD A,C
 RET''')
 
 # ---- B7c Ghy: BEQ into the operand of zZ_C's LDA #&60 (an RTS): RET Z

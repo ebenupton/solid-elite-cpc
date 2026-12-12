@@ -1976,6 +1976,52 @@ farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.
 Merged with master 7a6d593 (shipsB6 R4): cb.py code 68893 (master) -> 68608 (-285), data 21462; gate POISON=0 59522
 (master) -> 59530 (+8, relayout), live+POISON pass, farcheck 0 / --all 0.
 
+## Ships, frame layer and planet files for size, round 5, 12 December 2026 (role shipsB6, fresh eyes, on master 19101db)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3.  Base: cb.py 68608 + 21462, link
+"segs" after fixed-hole packing 67074, gate POISON=0 59530.  Method: flight PROF/PROFCNT of the base (NOPs/iter by
+override and by label), PROFCNT and RPROF of the cov replays and the gate on the base build (never-executed code,
+unread bytes), z80flow findings and zreach read by hand, every data label of the maps checked for references (label,
+label+offset, a neighbour's word access) and reads, and the hot planet code read for copies that a fall-through or a
+reordering removes at no cost.  (Bytes per row counted from the edits; the totals below are measured.)
+| change | bytes | NOPs/iter |
+|---|---|---|
+| PC_ROWS' record set-up (30_planet): the zxm0/1/4/5, zbdv/zbuv patches and the zolu/zold/zK reset done once before the near/far split (zrf1, the far records' path, had its own copy); zrfs moved next to its two JRs | -42 | 0 |
+| the row fill (zf6, 15 pairs entered part way, then zf8's 16-pair DJNZ loop) as one 16-pair block: enter at 16 - (n AND 15) pairs, B = n/16 + 1 passes | -33 | +2.5 |
+| ztr / ztslow: their identical "rows move down or up" set-ups (row step patched into the copy loops) folded into ztkeys, which both call; L/E/B from (0x1133) as one word | -55 | ~0 |
+| ztr's window and radius checks (0x0A..0x0D, LB6_80BF against zck2/3/6): the cache's hit path makes them first, before the moved-records test, so ztr starts at the centre check | -32 | ~-1 |
+| zrow_r_d/u fell through a copy of the row body into zput's identical copy: the copy goes (zrow_r falls into zput) | -66 | 0 |
+| zrb1 shares zrow_bs's flip-and-put tail (JR) | -16 | +1 |
+| pm_fdiv's 24-bit inputs (zfbig) and zfdivr's high operand (zfrb): INC L / INC E into the normal path's loads (both cold) | -27 | 0 |
+| pzv_a32 (8 bytes) and pzv_zs's unused 21 bytes (DS in the maths override); pz_fdiv16's CALL (no caller) | -32 | 0 |
+| z80flow, each read by hand: pc_abdfq's LD B,0 (all four callers reload B), zr6's LD B,0, zold's LD D,A, qzhold's LD D,0 (PF_HOOK pops DE), pm_isqrt's LD A,C x2 / LD E,0 (its callers read C), zvnb1's ADD A,A (A = 0 there), rwss_ok's XOR A (A = 0), zts2's LD A,0 -> XOR A | -17 | -9 |
+| JP -> JR now in range in the row sides (x2 sides), zf9, zrec, ztr's four JP C,ztslow | -14 | ~-1 |
+| F_CHAR's two XC-1/YC/K3 loads as gbf_xy; f_delchar0's removal tail jumps to f_char1's identical gbf_c2 | -17 | 0 (cold) |
+| rl_b (LB5_B0E1): stored by rl_gen and rl_line, read by nothing (no reference, no read in the gate or the sessions): the stores and the byte | -12 code, -1 data | 0 |
+| unread data (no reference with offsets, no read in the gate or any session): the planet's B7 workspace B522, pv_cn/pv_rc B535-B538, B547, B566, pc_tb B56E, B570-B571, B57B-B580, pcv B5A7-B5AC; k_tab (B7 B800, 6); B6 f_ysav2, fc_lo/hi, fmk_kb, f_cy/f_r, F_PLZH/L; A r7_yminH | -40 data | 0 |
+Not dropped: pv_r (B52F: unused, but pc_circ reads LB7_B523+14/+16 across it; x6z keeps label+offset references at
+their BBC distance, so a dropped byte inside such a span moves the target: this cost one failing gate, screen wrong at
+iter 62; every dropped byte is now checked against all label+offset references, scratch cross.py); f_behind's copies
+fb_x..f_bdx and f_gy (B6 9795-979C, 95AB: no reference, but they lie in the 256 bytes from LHZ_D781-1 (RUPLA) that
+PDESC's scan reads: 70_cold's czpd1, NRU% = 0, so Y runs 0, 255 .. 1 as on the BBC; found with a cpce RWATCH, scratch
+shipsR5_cpce).  That scan compares bytes of THIS layout (fixed data after RUPLA/RUGAL) with ZZ where the BBC compares
+its own memory after RUPLA: a byte equal to the system number there whose RUGAL partner passes would show a mission
+description on one machine and not the other (latent; no session hit it).
+Totals: cb.py code 68608 -> 68259 (-349), data 21462 -> 21421 (-41): -390; link "segs" after fixed-hole packing 67074
+-> 66923 (-151; g3, before the data drops, gave 66888); gate POISON=0 59530 -> 59514 (-16), live+POISON pass,
+farcheck 0 findings (575 far sites) / --all 0 (1261); all 35 replayable sessions/cov IDENTICAL (s36f has no snaps).  By
+annotation (flight PROF, NOPs/iter): 30_planet 8300.0 -> 8288.8, 31_planet2 873.7 -> 870.8, 64_gB6A 122.6 -> 122.1,
+67_gB6F 1080.1 -> 1079.0: about -16, none of the role's 150 spent.
+Never executed in the gate or any cov session (PROFCNT, base build), in these files: f_unstar's body (gbf_u1, 76),
+F_DSTAR (50), f_behind's hit path (gbf_b2, 38), pms_core's and pm_fdiv's wide-operand paths (zcb1/2, zcr1/2, zfrb,
+zfb's shifts), zsat: all reachable by construction (pv up to 6144, a ship behind the planet, stardust in the docked
+views), so kept.
+Priced and left: the PC_ROWS cache keys as a ztkeys call from zcmiss (-17 B, ~+7 NOPs); zrow_l's body copy as a JR to
+zput's (-33 B per side, +3 NOPs x ~10 rows/iter); vzm1/vzm's two R_F/PC_ST/R_M1 tails as one (-19 B, ~+6 NOPs);
+zins as a jump into zput's body (-9 B a side, +4 NOPs x 2/iter); f_lasers' four lines as a loop (-6 B: its table would
+be code-segment data named by one routine); F_LINE/F_CLOUD/F_SHPPT's record stores as one subroutine (net ~0).
+The fb_x..f_gy drop on top of this (-9 data; the PDESC scan reads this layout's bytes there either way) was linked and
+gated (59514, pass): segs 66937, +14 against without it (the partition moved), so it was left out.
+
 ## Flight logic, ship AI, lighting, dials and B4 for size, round 5 (role logicB4, fresh eyes, 12 December 2026, on master 19101db)
 Files as rounds 3/4.  Angle: leftovers.  Much of these files was written when the gate compared every byte, so they
 make the 6502's temporaries (P Q R S T T1 K, SC, RAT2 ...) exactly where a reader might see them; under live masks most
