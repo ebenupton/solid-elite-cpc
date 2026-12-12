@@ -2508,6 +2508,9 @@ PUSH BC
 PUSH DE
 PUSH HL
 ; f_col for ramp v>>4 < 9 (in line, _GZFC) on the entry LB6_A848 + (v>>4)*64 + (C&31)*2
+; (shipsB6 R4) gzsh_rd's 3 bytes are patched per ship by 67_gB6F's gbf_pir: CALL gbf_prc for the pirates (their
+; faces are their originals' with the face byte from gbf_prt)
+gzsh_rd:
 LD A,(HL)
 INC HL
 INC HL

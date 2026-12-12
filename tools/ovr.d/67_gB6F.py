@@ -184,6 +184,7 @@ CP (HL)
 JR Z,gbf_s1
 @J NC LB6_8F37
 gbf_s1:
+CALL gbf_pir
 SLA E
 LD HL,LB6_9AE8
 ADD HL,DE
@@ -226,6 +227,67 @@ gbf_s2:
 XOR A
 LD (LB6_8FC3),A''')
 
+# ---- (shipsB6 R4) the pirates' face lists: FC_S24_F (Cobra Mk III pirate), FC_S26_F (Python pirate) and FC_S15_F
+# (Rock hermit) are their originals' (FC_S11_F, FC_S12_F, FC_S7_F: the asteroid) but for each face's first byte
+# (n + 16 * hue ramp; the ramps differ and are not a function of the original's).  The three lists go (LALIAS to
+# the originals, 292 bytes); their first bytes are gbf_prt (40).  The ramp's only reader is the face loop's gzsh_rd (60_frame: LD A,(HL) : INC HL : INC HL); L_REC
+# and f_behind read n and the normals, which are the same.  gbf_pir (f_ship's set-up, E = the type) patches gzsh_rd
+# to CALL gbf_prc for one of those (B = the faces left, nf - f: gbf_prt[B - 1 + 0 / 13 / 26], reversed lists), else
+# back to the three bytes.  The plain CALL and the code-label references keep all three in one segment.
+def _gbfpl(n):
+    return [_a for _m,_a,_x in P.labels[n] if _m=='B6'][0]
+_gbfprt=[]
+for _o,_p,_nf in ((11,24,13),(12,26,13),(7,15,14)):
+    _a,_b,_e=_gbfpl(f'FC_S{_o}_F'),_gbfpl(f'FC_S{_p}_F'),_gbfpl(f'FC_S{_p}_D')
+    assert _gbfpl(f'FC_S{_o}_D')-_a==_e-_b
+    _fb=[]; _k=0
+    while _k<_e-_b:
+        _n=snapbyte('B6',_b+_k)&15
+        assert snapbyte('B6',_a+_k)&15==_n
+        assert all(snapbyte('B6',_a+_k+j)==snapbyte('B6',_b+_k+j) for j in range(1,4+_n)),(_p,_k)
+        _fb.append(snapbyte('B6',_b+_k)); _k+=4+_n
+    assert len(_fb)==_nf,(_p,len(_fb))
+    _gbfprt+=list(reversed(_fb))
+    DROP('B6',_b,_e); LALIAS[f'LB6_{_b:04X}']=f'LB6_{_a:04X}'
+_gbfpir=f'''gbf_pir:
+LD HL,0x2323
+LD A,E
+CP 15
+LD A,26
+JR Z,gbf_pr1
+LD A,E
+SUB 24
+JR Z,gbf_pr1
+CP 2
+LD A,0x7E
+JR NZ,gbf_pr2
+LD A,13
+gbf_pr1:
+LD (gbf_prx+1),A
+LD HL,gbf_prc
+LD A,0xCD
+gbf_pr2:
+LD (gzsh_rd),A
+LD (gzsh_rd+1),HL
+RET
+gbf_prc:
+PUSH HL
+LD A,B
+gbf_prx:
+ADD A,0
+LD E,A
+LD D,0
+LD HL,gbf_prt-1
+ADD HL,DE
+LD A,(HL)
+POP HL
+INC HL
+INC HL
+RET
+gbf_prt:
+DB {",".join(str(x) for x in _gbfprt)}
+'''
+
 # ---- f_proj0 (9857): the nearest ship's projection ahead of time; f_proj (9884): skip when f_si = f_pj (done
 # already: f_pj = &FF), else on into fpj0 (60_frame's 9892 override)
 O('B6',0x9857,0x9892,'''LD A,(LB6_804A)
@@ -256,7 +318,8 @@ LD HL,LB6_9856
 CP (HL)
 @J NZ LB6_9892
 LD (HL),0xFF
-RET''')
+RET
+'''+_gbfpir)
 
 # ---- fsh_done .. ffi8 (90AC-921E, with 61_frame2's T_POLY call at 920A): the detail items (lines, polygons,
 # wound polygons) and the two fin passes.  Item: [0] distance limit, [1] two face nibbles, [2] colour, [3] n,
