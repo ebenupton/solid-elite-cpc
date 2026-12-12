@@ -2024,7 +2024,7 @@ gated (59514, pass): segs 66937, +14 against without it (the partition moved), s
 ## Raster and frame files for size, round 5, 12 December 2026 (role raster R5, on master 19101db)
 Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Angle: producer/consumer invariants between
 the frame layer (and PC_ROWS) and the raster, each proved from the BBC source and checked by PROFCNT over the gate
-and the 35 replayable cov sessions on 19101db's build (the removed tests never took / the removed code never ran).
+and the 36 replayable cov sessions on 19101db's build (the removed tests never took / the removed code never ran).
 Two invariants:
 - (W) the clip window is a constant wherever f_discspans and R_POLY run: F_FRAME sets R_CL, R_CR, R_CT, R_CB = 2, 253,
   1, 191, and before f_dots nothing writes them (the only writers in the BBC source are F_FRAME, R_INIT and F_PDOT,
@@ -2046,16 +2046,16 @@ Two invariants:
 | (B) tzoe: both strips always there (tzoe_f / tzoe_n and their tests gone); szr's loop: no x <= L or x > R case | -36 | ~-5 |
 Totals: cb.py code 68608 -> 68126 (-482), data 21462 (same); link.log segs after packing 67074 -> 66679 (-395);
 gate POISON=0 59530 -> 59340 (-190), live+POISON pass, farcheck 0 / --all 0.
-Commit 68bace7; all 35 replayable cov sessions IDENTICAL on its build.
+Commit 68bace7; all 36 replayable cov sessions IDENTICAL on its build.
 | change | cb.py code | NOPs/iter |
 |---|---|---|
-| (W) the stars (21_raster2 stw): no per-frame window compare and no stw_new (the clip operands remade on a window change): CL 2, CR - CL 251, CT 1, CB + 1 - CT 191, CB 191, stw_wh 1 assembled in.  T_STARPLOT runs at F_FRAME's end, after f_dots, where R_CT is F_PDOT's GPCT (T_GAME's copy of R_CT, 1 in the frame); checked on a build that wrote row 31 (cpce stops) on any other window at the star set-up and in the text overlay: gate and all 35 sessions clean | -117 | ~-30 |
+| (W) the stars (21_raster2 stw): no per-frame window compare and no stw_new (the clip operands remade on a window change): CL 2, CR - CL 251, CT 1, CB + 1 - CT 191, CB 191, stw_wh 1 assembled in.  T_STARPLOT runs at F_FRAME's end, after f_dots, where R_CT is F_PDOT's GPCT (T_GAME's copy of R_CT, 1 in the frame); checked on a build that wrote row 31 (cpce stops) on any other window at the star set-up and in the text overlay: gate and all 36 sessions clean | -117 | ~-30 |
 | (B) tzoe: count 1 means L < b <= R, so no empty-span / R = 0 tests | -6 | ~-1 |
 | szq3c's A w1 strip shared with B as well (0.5/iter, +3 NOPs each: ~8 B/NOP; the other j = 1 strips are ~4 B/NOP, left) | -12 | ~+2 |
 | (W) the text overlay (f_text1's fzt13, f_glyph's fast-path test and fzgk_y's clip) with CT = 1, CB = 191: a row r
 (0..23) is wholly inside unless r = 0 (same trap build) | -16 | ~-3 |
 Totals for the round: cb.py code 68608 -> 67975 (-633), data 21462; segs 67074 -> 66389 (-685); gate POISON=0
-59530 -> 59304 (-226), live+POISON pass, farcheck 0 / --all 0; all 35 replayable cov sessions IDENTICAL on the
+59530 -> 59304 (-226), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL on the
 final build (s36f has no snaps).
 Merged with master 0d513f6 (shipsB6 R5): cb.py code 68259 (master) -> 67626 (-633), data 21421; segs 66923 (master)
 -> 66313 (-610); gate POISON=0 59514 (master) -> 59294 (-220), live+POISON pass, farcheck 0 / --all 0; all 36
