@@ -2004,3 +2004,18 @@ not mark XX3 (the gun vertex's &FF, &FF at &100 + C, never read) nor store T; th
 explosion cloud does not set COL per particle (drawn in record mode only: PIXEL's H_DOT hook takes the dot to the frame
 layer, COL unread; 33,110 stores in the sessions' census, none read).  cb.py code 67957 -> 67910 (-47); gate POISON=0
 59340, live+POISON pass, farcheck 0 / --all 0; pn1 pb2 kc2 dd1 cr2 eq1 IDENTICAL with POISON=1.
+Third step: SCAN's rare own path leaves no X1/Y1; LL51's exit no R/S; f_gkeep/f_gback no longer keep Q (its restore is
+never read); MVT1's SFS2 entry no S/T; the autopilot's ASL INWK+29/+30 are not written back (INWK is the docking
+computer's scratch copy, reloaded by MAL1 first).  cb.py code 67910 -> 67869 (-41); gate POISON=0 59336, live+POISON
+pass, farcheck 0 / --all 0; dm7 dm5 py1 kc2 mf1 sv2 IDENTICAL with POISON=1, and 26 more cov sessions IDENTICAL on
+this build (the full 36 on the merge with master, below).
+Round 5 totals (three commits, against master 19101db): cb.py code 68608 -> 67869 (-739), data 21462 (same); link.log
+segs after packing 68699 -> 67918 (-781); gate POISON=0 59530 -> 59336 (-194); these files by annotation -211 NOPs/iter
+(52_b4light -137: czv4's QQ11 test and IY saves, MVS5's QQ11 tests and T stores, RAT2), so the role's budget is
+untouched.  Checked and left: COL stores (MSBAR and non-record PIXEL / LOIN read it: LL9's head for the hangar, SIGHT's
+fallback); LOIN's swapped X1 (BOX's second call reads it); ZES's SCH (its slow path reads it); the census also lists
+dead stores in cold code that resets state (WPLS2's LSP / LSX2, TT66's LSP) which a docked chart may read, so they stay;
+the never-run code left in these files (union of the gate and 26 sessions' PROFCNT) is rare paths of 10-45 bytes each
+(CHPR's scroll, WPLS2's redraw, CIRCLE's H_CIRC drop path, KILLSHP's sun branch).
+Tools (scratch logicR5_tools): qlive.py (snapshot liveness of temporaries per session), dsrun.sh (cov replays with
+PROFCNT + DSTORE), dsj.py / dsread.py / dsall2.sh (census join and recorded readers), dsrd.py, never.py, dbl.py.

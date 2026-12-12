@@ -306,9 +306,8 @@ LD ({rat}),A
     return t+'LD B,0\nLD D,0\n'
 
 # SCAN (scanner blip, with ddot inline) drawn straight into the CPC screen; SC/SCH are kept in BBC layout as
-# the 6502 leaves them.  COL, X1 and Y1 are left as each 6502 SCAN call leaves them (COL once TYPE passes, X1/Y1 once
-# the blip is near; the working copies are at &CC5-&CCC): in flight LL9 overwrites them, but in the charts and other
-# non-space views (QQ11 <> 0) nothing does and MLOOP sees them.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
+# the 6502 leaves them.  COL is left as each 6502 SCAN call leaves it (once TYPE passes: MSBAR reads it); (size) X1/Y1
+# are not (dead everywhere: the live masks and the dead-store census); the working copies are at &CC5-&CCD.  Lives in MVEIT's segment (its main caller); LB4_8101 far-jumps here for the others.
 # bzcpc: H:L = BBC screen address (L a multiple of 8), A = line -> HL = CPC address.  Uses B (0 after).
 refs['B4'].add(0x821D); refs['M'].add(0x37E2)
 _NSCAN=True
@@ -349,12 +348,11 @@ OR (HL)
 AND 0xC0
 JP NZ,bzscx2
 POP AF
-; (size) the blip position by czspar (this path is rare: SCAN called alone, not as MVEIT's pair), X1 Y1 from it
+; (size) the blip position by czspar (this path is rare: SCAN called alone, not as MVEIT's pair); X1 Y1 are not
+; left (dead: the sessions' dead-store census)
 CALL czspar
 LD A,C
 LD (0x4D),A
-LD HL,(0x0CC7)
-LD (0x4A),HL
 LD B,0
 czsdf:
 @ACC set 4 -
@@ -1012,15 +1010,13 @@ POP DE
 POP BC
 POP HL
 RET
-; MVT1 entry for SFS2 (A = 0 or &80, so S = 0): add R to the coordinate at INWK+X with sign A
+; MVT1 entry for SFS2 (A = 0 or &80, so S = 0): add R to the coordinate at INWK+X with sign A ((size) the 6502's
+; S = 0 and T = sign are not stored: dead, the sessions' dead-store census)
 bzmtx1:
 ADD A,A
 LD A,0
 RRA
-LD (124),A
 LD B,A
-XOR A
-LD (123),A
 LD A,(122)
 LD D,A
 LD A,C
@@ -1986,11 +1982,8 @@ LD A,L
 CP 0x56
 JP NZ,bzll51
 '''
-O('B4',0xA865,0xA8E6,_t+'''LD A,IXL
-LD (122),A
-LD A,IXH
-LD (123),A
-LD A,(0x4E)
+# (size) LL51's exit leaves Q (read) but not R and S (dead: the gate's and the sessions' dead-store census)
+O('B4',0xA865,0xA8E6,_t+'''LD A,(0x4E)
 LD (121),A
 RET''')
 O('B4',0xA8F8,0xA992)                 # (no caller)
