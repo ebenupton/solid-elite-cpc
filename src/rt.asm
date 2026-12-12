@@ -326,20 +326,14 @@ gmto7x:
     LD HL,zto4
     EX (SP),HL
     JP (HL)
-zto4:
-    LD HL,244
-    LD (HL),4
+zto4:                   ; (R5: &F4 is never read or compared: the store is gone, the call kept for its callers)
     RET
-; G_ trampolines (cold, 72_gM): CALL gmg6 : @J t is the 6502's LDA #GFXBANK : STA &F4 : JSR t : JMP gback. gmg6 sets
-; &F4 = 6 keeping A and the flags (gmg6a: A = 6, as the 6502 passes it) and leaves gmgb (gback: &F4 = 4, A = 4 with
-; N/Z from it, t's carry kept) as t's return address, as gmto7x does. HL lost.
+; G_ trampolines (cold, 72_gM): CALL gmg6 : @J t is the 6502's LDA #GFXBANK : STA &F4 : JSR t : JMP gback. gmg6 keeps
+; A and the flags (gmg6a: A = 6, as the 6502 passes it) and leaves gmgb (gback: A = 4 with N/Z from it, t's carry
+; kept) as t's return address, as gmto7x does. HL lost. (&F4 itself is dead: never read, in no snapshot; R5)
 gmg6a:
     LD A,6
 gmg6:
-    PUSH AF
-    LD A,6
-    LD (244),A
-    POP AF
     LD HL,gmgb
     EX (SP),HL
     JP (HL)
@@ -347,7 +341,6 @@ gmgb:
     LD A,4
     INC A
     DEC A
-    LD (244),A
     RET
 ; cold UI set-ups with the value inline (hand-written sites: CALL zixc : DB n = LD A,n : LD (XC),A, zicol for COL):
 ; A = n, flags kept, HL lost.  Plain CALLs (the runtime is always mapped; the byte is read from the caller's segment)

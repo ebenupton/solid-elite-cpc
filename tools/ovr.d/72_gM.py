@@ -1997,12 +1997,8 @@ O('M',0x2FA0,0x2FA4,"LD A,250\nLD (17),A")
 for _a in (0x22BB,0x22BC,0x22BD,0x22CC,0x22CD,0x22CE,0x22CF,0x22D0,0x22D1,0x22D2,0x2466,0x2467,0x2551,0x25C4,0x25C6): refs['M'].add(_a)
 _nztk(0x23BA,0x23D5,0x85,'LM_247F','LA_8A48')
 O('M',0x2453,0x2466)        # (no caller left)
-O('M',0x23D5,0x240C,"""LD L,A
-LD A,5
-LD (244),A
-LD A,(LM_22CB)
-BIT 7,A
-LD A,L
+O('M',0x23D5,0x240C,"""LD HL,LM_22CB
+BIT 7,(HL)
 JR Z,gmtd1
 LD (LM_22D3),A
 LD A,E
@@ -2030,8 +2026,6 @@ LM_2406:
 O('M',0x240C,0x2440,"""LD L,A
 LD H,C
 LD (gmtgm+1),HL
-LD A,4
-LD (244),A
 LD A,(12)
 LD (LM_22BC),A
 LD A,(zaccv)
@@ -2054,12 +2048,10 @@ LD A,(LM_22BB)
 CALL zacc_tsb
 @J  LM_22D4""")
 O('M',0x234C,0x237F,"""LD A,6
-LD (244),A
 LM_2353:
 @C LB6_AF5F
 JR NC,gmtfl9
 LD A,5
-LD (244),A
 LD HL,LM_22D3
 LD (HL),C
 ASSERT HIGH(LM_22CB)==HIGH(LM_22D3)
@@ -2104,8 +2096,6 @@ POP DE
 POP BC
 RET
 LM_247F:
-LD A,5
-LD (244),A
 LD C,0
 LD A,(0x0FC2)
 LD HL,0x0FC6
@@ -2158,7 +2148,6 @@ LM_24C9:
 @C LB5d_8F15
 gmtkl8:
 LD A,0x85
-LD (244),A
 RET
 LM_24D4:
 LD (LM_22D3),A
@@ -2211,8 +2200,6 @@ INC (HL)
 gmtkf7:
 XOR A
 LD (LM_22D0),A
-LD A,7
-LD (244),A
 LD A,(LM_22D3)
 LM_2530:
 @C LM_25A7
@@ -2237,7 +2224,6 @@ BIT 7,(HL)
 RET Z
 LD (HL),0
 LD A,5
-LD (244),A
 LM_2562:
 @C LB5d_8F22
 @J  LM_22D4
@@ -2246,7 +2232,6 @@ LD HL,LM_22CB
 BIT 7,(HL)
 RET Z
 LD A,5
-LD (244),A
 LM_2575:
 @C LB5d_8EF7
 @J  LM_22D4
@@ -2255,10 +2240,6 @@ LD HL,LM_22CB
 BIT 7,(HL)
 RET Z
 PUSH DE
-LD L,A
-LD A,5
-LD (244),A
-LD A,L
 LM_258C:
 @C LB5d_8F15
 POP DE
@@ -2352,7 +2333,6 @@ AND 7
 gmslvy2:
 LM_31AF:
 @C LB7c_86B0
-CALL zto4
 JR C,gmma59
 LD L,A
 LD A,(0x0C95)
@@ -2387,7 +2367,6 @@ AND 0x7F
 CP 80
 JR C,gmma62
 LM_31EB:
-CALL gmto7x
 @J  LB7c_8084
 gmma62:
 LD A,(0x75)
@@ -2531,7 +2510,6 @@ INC HL
 LD E,(HL)
 LM_32C1:
 @C LB7c_912C
-CALL zto4
 LD A,0
 LM_32C6:
 @C LB4_A5DC
@@ -2936,7 +2914,7 @@ RET NZ
 CALL zdrop
 RET
 LM_290A:
-@C LM_25E7
+@C LB6_AC4F
 CALL gmqg
 RET NZ
 CALL zdrop
@@ -3003,14 +2981,14 @@ LD E,1
 
 # ---- G_ trampolines (M 2698-2738, 274B-2758, 2765-27BB, 27D0-27E7) and gback (M 267B-2683): A rides in L over the
 # bank byte (gA is dead: only these wrote and read it); gback leaves A = 4 with N/Z from it and the carry kept.
-O('M',0x267B,0x2683,"LD A,4\nINC A\nDEC A\nLD (244),A\nRET")
-# (a trampoline is CALL gmg6 : @J fn, rt.asm: gmg6 maps &F4 = 6 and leaves gback's copy gmgb as fn's return address)
+O('M',0x267B,0x2683,"LD A,4\nINC A\nDEC A\nRET")
+# (a trampoline is CALL gmg6 : @J fn, rt.asm: gmg6 leaves gback's copy gmgb as fn's return address; the &F4 stores
+# here and in the bank trampolines above are gone, R5: &F4 is in no snapshot and nothing reads it)
 def _gtr(a,fn,keep=True):
     return (f"LM_{a:04X}:\n" if a else '')+("CALL gmg6\n" if keep else "CALL gmg6a\n")+f"@J  {fn}\n"
 _t=_gtr(0,'LB6_8305')+_gtr(0x26AB,'LB6_9A5C')+_gtr(0x26BE,'LB6_9A2A')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
 _t+='''LM_26F1:
 LD A,6
-LD (244),A
 @C LB6_AC5E
 LD HL,LM_22B6
 BIT 7,(HL)
@@ -3077,7 +3055,6 @@ LM_27D4:
 @C LB4_BBC3
 gmgh1:
 LD A,6
-LD (244),A
 LM_27DE:
 @C LB6_B3B3
 @J  LM_267B
@@ -3085,36 +3062,9 @@ LM_27E4:
 @C LM_2FCF''')
 
 # ---- G_CHAR/G_DELCHAR/G_CLRTEXT/gtxt, H_CHAR, H_DEL (M 25C9-2647)
-O('M',0x25C9,0x2647,'''LD A,(244)
-PUSH AF
-LD A,6
-LD (244),A
-LM_25D3:
-@C LB6_AC04
-JR gmgtxt
-LM_25D8:
-LD A,(244)
-PUSH AF
-LD A,6
-LD (244),A
-LM_25E2:
-@C LB6_AC45
-JR gmgtxt
-LM_25E7:
-LD A,(244)
-PUSH AF
-LD A,6
-LD (244),A
-LM_25F1:
-@C LB6_AC4F
-gmgtxt:
-POP HL
-LD A,H
-LD (244),A
-RET
-LM_25FB:
+O('M',0x25C9,0x2647,'''LM_25FB:
 LD (LM_25C8),A
-CALL LM_25C9
+@C LB6_AC04
 LD A,(0x81)
 LD HL,LM_22BE
 OR (HL)
@@ -3148,7 +3098,7 @@ CCF
 RET
 LM_2634:
 PUSH AF
-CALL LM_25D8
+@C LB6_AC45
 LD A,(129)
 LD HL,LM_22BE
 OR (HL)
@@ -3236,11 +3186,10 @@ OR A
 SCF
 RET''')
 
-# ---- DOVDU19, cls, TT67K (M 2B0D-2B19), CHPR's DEL path (M 2B78-2B8A), RR4/R5 (M 2BE1-2BF2)
+# ---- (DOVDU19: VNT3+1, the BBC IRQ's dashboard palette, is read by nothing on the CPC and is in no snapshot: its
+# calls are gone, R5), cls, TT67K (M 2B0D-2B19), CHPR's DEL path (M 2B78-2B8A), RR4/R5 (M 2BE1-2BF2)
 refs['M'].add(0x2B0B)
-O('M',0x2B0D,0x2B19,'''LD (LM_2B0B+1),A
-RET
-LM_2B11:
+O('M',0x2B0D,0x2B19,'''LM_2B11:
 @C LM_1F36
 @J  LM_2BE1
 LM_2B17:
@@ -3289,7 +3238,6 @@ gmhp1:
 @J  LB4_98B9''')
 O('M',0x2F56,0x2F79,'''LD SP,(zspsave)
 LD A,4
-LD (244),A
 LM_2F61:
 @C LB7c_8040
 LM_2F64:
@@ -3346,21 +3294,18 @@ _s4=[(0x209D,'LB4_9747'),(0x20A6,'LM_74CF'),(0x20AF,'LB4_A03B'),(0x20B8,'LB4_B9F
 # on (gmto7x); the jump stubs into B7c (BAY 2007, 946B 205E), getzp's and DOSNMI's (NEWBRK: &F4 is 4 there already)
 # and DOXC's (TT27 does its LD (XC),A and to4 in line) are not emitted.
 _s7gone={0x1F4A,0x1F53,0x1F6E,0x1F77,0x1F89,0x1F92,0x1FA4,0x1FAD,0x1FB6,0x1FC8,0x1FD1,0x1FDA,0x1FE3,0x1FEC,0x1FF5,0x1FFE,0x200D,0x2016,0x201F,0x2031,0x2043,0x2055,0x207F,0x1F65,0x1F9B,0x1FBF,0x203A,0x204C,0x206D,0x2028,0x2076}   # sites inlined: CALL gmto7x : @J t (tail sites), @C t : CALL zto4 (leaf t, no return drop)
-O('M',0x1F1E,0x2097,'''LM_1F36:
-LD A,(244)
-PUSH AF
-LD A,4
-LD (244),A
-LM_1F40:
-@C LB4_8C49
-POP HL
-LD A,H
-LD (244),A
-RET
-'''+''.join(_stub(a,t,7,*x) for a,t,*x in _s7 if not x and a not in _s7gone))
+# R5: &F4 is not in any snapshot (ref/gate regions.json: ZP is &00-&E3) and its only readers were the save/restore
+# pairs here and in G_CHAR/G_DELCHAR/G_CLRTEXT, whose A on exit no caller reads: every &F4 write is dead. TTX66M
+# (1F36) is LB4_8C49 itself (LALIAS); the RES2 (1F80) and 8F0D (2088) stubs are their targets; SVE's (1F5C) keeps its
+# frame (NEWBRK returns through it, 11_disc's @JX).
+_s7keep={0x1F5C}
+for _a,_t,*_x in _s7:
+    if not _x and _a not in _s7gone and _a not in _s7keep: LALIAS[f'LM_{_a:04X}']=_t
+LALIAS['LM_1F36']='LB4_8C49'
+O('M',0x1F1E,0x2097,''.join(_stub(a,t,7,*x) for a,t,*x in _s7 if a in _s7keep))
 # cold (role cold): the B7c callers (70_cold) call the B4/M routines straight, without to4/to7: &F4 is read only by
 # the save/restore pairs (G_CHAR/G_DELCHAR/G_CLRTEXT, TTX66M), B7c code is entered only through STUBS7 (whose to4
 # rewrites &F4 on the way out) and no main-loop snapshot falls inside a B7c call. Only FRCE's jump stub is left.
-O('M',0x209D,0x22B6,''.join(_stub(a,t,4,*x) for a,t,*x in _s4 if x))
-for _a,_t,*_x in _s4:      # (DETOK's JMTB entries, DW data, name some of them)
-    if not _x: LALIAS[f'LM_{_a:04X}']=_t
+O('M',0x209D,0x22B6)
+for _a,_t,*_x in _s4:      # (DETOK's JMTB entries, DW data, name some of them; FRCE's jump stub 21AB too, R5)
+    LALIAS[f'LM_{_a:04X}']=_t

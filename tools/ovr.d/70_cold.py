@@ -11,8 +11,6 @@ refs['B7c'].add(0x9886)    # QQ23_C (TT210)
 # TT105 is not taken there; the gnum set-up TT224 did before its JSR gnum is gnum's own first five instructions)
 O('B7c',0x8842,0x8968,'''LD A,64
 @C LB4_B9FB
-LD A,16
-@C LM_2B0D
 CALL zicol
 DB 255
 CALL zixc
@@ -259,8 +257,6 @@ DB 0xAF
 LB7c_8C33:
 LD A,128
 @C LB4_B9FB
-LD A,16
-@C LM_2B0D
 CALL zicol
 DB 255
 CALL zixc
@@ -1088,8 +1084,6 @@ RET''')
 # ---- B7c HALL (hangar ships), HAS1, LL164 (hyperspace noise), LAUN, 8459-853C
 refs['M'].add(0x2FC2)      # HANGFLAG
 O('B7c',0x8459,0x853C,'''LD A,0
-@C LM_2B0D
-LD A,0
 @C LB4_B9FB
 @C LM_2772
 @C LB4_A03B
@@ -1444,8 +1438,6 @@ LD (HL),C
 @C LB7c_93FB
 @C LB4_BB67
 @C LB4_9FD3
-LD A,32
-@C LM_2B0D
 LD A,13
 @C LB4_B9FB
 CALL zicol
@@ -3535,8 +3527,6 @@ LB7c_86DB:
 @C LB4_B9FB
 @C LB7c_82D1
 LB7c_86E1:
-LD A,48
-@C LM_2B0D
 CALL zicol
 DB 0xFF
 RET''')
