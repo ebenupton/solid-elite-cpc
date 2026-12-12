@@ -1836,6 +1836,8 @@ Priced and left (under 5 B/NOP, or not mine):
 - pxpat (45_hot) is not a no-op: nWq and FLIP call it outside record mode, so the STARS passes must re-patch.
 - WPLS2's line-list redraw (57_gB4b gbl1/gbl2, 70 bytes) never runs in any session, but CIRCLE fills LSX2/LSY2 in
   the charts, so it is not provably dead.
+Merged with master 5c8bee4 (cold R4, raster R4): cb.py code 70158 (master) -> 69068 (-1090), data 21792; gate POISON=0
+59417 (master) -> 59494 (+77), live+POISON pass, farcheck 0 / --all 0, all 36 replayable cov sessions IDENTICAL.
 
 
 ## Cold code R4: one text code, platform RTX, cross-segment and dead stores, 16-bit pairs (role cold, round 4, 12 December 2026, on master dfb809c)
