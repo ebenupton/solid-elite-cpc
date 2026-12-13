@@ -218,6 +218,9 @@ AND 0x20
 @J NZ LB4_AC32
 @J  LB4_A7BF''')
 
+# (R6) ddot steps up a character row by SCAN's bzrow (50_b4: plain CALL, one segment).
+# (R6) DOT's Y1 = COMY is not stored: dead at every snapshot, and the dead-store census (gate and docked sessions,
+# all code) records no reader (ddot takes the row in A).
 # DOT / ddot (89CB-8A96): the compass dot XORed straight into the CPC screen (bzcpc from SCAN), SC/SCH kept in
 # BBC layout as the 6502 leaves them.  ddot: A = screen row, X = C = the dt* column index; ends Y = E = the last
 # row (mod 8), ddn = 0, carry = that row's bit 0.  dot9 recomputes the carry of the 6502's CMP #214.
@@ -238,7 +241,6 @@ LD (0x0CC5),A
 AND 3
 LD C,A
 LD A,(0x0C83)
-LD (0x4B),A
 CP 195
 JR NC,dzdt3
 LD A,195
@@ -330,17 +332,7 @@ DEC D
 JR Z,dzdd9
 DEC E
 JP P,dzddu
-LD E,7
-LD A,(0x0B)
-SUB 2
-LD (0x0B),A
-LD A,L
-SUB 64
-LD L,A
-LD A,H
-SBC A,0
-ADD A,0x38
-LD H,A
+CALL bzrow
 JR dzddl
 dzddu:
 LD A,H

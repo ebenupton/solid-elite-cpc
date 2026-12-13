@@ -626,8 +626,7 @@ JR NC,bzsc5p
 ADD A,194
 bzsc5bp:
 LD H,A
-LD L,B
-LD (0x0CC7),HL
+LD (0x0CC8),A
 RET
 bzsc5p:
 CP 190
@@ -636,6 +635,8 @@ JR C,bzsc5bp
 LD A,194
 JR bzsc5bp
 
+; (R6) czscan_e does not set COL: the blip is drawn by czsdf with the colour from its own table, and COL is dead
+; (LL9's head sets it before any reader; the dead-store census over the gate and sessions records none).
 ; ---- deferred erase.  MVEIT's first SCAN (czscan_e) only records the blip it would XOR away (valid, dX1, Y1,
 ; Y2 at &CC9-&CCD, scratch: the native SCAN does not use dstab); its second SCAN (czscan_d) draws the new blip,
 ; and when that is the same blip both XORs cancel: only the leftovers (SC, Y2, registers) are produced, by the
@@ -648,10 +649,6 @@ LD A,(0x85)
 LD C,A
 OR A
 JP M,czse0
-LD HL,LM_37E2
-ADD HL,BC
-LD A,(HL)
-LD (0x11),A
 LD A,(0x9D)
 LD HL,0xA0
 OR (HL)

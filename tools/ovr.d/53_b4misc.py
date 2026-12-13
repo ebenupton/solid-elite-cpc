@@ -2,23 +2,19 @@
 # The shift count is the leading-zero count of W = (OR of mids):(OR of los)|1; W runs in IX, the three
 # 16-bit vectors in HL, BC, DE.  (size) TA2 (A3DC, the docking computer's entry: never in the gate) loads them unshifted
 # and shares the stores (NORM, next, writes B C D E before it reads them).  The shifted K3 and K3+9 are not stored back (dead: nothing reads them before they
-# are written again).
-O('B4',0xA3B9,0xA3F1,'''LD A,(0x14)
-LD HL,0x17
-OR (HL)
-LD L,0x1A
-OR (HL)
-OR 1
-LD IXL,A
-LD A,(0x15)
-LD L,0x18
-OR (HL)
-LD L,0x1B
-OR (HL)
-LD IXH,A
-LD HL,(0x14)
+# are written again).  (R6) W is made from the loaded registers, not by a second pass over memory.
+O('B4',0xA3B9,0xA3F1,'''LD HL,(0x14)
 LD BC,(0x17)
 LD DE,(0x1A)
+LD A,L
+OR C
+OR E
+OR 1
+LD IXL,A
+LD A,H
+OR B
+OR D
+LD IXH,A
 bzta1:
 ADD IX,IX
 JR C,bzta2
