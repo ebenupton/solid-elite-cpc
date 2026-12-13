@@ -338,6 +338,7 @@ JR NZ,zdc1
 @C zdos
 LD BC,0
 LD DE,0
+SCF                     ; (R6: getzp's exit carry; getzp is gone, 70_cold)
 RET''')
 O('B7c',0x993B,0x9995)    # DOSNMI, nothing to restore (no caller left: NEWBRK skips it)
 

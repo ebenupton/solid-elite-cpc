@@ -586,7 +586,6 @@ SET 7,A
 zmv6:
 LD (89),A
 zmv5:
-LD B,0
 POP DE
 RET''')
 
@@ -1920,7 +1919,7 @@ LD C,A
 INC A
 DEC A
 JP Z,LM_393D
-LD A,0
+XOR A
 LD (0x1100),A
 DEC C
 @J NZ LM_7BAB

@@ -391,7 +391,6 @@ LD A,(szqrow+1)
 LD C,A
 JP szm_nx
 szg_rz:
-LD B,0
 CALL rzp
 JP szm_rl
 szgok:
@@ -1071,7 +1070,6 @@ LD C,A
 EXX
 LD A,D
 EXX
-LD B,A
 LD D,A
 EXX
 LD H,0x18
@@ -1085,7 +1083,7 @@ INC H
 LD A,(HL)
 LD (szr_b+2),A
 LD B,0
-LD HL,0x1AC0
+LD L,0xC0
 ADD HL,BC
 LD A,(HL)
 LD (szr_b+3),A
@@ -1622,7 +1620,7 @@ assert _SZM[_szj:_szk].endswith('JP szq3c\n')
 # szg's JRs).  szg_rz / szm_ch / szg go after tz_d2 (sz1_c follows JP tzr directly), and the sz1_c block's four
 # JR C,sz1_d (5.2x/iter taken) go via the trampoline sz1_dt.  szg is 260 bytes (a multiple of 4): szcae's
 # ASSERT (LOW(szcae)&3)==0 still holds after it moves by that much.
-_szgr='szg_rz:\nLD B,0\nCALL rzp\nJP szm_rl\n'
+_szgr='szg_rz:\nCALL rzp\nJP szm_rl\n'
 assert _SZQ.count(_SZG)==1 and _SZQ.count(_szgr)==1 and _szt.count('JR C,sz1_d\n')==3 and _SZM[_szk:].endswith('LD D,(HL)\nJP szg\n')
 _SZQ=_SZQ.replace(_SZG,'').replace(_szgr,'')
 _szt=_szt.replace('JR C,sz1_d\n','JR C,sz1_dt\n')
@@ -1877,7 +1875,7 @@ _tb='szpt:\nDB '+','.join(_pt(x) for x in range(5))+'\n'
 _szck='szck0:\nDW 0\nszck1:\nDW 0\n'
 _tb+=_hole([(_hb['szm_go'],33),(_szgv,17),(_szck,4),('szv_dl:\nDW 0x11F5\nszv_dr:\nDW 0x12B5\nszv_ix:\nDB 19\n',5)],0x3B,'szpt+0x40')
 _tb+='DB '+_pt(0x40)+'\n'
-_tb+=_hole([(_hb['LB5d_82C2']+_hb['rzm_gg'],30),(_hb['szg_nk2'],11),(_hb['szo3'],10),(_hb['rzm1_rl2'],9)],0x3F,'szpt+0x80')
+_tb+=_hole([(_hb['LB5d_82C2']+_hb['rzm_gg'],30),(_hb['szg_nk2'],11),(_hb['szo3'],10),(_hb['rzm1_rl2'],7)],0x3F,'szpt+0x80')
 _tb+='DB '+','.join(_pt(x) for x in range(0x80,0x85))+'\n;@SZH3\nDB '+_pt(0xC0)+'\n;@SZH4\n'
 _tb+='szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(12))+';@SZH5\n'
 _tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n'
@@ -2085,10 +2083,9 @@ LD C,E
 LD HL,0x00FF
 LD ({_gwmn}),HL
 XOR A
-LD B,A
 LD IYL,A
-; (raster) the row's colours by parity from (14 + parity) and (&17F6 + parity), one copy
-LD HL,14
+; (raster) the row's colours by parity from (14 + parity) and (&17F6 + parity), one copy (H = 0)
+LD L,14
 BIT 0,C
 JR Z,$+3
 INC L
@@ -2235,8 +2232,6 @@ JR NC,$+3
 LD E,A
 LD A,E
 LD ({_gnR}),A
-LD A,(23)
-LD E,A
 CALL LB5d_8784
 POP DE
 LD A,D
@@ -2245,8 +2240,6 @@ LD A,E
 LD ({_gnR}),A
 JR tzdg_nd
 tzdg_wh:
-LD A,(23)
-LD E,A
 CALL LB5d_8784
 JR tzdg_nd
 tzdg_dc0:
@@ -2300,8 +2293,6 @@ LD A,IYH
 LD D,A
 CALL rzdw
 tzdg_nd:
-XOR A
-LD (22),A
 EXX
 LD A,C
 CP B
@@ -2533,7 +2524,7 @@ def _szsetbuf():
         t+=(f'ADD A,{v}\n' if prev is None else f'ADD A,(({v})-({prev}))&255\n')+''.join(f'LD ({e[0]}),A\n' for e in es)
         prev=v
     return ('AND 1\nLD HL,LB5_99C9\nCP (HL)\nRET Z\nLD (HL),A\nLD C,A\n'+_szpatch('B5',0x9668,0x975F,_szd2no)+
-            t+'LD A,5\nLD (0xF4),A\nRET\n')
+            t+'RET\n')
 # R_DISC2's own operands (B5:BABB-BD40: r_s2l/r_s2r and the layer's r_sl/r_sr) are patched by R_DISC2 itself when
 # the buffer differs from the one they were last patched for (szd2_b), not by R_SETBUF: R_DISC2 is rare, and from
 # R_SETBUF's segment every one of those stores was a cross-segment zfw call.  The stores go through HL (LD HL,slot
@@ -2764,7 +2755,8 @@ _hz={'rzcol':(_ovcut(('B5d',0x8507),('rzcol','rzcol3','rzcol1','rzcol4')),57),
      'szcol_f':(_ovcut(_K0,('szcol_f',)),9),
      'zr1_eg':(_ovcut(('B5d',0x8DE5),('zr1_eg',)),14),
      'rzput':(_ovcut(('B5d',0x8507),('rzput',)),17),
-     'rzp_rp':(_ovcut(('B5d',0x8507),('rzp_rp',)),8),
+     'rzp_rp':(_ovcut(('B5d',0x8507),('rzp_rp',)),4),
+     'rzp_nq':(_ovcut(('B5d',0x8507),('rzp_nq',)),7),
      'rzq_g':(_ovcut(('B5d',0x8507),('rzq_g',)),48),
      'rz2_pw':(_ovcut(('B5d',0x88B2),('rz2_pw',)),15)}
 _b0,_t0=OV[_K0]
@@ -2783,7 +2775,7 @@ _szc='ALIGN 4\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n'
 assert _t0.count(_szc)==1; _t0=_t0.replace(_szc,'')
 _hz['szcae']=('DS 1,0\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n',5)
 for _mk,_bl,_n,_nx in ((';@SZH3',('rzcol',),59,'szpt+0xC0'),(';@SZH4',('rze0','szcol_f'),63,'szpt+0x100'),
-                       (';@SZH5',('zr1_eg','rzput','rzp_rp','szcae','szrv','rzv','zr1v'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
+                       (';@SZH5',('zr1_eg','rzput','rzp_rp','szcae','szrv','rzv','zr1v','rzp_nq'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
     assert _t0.count(_mk+'\n')==1,_mk
     _t0=_t0.replace(_mk+'\n',_hole([_hz[x] for x in _bl],_n,_nx))
 OV[_K0]=(_b0,_t0)

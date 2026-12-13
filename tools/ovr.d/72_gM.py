@@ -1191,6 +1191,8 @@ JR gmstc2""")
 
 # ---- STARS6 (rear-view stardust, M 3C80-3D82). MLU1/MLU2 return the 6502 carry clear (MU11's CLC), so the SBC
 # chains after them start with SCF (Z80 borrow); IY = SX+Y for the star's table bytes (no callee touches IY).
+# (R6) the 6502's YY = (A R) (3E/3F) and ZZ = old SZ stores in the head are dead: LM_3CD7 rewrites YY as a word before
+# any read, and both paths to the plot (gmstc6) set ZZ; nothing between reads them (dead-store census: none read).
 O('M',0x3C80,0x3D82,"""@C LM_2FA4
 LD A,(0xE3)
 LD E,A
@@ -1226,12 +1228,10 @@ LD A,(IY+63)
 LD HL,0x0C
 SCF
 SBC A,(HL)
-LD (0x3E),A
 LD (0x7A),A
 LD A,(0x4B)
 LD L,0x3F
 SBC A,(HL)
-LD (HL),A
 LD (0x7B),A
 CCF
 LD A,(IY+105)
@@ -1239,7 +1239,6 @@ LD L,0x76
 ADC A,(HL)
 LD (IY+105),A
 LD A,(IY+84)
-LD (0x82),A
 INC L
 ADC A,(HL)
 LD (IY+84),A
@@ -1407,14 +1406,13 @@ RET""")
 
 # ---- MLS2/MLS1/MULTS (M 7D88-7DD7): A = (A&127)*(X&31) by quarter squares, sign from T; Y (E) untouched, X = the
 # QS index as the 6502 leaves it. Only the stardust calls these, and reads neither flags nor X afterwards.
+# (R6) no P = X at MLS1 (7D92): every exit writes P (gmml1/gmml0's low byte, gmmu6's P = 0) before any read.
 O('M',0x7D88,0x7DD7,"""LD HL,(0x3C)
 LD (0x7A),HL
 LM_7D90:
 LD HL,0x47
 LD C,(HL)
 LM_7D92:
-LD HL,0x0C
-LD (HL),C
 LM_7D94:
 LD (0x7C),A
 AND 0x7F
@@ -1466,7 +1464,8 @@ LD (0x0C),HL
 RET""")
 
 # ---- MU1, MLU1/MLU2/MLU3, MULTU/MU11 (M 7DFC-7E5D): P*Q by quarter squares, X = P+T+1 as the 6502 (T = Q-1;
-# MLU2 with Q = 0 gives the 6502's QS(256+P)-QS(P)). Exit A = high byte, P = low, X = 0, Y kept, carry clear,
+# MLU2 with Q = 0 gives the 6502's QS(256+P)-QS(P)). (R6) MLU2 (7E0B) does not store P = A AND &7F: MU11 keeps it
+# in B and writes P (the product's low byte) before returning. Exit A = high byte, P = low, X = 0, Y kept, carry clear,
 # Z set (CP A). mu7's Y slot is not written (mlqh, its only other reader, is dead).
 O('M',0x7DFC,0x7E5D,"""LD A,C
 LD (0x0C),A
@@ -1485,7 +1484,6 @@ LD L,0x7C
 LD (HL),C
 LM_7E0B:
 AND 0x7F
-LD (0x0C),A
 JR gmmu11
 LM_7E11:
 LD A,(0x79)
@@ -1787,6 +1785,12 @@ RET""")
 # ---- BOMBOFF, BOMBEFF2/BOMBEFF/BOMBON (M 3603-366D), MT14/MT15 (M 368B-3698). DORND's carry in BOMBL2 is the
 # 6502's (CPY #10 clear on the loop branch); BOMBOFF keeps the carry it was given when QQ11 is set (INC/DEC) and
 # leaves it set after its loop, as the 6502.
+# (R6) BOMBOFF's line loop (BOMBL1: XX12 -> X1/Y1, the table's point -> X2/Y2 and XX12, LOIN through H_LL's
+# QQ11 OR GFORCE hook LM_2953) drew nothing on the CPC: BOMBOFF goes on only with QQ11 = 0, and GFORCE is non-zero only
+# inside HFS1 (set, CIRCLE2's rings, cleared), which never calls it, so the hook always returned at once and the
+# lightning is the frame layer's (F_BOMB through LM_2948).  Its stores were all dead (X1..Y2 at every snapshot, in
+# the gate's and the cov sessions' dead-store census; XX12 read only by the loop's own next call).  The loop and the
+# hook are gone; the exit is the loop's: A = Y = 10, Z set (CPY #10), carry set (BOMBL2's DORND reads it).
 for _a in (0x3677,0x3680,0x3681,0x366D,0x74C6,0x74C7): refs['M'].add(_a)
 O('M',0x3603,0x366D,"""CALL zicol
 DB 0xFF
@@ -1796,31 +1800,10 @@ DEC A
 RET NZ
 LM_360B:
 @C LM_2948
-LD E,0
-gmbl1:
-LD HL,(0x50)
-LD (0x4A),HL
-LD HL,LM_3677
-ADD HL,DE
-LD A,(HL)
-LD (0x4C),A
-LD (0x50),A
-LD HL,LM_3681
-ADD HL,DE
-LD A,(HL)
-LD (0x4D),A
-LD (0x51),A
-INC E
-DEC E
-JR Z,gmbl0
-LM_3630:
-@C LM_2953
-gmbl0:
-INC E
+LD E,10
 LD A,E
-CP 10
-JR C,gmbl1
-CCF
+CP A
+SCF
 RET
 LM_3639:
 CALL gmbe2
@@ -2218,6 +2201,7 @@ LD (LM_22CF),A
 LD A,0x80
 LD (LM_22CB),A
 @J  LM_22D4""")
+# (R6) T_KPRE's two &F4 stores (LM_2595/259C) gone, as the others in R5: &F4 is never read on the CPC
 _kpd=[lab('B7',a) for a in (0xB673,0xB6DF,0xB771,0xB680,0xB754,0xB776,0xB702)]
 O('M',0x2553,0x25C4,f"""LD HL,LM_22CB
 BIT 7,(HL)
@@ -2246,13 +2230,9 @@ POP DE
 @J  LM_22D4
 LM_2595:
 LD C,7
-LD HL,244
-LD (HL),C
 LM_259C:
 @C LB7_B605
 LD C,0x85
-LD HL,244
-LD (HL),C
 RET
 LM_25A7:
 ASSERT ({_kpd[0]})==({_kpd[1]}) && ({_kpd[0]})==({_kpd[2]}) && ({_kpd[3]})==({_kpd[4]}) && ({_kpd[3]})==({_kpd[5]}) && ({_kpd[3]})==({_kpd[6]})
@@ -2821,7 +2801,7 @@ LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 LM_2887:
-@C LM_26BE
+@C LB6_9A2A
 LM_288A:
 @J  LB4_A992
 LM_288E:
@@ -2877,7 +2857,7 @@ LM_28DB:
 @C LB4_B470
 JR C,gmhee9
 LM_28E0:
-@C LM_26AB
+@C LB6_9A5C
 gmhee9:
 LD E,5
 LD HL,(0x36)
@@ -2953,11 +2933,7 @@ RET
 LM_2948:
 CALL gmqg
 RET NZ
-@J  LM_274B
-LM_2953:
-CALL gmqg
-RET Z
-@J  LB4_823F
+@J  LB6_9A46
 LM_295E:
 LD HL,0x5C
 LD (HL),0
@@ -2986,7 +2962,10 @@ O('M',0x267B,0x2683,"LD A,4\nINC A\nDEC A\nRET")
 # here and in the bank trampolines above are gone, R5: &F4 is in no snapshot and nothing reads it)
 def _gtr(a,fn,keep=True):
     return (f"LM_{a:04X}:\n" if a else '')+("CALL gmg6\n" if keep else "CALL gmg6a\n")+f"@J  {fn}\n"
-_t=_gtr(0,'LB6_8305')+_gtr(0x26AB,'LB6_9A5C')+_gtr(0x26BE,'LB6_9A2A')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
+# (R6) G_LL42 (26AB) and G_EE31 (26BE) gone: their one caller each (H_EE31 below) calls F_ itself; A passes in as
+# through gmg6, and the trampoline's A = 4 / N Z exit is unread there (gmhee9 reloads A, sets Z and the carry; LB4_A992
+# reaches LL9's bzlogk, whose OR A comes first)
+_t=_gtr(0,'LB6_8305')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
 _t+='''LM_26F1:
 LD A,6
 @C LB6_AC5E
@@ -3002,9 +2981,13 @@ gmgd9:
 @J  LM_267B
 '''+_gtr(0x2712,'LB6_8469')+_gtr(0x2725,'LB6_9AC6')
 O('M',0x2698,0x2738,_t)
-O('M',0x274B,0x2758,_gtr(0,'LB6_9A46',False))
+# (R6) G_BOMB (274B): its one caller, H_BOMB (LM_2948, BOMBOFF's), jumps to F_BOMB (B6 9A46) itself: F_BOMB reads
+# no A (the trampoline's A = 6) and BOMBOFF sets A, Y and the flags after it, so gback's A = 4 return is unread
+O('M',0x274B,0x2758)
 refs['M'].add(0x27BB)
-O('M',0x2765,0x27BB,_gtr(0,'LB6_AE65',False)+_gtr(0x2772,'LB6_B3C8',False)+'''LM_277F:
+# (R6) G_HANGAR (2772) gone: its one caller (HALL, 70_cold) calls F_HANGAR (B6 B3C8) itself (it reads no A; its exit
+# carry is clear either way, from f_direct's XOR A; DORND, next, reads only that carry)
+O('M',0x2765,0x27BB,_gtr(0,'LB6_AE65',False)+'''LM_277F:
 LD A,(0x85)
 PUSH AF
 LD HL,(0x36)
@@ -3236,10 +3219,9 @@ CCF
 @J  LM_26E4
 gmhp1:
 @J  LB4_98B9''')
+# (R6) NEWBRK no longer calls getzp (gone: 70_cold), nor loads A = 4 for it (XOR A follows)
 O('M',0x2F56,0x2F79,'''LD SP,(zspsave)
-LD A,4
 LM_2F61:
-@C LB7c_8040
 LM_2F64:
 XOR A
 LD (LM_2F13),A

@@ -12,6 +12,7 @@ def _O(mp,a,b,t=''):
 # CLIP exits: carry (set = not visible), XX15..XX15+3, XX13, SWAP, Y kept; A = XX12 on the visible exit; X and the
 # temporaries Q R S T XX12+2..5 are not left as the 6502 leaves them (no reader: G_LINE/F_LINE and BLINE reload).
 # S_SHIP keeps A/X/Y/flags as the 6502 (they can reach LL9's caller through H_EE31's RTS); SHAND leaves Y = shdj[X].
+# (R6) SHAND's scratch (&1DDB-&1DDE: in no snapshot, read only here) is kept in registers and on the stack.
 _O('B4',0xB298,0xB59D,'''LD A,(0xBB)
 BIT 5,A
 JR NZ,gc_72
@@ -101,14 +102,14 @@ XOR A
 gc_sh4:
 LD D,A
 @C gc_shp
-LD (0x1DDB),A
+PUSH AF
 LD A,E
 LD E,D
 LD D,A
 @C gc_shp
 NEG
-LD L,LOW(0x1DDB)
-ADD A,(HL)
+POP HL
+ADD A,H
 LD HL,0xB2
 ADD HL,BC
 XOR (HL)
@@ -121,30 +122,28 @@ LD E,D
 LD D,0
 RET
 gc_shp:
+LD H,0
 LD A,0xA6
 ADD A,E
 LD L,A
-LD H,0
 LD A,(HL)
-LD (0x1DDC),A
+LD (0x79),A
 LD A,0xAC
 ADD A,D
 LD L,A
 LD A,(HL)
-LD (0x1DDD),A
-LD HL,0x1DDC
-XOR (HL)
-LD (0x1DDE),A
-LD A,(HL)
-AND 0x7F
-LD (0x79),A
-LD A,(0x1DDD)
-AND 0x7F
+LD L,0x79
 PUSH DE
+LD D,A
+XOR (HL)
+RES 7,(HL)
+PUSH AF
+LD A,D
+AND 0x7F
 @C LM_7E67
+POP HL
 POP DE
-LD HL,0x1DDE
-BIT 7,(HL)
+BIT 7,H
 RET Z
 NEG
 RET
@@ -560,10 +559,10 @@ JP zacc_clr6''')
 # then G_PDOT as H_DOT's return drop would; (size) GFORCE is non-zero only inside HFS1, whose rings are circles:
 # no PIXEL there), else the dot (or two rows when ZZ < 80) straight into the CPC screen.
 # Exit as the 6502: A = the last screen byte written, X = x AND 3, Y kept.  (63_data's ylookup site at 895E is in here.)
+# (R6) hdA (M 2F54, H_DOT's copy of A) is not stored: nothing reads it (G_PDOT takes A) and it is in no snapshot.
 refs['M'].add(0x2F54); refs['B4'].add(0x8259)
 _O('B4',0x894E,0x89B2,'''@J LM_2838
 LB4_8951:
-LD (LM_2F54),A
 LD D,A
 LD HL,(0x81)
 INC L
@@ -810,10 +809,13 @@ RET''')
 
 # ---- B4 PLUT / PU1 / PU2 / PUS1, LQ, LOOK1, SIGHT (+ sightcol), TT66 / TTX66K (B901-BA44).  PLUT: rear view by a
 # list of the sign bytes; side views by one swap-and-sign routine (gc_pus); exits X = 0 (rear) or as the 6502's last
-# PUS1 (X, Y = 21).  LOOK1 does DOVDU19's store (A = 0) in line.  TT66 keeps A = 0 at ee3 and X = 0 at exit.
+# PUS1 (X, Y = 21).  LOOK1's DOVDU19 store (VNT3+1) is gone (R6: VNT3 is dead, NOTES "Cold code R5"); A = 0 kept for TT66.  TT66 keeps A = 0 at ee3 and X = 0 at exit.
 # gc_pu3 calls gc_pus by plain CALL: gc_pus takes H = 0 (LD HL,&A2) and D from it (farcheck --all, near calls into
 # fixed code: an @C made far by a layout would pass HL = the target)
-_sc=_gcb('B4',0xB9F7,4)
+# (R6) SIGHT is only reached with QQ11 = 0 (both LOOK1 paths call TT66 with A = 0 first) and GFORCE = 0 (non-zero only
+# inside HFS1), so H_SIGHT always records the sights and drops SIGHT's frame: the 6502's own drawing after it (COL from
+# sightcol, QQ19+2 = 20, the two TT15 calls) never runs and is gone; QQ19 / QQ19+1 are still set (live in the gate's
+# masks), H_SIGHT sets QQ19+2 = 10 itself.  The RET after the hook is only a fallback.
 refs['M'].add(0x2B0B)
 _O('B4',0xB901,0xBA44,'''LD HL,0x0877
 LD C,(HL)
@@ -902,7 +904,6 @@ gc_lq1:
 @J LB4_9998
 LB4_B99D:
 LD A,0
-LD (LM_2B0B+1),A
 LD HL,0x81
 LD E,(HL)
 INC E
@@ -936,40 +937,14 @@ LD A,L
 INC A
 DEC A
 RET Z
-LD E,0
-CP 0x0F
-JR Z,gc_sg1
-INC E
-CP 0x8F
-JR Z,gc_sg1
-INC E
-CP 0x97
-JR Z,gc_sg1
-INC E
-gc_sg1:
-CCF
-EX AF,AF'
-LD HL,gc_scol
-ADD HL,DE
-LD A,(HL)
-LD (0x11),A
-EX AF,AF'
 LD HL,0x4880
 LD (0x6D),HL
-LD A,20
-LD (0x6F),A
 @C LM_291C
-@C LB7c_88A1
-LD A,10
-LD (0x6F),A
-CALL gmto7x
-@J LB7c_88A1
-gc_scol:
-'''+_gcdb(_sc)+'''LB4_B9FB:
+RET
+LB4_B9FB:
 LD (0x81),A
 @C LB4_8C49
 @C LB7c_8201
-CALL zto4
 LD A,0
 LD (0x5D),A
 LD A,0x80
@@ -997,11 +972,8 @@ LD (0x10),A
 LD A,0xFF
 LD (0x11),A
 LD A,(0x0877)
-PUSH AF
-OR 0x60
-LD L,A
-POP AF
-LD A,L
+SET 5,A
+SET 6,A
 @C LB4_9747
 @C LM_2088
 LD A,175

@@ -5,36 +5,7 @@
 # Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR _NDR (page, 20_raster.py; the BBC's &1135 is R_PTA only), R_NDT &1133, R_NDB &1134.
 
 _fz_items={(i.map,i.addr) for i in items}
-# hz: a T_ trampoline's target called straight (one far hop, not two), leaving tA (= the routine's A) and &F4
-# (= GFXBANK) as tback does; carry kept on the way in, N/Z from A on the way out (as tback's LDA)
 refs['M'].add(0x22D3)
-def _hzT(bank,target,save=True):
-    t=('LD (LM_22D3),A\n' if save else '')+f'LD A,{bank}\nLD (0xF4),A\n'+('LD A,(LM_22D3)\n' if save else '')
-    return t+f'@C {target}\nLD (LM_22D3),A\nLD A,6\nLD (0xF4),A\nLD A,(LM_22D3)\nINC A\nDEC A\n'
-# a trampoline that tests KMODE first (T_SPAN, T_MARKDIRTY): K mode goes through it, else straight
-_hzk=[0]
-def _hzTk(stub,target,tail=True):
-    _hzk[0]+=1; k=_hzk[0]
-    return f'''LD (LM_22D3),A
-LD A,(LM_22CB)
-OR A
-JP P,hztk{k}a
-LD A,(LM_22D3)
-@C {stub}
-JR hztk{k}b
-hztk{k}a:
-LD A,5
-LD (0xF4),A
-LD A,(LM_22D3)
-@C {target}
-LD (LM_22D3),A
-LD A,6
-LD (0xF4),A
-'''+('''LD A,(LM_22D3)
-INC A
-DEC A
-''' if tail else '')+f'''hztk{k}b:
-'''
 def _fzO(mp,a,b,t=''):
     if (mp,a) in _OFF: return
     if not ((mp,a) in _fz_items and (mp,b) in _fz_items): print('REBASE-OFF wrapper bounds',mp,hex(a),hex(b)); return
@@ -107,7 +78,6 @@ CALL fdk_chk
 JR NZ,fzds_bd
 POP AF
 POP HL
-LD A,(fdk_b)
 LD B,0
 LD D,B
 RET
@@ -160,7 +130,6 @@ SUB (HL)
 JR C,fzslow
 CP 2
 JR C,fzslow
-LD HL,fzv_r
 LD A,(fzv_cx)
 ADD A,(HL)
 JR C,fzslow
@@ -204,7 +173,6 @@ LD (gzs_c1c+1),A
 LD (gzt_c1a+1),A
 LD (gzt_c1b+1),A
 LD (gzt_c1c+1),A
-SCF
 RLA
 LD (gzs_c2a+1),A
 LD (gzt_c2a+1),A
@@ -215,10 +183,9 @@ SBC HL,DE
 CALL fzclamp
 JP C,fzsl_all
 LD (gzv_et),A
-LD BC,253
+LD C,253
 EX DE,HL
 PUSH HL
-OR A
 SBC HL,BC
 POP DE
 CALL fzclamp
@@ -235,7 +202,7 @@ CALL fzclamp
 LD (gzv_bt),A
 SBC A,A
 LD (gzv_bn),A
-LD BC,2
+LD C,2
 LD H,D
 LD L,E
 OR A
@@ -654,7 +621,6 @@ JR gzs_p2
 gzs_d3:
 LD A,(gzv_t)
 LD (gzs_t3+1),A
-LD A,IYH
 JR gzs_p3
 gzs_be:
 EXX
@@ -956,8 +922,6 @@ INC HL
 DJNZ fzhw6
 fzhwt:
 EXX
-LD B,0
-LD D,B
 RET''')
 
 # ---- text overlay: f_rowptr, f_text1, f_clipx, f_text2, f_glyph (B6 &9149-&9367)
@@ -978,7 +942,6 @@ LD A,255
 LD (8),A
 XOR A
 LD (9),A
-DEC A
 CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
@@ -1059,7 +1022,6 @@ CP E
 JR C,fzt16
 PUSH DE
 LD B,0
-LD D,B
 CALL gz_mdy
 POP DE
 fzt14:
@@ -1079,7 +1041,6 @@ LD A,(LB6_80F2)
 AND (HL)
 JR NZ,fzt17
 LD HL,(fzv_rp)
-LD D,0
 ADD HL,DE
 LD (HL),A
 fzt17:
@@ -1112,22 +1073,23 @@ LD DE,LB6_B8EA
 ADD HL,DE
 LD (fzv_rp),HL
 RET
+; (raster R6) the clip window is F_FRAME's constant (f_text1 runs only inside F_FRAME, after its window set):
+; CL = 2, CR = 253 as immediates (raster R5's (W))
 fzt_clipx:
-LD A,(8)
-LD HL,0x0A
-CP (HL)
-JR NC,fztc1
-LD A,(HL)
-LD (8),A
-fztc1:
-LD A,(9)
-INC L
-CP (HL)
-JR C,fztc2
-LD A,(HL)
-LD (9),A
-fztc2:
 LD HL,8
+LD A,(HL)
+CP 2
+JR NC,fztc1
+LD (HL),2
+fztc1:
+INC L
+LD A,(HL)
+CP 253
+JR C,fztc2
+LD A,253
+LD (HL),A
+fztc2:
+DEC L
 CP (HL)
 CCF
 RET
@@ -1206,8 +1168,6 @@ OR (HL)
 LD E,A
 OR IXH
 JR NZ,fzt2_w
-LD A,C
-LD (0xDE),A
 LD A,(LB6_80F2)
 LD HL,LB6_80F3
 AND (HL)
@@ -1222,7 +1182,6 @@ CALL fzt2d8
 JR fzt2e
 fzt2_none:
 LD A,0xFF
-LD (0xDE),A
 RET
 fzt2_gen:
 LD A,0xFF
@@ -1357,8 +1316,8 @@ JR Z,fzt2k
 LD A,(LB6_8000)
 OR A
 LD HL,0x12B5
-JR Z,$+5
-LD HL,0x15B5
+JR Z,$+4
+LD H,0x15
 ADD HL,BC
 LD B,8
 fzt2v1:
@@ -1382,7 +1341,6 @@ fzt2v2:
 INC HL
 DJNZ fzt2v1
 fzt2k:
-LD B,0
 LD A,D
 RRCA
 RRCA
@@ -1444,7 +1402,6 @@ fzt2x:
 LD A,(0xDE)
 LD C,A
 LD B,0
-LD D,B
 RET
 ; (raster R4) an edge column (E = 0 or 31) through gzgu's loop with its font-byte mask fzgm_m patched: the left
 ; screen byte is the font byte's high nibble doubled, so its AND &33 (column 0) is the font byte AND &3F; the right
@@ -1614,8 +1571,6 @@ ADD A,8
 LD H,A
 DEC IXL
 JR NZ,fzgm
-LD B,0
-LD D,B
 RET
 ; (raster) the usual 8 lines by gzgu's loop too (IXL = 8): was unrolled, ~210 bytes for ~20 NOPs/iter
 fzv_gm:
@@ -1642,6 +1597,12 @@ refs['B6'].add(0xB804)
 # the keep and the restore over the gate run): not kept either.
 _hzx=(0x0A,0x0C,0x14,0x16,0x18,0x1A,0x1C,0xD8)
 _hzw=[a for a in list(range(6,0x28,2))+list(range(0xD2,0xE2,2)) if a not in _hzx]
+# (raster R6) &0E, &11 (COL), &22 and &23 need no keep: a census of the restore (scratch cpce ZPR: per byte, the
+# restores that changed the value, then whether anything but the next keep read it, or the live mask kept it, before
+# the next write) found none read or live in the gate or any of the 36 cov sessions (the frame's own leftovers there
+# -- f_sdot's division, hzp_clc's, the colours -- go unread).  &0F and &10 are: one word at &0F in place of &0E and &10.
+_hzw=[0x0F if a==0x0E else a for a in _hzw if a not in (0x10,0x22)]
+assert len(_hzw)==15
 _fzO('B6',0x84D1,0x85C6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
 _fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
 
@@ -2131,7 +2092,6 @@ JP (IY)
 fzsg_wc:
 LD H,0x1D
 LD A,(HL)
-LD H,0x10
 OR A
 JP M,fzsg_wrd
 LD A,L
@@ -2155,7 +2115,6 @@ ADD HL,BC
 LD (HL),255
 LD A,(LB6_80C6)
 LD (6),A
-LD (7),A
 LD A,108
 LD (8),A
 LD A,117
@@ -2175,9 +2134,17 @@ SCF
 RET
 ; (raster R4) the sight's two spans (row 96, x 108..117 and 139..148) through one copy of the T_SPAN call (A = the
 ; span's right end, as before)
+; (raster R6) &F4 is dead on the CPC (cold R5) and tA (LM_22D3) is written before every read: the non-K path is a
+; tail jump to R_SPAN (A, E kept; A and the flags are dead after both calls)
 fzsg_spn:
 LD E,96
-'''+_hzTk('LM_2331','LB5_B0C0',False)+'''RET'''
+LD HL,LM_22CB
+BIT 7,(HL)
+JR NZ,fzsg_k
+@J  LB5_B0C0
+fzsg_k:
+@C LM_2331
+RET'''
 _fzO('B6',0x9618,0x96BB,_SG)
 _fzO('B6',0xAE8E,0xAEB1,'')   # f_sgs (frame_cold): the native f_sight2 above checks the rows itself
 
@@ -2245,7 +2212,6 @@ LD (6),A
 LD (7),A
 LD (0x0FC9),A
 LD (0x0FCA),A
-LD B,0
 RET
 LB6_922F:
 OR A
@@ -2267,7 +2233,6 @@ LD DE,LB6_A848
 ADD HL,DE
 CALL gzfc
 POP BC
-LD D,B
 RET
 ; (raster) _GZFC once, called from here and f_ship's face loop (B6: one segment, plain CALL)
 gzfc:
@@ -2353,7 +2318,6 @@ JR NC,$+3
 INC H
 INC DE
 DJNZ gzsh_lp
-LD (0xDA),HL
 gzsh_end:
 LD A,(LB6_8FC2)
 LD (LB6_8FC3),A
@@ -2433,7 +2397,6 @@ CALL NZ,hzsh_h16
 LD A,(hzsh_m)
 OR A
 CALL NZ,hzsh_z16
-LD D,0
 LD A,(0xE0)
 BIT 6,A
 JR Z,gzsh_dr
@@ -2541,10 +2504,8 @@ PUSH IY
 LD B,A
 LD A,IYL
 LD (0x17),A
-LD (0x23),A
 LD D,A
 LD A,B
-LD (0x22),A
 SUB D
 PUSH AF
 LD A,C
@@ -2553,8 +2514,6 @@ LD (0x27),A
 LD A,E
 SUB 0xE0
 LD E,A
-LD B,0
-LD D,B
 CALL gzp_e8c
 POP HL
 LD B,H
@@ -3060,8 +3019,6 @@ JR fzq_go
 fzq_bl:
 LD C,2
 fzq_go:
-LD B,0
-LD D,B
 JP LA_8466'''
 _fzO('A',0x8439,0x8466,_PCB)
 def _clamp(lab):
@@ -3167,7 +3124,7 @@ _fzO('A',0x8496,0x851A,_PCL)
 def _fzloop(p,one):
     # 29 bytes: INWK 0x9C..0xA4 (9: one, then 4 pairs) and XX16.. 0x24..0x37 (20: 10 pairs); DE walks the zero page
     # bytes, BC = 12 (the record stride; B = 0 after)
-    return (f'LD BC,12\nLD DE,0x9C\n{one}{p}1:\n{one}{one}LD A,E\nCP 0xA5\nJR NZ,{p}1\nLD E,0x24\n'
+    return (f'LD C,12\nLD DE,0x9C\n{one}{p}1:\n{one}{one}LD A,E\nCP 0xA5\nJR NZ,{p}1\nLD E,0x24\n'
             f'{p}2:\n{one}{one}LD A,E\nCP 0x38\nJR NZ,{p}2\n')
 # ---- f_proj's fpj0 (B6 &9651-&970A): the ship's record (F_RP, MAXSH = 12 apart) into INWK 0-8 and XX16,
 # XX4, its levels into XX2, then LL42P through T_GAME
@@ -3270,7 +3227,6 @@ PUSH DE
 CALL LB6_AA8F
 POP HL
 LD A,(LM_22C1)
-LD E,A
 ADD A,L
 LD L,A
 ADC A,H
@@ -3290,7 +3246,7 @@ _fzO('B6',0x8305,0x842D,_FS)
 # ---- H_CIRC (M &27C7-&27FF), only called (near) from CIRCLE (B4 &9D1D), and CIRCLE only (near) from the
 # B4 &9B82 override: both PLA:PLA drop a constant near return address (CIRCLE+3, then the return into the
 # 9B82 code), never a far frame, so each is POP HL instead of CALL zdrop.  X = K, Y = CNT value, A = STP value.
-# G_PLANET and G_PFHOOK in line (one far call each instead of two; gback's &F4 = 4 once, at the end).
+# G_PLANET and G_PFHOOK in line (one far call each instead of two; no &F4 write: dead on the CPC, raster R6).
 O('M',0x27F3,0x282A,'''LD A,(129)
 LD HL,LM_22BE
 OR (HL)
@@ -3324,14 +3280,11 @@ LD A,(0xA2)
 LD (0x18FE),A
 LD A,0xFF
 LD (LB6_80BA),A
-OR A
 JR hcpl_9
 hcpl_s:
 @C LB6_84A4
 hcpl_9:
 @C LB7_B806
-LD A,4
-LD (0xF4),A
 XOR A
 LD (2174),A
 LD A,(86)

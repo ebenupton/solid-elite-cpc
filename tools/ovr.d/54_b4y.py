@@ -83,7 +83,6 @@ LD HL,0x425
 LD DE,0x14
 LD BC,9
 LDIR
-LD C,0xFF
 LD D,B
 @C LB4_A3B9
 LB4_9A60:
@@ -184,7 +183,15 @@ LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 LD C,A
-; (size) the 6502's XX3 gun marks (&FF, &FF at &100 + C) and T are not made: never read (dead-store census)
+; the gun vertex's XX3 entry marked &FF, &FF: H_EE31 reads it when the ship fires at us (bit 6 of XX1+31) and
+; draws no beam if parts 6/7 left it unprojected (logicB4 R5 dropped these stores as dead: the census missed the
+; rare firing-with-hidden-gun case, and a stale entry drew a beam the BBC does not: sessions s00592 s00629 ...)
+LD L,A
+LD H,1
+LD (HL),255
+INC HL
+LD (HL),255
+; (size) T is not made: never read (dead-store census)
 LD HL,(0xA2)
 LD A,L
 SRL H
@@ -218,6 +225,9 @@ AND 0x20
 @J NZ LB4_AC32
 @J  LB4_A7BF''')
 
+# (R6) ddot steps up a character row by SCAN's bzrow (50_b4: plain CALL, one segment).
+# (R6) DOT's Y1 = COMY is not stored: dead at every snapshot, and the dead-store census (gate and docked sessions,
+# all code) records no reader (ddot takes the row in A).
 # DOT / ddot (89CB-8A96): the compass dot XORed straight into the CPC screen (bzcpc from SCAN), SC/SCH kept in
 # BBC layout as the 6502 leaves them.  ddot: A = screen row, X = C = the dt* column index; ends Y = E = the last
 # row (mod 8), ddn = 0, carry = that row's bit 0.  dot9 recomputes the carry of the 6502's CMP #214.
@@ -238,7 +248,6 @@ LD (0x0CC5),A
 AND 3
 LD C,A
 LD A,(0x0C83)
-LD (0x4B),A
 CP 195
 JR NC,dzdt3
 LD A,195
@@ -330,17 +339,7 @@ DEC D
 JR Z,dzdd9
 DEC E
 JP P,dzddu
-LD E,7
-LD A,(0x0B)
-SUB 2
-LD (0x0B),A
-LD A,L
-SUB 64
-LD L,A
-LD A,H
-SBC A,0
-ADD A,0x38
-LD H,A
+CALL bzrow
 JR dzddl
 dzddu:
 LD A,H
@@ -902,7 +901,6 @@ LD HL,LB4_BC16
 LD DE,LB4_BE44
 LD BC,6
 LDIR
-LD C,0xFF
 LD D,B
 LD A,0x80
 LD (LB4_BE4A),A

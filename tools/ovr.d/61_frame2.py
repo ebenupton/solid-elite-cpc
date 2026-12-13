@@ -164,13 +164,14 @@ LD C,A
 LD A,(0x24)
 LD E,A
 LD A,3
-@C LM_23D5
-RET
+@J  LM_23D5
 gzsq9:
 LB6_8F75:
 LD D,0
 RET
-; HL / DE -> A = 8-bit quotient (the 6502's restoring loop with a sentinel bit), (0x22) = remainder low, (0x24) = A
+; HL / DE -> A = 8-bit quotient (the 6502's restoring loop with a sentinel bit); B kept (0).  (raster R6) the
+; 6502's leftovers (0x22) = remainder low, (0x24) = A are not made: nothing reads them before they are written again
+; or F_FRAME's restore puts them back (gzsq4 writes (0x24); the dead-store census: no reader in the gate or any session)
 gzsd_div:
 LD A,1
 gzsd1:
@@ -182,7 +183,7 @@ ADD HL,DE
 OR A
 RLA
 JR NC,gzsd1
-JR gzsd4
+RET
 gzsd3:
 OR A
 SBC HL,DE
@@ -190,13 +191,6 @@ gzsd2:
 SCF
 RLA
 JR NC,gzsd1
-gzsd4:
-LD (0x24),A
-LD B,A
-LD A,L
-LD (0x22),A
-LD A,B
-LD B,0
 RET''')
 
 # ---- f_discs (B6 &884A-&88D2) and f_discdirty (B6 &88D4-&88F2)
@@ -344,9 +338,7 @@ INC A
 LD HL,zddf
 OR (HL)
 LD (HL),A
-LD D,B
 LD E,0xFF
-SCF
 RET''')
 
 # ---- f_disc2 (B6 &8BB7-&8C37): the second disc, then empty the rows the last frame's second disc had
@@ -379,7 +371,6 @@ LD HL,0x1134
 CP (HL)
 JR NC,$+3
 LD A,(HL)
-LD (0xE0),A
 LD D,A
 LD HL,0x1115
 ADD HL,BC
@@ -486,7 +477,8 @@ CP 0x75
 JR C,gzsg1
 RET
 ; T_MARKDIRTY inline (Y = E, B = D = 0): this buffer's dirty span of row Y takes in R_XL..R_XR, and the row
-; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y; then the trampoline's leftovers (tA = Y, &F4 = GFXBANK).
+; range R_PRDYT/R_PRDYB of R_PRBUF takes in Y.  (raster R6) not the trampoline's leftovers (tA = Y, &F4): tA is
+; written before every read, &F4 is dead on the CPC, and every caller loads A after the call.
 ; K mode records too: through the trampoline.
 gz_mdy:
 LD A,(LM_22CB)
@@ -517,11 +509,9 @@ INC HL
 CP (HL)
 JR C,$+3
 LD (HL),A
-LD A,E
 RET
 gz_mdk:
-@C LM_237F
-RET''')
+@J  LM_237F''')
 
 # ---- ff_stars9 (B6 &861E-&8626): f_gback when f_gz is set
 refs['B6'].add(0x995E)
