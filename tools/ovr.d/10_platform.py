@@ -212,7 +212,6 @@ zfill:
     AND E
     LD E,A
     OUT (C),D
-    INC D
     LD A,H
     IN A,(0x92)
     AND E
@@ -441,7 +440,7 @@ O('M',0x297C,0x2992,'JP zsn')        # (SOUS1's exit X = &FF, A = 8: no caller r
 # carry untouched (INC H steps the line).
 # (a counted loop, not 62 stores in line: 3.8 NOPs/iter for 112 bytes; DEC C keeps the carry)
 O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\nLD C,62\ngclr_b:\nLD (HL),A\nINC L\nDEC C\nJR NZ,gclr_b\n'
-  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJR NZ,gclr_ln\nLD C,B\nLD E,B')
+  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJR NZ,gclr_ln\nLD E,B')
 # Grind6 calls: the hottest compiled LDA #4 : TSB/TRB &FE34 sites in line (x6z ACCINL -> link.py @ACC): the frame's
 # back-buffer select (B6 860C) and the text plotter's (M 2B26/2BE3)
 ACCINL.update({('B6',0x860C),('M',0x2B26),('M',0x2BE3)})
@@ -461,21 +460,18 @@ OR (HL)
 # R_CL..R_CR, 2 right), r7_n stored; X ends &FF; Y kept.  H = &0E, L = R_PXH+X (X < 16, so R_PXL+X = L with bit 4
 # clear); B = R_CL, D = R_CR, E = the codes (DE saved).  T0 = 3 goes on in the y scan (LA_86F5).  (R6) RZ_T0 is not
 # stored: the y scan (64_gB6A) and R_POLY's caller never read it (census: 0 reads in the gate and the cov sessions).
+# (R7) the window as immediates (R_CL = 2, R_CR = 253: R_POLY's only caller is 60_frame's gzp, inside F_FRAME's
+# drawing after its window set-up; 64_gB6A's R6 note), so the codes collect in B (0 on entry: gzp's DJNZ leaves it)
+# and D E are untouched (no PUSH/POP DE).
 O('A',0x86B7,0x86F5,'''LD A,(0x0FC8)
 CP 17
 JR C,cpf_n
 LD A,16
 cpf_n:
 LD (LA_8575),A
-PUSH DE
 ADD A,0xCF
 LD L,A
 LD H,0x0E
-LD A,(0x0A)
-LD B,A
-LD A,(0x0B)
-LD D,A
-LD E,0
 cpf_x:
 LD A,(HL)
 OR A
@@ -484,27 +480,22 @@ JR NZ,cpf_gt
 RES 4,L
 LD A,(HL)
 SET 4,L
-CP B
+CP 2
 JR C,cpf_lt
-CP D
-JR Z,cpf_in
-JR C,cpf_in
+CP 254
+JR NC,cpf_gt
+SET 0,B
 cpf_gt:
-SET 1,E
-JR cpf_nx
-cpf_in:
-SET 0,E
-SET 1,E
+SET 1,B
 JR cpf_nx
 cpf_lt:
-SET 0,E
+SET 0,B
 cpf_nx:
 DEC L
 BIT 4,L
 JR NZ,cpf_x
 LD C,0xFF
-LD A,E
-POP DE
+LD A,B
 LD B,0
 CP 3
 JR Z,cpf_ok
