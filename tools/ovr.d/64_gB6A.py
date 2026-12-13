@@ -11,6 +11,10 @@
 # Steppers: x += ea, plus 1 when TA - eb borrows (then TA += edy); the 6502's carry after that add-back is always 1
 # (0 <= TA < edy and eb <= edy), which the Z80 loops use.
 # R_LINE's callers (f_line8, fit3, fpo1 through T_LINE) read no register after it, so its exits keep none.
+# (R6) The clip window (R_CL, R_CR, R_CT, R_CB at &0A-&0D) is 2, 253, 1, 191 wherever this code runs: R_POLY and
+# R_LINE are reached only through T_POLY / T_LINE from F_FRAME's drawing (f_ships, ff_lin, f_lines, f_lasers, f_flt),
+# which sets it (ff5); nothing else writes it there but F_PDOT, whose R_CT is GPCT = 1 (raster R5's (W)).  So the
+# window reads are immediates, and r_cr1 (&0FCF, still stored for 60_frame's fzq) is 254.
 for _a in (0x8568,0x8569,0x856A,0x856C,0x856E,0x8570,0x8571,0x8572,0x8573,0x8575,0x8576,0x8577,0x8579,0x857A,0x857B,0x857C):
     refs['A'].add(_a)
 for _a in (0x98AF,0x98B1,0x98B3,0x98B5,0x98B7,0x99C9,0x99CA,0x99CC,0xB0E1,0xB0E2,0xB0E3,0xB0E4,0xB0E5,0xB0E6,0xB0E8,
@@ -147,12 +151,11 @@ LD A,(HL)
 OR A
 RET NZ
 RES 4,L
-LD A,(0x0FCF)
+LD A,254
 CP (HL)
 JR C,gba_ck1
 LD A,(HL)
-LD HL,0x0A
-CP (HL)
+CP 2
 JR C,gba_ck1
 XOR A
 RET
@@ -184,22 +187,20 @@ LD A,L
 INC H
 DEC H
 JR NZ,gba_eghi
-LD L,0x0A
-CP (HL)
+CP 2
 JR C,gba_eglo
-LD HL,0x0FCF
-CP (HL)
+CP 254
 JR C,gba_egin
 gba_eghi:
 LD A,(LA_8572)
 RLA
-LD A,(0x0FCF)
+LD A,254
 JR NC,gba_egf
 JR gba_egs
 gba_eglo:
 LD A,(LA_8572)
 RLA
-LD A,(0x0A)
+LD A,2
 JR C,gba_egf
 JR gba_egs
 gba_egin:
@@ -299,10 +300,10 @@ LD (LA_8576),A
 LD A,D
 OR A
 JR NZ,gba_xr1
-LD A,(0x0D)
+LD A,191
 CP E
 JR C,gba_out
-LD A,(0x0C)
+LD A,1
 CP E
 JR NC,gba_xys
 LD A,E
@@ -310,7 +311,7 @@ JR gba_xys
 gba_xr1:
 RLA
 JR NC,gba_out
-LD A,(0x0C)
+LD A,1
 gba_xys:
 LD (0x0FCB),A
 LD A,B
@@ -318,7 +319,7 @@ OR A
 JR Z,gba_xr2
 RLA
 JR C,gba_out
-LD A,(0x0D)
+LD A,191
 JR gba_xyl
 gba_xr2:
 LD A,(0x0FCB)
@@ -326,17 +327,15 @@ CP C
 JR NC,gba_out
 LD A,C
 DEC A
-LD HL,0x0D
-CP (HL)
+CP 191
 JR C,gba_xyl
-LD A,(HL)
+LD A,191
 gba_xyl:
 LD (0x0FCC),A
 INC A
 LD (0x0FCD),A
 LD (LA_8579),BC
-LD A,(0x0B)
-INC A
+LD A,254
 LD (0x0FCF),A
 LD BC,0x0001
 LD HL,0x1135
@@ -540,14 +539,14 @@ OR (HL)
 LD L,0xC7
 OR (HL)
 JR NZ,gba_lg
-LD HL,(0x0A)
+LD HL,0xFD02
 LD A,(0x0FC0)
 CALL gba_lck
 JR C,gba_lg
 LD A,(0x0FC4)
 CALL gba_lck
 JR C,gba_lg
-LD HL,(0x0C)
+LD HL,0xBF01
 LD A,(0x0FC2)
 CALL gba_lck
 JR C,gba_lg
@@ -573,7 +572,7 @@ LD A,H
 SBC A,D
 {_slt}JR C,$+3
 EX DE,HL
-LD A,(0x0C)
+LD A,1
 BIT 7,H
 JR NZ,gba_lt1
 INC H
@@ -586,7 +585,7 @@ gba_lt1:
 LD C,A
 BIT 7,D
 JR NZ,gba_lyn
-LD A,(0x0D)
+LD A,191
 INC D
 DEC D
 JR NZ,gba_lb1
@@ -656,17 +655,13 @@ LD E,(HL)
 INC HL
 LD D,(HL)
 LD (LB5_B0EC),DE
-LD HL,0x0A
-ADD HL,BC
-LD E,(HL)
-INC HL
-LD D,(HL)
-LD (LB5_B0FC),DE
-LD L,0x0C
-SBC HL,BC
-LD E,(HL)
-INC HL
-LD D,(HL)
+LD HL,0xFD02
+LD DE,0xBF01
+INC C
+DEC C
+JR Z,$+3
+EX DE,HL
+LD (LB5_B0FC),HL
 LD (LB5_B0FE),DE
 LD HL,LB5_B0E3
 ADD HL,BC

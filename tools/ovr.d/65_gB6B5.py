@@ -787,6 +787,8 @@ JR gbr_ll''')
 # every read) are not kept: the size stays in RZ_T5 (R_DOT's own store), X and Y in C and E (r_psetm keeps them).
 # (R4) r_dotg's fast path (both pixels of a row in one byte and the dot inside the window: one masked write a row)
 # gone: every pixel by r_pclip (the same bytes, extents and exits; 0.07 dots/iter)
+# (R6) the window as immediates (2, 253, 1, 191): T_DOT runs only in F_FRAME (f_dots, f_sdot, and F_PDOT inside
+# T_GAME's PTCLS, which writes P = R_CT only: F_PDOT puts back GPCT = 1); the exits' carry kept (PTCLS's DORND)
 O('B5',0xB3C0,0xB3FC,'''ASSERT HIGH(LB5_99CA)==HIGH(LB5_99CA+3)
 LD (0x25),A
 CP 2
@@ -808,20 +810,16 @@ CALL gbr_pc
 INC C
 RET Z
 gbr_pc:
-LD HL,0x0A
 LD A,C
-CP (HL)
+CP 2
 RET C
-INC L
-LD A,(HL)
+LD A,253
 CP C
 RET C
-INC L
 LD A,E
-CP (HL)
+CP 1
 RET C
-INC L
-LD A,(HL)
+LD A,191
 CP E
 RET C
 LD B,HIGH(LB5_9E00)

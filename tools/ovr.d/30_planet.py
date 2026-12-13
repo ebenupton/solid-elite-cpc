@@ -263,18 +263,8 @@ INC A
 zcm:
 CP 0
 JR NZ,zcmiss
-; the window (0x0A..0x0D) and the radius first: ztr (the records moved) needs them unchanged too
-LD HL,(0x0A)
-zck2:
-LD DE,0
-OR A
-SBC HL,DE
-JR NZ,zcmiss
-LD HL,(0x0C)
-zck3:
-LD DE,0
-SBC HL,DE
-JR NZ,zcmiss
+; the radius first: ztr (the records moved) needs it unchanged too.  (R6) The clip window (0x0A..0x0D) is not a
+; key: PC_ROWS runs only in f_discs (rwsrd), where F_FRAME has set it to 2, 253, 1, 191 (raster R5's (W))
 LD A,(LB6_80BF)
 zck6:
 CP 0
@@ -316,10 +306,6 @@ LD A,(0x84)
 LD (zcm+1),A
 LD HL,(0x1133)
 LD (zck1+1),HL
-LD HL,(0x0A)
-LD (zck2+1),HL
-LD HL,(0x0C)
-LD (zck3+1),HL
 LD HL,(LB6_80BB)
 LD (zck4+1),HL
 LD HL,(LB6_80BD)
@@ -1625,8 +1611,7 @@ OR A
 JP M,ztlc1
 RET NZ
 LD A,L
-LD HL,0x0A
-CP (HL)
+CP 2
 RET
 ztlc1:
 SCF
@@ -1641,7 +1626,7 @@ OR A
 RET M
 SCF
 RET NZ
-LD A,(0x0B)
+LD A,253
 CP C
 RET
 {_ROWCODE}
