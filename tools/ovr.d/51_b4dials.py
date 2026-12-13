@@ -2,6 +2,7 @@
 # DSEG writes the CPC screen directly (bzcpc from 50_b4.py: BBC SC/SCH + line -> CPC address); SC/SCH are set
 # in BBC layout for each dial drawn.  The DILQ/DILC caches (&8F8F, &8F9F) stay where they are.
 # The d* workspace (&0CAD-&0CC4) is not in the compared state; it is written only where read again.
+# (R6) &0CC1 is never read (only &0CC2-&0CC4 are): the energy banks' stores leave it alone.
 for _a in (0x8CFA,0x8D01,0x8D08,0x8F82,0x8F92): refs['B4'].add(_a)
 refs['M'].add(0x2F19)
 def _sh3(src): return f'LD A,({src})\nSRL A\nSRL A\nSRL A\nCALL bzqdil\n'
@@ -123,9 +124,7 @@ LD A,30
 JR czCQk8
 czCQw3:
 ADD A,32
-LD H,A
-LD L,0
-LD (0x0CC1),HL
+LD (0x0CC2),A
 LD HL,0x2020
 LD (0x0CC3),HL
 XOR A
@@ -141,9 +140,8 @@ LD L,A
 LD H,32
 LD (0x0CC3),HL
 czCQwz:
-LD HL,0
-LD (0x0CC1),HL
 XOR A
+LD (0x0CC2),A
 JR czCQen6
 czCQdp2:
 SUB B
@@ -175,13 +173,10 @@ CP 64
 JR C,czCQw2
 SUB 96
 JR C,czCQw3
-LD C,A
 LD H,32
-LD L,C
-LD (0x0CC1),HL
 LD L,H
+LD (0x0CC1),HL
 LD (0x0CC3),HL
-LD A,C
 czCQen6:
 CP 33
 JR C,czCQk12

@@ -23,6 +23,9 @@ O('B4',0x9579,0x95BF,'')
 
 # ---- LASLI .. TT24, the text dispatcher TT27 and its leaves, ex (95BF-9809). Carry is kept exact through the text
 # routines (callers chain TT27 calls; pr2/BPRNT take it); TT27's common case (A >= 10) skips the DEX chain.
+# (R6) LASLI / LASLI2 (95E1) draw nothing themselves: H_LASLI / H_LASLI2 record the lines and drop the frame unless
+# QQ11 OR GFORCE is non-zero, and the 6502's own drawing after them runs only for QQ11 = 0, i.e. GFORCE <> 0, which
+# is set only inside HFS1 (no laser there).  The RET after the hook is the NZ path's.
 O('B4',0x95BF,0x9809,'''@C gblr
 ADC A,0x5C
 LD (0x0C1F),A
@@ -37,34 +40,7 @@ LD (HL),A
 @C LM_28EF
 LB4_95E1:
 @C LM_28FF
-LD A,(0x81)
-INC A
-DEC A
-RET NZ
-CALL zicol
-DB 0xF0
-LD HL,0x0C1F
-DEC (HL)
-DEC (HL)
-LD A,32
-LD E,224
-@C gbls
-LD HL,0x0C1F
-INC (HL)
-INC (HL)
-LD A,48
-LD E,208
-gbls:
-LD (0x4C),A
-@C gblq
-LD A,E
-LD (0x4C),A
-gblq:
-LD HL,(0x0C1E)
-LD (0x4A),HL
-LD A,0xBF
-LD (0x4D),A
-@J LB4_823F
+RET
 gblr:
 @C LB4_A03B
 PUSH AF
@@ -215,7 +191,6 @@ OR 0x80
 @C LB4_9747
 gbp3:
 @C LB7c_86F1
-CALL zto4
 LD HL,0x7C
 DEC (HL)
 JP P,gbp2
@@ -304,8 +279,6 @@ DEC C
 JR NZ,LB4_977C
 LD A,21
 LD (0x10),A
-LD HL,244
-LD (HL),4
 JR LB4_9745
 gbx1:
 CP 96
@@ -790,7 +763,6 @@ LD DE,0x0CCF
 LD BC,37
 LDIR
 POP DE
-DEC C
 LD A,0x80
 LD (0x0CF4),A
 RET

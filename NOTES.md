@@ -2228,3 +2228,35 @@ Checked and left:
   RAM (the Z80 gains nothing from zero page) would drop the whole keep/restore (15 words, 120 bytes, ~250 NOPs/iter),
   but it needs both roles' files at once: a lead.
 - label-relative "LD HL,x -> LD L,LOW(x)" redundant loads (H equal only by layout): not taken.
+## Flight logic, ship AI, lighting, dials and B4 for size, round 6 (role logicB4, fresh eyes, 12 December 2026, on master af40386)
+Files as rounds 3-5.  Angles: the handed-over dead BBC bank state (&F4), dead stores in cold/docked code (cpce's
+DSTORE census run over ALL code, not only flight: a scratch cpce with DSALL=1, on the gate and four docked sessions,
+each candidate then read by hand; snapshot liveness of each byte over every cov session's live.dead and the gate's
+masks, scratch logicR6_tools/liveany.py), and invariants (QQ11 = 0 / GFORCE = 0 at a hook makes its fallback dead).
+| change | cb.py bytes (~) | NOPs/iter |
+|---|---|---|
+| &F4: every store and every zto4 / gmto7x / gmto7s call in these files gone (57_gB4a 16, 57_gB4b 2 incl. crlf's LD HL,244, 57_gB4c 2, 43_logic4's tback and T_* trampolines, 45_hot's G_FRAME).  CALL gmto7x : @J t is @J t (no target drops its own return address: a hook's PLA:PLA drops only the hook's frame), CALL gmto7s is SCF.  No caller of zto4 / gmto7x / gmto7s is left in these files | -121 | ~-3 |
+| SIGHT: reached only with QQ11 = 0 (both LOOK1 paths call TT66 with A = 0) and GFORCE = 0, so H_SIGHT always records and drops: the COL / sightcol / QQ19+2 / two TT15 calls after it are dead (QQ19, QQ19+1 kept: live in the gate) | -47 | 0 |
+| LASLI / LASLI2: likewise H_LASLI2 drops unless QQ11 OR GFORCE <> 0, and the 6502's own drawing after it needs QQ11 = 0, so GFORCE <> 0 (HFS1 only): gone | -54 | 0 |
+| MLOOP's flight path (hk_l3, QQ11 = 0 there): LABEL_3's QQ11 AND &C0 test and its HME1 call | -12 | 0 |
+| SHAND (gc_shp): its &1DDB-&1DDE scratch (in no snapshot, read only there) in registers / on the stack | -16 | ~0 |
+| dead stores (census + liveness + hand check): CHPR's SC2 (&0E; &0F stays: live in the gate), LOOK1's VNT3+1, hdA (M 2F54, PIXEL's H_DOT copy), DOT's Y1, Ze's T1, KILLSHP's SC, czscan_e's COL, the dials' &0CC1 (never read), SCAN's &0CC7 | -45 | ~-3 |
+| small structure: TT66's VIEW OR &60 by SET 5/6 (carry kept for TT27); ddot's row step by SCAN's bzrow; KILLSHP's two UNIV lookups as cz4gp; TAS2's W from the loaded registers (was a second pass over memory); ls_seed's sum of squares as a loop over IX | -53 | ~+1 |
+Totals: cb.py code 66704 -> 66362 (-342), data 21421 (same); link.log segs after fixed-hole packing 65330 -> 65112
+(layout); gate POISON=0 59086 -> 59064 (-22), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions
+IDENTICAL on this build (own live masks).
+Checked and left: the census is biased by the agent's configuration (the cov sessions fly with the joystick: DOKEY's
+autopilot JSTX/JSTY stores look dead there but M% reads them on the keyboard), so every candidate was argued by hand;
+left as live or unprovable: PTCLS's fallback after H_PTCLS (QQ11 <> 0 in flight is possible: charts), BOMBOFF reads
+the face loop's XX12 leftover (czfx stores stay), RAND+3 at PTCLS's exit, BOX's XC, TT66's DTW2 and LSP, WPSHPS's
+LSP, MVT3's K+3, ZES's SCH (moving it to the slow path saves no bytes).  The runtime's zto4 / gmto7x / gmto7s now have
+callers only in 72_gM (cold's).
+Second step (z80flow findings on the first step's build, applied by hand, plus a tail call): G_FRAME tail-jumps to
+F_FRAME (@J; F_FRAME saves and restores SP, drops no return address); dead C / D / B loads (54_b4y's two LD C,&FF after
+the LDIRs into TAS2 / ls_rot: TAS2 now loads BC itself; LL28's LD D,0; MVT3's LD B,0 after its DJNZ loops; SUNUP's DEC C;
+DIALS' gen path LD C,A); the stardust head's LD A,0 -> XOR A (flags dead); DOKEY's LD HL,LM_2F1A -> LD L (H set two
+lines up, no label reached by a jump).  Left: the JP -> JR and LD HL -> LD L findings across override boundaries or
+entry labels, and the B zeroing inside the @ACC macro.  cb.py code 66362 -> 66351; segs after packing 65112 -> 65107;
+gate POISON=0 59062, live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL.
+Round 6 totals against master af40386: cb.py code 66704 -> 66351 (-353), data 21421 (same); segs 65330 -> 65107 (-223,
+layout); gate POISON=0 59086 -> 59062 (-24): none of the role's 150-NOP budget spent.

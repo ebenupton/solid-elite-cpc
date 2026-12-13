@@ -104,7 +104,8 @@ LB4_A507:
 LD A,(0x0CA8)
 CPL
 XOR (HL)
-LD HL,LM_2F1A
+ASSERT HIGH(LM_2F1A)==HIGH(LM_2F1B)
+LD L,LOW(LM_2F1A)
 XOR (HL)
 LD (0xC2),A
 JR LB4_A548
@@ -185,6 +186,8 @@ JR NZ,hk_dkr''')
 # both sides there: CMP #'F' with KL < 'F', then AND). The rest goes to the compiled TT102 / LABEL_3 / HME1
 # tails by CALL (each ends in RTS or a tail jump). FRCE (entered from elsewhere with A = key) calls TT102.
 # TT102 and TT17 return nothing FRCE reads.
+# (R6) hk_l3 is reached only with QQ11 = 0 (DOKEY does not change it), so LABEL_3's QQ11 AND &C0 test (the chart
+# keys' HME1 path, A285) is always clear here and is gone.
 O('B4',0xA1B3,0xA1EC,'''LD SP,0x3E00
 LD HL,0x0879
 LD A,(HL)
@@ -240,16 +243,10 @@ LD A,(195)
 CP 0x44
 JR NC,hk_l3s
 LD (6),A
-LD A,(129)
-AND 0xC0
-JR NZ,hk_l3h
 LD A,(69)
 OR A
 JR Z,hk_frce
 @C LB4_A29F
-JR hk_frce
-hk_l3h:
-@C LB4_A285
 JR hk_frce
 hk_l3s:
 @C LB4_A25F
@@ -380,8 +377,9 @@ LD (LB4_8929),A
 LD A,195
 JR hpx_2''')
 
-# ---- G_FRAME (M 2684-2698): gback in line (its flags are not wanted here: G_FRAME's only caller, hframe,
-# restores the flags it saved).
+# ---- G_FRAME (M 2684-2698): no &F4 writes (R6: dead on the CPC), and gback's A and flags are not wanted here:
+# G_FRAME's only caller, hframe, restores the AF it saved; F_FRAME (84C4) does not read A, and is tail-jumped (it
+# drops no return address: its stack games save and restore SP).
 O('M',0x2684,0x2698,'''LD A,(129)
 INC A
 DEC A
@@ -389,13 +387,8 @@ JR NZ,hgf_1
 LM_2688:
 @C LB4_BBC3
 hgf_1:
-LD A,6
-LD (244),A
 LM_2692:
-@C LB6_84C4
-LD A,4
-LD (244),A
-RET''')
+@J  LB6_84C4''')
 
 # ---- rp_mul16 / rp_div32 (B5 98B9-9925, the polygon and long-line 32-bit maths) in registers.
 # rp_mul16: rp_m3..m0 = rp_ma * rp_mb (rp_mb left 0, as the 6502's 16 LSRs leave it): the multiplier's bits leave
@@ -481,7 +474,7 @@ O('B6',0x99C7,0x9A2A,'XOR A\nLD (LB6_995E),A\n'+_gmv(True)+'RET')
 # ---- ls_seed (B4 BC1C-BD26, the light vector from the sun or planet): copy, signs, normalise until a high byte has
 # bit 6, s = sum of QS(high bytes), l = 1 + the largest X with QS(X) < s (binary search), then each LVH:LVL =
 # (high/2 as 8.8) DIV l, halved, negated for a negative axis. lv_cnt = 0, lv_ok = &C0, LVL/LVH as the 6502;
-# (size) the three axes' divides by one loop (IX: LVL/LVH and the sign, IY: the high byte, 3 apart);
+# (size) the three axes' divides by one loop (IX: LVL/LVH and the sign, IY: the high byte, 3 apart), and (R6) s by a loop over IX;
 # the lv_w/lv_sg workspace is B4 data (not compared state) and is kept only where it is used; X = &FF and Y kept
 # on the fall into lv_ll (52_b4light), which needs neither. All zero: X = A = 0, Z set, to ls_rot as the BEQ.
 refs['M'].add(0x7000); refs['M'].add(0x7200)
@@ -543,14 +536,11 @@ INC L
 DJNZ hls_4a
 JR hls_4
 hls_5:
-LD A,(LB4_BE50)
-LD L,A
-LD H,HIGH(LM_7000)
-LD E,(HL)
-LD H,HIGH(LM_7200)
-LD D,(HL)
-LD A,(LB4_BE53)
-LD L,A
+LD IX,LB4_BE50
+LD DE,0
+LD B,3
+hls_5l:
+LD L,(IX+0)
 LD H,HIGH(LM_7000)
 LD A,(HL)
 ADD A,E
@@ -559,16 +549,10 @@ LD H,HIGH(LM_7200)
 LD A,(HL)
 ADC A,D
 LD D,A
-LD A,(LB4_BE56)
-LD L,A
-LD H,HIGH(LM_7000)
-LD A,(HL)
-ADD A,E
-LD E,A
-LD H,HIGH(LM_7200)
-LD A,(HL)
-ADC A,D
-LD D,A
+INC IX
+INC IX
+INC IX
+DJNZ hls_5l
 LD B,0x80
 hls_6:
 LD A,C
@@ -642,6 +626,8 @@ RET''')
 # ---- CHPR (M 2B19-2B78 and 2B8A-2BBA; the delete path 2B78-2B8A stays compiled): the printable case in one run.
 # Y (E) = the character throughout, as the 6502's TAY; X and Y pushed as the compiled code does (RR4 pops them).
 # P = FONT% - 1 + (c >> 5), c << 3 is c * 8 in HL (c < 128). The glyph loop (40_logic) follows at LM_2BBA.
+# (R6) SC2 (&0E = SC + 8) is not made: RRL1 draws the whole cell from SC, and &0E is dead at every snapshot of the
+# gate and the cov sessions; &0F (SC2+1) is live in the gate's masks, so it stays.
 refs['M'].add(0x2F13)
 O('M',0x2B19,0x2B78,'''LD (0x14),A
 LD H,E
@@ -721,10 +707,6 @@ SLA (HL)
 ADC A,0x40
 LM_2BAB:
 LD (11),A
-LD A,(10)
-ADD A,8
-LD (14),A
-LD A,(11)
 LD (15),A''')
 
 # ---- f_cell (B6 80C8-80F0): F_TM + Y*32 + X (X < 32) into f_tmld's and f_tmst's operand slots, by rotates and

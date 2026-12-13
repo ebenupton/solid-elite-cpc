@@ -324,24 +324,17 @@ RES 2,A
 LD (0x0878),A
 nzma3:''')
 
-# ---- Bank trampolines (tback, T_*): the BBC's STA tA / LDA tA around the ROMSEL write becomes LD L,A / LD A,L
-# (tA is dead: every user stores it first), and BIT KMODE is a plain load and BIT 7 (no zbit). tback leaves
-# N and Z from A as LDA tA does. The KMODE paths, which call tk_y / tk_line (they change A), keep A in tA.
+# ---- Bank trampolines (tback, T_*): the BBC's ROMSEL write (&F4) is gone (R6: &F4 is dead on the CPC, NOTES
+# "Cold code R5"), so A passes straight through (tA is dead: every user stores it first); BIT KMODE is BIT 7,(HL)
+# (no zbit). tback leaves N and Z from A as LDA tA does, the carry kept. The KMODE paths, which call tk_y /
+# tk_line (they change A), keep A in tA.
 refs['M'].add(0x22D3); refs['M'].add(0x22CB)
-O('M',0x22D4,0x22E2,'''LD L,A
-LD A,6
-LD (244),A
-LD A,L
-INC A
+O('M',0x22D4,0x22E2,'''INC A
 DEC A
 RET''')
 def _nztr(a,b,bank,calls,adead=False):
     # adead: the first call does not read A (z80flow)
-    O('M',a,b,f'''LD L,A
-LD A,{bank}
-LD (244),A
-{'' if adead else 'LD A,L'}
-'''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22D4')
+    O('M',a,b,''+''.join(f'@C {c}\n' for c in calls)+'@J  LM_22D4')
 _nztr(0x22E2,0x22F5,5,['LB5_9660'])
 _nztr(0x22F5,0x230B,5,['LB5_99E1','LB5d_8F22'],True)
 # (T_STARERASE and T_DISCROWS, 230B-2331, have no caller in the port: 99_dead.py)
@@ -352,12 +345,8 @@ def _nztk(a,b,bank,tk,call,adead=False):
     t_=f'nzk{a:04X}'
     ka='' if adead else 'LD (LM_22D3),A'
     kb='' if adead else 'LD A,(LM_22D3)'
-    O('M',a,b,f'''LD L,A
-LD A,{bank}
-LD (244),A
-LD A,(LM_22CB)
-BIT 7,A
-LD A,L
+    O('M',a,b,f'''LD HL,LM_22CB
+BIT 7,(HL)
 JR Z,{t_}
 {ka}
 @C {tk}

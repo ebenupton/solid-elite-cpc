@@ -5,6 +5,9 @@
 # TT27 reads it too). Local labels: cz4a<n>. Bytes before/after: NOTES.md "B4 by hand, fork gB4a".
 for _a in (0x2F15,0x2F17,0x2F1B,0x2F1C,0x2F1F,0x2F21,0x22CA,0x3808,0x74C6,0x74C7): refs['M'].add(_a)
 
+# (R6) Ze does not store T1 (= the DORND value: no caller reads it; dead at every snapshot), and KILLSHP's slot scan
+# (cz4a7) does not leave SC = INF (the pointer stays in HL; SC is set before every read); its two UNIV lookups
+# share cz4gp (HL = UNIV[X], D = 0).
 # ---- TT17afterall (9E1E) .. KILLSHP .. SUNBK, THERE, ZINF, msblob, me2, Ze, DORND, MTT4, TT100 .. mt3 (9E1E-A1B3;
 # the EQUB &2C at A17B is YESCON's skip). Pointers SC/INF/K/P here hold K% slots, ship heaps and XX21 blueprints
 # (all fixed low RAM or fix0, never screen or &C000+), so no zxl.
@@ -61,6 +64,17 @@ AND 15
 INC A
 SRL A
 SUB 4
+RET
+cz4gp:
+LD A,C
+ADD A,A
+LD E,A
+LD HL,LM_3808
+ADD HL,DE
+LD A,(HL)
+INC HL
+LD H,(HL)
+LD L,A
 RET
 LB4_9E7D:
 LD HL,0x7D
@@ -177,15 +191,7 @@ LD HL,(12)
 OR A
 SBC HL,DE
 LD (12),HL
-LD A,C
-ADD A,A
-LD E,A
-LD HL,LM_3808
-ADD HL,DE
-LD A,(HL)
-INC HL
-LD H,(HL)
-LD L,A
+CALL cz4gp
 LD (10),HL
 PUSH BC
 LD DE,(0x38)
@@ -240,16 +246,7 @@ OR A
 JR Z,LB4_9E72
 DEC A
 JR NZ,cz4a7
-LD A,C
-ADD A,A
-LD E,A
-LD HL,LM_3808
-ADD HL,DE
-LD A,(HL)
-INC HL
-LD H,(HL)
-LD L,A
-LD (10),HL
+CALL cz4gp
 LD E,32
 ADD HL,DE
 LD A,(0x8D)
@@ -327,7 +324,6 @@ RET
 LB4_A019:
 @C LB4_9FD3
 @C LB4_A03B
-LD (6),A
 AND 0x80
 LD (0x9E),A
 LD A,C
@@ -532,7 +528,6 @@ CCF
 JR NC,cz4av
 cz4aw:
 @C LB7c_8FD9
-CALL zto4
 cz4av:
 @C LB4_A03B
 LD HL,0x0C96
@@ -620,7 +615,9 @@ JP P,cz4a10''')
 # skips). The screen stubs get the carry the 6502 CMP leaves (SCF); LABEL_3's flight case (KL >= 'D', not H/D/F,
 # QQ11 & &C0 = 0, no countdown) is short: its RTS exits read nothing but X/Y (kept).
 # (size) the six plain screen keys (&88 &84 &85 &89 &87 &80) by CPIR over cz4tk: B = 6 - index counts down to the
-# target, so B = 0 there; gmto7s's SCF is the carry the 6502's CMP leaves, A and C (X) are kept.  The single-space
+# target, so B = 0 there; the SCF is the carry the 6502's CMP leaves, A and C (X) are kept.  (R6) The bank stubs'
+# CALL gmto7x/gmto7s (to7 : JSR t : JMP to4) are plain tail jumps now (&F4 is dead; no target here drops its
+# return address: a hook's PLA:PLA drops only the hook's own frame), and @C t : CALL zto4 is @C t.  The single-space
 # '@J LB7c_8311' is no split point: the table stays in this piece (LD HL,cz4tk).
 O('B4',0xA1EC,0xA2DE,"""LD HL,cz4tk
 PUSH BC
@@ -631,7 +628,7 @@ POP BC
 JR NZ,cz4b0
 LD B,H
 INC B
-CALL gmto7s
+SCF
 DEC B
 @J Z LB7c_9058
 DEC B
@@ -651,8 +648,6 @@ CP 0x86
 JR NZ,LB4_A220
 SCF
 @C LB7c_8D18
-CALL zto4
-CALL gmto7x
 @J LB7c_8746
 LB4_A220:
 LD HL,0x87
@@ -661,12 +656,12 @@ LB4_A222:
 JR Z,LB4_A248
 CP 0x83
 JR NZ,cz4b1
-CALL gmto7s
+SCF
 @J LB7c_915D
 cz4b1:
 CP 0x81
 JR NZ,cz4b2
-CALL gmto7s
+SCF
 @J LB7c_8968
 cz4b2:
 CP 0x40
@@ -674,14 +669,13 @@ JR NZ,LB4_A241
 SCF
 @C LM_1F5C
 JR NC,cz4b3
-CALL gmto7x
 @J LB7c_948B
 cz4b3:
 @J LB7c_94C0
 LB4_A241:
 CP 0x82
 JR NZ,LB4_A25F
-CALL gmto7s
+SCF
 @J LB7c_8A95
 LB4_A248:
 CP 0x81
@@ -707,7 +701,7 @@ LD A,(0xC3)
 CP 0x48
 LB4_A263:
 JR NZ,LB4_A268
-CALL gmto7s
+SCF
 @J LB7c_8DC3
 LB4_A268:
 CP 0x44
@@ -722,7 +716,7 @@ RET Z
 LD A,(0x81)
 AND 0xC0
 RET Z
-CALL gmto7s
+SCF
 @J LB7c_83DD
 LB4_A27D:
 LD (6),A
@@ -739,12 +733,10 @@ CP 0x4F
 JR NZ,cz4b4
 @C LB7c_8BB5
 @C LB7c_867C
-CALL gmto7x
 @J LB7c_8BB5
 cz4b4:
 CCF
 @C LB7c_8B8C
-CALL zto4
 LB4_A29B:
 LD A,(0x45)
 OR A
@@ -766,20 +758,17 @@ LD C,A
 LD HL,0x45
 DEC (HL)
 RET NZ
-CALL gmto7x
 @J LB7c_901A
 LB4_A2BA:
 LD A,(0x81)
 AND 0xC0
 RET Z
 @C LB7c_932F
-CALL zto4
 @C LB4_96B2
 LD A,0x80
 LD (0x13),A
 LD A,12
 @C LM_74CF
-CALL gmto7x
 @J LB7c_8718
 LB4_A2D2:
 LD A,(0x0C4E)
@@ -960,7 +949,6 @@ cz4e1:
 LD E,D
 cz4e2:
 @C LB7c_9866
-CALL zto4
 INC E
 LD A,E
 CP 9
