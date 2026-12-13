@@ -113,3 +113,8 @@ for _r in ((0xAE5C,0xAE5D),(0x92BC,0x92BE),(0x8259,0x825B),(0x8D67,0x8D6A),
 DROP('A',0x8578,0x8579)
 # (shipsB6 R5) rl_b (B5 &B0E1): its stores went with its last reader (64_gB6A)
 DROP('B5',0xB0E1,0xB0E2)
+# (shipsB6 R8) f_behind's copies fb_x .. f_bdx and f_gy (B6 &9795-&979C, &95AB), again (R6 took them out on its merge
+# only for the packing): no reference in the port, nothing reads them since cold R5's PDESC fix (czpd1 scans
+# RUPLA/RUGAL 26..1).  In this layout the drop packs better (segs after packing -206)
+DROP('B6',0x9795,0x979D)
+DROP('B6',0x95AB,0x95AC)

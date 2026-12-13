@@ -25,57 +25,7 @@ _slt='JP PO,$+5\nXOR 0x80\nRLA\n'
 
 # ---- r7_go8s / r7_go8 (A 83CE-842A): the 8-bit stepper. Rows T3..T2-1 (T3 < T2), x from T0 (r7_go8s: = RZ_SA),
 # T1 = edy (in E only: (R6) RZ_T1 &21 is not stored, the census finds no read), table pointer at LA_857C.
-O('A',0x83CE,0x842A,'''LD A,(0x18)
-LD (0x20),A
-LA_83D2:
-LD A,(LA_8568)
-LD E,A
-LD A,(0x23)
-LD C,A
-LD A,(0x22)
-SUB C
-LD B,A
-LD HL,(LA_857C)
-LD A,L
-ADD A,C
-LD L,A
-LD A,(LA_8571)
-LD C,A
-LD A,(LA_8573)
-LD D,A
-OR A
-JR NZ,gba_g8s
-LD A,(0x20)
-gba_g8z:
-LD (HL),A
-INC L
-ADD A,C
-DJNZ gba_g8z
-RET
-gba_g8s:
-LD A,(0x1A)
-EX AF,AF'
-LD A,(0x20)
-gba_g8l:
-LD (HL),A
-INC L
-DEC B
-JR Z,gba_g8x
-EX AF,AF'
-SUB D
-JR NC,gba_g8n
-ADD A,E
-EX AF,AF'
-INC A
-ADD A,C
-JR gba_g8l
-gba_g8n:
-EX AF,AF'
-ADD A,C
-JR gba_g8l
-gba_g8x:
-LD D,B
-RET''')
+O('A',0x83CE,0x842A,'')     # (R8) r7_go8s / r7_go8: no caller (every edge by gba_eg's 16-bit stepper)
 
 # ---- r7_e16 (A 857E-86B7): E = i0, C = i1
 O('A',0x857E,0x86B7,f'''LD IXL,E
@@ -123,56 +73,18 @@ gba_e2:
 LD (0x23),A
 LD HL,0x22
 CP (HL)
-JR NC,gba_eo
+JR C,gba_e3
+gba_eo:
+LD D,0
+RET
+gba_e3:
 LD (0x17),A
 LD C,IXH
 LD E,IXL
 @C LA_8843
-LD A,(LA_8569)
-OR A
-JR NZ,gba_eg
-LD A,IXL
-CALL gba_ck
-JR NZ,gba_eg
-LD A,IXH
-CALL gba_ck
-JR NZ,gba_eg
-@J  LA_83CE
-gba_eo:
-LD D,0
-RET
-; Z if vertex A is inside CL..r_cr1 (x high byte 0)
-gba_ck:
-ADD A,0xD0
-LD L,A
-LD H,0x0E
-LD A,(HL)
-OR A
-RET NZ
-RES 4,L
-LD A,254
-CP (HL)
-JR C,gba_ck1
-LD A,(HL)
-CP 2
-JR C,gba_ck1
-XOR A
-RET
-gba_ck1:
-OR 1
-RET
-; the 16-bit stepper (gen): Y in E, T4 at &24
-gba_eg:
-XOR A
-LD (0x24),A
-LD A,(LA_8569)
-OR A
-JR NZ,gba_eg1
-LD A,IXH
-CALL gba_ck
-JR NZ,gba_eg1
-LD HL,0x24
-DEC (HL)
+; the 16-bit stepper (gen): Y in E.  (R8) every edge: the 8-bit stepper r7_go8 (edges inside the window, and the
+; rest of an edge once inside) gave the same x for every row: x stays in 2..254 there, so no clamp fires, and the
+; 8-bit sums are the 16-bit ones' low bytes (edy, eb < 256; ea's high byte only extends its sign)
 gba_eg1:
 LD A,(0x23)
 LD E,A
@@ -189,7 +101,7 @@ JR NZ,gba_eghi
 CP 2
 JR C,gba_eglo
 CP 254
-JR C,gba_egin
+JR C,gba_egs
 gba_eghi:
 LD A,(LA_8572)
 RLA
@@ -201,11 +113,6 @@ LD A,(LA_8572)
 RLA
 LD A,2
 JR C,gba_egf
-JR gba_egs
-gba_egin:
-LD HL,0x24
-BIT 7,(HL)
-JR NZ,gba_egw
 gba_egs:
 CALL gba_egp
 RET C
@@ -228,11 +135,6 @@ gba_egf:
 CALL gba_egp
 JR NC,gba_egf
 RET
-gba_egw:
-LD (0x20),A
-LD A,E
-LD (0x23),A
-@J  LA_83D2
 ; table[Y] = A, Y += 1; carry set when Y reaches T2
 gba_egp:
 LD C,A
@@ -528,39 +430,11 @@ LD HL,(LA_856C)
 LD DE,(LB5_98AF)
 SBC HL,DE
 JR gba_ssa
-; R_LINE: all four ends inside the window -> rl_line, else rl_gen
+; R_LINE: (R8) every line by rl_gen.  The BBC sends a line with all four ends inside the window to rl_line;
+; rl_gen gives such a line the same set-up exactly (its clips are no-ops: rl_i = 0, rl_j = d, q = 0, r = h = d DIV 2;
+; the same major axis (x on a tie), start end (the lower major coordinate, vertex 0 on a tie), l_k, l_n, l_e, l_a,
+; l_b, l_x0/l_y0 and row range), and nothing reads rl_line's l_x1/l_y1 (&1A/&1B) after it
 LA_8A48:
-LD A,(0x0FC1)
-LD HL,0x0FC3
-OR (HL)
-LD L,0xC5
-OR (HL)
-LD L,0xC7
-OR (HL)
-JR NZ,gba_lg
-LD HL,0xFD02
-LD A,(0x0FC0)
-CALL gba_lck
-JR C,gba_lg
-LD A,(0x0FC4)
-CALL gba_lck
-JR C,gba_lg
-LD HL,0xBF01
-LD A,(0x0FC2)
-CALL gba_lck
-JR C,gba_lg
-LD A,(0x0FC6)
-CALL gba_lck
-@J NC LA_8DD2
-JR gba_lg
-; carry if A is outside L..H
-gba_lck:
-CP L
-RET C
-SCF
-SBC A,H
-CCF
-RET
 ; rl_gen: the clipped line
 gba_lg:
 LD HL,(0x0FC2)
@@ -875,87 +749,4 @@ O('A',0x8D98,0x8DD2,'')
 
 # ---- rl_line (A 8DD2-8E46): falls into rl_lgo (LA_8E46, 20_raster).  (R5) rl_b (LB5_B0E1, the line's buffer) is no
 # longer stored here or in rl_gen: the native rl_lgo / rl_long never read it (no reference, no read in the cov sessions)
-O('A',0x8DD2,0x8E46,'''LD A,(0x0FC0)
-LD E,A
-LD A,(0x0FC2)
-LD D,A
-LD A,(0x0FC4)
-LD L,A
-LD A,(0x0FC6)
-LD H,A
-SUB D
-JR NC,$+4
-NEG
-LD C,A
-LD A,L
-SUB E
-JR NC,$+4
-NEG
-LD B,A
-CP C
-JR NC,gba_rx
-LD A,H
-CP D
-JR NC,$+3
-EX DE,HL
-LD A,L
-CP E
-CCF
-LD A,0
-RLA
-JR gba_rg
-gba_rx:
-LD A,L
-CP E
-JR NC,$+3
-EX DE,HL
-LD A,B
-LD B,C
-LD C,A
-LD A,H
-CP D
-CCF
-LD A,1
-RLA
-gba_rg:
-LD (0x22),A
-LD (0x18),DE
-LD (0x1A),HL
-LD A,B
-LD (0x1F),A
-LD A,C
-LD (0x20),A
-LD A,E
-LD (0x21),A
-LD A,C
-INC A
-LD (0x1E),A
-LD A,C
-SRL A
-SUB C
-LD (0x1C),A
-LD C,H
-LD A,D
-CP H
-JR C,gba_rm
-LD C,D
-LD A,H
-gba_rm:
-LD E,A
-LD HL,LB5_99CA
-LD A,(LB5_99C9)
-OR A
-JR Z,$+3
-INC HL
-LD A,E
-CP (HL)
-JR NC,$+3
-LD (HL),A
-INC HL
-INC HL
-LD A,C
-CP (HL)
-JR C,$+3
-LD (HL),A
-LD B,0
-LD D,B''')
+O('A',0x8DD2,0x8E46,'')     # (R8) rl_line: no caller (R_LINE above sends every line to rl_gen)

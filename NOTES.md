@@ -2361,3 +2361,22 @@ Follow-up (72_gM, the cold role finished): T_GAME's GPCT keep of R_CT (&0C) roun
 (LM_22BC),A ... LD A,(LM_22BC) : LD (12),A) gone: no frame code reads &0C now, and the census saw no in-window access to
 &0C but ff5's write and this keep.  cb.py code 65676 -> 65664 (-12); gate POISON=0 58809 -> 58807, live+POISON pass,
 farcheck 0 / --all 0; all 36 cov sessions and s00592 / s00633 IDENTICAL.
+## Ships, frame layer and planet files for size, round 8, 13 December 2026 (role shipsB6, fresh eyes, on master 0b8de83)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3.  Base: cb.py code 65664 + 21421, link
+"segs" after fixed-hole packing 64652, gate POISON=0 58807.  Angle: with ~1,500 NOPs of headroom, code that runs
+0.002-0.05 times an iteration can be slowed a lot for bytes (5 B/NOP at 0.02 calls/iter allows ~10 NOPs a call per byte),
+so look there for a fast path that duplicates a general one, and drop the fast path.  Two found in 64_gB6A (map A runs
+0.02-0.05/iter but xok's scan, 0.15-0.34): each proved equal on every input it takes, then gated and replayed.
+| change | cb.py code | NOPs/iter (64_gB6A by annotation) |
+|---|---|---|
+| R_LINE: every line by rl_gen (the clipped set-up).  The BBC sends a line with all four ends inside the window (2..253, 1..191, high bytes 0) to rl_line; rl_gen gives it the same set-up exactly: its clips are no-ops (rl_i = 0, rl_j = d, q = 0, r = h = d DIV 2, so l_e = d DIV 2 - d as rl_lstart's), the same major axis (x on a tie, both), the same start end (the lower major coordinate, vertex 0 on a tie), l_k (the signs of dx, dy against rl_line's compares after its swap: equal also for dx or dy = 0), l_n = d + 1 (0 for 256), l_a / l_b, and the same row range update; it does not write rl_line's l_x1/l_y1 (&1A/&1B: the frame's leftovers there are unread, raster R6's keep census).  rl_line (A 8DD2-8E46) is an empty override; R_LINE's trivial-accept test and gba_lck gone | -187 | +17 (0.043 lines/iter, ~400 NOPs more a line) |
+| r7_e16: every edge by the 16-bit stepper (gba_eg).  r7_go8s / r7_go8 (A 83CE-842A, the 8-bit stepper: edges inside the window, and gba_egw's rest of an edge once inside) gave the same x for every row: x stays in 2..254 there, so gba_eg's clamps never fire (x = 254 moving right fills 254, the true value; moving left steps on), and its 8-bit sums are the 16-bit ones' low bytes (edy, eb < 256 when edy's high byte is 0; ea's high byte only extends its sign); the rows, the first x (RZ_SA) and TA are the same.  gba_ck, the T4 (&24) flag, gba_egin's test and gba_egw gone; r7_go8 an empty override | -161 | +12 (0.16 rows/iter, ~70 NOPs more a row) |
+| f_enter (67_gB6F 878C): the border copy through F_HW/F_HW2 in one pass each way (all 448 bytes: line 0, then byte columns 0 and 63 of every line), not 24 row-sized passes; the direction by two patched opcodes in gbf_nx (LD A,(HL) : LD (DE),A or LD A,(DE) : LD (HL),A).  F_HW's contents after it are rebuilt (f_enter2 clears f_hwr / f_hw2r, as the BBC), and B6 is not compared | -60 | ~0 (once in the gate) |
+| text map: f_char1, f_delchar0 and f_drule share gbf_cl (f_row = Y, f_cell, f_tmget); f_lasers' four lines as a loop over a 5-byte table (;- keeps it in the unit); gbf_it's line item copies its two vertices by fpo_ld (gbf_pl) | -29 | ~0 |
+| 63_data: f_behind's copies fb_x .. f_bdx and f_gy (B6 &9795-&979C, &95AB) dropped again (R6 took the drop out on its merge only because that layout packed worse; nothing reads them since cold R5's PDESC fix) | -9 data | 0 |
+Step 1 (against master 0b8de83): cb.py code 65664 -> 65227 (-437), data 21421 -> 21412 (-9); link.log segs after
+fixed-hole packing 64652 -> 64487 (-165; without the data drop 64693: the partition moved, 28 fixed code units against
+31, and 261 bytes of fixed RAM left in pieces the packer could not fill; the drop packs this layout 206 better); gate
+POISON=0 58807 -> 58831 (+24; 64_gB6A 48.4 -> 77.4 NOPs/iter by annotation, the rest of these files the same but for
+the frame wait's attribution), live+POISON pass, farcheck 0 / --all 0.  Sessions IDENTICAL on the build before the data
+drop: dd1 cs2 cr3 cr2 dj1 dm4 dm5 dm7 eq2 kc2 dn1.

@@ -462,21 +462,12 @@ gbf_i2:
 @C LB6_AC94
 JR gbf_i8
 gbf_i3:
+; vertex 0's and then 1's four bytes (&0EC0+k, +&10, +&20, +&30) to R_X0.. by fpo_ld
 LD DE,0x0FC0
-LD HL,0x0EC0
-; vertex 0's and then 1's four bytes (&0EC0+k, +&10, +&20, +&30): L steps by 16 until it wraps
-gbf_i4:
-LD A,(HL)
-LD (DE),A
-INC E
-LD A,L
-ADD A,16
-LD L,A
-JR NC,gbf_i4
-ADD A,0xC1
-LD L,A
-CP 0xC2
-JR C,gbf_i4
+XOR A
+@C LB6_ACDE
+LD A,1
+@C LB6_ACDE
 LD D,B
 @C LM_23BA
 gbf_i8:
@@ -584,14 +575,11 @@ LD A,C
 CP 32
 CCF
 RET C
-LD A,E
-LD (LB6_80F0),A
 LD A,C
 LD (LB6_B603),A
 LD A,L
 LD (LB6_81D0),A
-@C LB6_80C8
-@C LB6_81CB
+CALL gbf_cl
 JR Z,gbf_c1
 JP M,gbf_c3
 LD HL,LB6_81D0
@@ -669,7 +657,13 @@ LD (IX+4),A
 LD A,(LB6_81C0)
 LD (IX+8),A
 OR A
-RET''')
+RET
+; f_row = Y, then f_cell (column X, row Y) and f_tmget: X = the cell, Z and N from it
+gbf_cl:
+LD A,E
+LD (LB6_80F0),A
+@C LB6_80C8
+@J  LB6_81CB''')
 
 # ---- f_tmclr (81C1): the cell remembers its character (bit 7 set; X = the old content); f_tmst (81C7): A into the
 # cell; f_tmget (81CB): X = the cell, Z and N from it (A too: dead in every caller).  f_cell (45_hot) patches the
@@ -797,10 +791,7 @@ RET NC
 LD A,C
 CP 32
 RET NC
-LD A,E
-LD (LB6_80F0),A
-@C LB6_80C8
-@C LB6_81CB
+@C gbf_cl
 RET Z
 RET M
 @J  gbf_c2
@@ -883,84 +874,13 @@ RET''')
 # ---- f_enter (878C, 61_frame2 head taken in; zacc_set4/clr4 clobber HL): the border (byte columns 0 and 63 of every line, all of
 # line 0) copied from buffer 1 to buffer 0 through F_HW/F_HW2 as the 6502 does (the same bytes end there: they are
 # rebuilt after, f_hwr), then buffer 1's state reset.  CPC layout: line y = 8r + l at &4000 + l*&800 + r*64
-O('B6',0x878C,0x8837,'''ASSERT LB6_B704-LB6_B604==256
-LD C,0
-gbf_n0:
+O('B6',0x878C,0x8837,'''ASSERT LB6_B604+448<=LB6_B704+256
 CALL zacc_set4
-LD A,C
-RRCA
-RRCA
-LD L,A
-AND 0x3F
-OR 0x40
-LD H,A
-LD A,L
-AND 0xC0
-LD L,A
-PUSH HL
-LD IX,LB6_B604
-LD B,8
-gbf_n1:
-LD A,(HL)
-LD (IX+0),A
-LD A,L
-XOR 0x3F
-LD L,A
-LD A,(HL)
-LD (IX+8),A
-LD A,L
-XOR 0x3F
-LD L,A
-LD A,H
-ADD A,8
-LD H,A
-INC IX
-DJNZ gbf_n1
+LD BC,0x127E
+CALL gbf_nb
 CALL zacc_clr4
-POP HL
-LD IX,LB6_B604
-LD B,8
-gbf_n2:
-LD A,(IX+0)
-LD (HL),A
-LD A,L
-XOR 0x3F
-LD L,A
-LD A,(IX+8)
-LD (HL),A
-LD A,L
-XOR 0x3F
-LD L,A
-LD A,H
-ADD A,8
-LD H,A
-INC IX
-DJNZ gbf_n2
-INC C
-LD A,C
-CP 24
-JR C,gbf_n0
-CALL zacc_set4
-LD HL,0x4000
-LD IX,LB6_B604
-LD DE,8
-LD B,64
-gbf_n7:
-LD A,(HL)
-LD (IX+0),A
-INC L
-ADD IX,DE
-DJNZ gbf_n7
-CALL zacc_clr4
-LD HL,0x4000
-LD IX,LB6_B604
-LD B,64
-gbf_n8:
-LD A,(IX+0)
-LD (HL),A
-INC L
-ADD IX,DE
-DJNZ gbf_n8
+LD BC,0x771A
+CALL gbf_nb
 LD D,B
 LD C,B
 LD A,1
@@ -979,6 +899,42 @@ LD (LB6_8000),A
 LD (LM_22B8),A
 LD A,0x80
 LD (LM_22B6),A
+RET
+; gbf_nb: line 0 (64 bytes), then byte columns 0 and 63 of every line 1..191 (and 0 again), between the screen at
+; &4000 and F_HW/F_HW2 (448 bytes from B604), the direction by gbf_nx's two opcodes in BC
+gbf_nb:
+LD (gbf_nx),BC
+LD DE,LB6_B604
+LD HL,0x4000
+LD B,64
+gbf_n7:
+CALL gbf_nx
+INC L
+DJNZ gbf_n7
+LD L,B
+gbf_n1:
+LD A,H
+AND 7
+CP 6
+JR NC,gbf_n3
+CALL gbf_nx
+LD A,L
+OR 63
+LD L,A
+CALL gbf_nx
+INC HL
+JR gbf_n4
+gbf_n3:
+LD C,64
+ADD HL,BC
+gbf_n4:
+BIT 7,H
+JR Z,gbf_n1
+RET
+gbf_nx:
+LD A,(HL)
+LD (DE),A
+INC DE
 RET''')
 
 # ---- F_CHAR after its GMODE test (AC09; 62_frame3's AC04 jumps to fch_r = LB6_AC10 in space mode), F_DELCHAR,
@@ -1222,10 +1178,7 @@ CP 32
 RET NC
 LD A,L
 LD (LB6_81D0),A
-LD A,E
-LD (LB6_80F0),A
-@C LB6_80C8
-@C LB6_81CB
+@C gbf_cl
 LD (LB6_81CF),A
 AND 0x7F
 RET Z
@@ -1416,18 +1369,21 @@ LD A,1
 @C LB6_8E41
 LD HL,(0x0C1E)
 LD (0xFB),HL
-LD C,32
+LD HL,gbf_lt
+gbf_la:
+LD C,(HL)
+INC HL
+PUSH HL
 LD E,191
 @C LB6_8E4D
-LD C,224
-LD E,191
-@C LB6_8E4D
-LD C,48
-LD E,191
-@C LB6_8E4D
-LD C,208
-LD E,191
-@J LB6_8E4D''')
+POP HL
+LD A,(HL)
+OR A
+JR NZ,gbf_la
+RET
+;-
+gbf_lt:
+DB 32,224,48,208,0''')
 
 # ---- F_LINE (9A5C): record an enemy laser line (X = the old count, C = full, as the 6502's CPX leaves them;
 # Y kept); F_CLOUD (9A7B): C set: record the cloud as a dot; then PTCLS's set-up (Q, U, TGT, CNT, RAND+3, CNT2;
