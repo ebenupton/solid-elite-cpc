@@ -170,7 +170,7 @@ JR gbf_s8''')
 
 # ---- f_ship up to the face loop (8FC7-9026): A = the slot; far (> FC_MINVIS) -> f_sdot; the face and detail tables,
 # levels pointer and face count; f_proj, f_behind (carry: hidden -> return); a dot as well when F_SZH >= FC_DOTZ;
-# f_f = 0 and on into fsh_face (60_frame: 9026 jumps to 9031)
+# A = 0 and on into fsh_face (60_frame: 9026 jumps to 9031); (R6) f_f (B6 8FC3) is not stored: nothing reads it (the face loop counts in registers)
 O('B6',0x8FC7,0x9026,'''LD C,A
 LD (LB6_8FC1),A
 LD IX,LB6_801A
@@ -224,8 +224,7 @@ CP (HL)
 JR C,gbf_s2
 @C LB6_8F37
 gbf_s2:
-XOR A
-LD (LB6_8FC3),A''')
+XOR A''')
 
 # ---- (shipsB6 R4) the pirates' face lists: FC_S24_F (Cobra Mk III pirate), FC_S26_F (Python pirate) and FC_S15_F
 # (Rock hermit) are their originals' (FC_S11_F, FC_S12_F, FC_S7_F: the asteroid) but for each face's first byte

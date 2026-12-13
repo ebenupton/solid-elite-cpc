@@ -273,6 +273,8 @@ def _tilt():
     def tail(i,u,acc):
         # m = 0 (never in the gate) takes the same path: HL = 0 stores the same pv and adds nothing
         # to the OR; only pm_sg (0, not the sign C, which is 0 or &80) and pm_nz (0, not &80) differ, by a JR Z
+        # (R6) the 6502's leftovers at &20/&21 (the z component's m high byte and m >> 2 low byte) are not made:
+        # the dead-store census (cpce DSTORE, gate and all 36 cov sessions) has no read of them (~300K stores)
         if i!=4:
             t=f"""LD A,H
 OR L
@@ -288,14 +290,12 @@ OR L
 JR Z,$+3
 LD A,C
 LD (LB7_B53D+4),A
-LD A,H
-LD (0x21),A
 """
         t+="""SRL H
 RR L
 SRL H
 RR L
-"""+("LD A,L\nLD (0x20),A\n" if i==4 else "")+f"""LD (LB7_B523+{i}),HL
+"""+f"""LD (LB7_B523+{i}),HL
 """+("LD A,H\nOR L\nOR E\nLD E,A\n" if acc=='E' else "EX AF,AF'\nOR H\nOR L\nEX AF,AF'\n")+f"""qzE{u}:
 """
         return t

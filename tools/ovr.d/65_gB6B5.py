@@ -15,6 +15,7 @@ refs['B5d'].add(0x8F40); refs['B7'].add(0xBF00); refs['M'].add(0x22CB)
 # Nothing is live at its exits (its only caller, f_disc2's gzd27, does INC A : DEC A : RET into ff, whose next
 # call f_lines loads A).  zp: d_a1 &20, d_b1 &21, d_a0 &24, d_b0 &25, d_L &1D, d_R &1F, d_p &26, d_q &1A,
 # d_mn &23, d_mx &1E; d_c..d_t in the workspace (LB5_ABC0..).
+# (R6) a strip's R_XL (&08) is not stored: both strip writers take xl in C / E (cpce DSTORE: no read in the cov sessions).
 O('B5',0xBABB,0xBDF1,'''ASSERT LB5_99D7==LB5_99D6+1
 LD A,(LB5_99C9)
 LD C,A
@@ -552,8 +553,6 @@ CP (HL)
 JR C,gbr_wr2
 LD (HL),A
 gbr_wr2:
-LD A,E
-LD (8),A
 LD A,C
 LD (9),A
 LD (LB5_ABD3),A

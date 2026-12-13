@@ -24,12 +24,11 @@ for _a in (0x98AF,0x98B1,0x98B3,0x98B5,0x98B7,0x99C9,0x99CA,0x99CC,0xB0E1,0xB0E2
 _slt='JP PO,$+5\nXOR 0x80\nRLA\n'
 
 # ---- r7_go8s / r7_go8 (A 83CE-842A): the 8-bit stepper. Rows T3..T2-1 (T3 < T2), x from T0 (r7_go8s: = RZ_SA),
-# T1 = edy, table pointer at LA_857C.
+# T1 = edy (in E only: (R6) RZ_T1 &21 is not stored, the census finds no read), table pointer at LA_857C.
 O('A',0x83CE,0x842A,'''LD A,(0x18)
 LD (0x20),A
 LA_83D2:
 LD A,(LA_8568)
-LD (0x21),A
 LD E,A
 LD A,(0x23)
 LD C,A
