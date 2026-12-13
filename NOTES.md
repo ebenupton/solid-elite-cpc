@@ -2130,3 +2130,34 @@ Not taken / left:
 - &F4 is still written in other roles' files: 45_hot (2 sites, hot), 43_logic4 (3), 57_gB4a (17: zto4/gmto7x/gmto7s calls and stores), 57_gB4b (1), 57_gB4c (2), 60_frame (5), 22_raster3 (1).  All dead by the argument above: each LD A,n : LD (&F4),A (5 bytes) can go where A is dead after, else the store (3); each CALL zto4 (3 bytes, now a bare RET) can go; CALL gmto7x : @J t can become @J t where t drops no return address, and CALL gmto7s : @J t becomes SCF : @J t.  Worth ~100 bytes and a few NOPs.
 - getzp (8040, the &90-&EF swap around disc commands: czosc, NEWBRK) looks removable (the native disc code uses none of &90-&EF and the swap buffer at &0390 is read by nothing else), but zcat prints through CHPR between the swaps, whose ZP writes the swap now discards: needs a check of every ZP byte CHPR and F_CHAR write in &90-&EF (~37 bytes).
 - RPROF/WPROF (cpce) over the gate and the cov sessions lists the fixed-RAM bytes written and never read: apart from buffers, SMC slots and VNT3, nothing in these files.
+
+## Raster and frame files for size, round 6, 13 December 2026 (role raster R6, fresh eyes, on master af40386)
+Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Angle: dead 6502 / CPC state (the round-5 method:
+the gate's and every cov session's dead-store census, cpce DSTORE, on af40386's build: 36 sessions, scratch
+rasterR6_tools dsrun.sh / dsj.py / dsall.sh), dead registers (tools/z80flow findings, each checked at its exact
+elite.asm line, one pass at a time, re-run between passes), the constant clip window (raster R5's (W)) where it was
+still read, and F_FRAME's zero-page keep (a scratch cpce census, ZPR, below).
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| &F4 (the handed-over lead; dead on the CPC, cold R5) and tA leftovers: the sight's T_SPAN call (fzsg_spn: KMODE test by BIT 7,(HL), R_SPAN by tail @J, no &F4 / tA writes; _hzT / _hzTk gone), H_CIRC's LD A,4 : LD (&F4),A, R_SETBUF's closing &F4 = 5 (no caller reads A: its RET Z exit already returns A = buffer), gz_mdy's LD A,E (every caller loads A after) and its K-mode CALL / RET as a tail @J | -36 | ~-2 |
+| (W) the window read from &0A-&0D where it is still F_FRAME's constant: zstrow (the stars' general path; B and L dead at its exits) and f_text1's fzt_clipx (CL 2 / CR 253 through HL = 8) | -16 | ~0 |
+| z80flow dead / redundant register writes, three passes (each checked at its exact line): LD B,0 / LD D,B / LD D,0 exits and set-ups callers never read (rzp/rzq/rzm1/rzl1 paths, tzdg, zl_end, fzhwt, fzgm, fzt2x, f_discdirty's D and carry, gzsh, f_col, fzq_go, hzp_clc, zse_x, zps), dead loads (fdk_b, LD E,A and LD A,(23) before LB5d_8784, which reads neither, LD L,C, LD B,A x2, XOR A, DEC A, OR A, SCF), LD BC,n / LD HL,n with B or H known (LD C,n / LD L,n / LD H,n), _fzloop's LD C,12 | ~-120 | ~-20 |
+| dead stores (census: no reader in the gate or any of the 36 sessions, and the code after each read to see why): f_sdot's division leftovers (0x22) / (0x24) (gzsd_div ends in RET; B already 0), f_text2's fz_i on its fast and empty exits, gzsh's (0xDA) (the next ship's gbf_s1 sets it first), hzp_clc's (0x22) / (0x23) (gzp_e8c takes registers), f_disc2's (0xE0), the raster's (22) at rzsg_last / tzdg_nd (its only readers, LB5d_8493 and LB5_9762, follow their own writes) and (23) at rzl1_ch (rz2 takes the row in C; the loop's other paths write (23) before rzl1_rl reads it), the sight's (7) (its spans are on row 96: R_SPAN reads (6)), R_STARERASE's R_SK[buffer] = 0 (R_STARPLOT, called every frame after it, rewrites it before the next erase) | -48 | ~-15 |
+| rzp_rq (rzp_rp's twin) gone, its jumps to rzp_rp; rzp_nq into hole 5's spare room (JR -> JP Z: +1 each); the hole sizes of rzp_rp (8 -> 4) and rzm1_rl2 (9 -> 7) | -8 | ~+1 |
+| F_FRAME's zero-page keep (scratch cpce ZPR: per byte, the restores that changed the value, then whether anything but the next keep read it, or the gate's / session's live mask kept it, before the next write): &0E, &11, &22, &23 never; 17 words -> 15 (&0F in place of &0E and &10, &22 gone) | -16 | ~-34 |
+Totals (commit below): cb.py code 66704 -> 66467 (-237), data 21421 (same); link.log segs after fixed-hole packing
+65298 -> 64989 (-309); gate POISON=0 59086 -> 59011 (-75), live+POISON pass, farcheck 0 / --all 0; all 36
+replayable cov sessions IDENTICAL on the final build (own live masks).  No NOPs spent: the role's budget is untouched.
+Pitfall met: z80flow's "dead" finding names an elite.asm line; reading it off a context window centred by eye picked
+the wrong one of two identical "LD A,IYH / JR gzs_p<k>" (gzs_p2 reads A: n + cx), and the gate showed a full-width
+disc row at iteration 782.  Check each finding at its exact line (sed -n LINEp) before editing.
+Checked and left:
+- H_CIRC's LSX2 / STP / CNT (hcpl_9, hcz_1): read in some sessions (11 of 138,541 writes) - kept.
+- rzp's (23) (rzpst reads it), R_WL / R_WR stores in rz2 (the text overlay and the sight read them), f_col's fixed
+  colours (LB6_921E: line / polygon code reads them), hzsh_z1's table clear: live.
+- F_FRAME's other kept words: &07..&09, &0F/&10, &12/&13, &1E..&21, &24..&26, &D2..&E1 are changed by the frame and
+  then live (at a gate snapshot, or read: &D2 by game code at 4:DE9E in cr2/cr3).  They are written by frame code in
+  shipsB6's files as well as these (R_COL*, R_XL/XR, fz_*): moving the frame's zero-page workspace to non-snapshot
+  RAM (the Z80 gains nothing from zero page) would drop the whole keep/restore (15 words, 120 bytes, ~250 NOPs/iter),
+  but it needs both roles' files at once: a lead.
+- label-relative "LD HL,x -> LD L,LOW(x)" redundant loads (H equal only by layout): not taken.

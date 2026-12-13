@@ -303,8 +303,7 @@ JP NZ,{p}_lp
 RET
 {p}_nz:
 LD D,A
-LD B,0
-{_ndx(0)}{_bdx(0,'CP (HL)')}JR NZ,{p}_chb
+{'' if d else 'LD B,0'+chr(10)}{_ndx(0)}{_bdx(0,'CP (HL)')}JR NZ,{p}_chb
 LD A,D
 CP 4
 JR C,{p}_sm
@@ -314,12 +313,10 @@ CP 6
 JR C,{p}_sm
 {_ndx(2)}{_bdx(2,'CP (HL)')}JR Z,{p}_sm
 {p}_chb:
-{gd}LD B,0
-CALL rzq
+{gd if d else 'LD B,0'+chr(10)}CALL rzq
 JP {p}_rl
 {p}_ch:
-{_dl('LB5d_82C2') if d else ''}LD B,0
-CALL rzp
+{_dl('LB5d_82C2') if d else ''}CALL rzp
 {p}_rl:
 LD C,IYL
 LD B,0
@@ -327,7 +324,6 @@ JP {p}_nx
 {p}_rl2:
 LD A,(23)
 LD C,A
-LD B,0
 JP {p}_nx
 '''
 rzslot('rzm_ixh+1',_RZSR[0]>>8,_RZSR[1]>>8)
@@ -635,7 +631,6 @@ LD IYL,C
 LD A,D
 CP 2
 JP NZ,rzq_g
-LD L,C
 LD HL,{_NDX[0]}
 ADD HL,BC
 LD E,(HL)
@@ -643,7 +638,6 @@ LD E,(HL)
 LD D,A
 LD B,0x0E
 LD A,(BC)
-LD B,0
 LD H,A
 LD L,C
 LD A,D
@@ -732,7 +726,6 @@ JR NC,rzp_a1
 LD A,(15)
 rzp_a1:
 LD IYH,A
-LD B,0
 JP rz2
 rzp_b:
 RRCA
@@ -741,11 +734,9 @@ JR NC,rzp_b1
 LD A,(0x17F7)
 rzp_b1:
 LD IYH,A
-LD B,0
 JP rz2
 rzp_sc:
 RRCA
-LD B,0
 rzp_sg:
 LD IYH,A
 PUSH DE
@@ -779,11 +770,7 @@ LD DE,0xFF00
 EXX
 CALL rze0
 JP rzpst
-rzp_rq:
-LD D,0
-LD B,0
-LD E,C
-JP LB5d_8A02
+; (raster R6) rzp_rq was rzp_rp's twin (LD E,C : JP LB5d_8A02): its jumps go to rzp_rp
 rzp_nq:
 CALL rz2
 LD E,C
@@ -791,16 +778,15 @@ JP LB5_9639
 rzp_df:
 LD A,D
 CP 0x40
-JR Z,rzp_rq
+JP Z,rzp_rp
 INC B
 LD A,(BC)
-LD B,0
 INC A
-JR Z,rzp_nq
+JP Z,rzp_nq
 LD A,E
 AND 7
 CP 4
-JR NC,rzp_rq
+JP NC,rzp_rp
 LD H,A
 LD A,D
 AND 3
@@ -874,7 +860,6 @@ LD A,(BC)
 LD L,C
 {_bdn()}LD (HL),A
 rzqst:
-LD B,0
 EXX
 LD A,E
 LD L,D
@@ -888,11 +873,8 @@ LD A,L
 EXX
 LD B,0x10
 LD (BC),A
-LD B,0
 RET
 rzp_rp:
-LD D,0
-LD B,0
 LD E,C
 JP LB5d_8A02
 rzp_oe:
@@ -925,7 +907,6 @@ LD D,A
 EXX
 LD A,(23)
 LD C,A
-LD B,0
 LD A,(rznk)
 OR A
 JR Z,rzpst
@@ -1875,7 +1856,6 @@ CP E
 RET NC
 INC A
 LD C,A
-LD D,0
 ; rzdw: r_dw natively: pixels C..E in colour D, wmin/wmax (R_XL/R_XR, dead after it, are not stored)
 rzdw:
 LD HL,({_gwmn})
@@ -1971,8 +1951,6 @@ INC (HL)
 CP 0x1A
 JR NZ,rzsg_lp
 {_sgb(3).split(chr(10),3)[3]}rzsg_last:
-LD A,D
-LD (22),A
 LD C,E
 LD A,({_gnR})
 LD E,A
@@ -2001,7 +1979,6 @@ CALL LB5d_8A02
 {p}_rl:
 LD A,(23)
 LD C,A
-LD B,0
 JR {p}_nx
 ''' if d else ''
     return f'''CP C
@@ -2041,14 +2018,12 @@ LD D,B
 RET
 {p}_ch:
 LD A,C
-LD (23),A
 RRCA
 LD A,(14)
 JR NC,{p}_c
 LD A,(15)
 {p}_c:
 LD IYH,A
-LD B,0
 CALL rz2
 JR {p}_nx
 {gd}'''

@@ -15,6 +15,7 @@ for _a in (0x9E00,0x9F00): refs['B5'].add(_a)
 _LM='HIGH(LB5_9E00)'; _RM='HIGH(LB5_9F00)'
 _DL0=0x11F5; _DL1=0x14F5      # R_DIRTYL0/1; R_DIRTYR = +&C0
 _DM=96                        # IX = R_DIRTYL + row + _DM: (IX-96) = L, (IX+96) = R
+assert (_DL0+_DM)&255==(_DL1+_DM)&255   # (one LD H for the second buffer)
 def _dum(*ls): return ''.join(f'{l}:\n' for l in ls)+'DW 0\n'
 
 # ---- the span core: pixels C..E of row L (D = colour), keeps nothing; exits B = D = 0
@@ -111,8 +112,7 @@ JR Z,zpb_or
 EX DE,HL
 zpb_or:
 LD (OA_8122),HL
-LD (OA_8125),DE
-LD D,0''')
+LD (OA_8125),DE''')
 # (raster) one row loop, the colour by row AND 3 from zpbt (was four copies, one per phase: ~110 bytes for ~18
 # NOPs/iter, 2 rows/iter)
 _PB='''zpbx:
@@ -173,7 +173,7 @@ LD A,(LB5_99C9)
 OR A
 LD HL,{_DL0+_DM}
 JR Z,zpb_d
-LD HL,{_DL1+_DM}
+LD H,HIGH({_DL1+_DM})
 zpb_d:
 ADD HL,DE
 PUSH HL
@@ -357,7 +357,7 @@ LD A,(LB5_99C9)
 OR A
 LD HL,{_DL0+_DM}
 JR Z,zl_d
-LD HL,{_DL1+_DM}
+LD H,HIGH({_DL1+_DM})
 zl_d:
 ADD HL,DE
 PUSH HL
@@ -437,7 +437,6 @@ LD A,(0x1C)
 LD E,A
 JR zlx
 zl_end:
-LD B,0
 LD D,B
 RET
 {_LY}{_LX}''')
@@ -1104,12 +1103,14 @@ O('B5d',0x8507,0x8784,'; zrl via zspan\n'+_DPE)
 # ---- stars: records (CPC address lo, hi, inverse mask, inverse mask of the next byte or &FF), per buffer
 _SS=0x0FD0; _SX=0xFE5; _SY=0x1100; _SN=0x1BB8; _SCOL=0x1BB9
 for _a in (0x99C9,0x99D2): refs['B5'].add(_a)
+# (raster R6) R_SK[buffer] is not zeroed after the read: its only reader is this erase, and R_STARPLOT writes it
+# (stw_kp / rzsp_x, every path) in the same frame, for the same buffer, before the next erase reads it (F_FRAME calls
+# the erase at 860F and the plot at 863E or through f_slot's T_STARPLOT, unconditionally)
 _STAR=f'''LD A,(LB5_99C9)
 LD E,A
 LD HL,LB5_99D2
 ADD HL,DE
 LD B,(HL)
-LD (HL),0
 LD HL,zsrec0
 OR A
 JR Z,zse_0
@@ -1150,7 +1151,6 @@ zse_x:
 zse_sp:
 LD SP,0
 EI
-LD D,B
 RET
 LB5_B866:
 LD A,(10)
@@ -1328,16 +1328,13 @@ LD B,0
 LD D,0
 JP zsp_ni
 zstrow:
+; (raster R6) the window is F_FRAME's constant 2, 253, 1, 191 here (raster R5's (W): the stars run only at F_FRAME's
+; end): immediates, not the &0A-&0D loads (B and L, which held CT and y, are dead at every exit)
 LD A,(zsw_y)
-LD L,A
-LD A,(12)
-LD B,A
-LD A,L
-CP B
-RET C
-LD A,(13)
-CP L
-RET C
+OR A
+RET Z
+CP 192
+RET NC
 LD A,(zsw_x)
 LD C,A
 LD D,0
@@ -1348,18 +1345,15 @@ LD A,C
 zsw_cl:
 CP 2
 RET C
-LD A,(11)
-CP C
-RET C
+CP 254
+RET NC
 CALL zsw_px
 JR zsw_set
 zsw_two:
 LD A,C
-LD HL,10
-CP (HL)
+CP 2
 JR C,zsw_clip
-INC L
-CP (HL)
+CP 253
 JR NC,zsw_clip
 AND 3
 CP 3
@@ -1380,24 +1374,20 @@ JR zsw_set
 zsw_clip:
 LD E,0
 LD A,C
-LD HL,10
-CP (HL)
+CP 2
 JR C,zsw_c2
-LD A,(11)
-CP C
-JR C,zsw_c2
+CP 254
+JR NC,zsw_c2
 CALL zsw_px
 LD E,A
 zsw_c2:
 INC C
 JR Z,zsw_c4
 LD A,C
-LD HL,10
-CP (HL)
+CP 2
 JR C,zsw_c4
-LD A,(11)
-CP C
-JR C,zsw_c4
+CP 254
+JR NC,zsw_c4
 CALL zsw_px
 LD B,A
 LD A,C
@@ -1998,7 +1988,6 @@ OR B
 LD L,A
 LD A,(0x26)
 LD D,A
-LD B,0
 LD A,E
 RRCA
 LD A,(6)
@@ -2108,7 +2097,6 @@ LD (9),A
 LD H,0x1D
 LD L,E
 LD (HL),A
-XOR A
 ''')
 
 # ---- R_SETBUF and r_dbm's patching: only the operands that still exist
