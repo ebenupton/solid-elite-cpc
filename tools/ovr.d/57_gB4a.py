@@ -7,7 +7,7 @@ for _a in (0x2F15,0x2F17,0x2F1B,0x2F1C,0x2F1F,0x2F21,0x22CA,0x3808,0x74C6,0x74C7
 
 # (R6) Ze does not store T1 (= the DORND value: no caller reads it; dead at every snapshot), and KILLSHP's slot scan
 # (cz4a7) does not leave SC = INF (the pointer stays in HL; SC is set before every read); its two UNIV lookups
-# share cz4gp (HL = UNIV[X], D = 0).
+# share cz4gp (HL = UNIV[X], D = 0).  (R7) GINF (B4 9629, 57_gB4b's range) is CALL cz4gp : INF = HL.
 # ---- TT17afterall (9E1E) .. KILLSHP .. SUNBK, THERE, ZINF, msblob, me2, Ze, DORND, MTT4, TT100 .. mt3 (9E1E-A1B3;
 # the EQUB &2C at A17B is YESCON's skip). Pointers SC/INF/K/P here hold K% slots, ship heaps and XX21 blueprints
 # (all fixed low RAM or fix0, never screen or &C000+), so no zxl.
@@ -64,6 +64,10 @@ AND 15
 INC A
 SRL A
 SUB 4
+RET
+LB4_9629:
+CALL cz4gp
+LD (0x38),HL
 RET
 cz4gp:
 LD A,C
@@ -765,8 +769,7 @@ AND 0xC0
 RET Z
 @C LB7c_932F
 @C LB4_96B2
-LD A,0x80
-LD (0x13),A
+@C gb80
 LD A,12
 @C LM_74CF
 @J LB7c_8718

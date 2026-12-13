@@ -2361,6 +2361,46 @@ Follow-up (72_gM, the cold role finished): T_GAME's GPCT keep of R_CT (&0C) roun
 (LM_22BC),A ... LD A,(LM_22BC) : LD (12),A) gone: no frame code reads &0C now, and the census saw no in-window access to
 &0C but ff5's write and this keep.  cb.py code 65676 -> 65664 (-12); gate POISON=0 58809 -> 58807, live+POISON pass,
 farcheck 0 / --all 0; all 36 cov sessions and s00592 / s00633 IDENTICAL.
+
+## Flight logic, ship AI, lighting, dials and B4 for size, round 7 (role logicB4, fresh eyes, 13 December 2026, on master cfda99d)
+Files as rounds 3-6.  Angle: structure, not stores (no store was removed this round).  Tools (scratch logicR7_tools):
+tails.py (identical instruction tails ending in RET / JP / JR in these files, with exec counts), simblk.py / simnum.py
+(longest common instruction runs anywhere, the second modulo constants), jpjr.py (JP / JP cc whose target is in the
+same segment within JR range), tailcall.py (CALL x : RET), rng.py (bytes / cold bytes per override range); priced by
+flight-only PROF/PROFCNT as before (ann.py, cmpf.py).
+| change | cb.py bytes (~) | NOPs/iter (annotation) |
+|---|---|---|
+| stardust (40_logic): lz_z8 was a whole copy of lz_o8t (and its lz_yro / lz_ksto / lz_kcto exits) with A = D first: now LD A,D : JR lz_o8t (+3 NOPs a star there, ~2/iter); lz_o8t's block moved right after _exit, so its exits reach lz_yr / lz_kst / lz_kct by JR, and lz_yro (identical to lz_yr) is gone; lz_pr's two screen-x cases share one tail (CPL : ADD A,&61 is NEG : ADD A,&60); lz_poff jumps to lz_yr's lz_off | -151 | +7 |
+| stardust DVID4 cache mzdc: 64 entries 4 bytes apart of which only two were ever used: 2 bytes apart now (DS 256 -> DS 128; one ADD A,A and two INC HL less on lz_dvs) | -131 | -4 |
+| stardust: lz_b8 (an unreachable SMC slot after lz_b7's JP) and mzs's patch of it | -5 | 0 |
+| LL9 (50_b4) z / x / y scaling: hi in 4..7 is one left shift then czvq4's >> 4 (bzv57s's own >> 3 gone, +14 NOPs at 0.16/iter); hi >= 16 by a loop (czshl: shift until A's top bit) for the three unrolled steps (+10 NOPs at 0.27/iter) | -45 | +5 |
+| dzm24's m = 13 ends in dzsha (JP), m = 12 in dzmm8's last two shifts (JR dzmm8s): +3 NOPs a call (0.42, 0.55 calls/iter) | -20 | +3 |
+| PROJ: y < 0 shares y >= 0's tail (czpjt) | -9 | +1.6 |
+| JP -> JR inside one override (same timing taken, faster untaken): _cz8 and _czmvt3's (MVEIT), czmv2, czv4 / czv4b / their zero tests, the ship MVS5 heads, MVS5's subtract copies, DIALS' gen test, stardust lz_b7 and lz_o8t's exit | -20 | ~-1 |
+| MU8K (53_b4misc, B4 9054): the same computation as MU8 (M 7F8A: same operands, same A, C, HL = 124, D = 0 out), now @J LM_7F8A (its only caller is PIX1's B4 8915, not in the gate) | -56 | 0 |
+| SPS1 (54_b4y) jumps into TAS2's own W computation (bzta0) | -12 | 0 |
+| GINF (57_gB4b's B4 9629) is CALL cz4gp : INF = HL, in 57_gB4a | -8 | 0 |
+| OOPS: the fore / aft shield through HL (one compare / store path) | -17 | 0 |
+| CLIP's point swap (gc_x117) by a 4-byte loop (C is dead there) | -11 | 0 |
+| gb80 (QQ17 = &80 : RET, 57_gB4b) called from TT102's A2BA, 8CB3, TT66's B9FB and 9637 | -8 | 0 |
+| LOOK1 / LQ's hook test (gc_lqh) shared; ZES's exit (zes_x), BOX's exit (gc_bl9), k_settle's row store (gk_st), czdl6 / czdlK's last store shared | -17 | 0 |
+| DASC's separator test by CPIR over hds_t (5 bytes after CHPR's JP, its own override; farcheck would report XSEG if a layout split them) | -5 | 0 |
+Totals: cb.py code 65830 -> 65314 (-516), data 21421 (same); segs after fixed-hole packing 64587 -> 64031 (-556); gate POISON=0 58947 -> 58946 (by annotation these files about -5 NOPs/iter, the stardust +3, mzdc -4, LL9 +5: none of the role budget spent), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00629 s00633 IDENTICAL on the final build (own live masks).
+Merged with master 457f306 (cold R7): the lighting set-up (45_hot, B4 BC1C) asserted that its fix0 workspace LB4_BE4E..
+LB4_BE61 sits in one page (8-bit L steps), and the merged layout put it across &BF00: the code now uses 16-bit pointer
+loads and steps (+5 bytes, the assertion gone).  Against master 457f306: cb.py code 65740 -> 65227 (-513), data 21421;
+segs after fixed-hole packing 64652 -> 64127 (-525); gate POISON=0 58938 -> 58951 (+13, layout: these files about -5 by
+annotation), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00629 s00633
+IDENTICAL on the merged build.
+Merged with master 0b8de83 (frameZP R7 and its T_GAME follow-up): cb.py code 65664 -> 65151 (-513), data 21421; segs
+after fixed-hole packing 64652 -> 64022 (-630); gate POISON=0 58807 -> 58821 (+14, layout), live+POISON pass, farcheck
+0 / --all 0; all 36 replayable cov sessions (s36f has no events.txt) and regress s00592 s00629 s00633 IDENTICAL on this
+build.
+Left (frameZP's lead): k_pre's gk_t1 (57_gB4c) reads R_COLE/R_COLO at &06 inside the F_FRAME window.  Moving it to &E4
+alone is not enough to drop &06 from F_FRAME's keep: every frame-layer access to R_COLE/R_COLO must move with it -- about
+25 (6) / (7) sites in 20_raster, 60_frame, 61_frame2, 65_gB6B5, 66_gB6S and 67_gB6F (frame-layer files), each needing
+the frameZP census argument (in-window only, no game code in the window reading or writing them).  Not done here.
+Checked and left: hot copies that a shared routine or loop would price under 5 B/NOP (NORM's three TIS divisions ~2.7, MVEIT's quarter-square products ~1.9, MALW's LDI copies ~1.2, the stardust's mz4 / mz5 chains ~1.2, DVL3's unroll ~2.5, SPS2's quotient table by multiply ~1.8, PROJ's two coordinates by one routine ~4.4, the zmw_n0 / zmw_pl tails ~2.5); LB4_B9BF's @C LM_291C : RET is not a tail call (H_ hook: zdrop drops its caller's frame); KILLSHP / NWSHP's "counted ship" test as a predicate (bigger); k_settle's two gk_full halves as a loop (-3).
 ## Cold code R8: shared shapes, the logger clear by PUSH, sound indexing (role cold, round 8, 13 December 2026, on master 0b8de83)
 Files: 70_cold 72_gM 10_platform.  Angles tried: cross-routine shapes (dupseq over the listing filtered to these files,
 and a scan of the override text for repeated call shapes), a gate profile over all iterations (PROFCNT) to price

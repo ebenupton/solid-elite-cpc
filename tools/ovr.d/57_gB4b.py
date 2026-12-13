@@ -49,18 +49,6 @@ LD L,A
 POP AF
 LD A,L
 RET
-LB4_9629:
-LD A,C
-ADD A,A
-LD E,A
-LD HL,LM_3808
-ADD HL,DE
-LD A,(HL)
-INC HL
-LD H,(HL)
-LD L,A
-LD (0x38),HL
-RET
 LB4_9640:
 LD A,(0x5F)
 AND 7
@@ -220,8 +208,7 @@ LD A,195
 LD A,119
 JR LB4_9747
 LB4_9637:
-LD A,0x80
-LD (19),A
+CALL gb80
 JR LB4_963B
 LB4_9728:
 LD HL,(0x0C3D)
@@ -264,6 +251,7 @@ DEC C
 JR Z,LB4_9713
 DEC C
 JR NZ,gbx7
+gb80:
 LD A,0x80
 LD (19),A
 RET
@@ -713,7 +701,7 @@ RET NZ
 LD (HL),1
 RET''')
 
-# ---- OOPS (shields, then energy; 6502 SBC by CCF : SBC)
+# ---- OOPS (shields, then energy; 6502 SBC by CCF : SBC).  (R7, size) the fore/aft shield (FSH/ASH) through HL
 O('B4',0x9B00,0x9B37,'''LD (0x7C),A
 LD C,0
 LD E,8
@@ -722,27 +710,20 @@ EX AF,AF'
 ADD HL,DE
 EX AF,AF'
 BIT 7,(HL)
-LD HL,0x7C
-JR NZ,gbo1
-LD A,(0xD5)
+LD HL,0xD5
+JR Z,gbo1
+INC L
+gbo1:
+LD A,(HL)
 CCF
+PUSH HL
+LD HL,0x7C
 SBC A,(HL)
+POP HL
 JR C,gbo2
-LD (0xD5),A
+LD (HL),A
 RET
 gbo2:
-LD L,LOW(0xD5)
-LD (HL),C
-JR gbo3
-gbo1:
-LD A,(0xD6)
-CCF
-SBC A,(HL)
-JR C,gbo5
-LD (0xD6),A
-RET
-gbo5:
-LD L,LOW(0xD6)
 LD (HL),C
 gbo3:
 LD L,LOW(0xD7)

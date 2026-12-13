@@ -164,7 +164,7 @@ LD E,0
 LD A,(0xD7)
 gen:
 CP 0
-JP Z,czCQn21
+JR Z,czCQn21
 LD (gen+1),A
 SRL A
 CP 32
@@ -832,13 +832,13 @@ LD (0x0CC0),A
 XOR A
 LD (0x0CBE),A
 LD A,E
-LD (0x0CBF),A
-JR czdl_go
+JR czdlKf
 czdlK:
 LD (0x0A),HL
 LD (0x0CC0),A
 LD A,B
 LD (0x0CBE),A
+czdlKf:
 LD (0x0CBF),A
 JR czdl_go
 czdlE1:
