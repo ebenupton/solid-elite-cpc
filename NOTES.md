@@ -2422,6 +2422,9 @@ PC, in F_FRAME's window LB6_85C6 .. LB6_8649 or out of it) on 0b8de83's gate.
 Totals: cb.py code 65664 -> 65357 (-307), data 21421 (same); link.log segs after fixed-hole packing 64652 -> 63810
 (-842, layout helps); gate POISON=0 58807 -> 58802 (-5; the role's spend: sight +17, wclear +6 against the window's
 -16), live+POISON pass, farcheck 0 / --all 0 at each step.
+Merged with master a152069 (logicB4 R7): cb.py code 65151 (master) -> 64844 (-307), data 21421; segs after packing
+64022 (master) -> 63686 (-336); gate POISON=0 58821 (master) -> 58823 (+2, layout), live+POISON pass, farcheck 0 /
+--all 0; all 36 replayable cov sessions and s00592 / s00633 IDENTICAL on the merged build (own live masks).
 Priced and left (under 5 B/NOP or not provable):
 - fzsg_wh's 8 unrolled rows (with its patched re-entry) as a loop: ~50 bytes for ~+43 NOPs (11 rows/iter).
 - r_wclear 8 rows a pass: ~25 bytes more for ~+20 NOPs.  The text overlay's two 8-row OR chains (LB6_9433, 1/iter):
