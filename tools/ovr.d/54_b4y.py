@@ -2,7 +2,7 @@
 
 # SPS1 (A3F1-A400): K3 = the planet's coordinates (K%+1,2 / 4,5 / 7,8) as magnitude and sign (SPS3 x3), fused
 # with TAS2: the magnitudes go straight into TAS2's registers (HL, BC, DE; W in IX) and its loop; only the sign
-# bytes are stored here (TAS2 stores the shifted magnitudes).  X and Y are dead (TAS2 rewrites C and E).
+# bytes are stored here (TAS2 stores the shifted magnitudes).  (R7) W is TAS2's own code (bzta0).  X and Y are dead (TAS2 rewrites C and E).
 O('B4',0xA3AA,0xA3B9,'''LD HL,(0x401)
 LD A,H
 AND 0x80
@@ -21,16 +21,7 @@ AND 0x80
 LD (0x1C),A
 XOR D
 LD D,A
-LD A,L
-OR C
-OR E
-OR 1
-LD IXL,A
-LD A,H
-OR B
-OR D
-LD IXH,A
-JP bzta1''')
+JP bzta0''')
 
 
 # SPS2/SPS4/SP1/SP2 (99A5-99F7): the compass dot position.  SPS2: X = +-(2|A|)/20 by DVID4 (P), Y = 0 or &FF,

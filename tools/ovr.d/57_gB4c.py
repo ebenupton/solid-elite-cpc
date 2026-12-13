@@ -432,14 +432,19 @@ LD A,(0x4C)
 CP 0xC0
 JR NC,gc_137
 gc_x117:
-LD HL,(0x4A)
-LD DE,(0x4E)
-LD (0x4A),DE
-LD (0x4E),HL
-LD HL,(0x4C)
-LD DE,(0x50)
-LD (0x4C),DE
-LD (0x50),HL
+; (R7, size) swap (X1 Y1) and (X2 Y2) by a byte loop (C is dead here: gc_118's callees set it, CLIP leaves no X)
+LD HL,0x4A
+LD DE,0x4E
+LD B,4
+gc_xsw:
+LD A,(DE)
+LD C,(HL)
+LD (HL),A
+LD A,C
+LD (DE),A
+INC L
+INC E
+DJNZ gc_xsw
 @C gc_118
 LD HL,0x0C22
 DEC (HL)
@@ -671,6 +676,7 @@ LD B,0
 LD DE,0x00FF
 CALL zacc_clr4
 POP AF
+gc_bl9:
 LD A,9
 INC A
 DEC A
@@ -772,10 +778,7 @@ LD (0x403F),A
 POP AF
 LD (0x11),A
 CALL zacc_clr6
-LD A,9
-INC A
-DEC A
-RET
+JP gc_bl9
 gc_bos2:
 @C gc_bos1
 gc_bos1:
@@ -794,8 +797,7 @@ LD (0x087C),A
 LD (0x087D),A
 DEC A
 LD (LM_74C4),A
-LD A,0x80
-LD (0x13),A
+@C gb80
 LD A,20
 LD (0x12),A
 @C LM_2B17
@@ -895,13 +897,14 @@ LD HL,0x0877
 LD (HL),C
 @C LB4_B9FB
 @C LB4_B9BF
+@C gc_lqh
+@J LB4_9998
+gc_lqh:
 LD A,(0x0C5E)
 INC A
 DEC A
-JP P,gc_lq1
-@C LM_3603
-gc_lq1:
-@J LB4_9998
+RET P
+@J LM_3603
 LB4_B99D:
 LD A,0
 LD HL,0x81
@@ -918,12 +921,7 @@ RET Z
 LD (HL),C
 @C LB4_B9FB
 @C LM_38BC
-LD A,(0x0C5E)
-INC A
-DEC A
-JP P,gc_lk1
-@C LM_3603
-gc_lk1:
+@C gc_lqh
 @C LB4_99C2
 LB4_B9BF:
 EX AF,AF'
@@ -947,8 +945,7 @@ LD (0x81),A
 @C LB7c_8201
 LD A,0
 LD (0x5D),A
-LD A,0x80
-LD (0x13),A
+@C gb80
 LD (LM_74C4),A
 @C LB4_99F7
 LD (0x0875),A
@@ -1361,6 +1358,7 @@ LD A,(HL)
 AND 0x7F
 LD HL,LM_22CC
 OR (HL)
+gk_st:
 LD H,0x1C
 LD L,E
 LD (HL),A
@@ -1454,10 +1452,7 @@ OR A
 RET Z
 LD A,(LM_22CC)
 OR C
-LD H,0x1C
-LD L,E
-LD (HL),A
-RET
+JP gk_st
 gk_zone:
 RRCA
 RRCA

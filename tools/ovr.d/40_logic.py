@@ -1061,15 +1061,16 @@ DEC A
 JP NZ,lz_body'''
 _exit='''JR lz_xx
 lz_kst:
-JR lz_ks
+JP lz_ks
 lz_kct:
-JR lz_kc
+JP lz_kc
 lz_yr:
 INC A
 JR Z,lz_kst
 EX AF,AF'
 CP 16
 JR C,lz_kct
+lz_off:
 LD (IY+0),0
 DEC IYL
 DEC IXL
@@ -1190,22 +1191,7 @@ CP 96
 JR NC,lz_poff
 BIT 7,C
 JR NZ,lz_p3
-CPL
-ADD A,0x61
-LD (IY+21),E
-LD C,A
-LD A,IYL
-SUB 0xD0
-LD L,A
-LD H,0x11
-LD (HL),C
-LD (IY+0),B
-DEC IYL
-DEC IXL
-LD A,IXL
-CP 0xA0
-JP NZ,lz_body
-JP lz_xx
+NEG
 lz_p3:
 ADD A,0x60
 LD (IY+21),E
@@ -1223,19 +1209,12 @@ CP 0xA0
 JP NZ,lz_body
 JP lz_xx
 lz_poff:
-LD (IY+0),0
-DEC IYL
-DEC IXL
-LD A,IXL
-CP 0xA0
-JP NZ,lz_body
-JP lz_xx
+JP lz_off
 lz_dvs:
 LD A,C
 LD (121),A
 CP 64
 JR NC,lz_vr
-ADD A,A
 ADD A,A
 LD L,A
 LD H,0
@@ -1245,7 +1224,6 @@ LD A,(HL)
 OR A
 JR Z,lz_vm
 LD B,A
-INC HL
 INC HL
 LD A,(HL)
 ADD A,A
@@ -1259,7 +1237,6 @@ INC D
 DEC D
 JR Z,lz_vz
 LD (HL),B
-INC HL
 INC HL
 LD (HL),A
 JR lz_vz
@@ -1307,9 +1284,7 @@ LD A,0
 SBC A,D
 lz_b7:
 XOR 0x80
-JP lz_8d
-lz_b8:
-SUB 0x80 ; unreachable: SMC slot kept only because mzs patches lz_b8+1
+JR lz_8d
 lz_b9:
 LD A,0
 SUB D
@@ -1338,7 +1313,7 @@ LD L,H
 LD H,{_XS}
 LD A,(HL)
 OR A
-JR Z,lz_ksto
+JR Z,lz_kst
 LD E,A
 LD (IX+42),C
 INC H
@@ -1346,10 +1321,10 @@ LD L,C
 LD A,(HL)
 LD B,A
 CP 0xC0
-JR NC,lz_yro
+JR NC,lz_yr
 EX AF,AF'
 CP 16
-JR C,lz_kcto
+JR C,lz_kct
 ADD A,176
 SBC A,A
 ADD A,3
@@ -1364,24 +1339,10 @@ DEC IYL
 DEC IXL
 DEC A
 JP NZ,lz_body
-JP lz_xx
-lz_yro:
-INC A
-JR Z,lz_ksto
-EX AF,AF'
-CP 16
-JR C,lz_kcto
-LD (IY+0),0
-DEC IYL
-DEC IXL
-LD A,IXL
-CP 0xA0
-JP NZ,lz_body
-JP lz_xx
-lz_ksto:
-JP lz_ks
-lz_kcto:
-JP lz_kc
+JR lz_xx
+lz_z8:
+LD A,D
+JR lz_o8t
 mzthr:
 DB {','.join(map(str,_thr))}
 lz_clr:
@@ -1428,19 +1389,23 @@ SET 0,A
 LD B,A
 CCF
 RET
+; (R7, size) the DVID4 cache: 64 two-byte entries (it was 4 bytes apart, the odd pairs never used)
 mzdc:
-DS 256,0
+DS 128,0
  ASSERT HIGH(mzqc)+1==HIGH(mzTL)
 '''
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
-# takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is lz_o8t's copy with A = D.
-_z8=_rare[_rare.index('lz_o8t:'):_rare.index('mzthr:')]
+# takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is LD A,D : JR lz_o8t.
+# (R7, size) lz_o8t's block (lz_o8b..lz_o8t) sits right after _exit so its exits reach lz_yr / lz_kst / lz_kct by JR
+# (its own copies of them are gone: identical code); lz_z8 was a whole copy of lz_o8t (+3 NOPs a star there, ~2/iter);
+# lz_pr's two screen-x cases share one tail (NEG : ADD A,&60 is CPL : ADD A,&61), lz_poff jumps to lz_yr's lz_off.
+_o8=_rare[_rare.index('lz_o8b:'):_rare.index('mzthr:')]
+_rare=_rare.replace(_o8,'')
 # lz_qm (a mzqc miss) takes stlx's DVID4 path when DELTA >= z, as the 6502's CMP Q : BCS stl_dvs: lz_dl holds DELTA
 # itself (LD A,DELTA : CP L : JP NC). It held DELTA+1 for a CP, which wraps at DELTA = 255: the speed DEC (KY1 held
 # at DELTA 0, as in the death loop, where DEATH zeroes DELTA) wraps the same way on the BBC, which then always divides
 # (stlk's BRA), while the port took the log path (session s00036 iter 3051: one star killed too many). lz_lg reads z
 # from C (LD L,C, patched in as 0x2669).
-_z8=_z8.replace('lz_o8t:','lz_z8:\nLD A,D').replace('lz_ksto','lz_kstz').replace('lz_yro','lz_yrz').replace('lz_kcto','lz_kctz')
 O('M',0x392C,0x3B69,f'''LM_393D:
 CALL LM_2FA4
 LD A,(117)
@@ -1450,7 +1415,7 @@ JR Z,lz_z2
 LD (mzl_d+1),A
 CALL lz_clr
 LD HL,mzdc
-LD DE,4
+LD DE,2
 LD B,64
 lz_dcl:
 LD (HL),C
@@ -1587,7 +1552,6 @@ LD (lz_b6+1),A
 LD (lz_b9+1),A
 XOR 128
 LD (lz_b4+1),A
-LD (lz_b8+1),A
 AND 128
 LD (lz_b5+1),A
 LD (lz_b7+1),A
@@ -1696,8 +1660,8 @@ XOR A
 JR lz_r
 {_body}
 {_exit}
-{_rare}
-{_z8}''')
+{_o8}
+{_rare}''')
 def _mulw(t):
     # DE = A*B for any A (sums up to 510 use the upper table half). Clobbers A C H L.
     return f'''LD C,A
@@ -2039,6 +2003,7 @@ DJNZ zes_1
 POP BC
 LD D,B
 LD E,B
+zes_x:
 POP AF
 LD A,1
 DEC A
@@ -2051,10 +2016,7 @@ CALL zxl
 LD (HL),D
 INC E
 JR NZ,zes_g
-POP AF
-LD A,1
-DEC A
-RET''')
+JR zes_x''')
 
 # ---- RRL1: draw the 8 glyph rows of a character at (SC), straight into the CPC screen (one zxl for the
 # cell). Each nibble is doubled into both pixel planes, AND COL, EOR onto the screen. Leaves W = the low
