@@ -2167,3 +2167,34 @@ from 873E to f_reset.  The remade mask (LMDBG=223: snaps 6363..6456 now resolve 
 the old one in 386 bits (376 dead -> live); mn2 with it and POISON=1 is IDENTICAL through 12000 iterations.  Other
 sessions' masks may hold the same kind of hole (a POISON-only failure on &06-&27 or &D2-&E1): remake them with this
 livemask.mjs.
+## Cold code R6: getzp, dead 6502 leftovers by an all-iterations census, dead loops and trampolines (role cold, round 6, 13 December 2026, on master af40386)
+Files: 70_cold 72_gM 10_platform 11_disc.  Leads from R5 first (getzp, 914D), then R5's dead-state technique on
+72_gM and 70_cold.  Tools (scratch coldR6_w, coldR6_emu): cpce/cpca with two local options (not committed):
+ZPWIN=addr (every write/read of &90-&EF while getzp's swap is in force, i.e. between the two swaps; the toggle is
+getzp's first store, &0390) and DSALL=1 (the DSTORE census counts every iteration, not only flight ones, so docked and
+UI code are covered too); dsq.py joins the gate's and the 36 cov sessions' censuses per store instruction of these files
+(w = bytes written, d = dead, recorded readers); liveall.py counts, per snapshot byte, the snapshots where it is live.
+| change | cb.py code | gate POISON=0 |
+|---|---|---|
+| master af40386 | 66704 | 59086 |
+| getzp (B7c 8040) gone, with czosc's two calls around DOSCLI and NEWBRK's: on the CPC nothing between the two swaps touches &90-&EF (DOSCLI, zdos, zcat's CHPR / F_CHAR / glyph path; by hand, and ZPWIN over all 36 cov sessions: 0 writes, 0 reads in 135 swap windows), so the pair is the identity on the game's zero page.  getzp's exit A = 9 / X = &F0 is reloaded at every site before a read; its carry (set) is kept by DOSCLI's new SCF; its Y was the BBC MOS's &EF byte (not reproducible, unread).  It also ends a latent hazard: link.py puts fixed code and data at &0380-&03FF (57_gB4c's PLUT gc_pu*, 50_b4's B83A in this layout) and the swap overwrote it for every disc command.  GC2 (914D) loads its callers' common A = QQ29, Q = A itself; SVE's store of X to the BBC's stack byte (LM_2F55, unread); NEWBRK's LD A,4; rfile's X keep (LD A,C / LD C,A) | 66647 (-57) | 59086 |
+| dead 6502 leftovers (live masks dead at every snapshot of every session, no reader in the gate's and 36 sessions' all-iteration census, each read by hand): BOMBOFF's line loop (below), MLS1's P = X and MLU2's P = A AND &7F (every exit writes P; 2.0M and 0.5M dead writes in the sessions), STARS6's YY / YY+1 / ZZ (rewritten before any read), TT111's S, LCASH's T1, GC2's P, TT16's QQ19 / QQ19+1, TT182's K+1, SVE's K..K+3 (the checksum bytes), the title loop's first LM_2F1C = 0, T_KPRE's two &F4 stores (missed in R5), the polygon x scan's RZ_T0 (10_platform), the dashboard clear's SC = &7000 (10_platform), rfile's Y = 255 | 66530 (-117) | 59084 |
+| BOMBOFF (M 3603): with QQ11 = 0 (its own test) and GFORCE = 0 (non-zero only inside HFS1, which never calls it), H_LL's hook LM_2953 always returned at once, so the 10-point line loop drew nothing and only made X1..Y2 / XX12 (dead): loop and hook gone, exit A = Y = 10, Z and carry set as the loop left them (BOMBL2's DORND reads the carry); the lightning is F_BOMB's | (in the row above) | |
+| G_ trampolines with one caller whose exit A = 4 / N Z is unread: G_BOMB (274B; H_BOMB jumps to F_BOMB, which reads no A), G_HANGAR (2772; HALL calls F_HANGAR, reads no A; DORND next reads only the carry, the same), G_LL42 / G_EE31 (26AB / 26BE; H_EE31 calls F_ itself: gmhee9 reloads A and the flags, LL9's bzlogk starts with OR A) | 66506 (-24) | 59086 |
+Totals: cb.py code 66704 -> 66506 (-198), data 21421 (same); link.log segs after fixed-hole packing 65298 -> 65249
+(layout: the packing moved 2143 bytes here, 2671 on master); runtime unchanged (87 bytes free in this layout).
+Gate POISON=0 59086 -> 59086 (the MLS1 / MLU2 / STARS6 / TT111 stores: a few NOPs saved, within layout noise), live+POISON
+pass; farcheck 0 / --all 0 at each step.
+Not taken / left:
+- census "dead" in the gate alone is weak evidence: T_KFRAME's tA store (LM_24D4) and TT123's first QQ19+4 store (8BD2)
+  were all-dead in the gate yet have readers on rare paths (gmtkf7; the overflow exits); both kept.  Kept too though
+  all-dead in the 36 sessions: game-state stores (RES2's QQ12, DFAULT's QQ11, the sun heap's LSX2/LSY2 = &FF, LAUN's
+  &087A, the sell screen's QQ17 = 0, TT213's XC = 0) and the docking computer's RAT2 = 0 (gmph3: TACTICS' gmt11 can read it).
+- the other G_ trampolines (2698, 26D1, 26E4, 26F1, 2712, 2725, 2765) return gback's A = 4 / N Z into callers in 57_gB4c
+  or through hook tails whose readers were not traced (2712's caller reads A); ~6 bytes each where it holds.
+- z80flow dead_insn findings left: B/D zeroings (unsound after LDIR), the FDC's INC C (port), Y/X exits feeding other
+  roles' callees (1 byte each).
+Sessions on the final build (f92911e's tree, frozen): all 36 replayable cov sessions IDENTICAL with POISON=1 except mn2,
+which differs from iteration 6457 with POISON=1 on master af40386's build too (the same bytes: FRIN, QQ14, the cargo;
+a master POISON sensitivity to look at, not this round's), and is IDENTICAL without POISON on this build.  Earlier:
+sc1 sv2 dd1 IDENTICAL on step 1, and the census run (base build, ZPWIN + DSALL) IDENTICAL on all 36.
