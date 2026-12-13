@@ -2352,4 +2352,10 @@ flight-only PROF/PROFCNT as before (ann.py, cmpf.py).
 | LOOK1 / LQ's hook test (gc_lqh) shared; ZES's exit (zes_x), BOX's exit (gc_bl9), k_settle's row store (gk_st), czdl6 / czdlK's last store shared | -17 | 0 |
 | DASC's separator test by CPIR over hds_t (5 bytes after CHPR's JP, its own override; farcheck would report XSEG if a layout split them) | -5 | 0 |
 Totals: cb.py code 65830 -> 65314 (-516), data 21421 (same); segs after fixed-hole packing 64587 -> 64031 (-556); gate POISON=0 58947 -> 58946 (by annotation these files about -5 NOPs/iter, the stardust +3, mzdc -4, LL9 +5: none of the role budget spent), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00629 s00633 IDENTICAL on the final build (own live masks).
+Merged with master 457f306 (cold R7): the lighting set-up (45_hot, B4 BC1C) asserted that its fix0 workspace LB4_BE4E..
+LB4_BE61 sits in one page (8-bit L steps), and the merged layout put it across &BF00: the code now uses 16-bit pointer
+loads and steps (+5 bytes, the assertion gone).  Against master 457f306: cb.py code 65740 -> 65227 (-513), data 21421;
+segs after fixed-hole packing 64652 -> 64127 (-525); gate POISON=0 58938 -> 58951 (+13, layout: these files about -5 by
+annotation), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00629 s00633
+IDENTICAL on the merged build.
 Checked and left: hot copies that a shared routine or loop would price under 5 B/NOP (NORM's three TIS divisions ~2.7, MVEIT's quarter-square products ~1.9, MALW's LDI copies ~1.2, the stardust's mz4 / mz5 chains ~1.2, DVL3's unroll ~2.5, SPS2's quotient table by multiply ~1.8, PROJ's two coordinates by one routine ~4.4, the zmw_n0 / zmw_pl tails ~2.5); LB4_B9BF's @C LM_291C : RET is not a tail call (H_ hook: zdrop drops its caller's frame); KILLSHP / NWSHP's "counted ship" test as a predicate (bigger); k_settle's two gk_full halves as a loop (-3).

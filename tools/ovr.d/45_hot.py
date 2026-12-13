@@ -479,8 +479,9 @@ O('B6',0x99C7,0x9A2A,'XOR A\nLD (LB6_995E),A\n'+_gmv(True)+'RET')
 # on the fall into lv_ll (52_b4light), which needs neither. All zero: X = A = 0, Z set, to ls_rot as the BEQ.
 refs['M'].add(0x7000); refs['M'].add(0x7200)
 for _a in (0xBE44,0xBE45,0xBE46,0xBE47,0xBE48,0xBE49,0xBE4A,0xBE4B,0xBE4E,0xBE50,0xBE53,0xBE56,0xBE57,0xBE58,0xBE59): refs['B4'].add(_a)
-O('B4',0xBC1C,0xBD26,'''ASSERT HIGH(LB4_BE4E)==HIGH(LB4_BE59)
-XOR A
+# (R7) no same-page assumption on the BE4E..BE61 workspace (fix0 data: a relayout put it across a page): 16-bit
+# pointer loads and steps, +5 bytes
+O('B4',0xBC1C,0xBD26,'''XOR A
 LD (LB4_BE4B),A
 LD HL,0x0CCF
 LD A,(0x0842)
@@ -500,39 +501,39 @@ LD A,(HL)
 LD (DE),A
 AND 0x7F
 LD (HL),A
-INC E
-INC L
-INC L
-INC L
+INC DE
+INC HL
+INC HL
+INC HL
 DJNZ hls_1
-LD L,LOW(LB4_BE4E)
+LD HL,LB4_BE4E
 XOR A
 LD B,9
 hls_2:
 OR (HL)
-INC L
+INC HL
 DJNZ hls_2
 JR NZ,hls_4
 POP DE
 @J LB4_BBE4
 hls_4:
-LD L,LOW(LB4_BE50)
+LD HL,LB4_BE50
 LD A,(HL)
-LD L,LOW(LB4_BE53)
+LD HL,LB4_BE53
 OR (HL)
-LD L,LOW(LB4_BE56)
+LD HL,LB4_BE56
 OR (HL)
 AND 0x40
 JR NZ,hls_5
-LD L,LOW(LB4_BE4E)
+LD HL,LB4_BE4E
 LD B,3
 hls_4a:
 SLA (HL)
-INC L
+INC HL
 RL (HL)
-INC L
+INC HL
 RL (HL)
-INC L
+INC HL
 DJNZ hls_4a
 JR hls_4
 hls_5:
