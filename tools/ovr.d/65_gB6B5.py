@@ -554,7 +554,7 @@ JR C,gbr_wr2
 LD (HL),A
 gbr_wr2:
 LD A,C
-LD (9),A
+LD (0xE7),A
 LD (LB5_ABD3),A
 SUB E
 CP 16
@@ -885,8 +885,8 @@ LB5_AAF1:
 @J  LB5d_82CD''')
 
 # ---- R_SPAN (B0C0-B0D9): r_rowset (RZ_Y = Y) in line; exits are dead (the sights' hztk and T_SPAN's tback reload).
-O('B5',0xB0C0,0xB0D9,'''LD HL,8
-LD A,(9)
+O('B5',0xB0C0,0xB0D9,'''LD HL,0xE6
+LD A,(0xE7)
 CP (HL)
 RET C
 LD A,E
@@ -932,7 +932,7 @@ CP (HL)
 JR C,gbr_dp2
 LD (HL),E
 gbr_dp2:
-LD A,(8)
+LD A,(0xE6)
 LD C,A
 LB5_B5F1:
 @J  LB5_9762''')

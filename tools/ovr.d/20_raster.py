@@ -95,7 +95,7 @@ def _spanloop(t,j):
     t=t.replace(a,f'AND 0xFC\nRRCA\nRRCA\nCPL\nAND 63\nINC A\nLD ({j}+1),A\n')
     return t.replace(b,f'{j}:\nLD B,1\nJR {j}t\n{j}l:\nLD (HL),D\nINC L\n{j}t:\nDJNZ {j}l\nLD B,{_RM}\n')
 # r_spc: X = xl, R_XR, RZ_COL, RZ_Y
-O('B5',0x9762,0x9813,f'''LD A,(9)
+O('B5',0x9762,0x9813,f'''LD A,(0xE7)
 LD E,A
 LD A,(22)
 JP zspan
@@ -2040,7 +2040,7 @@ ADD A,0x11
 LD H,A
 LD L,0xF5
 ADD HL,DE
-LD A,(8)
+LD A,(0xE6)
 CP (HL)
 JR NC,zmd_1
 LD (HL),A
@@ -2051,7 +2051,7 @@ LD B,0
 LD H,A
 LD L,0xB5
 ADD HL,DE
-LD A,(9)
+LD A,(0xE7)
 CP (HL)
 JR C,zmd_2
 LD (HL),A
@@ -2081,7 +2081,7 @@ LD L,0xF5
 ADD HL,DE
 LD A,(HL)
 LD (HL),0xFF
-LD (8),A
+LD (0xE6),A
 LD H,0x10
 LD L,E
 LD (HL),A
@@ -2093,7 +2093,7 @@ LD L,0xB5
 ADD HL,DE
 LD A,(HL)
 LD (HL),B
-LD (9),A
+LD (0xE7),A
 LD H,0x1D
 LD L,E
 LD (HL),A
@@ -2180,19 +2180,20 @@ for _a in (0x99C9,0x99BB,0x99D7,0x99DA,0x99DB,0x99DC,0x99C2,0x99C3,0x99DF,0x99C5
 assert _wcl.endswith('\nRET') and _wcl.count('\nRET C\n')==1
 _wcl=_wcl[:-4].replace('zwc_','zwd_').replace('\nRET C\n','\nJR C,zwd_x\n')
 assert 'RET' not in _wcl
+# (frameZP) the window as immediates (R_CT = 1, R_CB = 191: F_FRAME's ff5 sets them and in the window nothing else
+# writes &0D, and &0C only T_GAME putting back what it kept; R_DISCROWS runs only in the window -- cpce census over the
+# gate and all cov sessions), as R_POLY's and R_DOT's clips: no frame code reads &0C/&0D now
 O('B5d',0x8019,0x808C,'''@J C LB5_BABB
-LD HL,12
 LD A,(4403)
-CP (HL)
+CP 1
 JR NC,dsc_t1
-LD A,(HL)
+LD A,1
 dsc_t1:
 LD C,A
-INC L
 LD A,(4404)
-CP (HL)
+CP 191
 JR C,dsc_t2
-LD A,(HL)
+LD A,191
 dsc_t2:
 CP C
 JR NC,dsc_t3

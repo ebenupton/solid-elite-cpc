@@ -1,7 +1,9 @@
 # Frame layer (B6) and polygon window (A) native rewrites.  Label prefix fz.
 # B6 lives in one segment: plain JP/CALL inside B6 only.
 #
-# Zero page used by the frame layer (FZ = &D2..&E1): fz_p &D2, fz_q &D4, fz_n &DF, fz_t &E0, fz_u &E1.
+# The frame layer's FZ (the BBC's &D2..&E1) is at &EF..&FC here (frameZP: BBC address + &1B, out of the game's zero
+# page; see _hzw below): fz_q &EF, fz_dl &F1, fz_ft &F5, fz_dt &F7, fz_i &F9, fz_n &FA, fz_t &FB, fz_u &FC; f_dots' fz_p &F3.
+# R_XL/R_XR (&08/&09) are &E6/&E7.
 # Clip window: R_CL &0A, R_CR &0B, R_CT &0C, R_CB &0D.  R_NDISCL &0F00 (page), R_NDISCR _NDR (page, 20_raster.py; the BBC's &1135 is R_PTA only), R_NDT &1133, R_NDB &1134.
 
 _fz_items={(i.map,i.addr) for i in items}
@@ -939,9 +941,9 @@ CP 192
 JR NC,fzt10
 LD E,A
 LD A,255
-LD (8),A
+LD (0xE6),A
 XOR A
-LD (9),A
+LD (0xE7),A
 CALL gz_mdy
 LD A,(LB6_8000)
 LD C,A
@@ -987,7 +989,7 @@ LD D,B
 RET
 fzt_row1:
 LD A,C
-LD (0xDE),A
+LD (0xF9),A
 CALL fzt_rowp
 LD E,31
 fzt12:
@@ -998,16 +1000,16 @@ LD A,(HL)
 OR A
 JP P,fzt17
 LD A,E
-LD (0xE1),A
+LD (0xFC),A
 ADD A,A
 ADD A,A
 ADD A,A
-LD (8),A
+LD (0xE6),A
 OR 7
-LD (9),A
+LD (0xE7),A
 CALL fzt_clipx
 JR NC,fzt16
-LD A,(0xDE)
+LD A,(0xF9)
 ADD A,A
 ADD A,A
 ADD A,A
@@ -1030,9 +1032,9 @@ LD A,E
 AND 7
 JR NZ,fzt13
 fzt16:
-LD A,(0xE1)
+LD A,(0xFC)
 LD E,A
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD B,0
 LD HL,LB6_8001
@@ -1046,7 +1048,7 @@ LD (HL),A
 fzt17:
 DEC E
 JP P,fzt12
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD B,0
 LD HL,LB6_B5D5
@@ -1061,7 +1063,7 @@ XOR (HL)
 LD (HL),A
 RET
 fzt_rowp:
-LD A,(0xDE)
+LD A,(0xF9)
 LD L,A
 LD H,0
 ADD HL,HL
@@ -1076,7 +1078,7 @@ RET
 ; (raster R6) the clip window is F_FRAME's constant (f_text1 runs only inside F_FRAME, after its window set):
 ; CL = 2, CR = 253 as immediates (raster R5's (W))
 fzt_clipx:
-LD HL,8
+LD HL,0xE6
 LD A,(HL)
 CP 2
 JR NC,fztc1
@@ -1175,7 +1177,7 @@ LD (HL),A
 RET
 fzt2_w:
 LD A,C
-LD (0xDE),A
+LD (0xF9),A
 LD (LB6_80F6),A
 LD A,E
 CALL fzt2d8
@@ -1185,7 +1187,7 @@ LD A,0xFF
 RET
 fzt2_gen:
 LD A,0xFF
-LD (0xDE),A
+LD (0xF9),A
 LD A,(LB6_80F4)
 ; rows f_thi..f_tlo with characters (F_TMR <> 0), top down
 ASSERT HIGH(LB6_B5D5)==HIGH(LB6_B5D5+23)
@@ -1224,7 +1226,7 @@ LD D,0
 RET NZ
 ; no row changed for either buffer: the rows looked at become those with characters (none: &FF, 0);
 ; f_thn (the first row found) was noted on the way
-LD A,(0xDE)
+LD A,(0xF9)
 LD (LB6_80F4),A
 OR A
 LD A,0
@@ -1235,14 +1237,14 @@ LD (LB6_80F5),A
 RET
 ; row C (B = 0): fz_i = C (the first row found is f_thn)
 fzt_row2:
-LD A,(0xDE)
+LD A,(0xF9)
 OR A
 JP P,fzt2r1
 LD A,C
 LD (LB6_80F6),A
 fzt2r1:
 LD A,C
-LD (0xDE),A
+LD (0xF9),A
 LD HL,LB6_8001
 ADD HL,BC
 LD A,(LB6_80F1)
@@ -1356,7 +1358,7 @@ LD D,A
 LD E,L
 fzt27:
 ; columns E down to D: (F_TM + 32r) + E, E wrapping as the 6502's Y does
-LD A,(0xDE)
+LD A,(0xF9)
 RRCA
 RRCA
 RRCA
@@ -1399,7 +1401,7 @@ INC HL
 DJNZ fzt_o8l
 RET
 fzt2x:
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD B,0
 RET
@@ -1430,7 +1432,7 @@ LD A,E
 DEC A
 CP 30
 JR NC,fzgk
-LD A,(0xDE)
+LD A,(0xF9)
 LD D,A
 OR A
 JR Z,fzgk_y
@@ -1466,7 +1468,7 @@ JP gzgu
 fzgk_km:
 PUSH BC
 PUSH DE
-LD A,(0xDE)
+LD A,(0xF9)
 ADD A,A
 ADD A,A
 ADD A,A
@@ -1486,7 +1488,7 @@ CP 30
 SBC A,A
 JP Z,fzgk_x
 fzgk_y:
-LD A,(0xDE)
+LD A,(0xF9)
 LD D,A
 ADD A,A
 ADD A,A
@@ -1603,6 +1605,17 @@ _hzw=[a for a in list(range(6,0x28,2))+list(range(0xD2,0xE2,2)) if a not in _hzx
 # -- f_sdot's division, hzp_clc's, the colours -- go unread).  &0F and &10 are: one word at &0F in place of &0E and &10.
 _hzw=[0x0F if a==0x0E else a for a in _hzw if a not in (0x10,0x22)]
 assert len(_hzw)==15
+# (frameZP) The frame's own scratch is out of the game's zero page, in the page-0 tail &E4-&FC that no game code
+# reads or writes on the CPC (the BBC's compared zero page ends at &E3; &FD/&FE are the disc code's): R_XL/R_XR
+# &08/&09 -> &E6/&E7 (20_raster, 60-61_frame, 65_gB6B5, 66_gB6S), FZ &D4-&E1 -> &EF-&FC (+&1B: fz_q &D4, fz_dl &D6,
+# fz_ft &DA, fz_dt &DC, fz_i &DE, fz_n &DF, fz_t &E0, fz_u &E1; 60-61_frame, 66_gB6S, 67_gB6F) and f_dots' &D2 ->
+# &F3.  Still page 0, so the H = 0 / L-relative accesses keep working.  The words whose every in-window access was
+# the frame's (a cpce census of every zero-page access by PC, in and out of the window, over the gate and all cov
+# sessions: no site runs both in and out of it, no read before the frame's first write in a window, no game code
+# called from the frame -- LL42P, PTCLS through T_GAME -- touches them) need no keep now.  Not R_COLE/R_COLO &06/&07
+# (&E4/&E5 are kept for them): 57_gB4c's k_pre (gk_t1, in the window) reads them too.
+_hzw=[a for a in _hzw if a not in (0x08,0xD2,0xD4,0xD6,0xDA,0xDC,0xDE,0xE0)]
+assert len(_hzw)==7
 _fzO('B6',0x84D1,0x85C6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
 _fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
 
@@ -2116,14 +2129,14 @@ LD (HL),255
 LD A,(LB6_80C6)
 LD (6),A
 LD A,108
-LD (8),A
+LD (0xE6),A
 LD A,117
-LD (9),A
+LD (0xE7),A
 CALL fzsg_spn
 LD A,139
-LD (8),A
+LD (0xE6),A
 LD A,148
-LD (9),A
+LD (0xE7),A
 CALL fzsg_spn
 LD A,(LB6_80C6)
 AND 0x88
@@ -2302,8 +2315,8 @@ LD A,(LB6_8FC2)
 OR A
 JR Z,gzsh_end
 LD B,A
-LD HL,(0xDA)
-LD DE,(0xD6)
+LD HL,(0xF5)
+LD DE,(0xF1)
 gzsh_lp:
 LD A,(DE)
 OR A
@@ -2324,11 +2337,11 @@ LD (LB6_8FC3),A
 LD D,0
 JP LB6_90AC
 gzsh_f:
-LD (0xE0),A
+LD (0xFB),A
 LD C,A
 LD A,(HL)
 AND 15
-LD (0xDF),A
+LD (0xFA),A
 CP 3
 JR C,gzsh_nx
 LD (0x0FC8),A
@@ -2363,7 +2376,7 @@ PUSH DE
 CALL gzfc
 POP DE
 gzsh_cr:
-LD A,(0xDF)
+LD A,(0xFA)
 LD B,A
 LD H,1
 ; (size) the face's vertices (3..8) by a loop, IX = the X/Y store pointer (&EC0+i, &EE0+i): +5 NOPs a vertex,
@@ -2397,7 +2410,7 @@ CALL NZ,hzsh_h16
 LD A,(hzsh_m)
 OR A
 CALL NZ,hzsh_z16
-LD A,(0xE0)
+LD A,(0xFB)
 BIT 6,A
 JR Z,gzsh_dr
 CALL LB6_97B8
@@ -2419,7 +2432,7 @@ hzsh_z16:
 LD A,(gzsh_hi)
 OR A
 RET NZ
-LD A,(0xDF)
+LD A,(0xFA)
 LD B,A
 LD HL,hzsh_m
 CP (HL)
@@ -2436,7 +2449,7 @@ INC L
 DJNZ hzsh_z1
 RET
 hzsh_h16:
-LD A,(0xDF)
+LD A,(0xFA)
 LD HL,hzsh_m
 CP (HL)
 JR C,$+3
@@ -2450,7 +2463,7 @@ INC HL
 INC HL
 INC HL
 EX DE,HL
-LD A,(0xDF)
+LD A,(0xFA)
 LD B,A
 LD C,0xD0
 hzsh_h1:
@@ -3140,7 +3153,7 @@ LD A,(LB6_8FC2)
 OR A
 JR Z,fzpj2
 LD C,A
-LD HL,(0xD6)
+LD HL,(0xF1)
 LD DE,0x14
 LDIR
 LD E,A
