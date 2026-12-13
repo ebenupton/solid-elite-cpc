@@ -2130,3 +2130,43 @@ Not taken / left:
 - &F4 is still written in other roles' files: 45_hot (2 sites, hot), 43_logic4 (3), 57_gB4a (17: zto4/gmto7x/gmto7s calls and stores), 57_gB4b (1), 57_gB4c (2), 60_frame (5), 22_raster3 (1).  All dead by the argument above: each LD A,n : LD (&F4),A (5 bytes) can go where A is dead after, else the store (3); each CALL zto4 (3 bytes, now a bare RET) can go; CALL gmto7x : @J t can become @J t where t drops no return address, and CALL gmto7s : @J t becomes SCF : @J t.  Worth ~100 bytes and a few NOPs.
 - getzp (8040, the &90-&EF swap around disc commands: czosc, NEWBRK) looks removable (the native disc code uses none of &90-&EF and the swap buffer at &0390 is read by nothing else), but zcat prints through CHPR between the swaps, whose ZP writes the swap now discards: needs a check of every ZP byte CHPR and F_CHAR write in &90-&EF (~37 bytes).
 - RPROF/WPROF (cpce) over the gate and the cov sessions lists the fixed-RAM bytes written and never read: apart from buffers, SMC slots and VNT3, nothing in these files.
+
+## Ships, frame layer and planet files for size, round 6, 12-13 December 2026 (role shipsB6, fresh eyes, on master af40386)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3.  Base: cb.py 66704 + 21421, link
+"segs" after fixed-hole packing 65298, gate POISON=0 59086.  Angle: round 5's two veins (a constant invariant; dead
+6502 state) applied to these files, each proved, not inferred.
+(W) the clip window.  R_CL, R_CR, R_CT, R_CB (&0A-&0D, which are Elite's SC, SCH, P, P+1 between frames) are 2, 253,
+1, 191 wherever PC_ROWS (f_discs, through rwsrd), R_POLY's 16-bit path (T_POLY: f_ships, ff_lin, fin/detail items,
+the hangar's fh_rect), R_LINE / rl_gen (T_LINE: f_lines, f_line8, f_poly2) and R_DOT (T_DOT: f_dots, f_sdot, and
+F_PDOT inside T_GAME's PTCLS) run: F_FRAME sets the window at ff5 before any of them, nothing else in the frame
+writes SC/SCH/P+1, and P (= R_CT) is written by FMLTU only, which T_GAME puts back (GPCT, 1 in the frame).  Proved
+on a trap build (every changed site checked all four bytes and wrote row 31, which stops cpce/cpca, on any other
+value): gate live+POISON and all 35 replayable cov sessions IDENTICAL, no trap.  Dead stores: cpce's DSTORE census
+(scratch shipsR6_tools: full.sh runs cov replays with DSTORE, dsj.py / dsread.py / dsall.py join them with the gate's
+by (file, label, k-th instruction), endonly.py lists stores dead everywhere but each session's last write).  The
+census covers flight iterations only: every store taken runs only in flight (frame layer, PF_HOOK, pc_circ).
+| change | cb.py bytes | NOPs/iter |
+|---|---|---|
+| (W) PC_ROWS' cache keys without the window (zck2 / zck3: two 16-bit compares and their two stores at zcmiss); ztlc / ztrc compare with 2 / 253 | -36 | ~-15 |
+| (W) 64_gB6A: xok's row clamp (1 / 191), r_cr1 = 254, gba_ck / gba_eg's CL / r_cr1, R_LINE's trivial accept (HL = &FD02 / &BF01), rl_gen's y clamp and its two window words (B0FC / B0FE: &FD02 and &BF01, swapped by the major axis) as immediates | -20 | ~-5 |
+| (W) R_DOT's pixel clip (gbr_pc) as immediates, the carry kept at every exit (PTCLS's DORND) | -2 | ~-5 |
+| dead by census (no read in the gate or any of the 36 sessions): pf_tilt's &20/&21 leftovers (the z component's m high byte and m>>2 low byte, ~300K stores), r7_go8's RZ_T1 (&21), R_DISC2's strip R_XL (&08); f_ship's f_f (B6 &8FC3: no reader in the port at all) | -26 | ~-7 |
+| F_PDOT's R_CT = GPCT (dead once R_DOT's clip is immediates: 122,695 stores in the sessions, none read); pc_circ's &1D = &70 (dead in the gate and in every session but each one's last write) | -10 | ~0 |
+| 63_data: f_behind's fb_x .. f_bdx and f_gy (B6 &9795-&979C, &95AB; R5 kept them for PDESC's scan, which cold R5 cut to 26..1) | -9 data | 0 |
+Totals (against master af40386): cb.py code 66704 -> 66610 (-94), data 21421 -> 21412 (-9): -103; link.log segs after
+fixed-hole packing 65298 -> 65112 (-186: the data drop moved the partition); gate POISON=0 59086 -> 59049 (-37),
+live+POISON pass, farcheck 0 / --all 0 at every step.  By annotation (flight PROF, NOPs/iter): 30_planet 8288.7 ->
+8263.2, 31_planet2 870.9 -> 860.6, 32_planet3 1602.3 -> 1597.2, 64_gB6A 49.7 -> 49.0 (65_gB6B5 / 67_gB6F move only by
+attribution: R_INIT's piece now lists a neighbour's unit, and the frame wait): about -40, none of the role's 150 spent.
+Sessions: the trap build and step 2's build all 35 replayable cov sessions IDENTICAL; final build all 36 sessions/cov IDENTICAL.
+Left / for other roles:
+- (W) also holds for code outside these files: 10_platform's r7_pf16 x scan (LD A,(0x0A) / (0x0B): cold), 60_frame's
+  gzp / fzq and 22_raster3 (raster) where they still read the window.  With F_PDOT no longer setting R_CT, T_GAME's
+  GPCT save / restore (72_gM, 12 bytes) and F_FRAME's window stores (62_frame3) may have no reader left: check with
+  the census before taking them.
+- Census stores dead in flight but in docked/text code (67_gB6F's LB6_82D8 / LB6_AC5E: LM_22BF/C0/B7, &10; gbf_ct1's
+  LB6_80F0; gbf_n8's LB6_8000): the census does not cover docked iterations and those variables have docked readers.
+- Stores dead but for one write per session (R_DISC2's LB5_ABD3 at gbr_wr2, 67_gB6F gbf_cd1/cd3's &78/&88/&8A):
+  end-of-replay or real snapshot liveness cannot be told apart from the counts; &1D was taken because its replays
+  (20 sessions) all stay IDENTICAL.
+- 30_planet still carries the source of overrides 32_planet3 pops (A514, A7A4, A94B, A96F, AA05): no bytes.

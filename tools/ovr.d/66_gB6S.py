@@ -859,6 +859,8 @@ RET''')
 
 # ---- F_PDOT (B6 842D): particle dot X, Y (A = Y on entry), white, top R_CT = GPCT, ACCCON | GPX, size 3 (ZZ < 80) or 2;
 # K3..K3+3 kept.  Out: A = K3, X, Y, carry as T_DOT leaves them.
+# (R6) R_CT is not set from GPCT: R_DOT's clip is immediates now (65_gB6B5), so nothing reads it before T_GAME
+# puts P back (cpce DSTORE over the cov sessions: 122,695 stores, none read)
 O('B6',0x842D,0x8469,'''LD E,A
 LD HL,(0x14)
 PUSH HL
@@ -866,8 +868,6 @@ LD HL,(0x16)
 PUSH HL
 LD HL,0xFFFF
 LD (0x06),HL
-LD A,(LM_22BC)
-LD (0x0C),A
 LD A,(LM_22BB)
 CALL zacc_tsb
 LD A,(0x82)

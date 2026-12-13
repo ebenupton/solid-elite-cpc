@@ -21,11 +21,11 @@ O_D,O_HX,O_HY,O_R,O_T,O_V,O_CN,O_RC=10,6,8,12,14,16,18,20
 _t=f'''LD A,({PCN_})
 CP 3
 RET NC
-LD HL,0x1D
-LD (HL),0x70
-LD L,0x1F
+LD HL,0x1F
 LD (HL),0x72
 '''
+# (R6) &1D (the 6502's pointer high byte, &70) is not stored: written by pc_circ only, never read (cpce DSTORE: the
+# gate and every cov session, all dead but each session's last write); &1F = &72 is read
 # (pcl1, the magnitudes >> 2, signs and non-zero flags, and pm_tt, is done by pf_tilt: 31_planet2.py; PC_N < 3 here
 # always, as PF_HOOK makes at most three records)
 _t+=f'''LD A,({PC_T})
