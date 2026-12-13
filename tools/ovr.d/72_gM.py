@@ -2008,11 +2008,12 @@ LM_2406:
 @J  LM_22D4""")
 # (R7) T_GAME's ACCCON X bit (GPX) by AND 4 without keeping the carry: neither callee reads it (PTCLR 98B9 loads
 # and RRCAs first; LL42P's bzxt16 / XOR A), so the PUSH AF : LD L,A : POP AF : LD A,L dance is gone
+# (frameZP) GPCT (&22BC) no longer keeps R_CT (&0C) round the game call: no frame code reads &0C (R_DISCROWS, R_POLY,
+# R_DOT clip with immediates), and the cpce census over the gate and all cov sessions saw no in-window access to &0C
+# but ff5's write and this keep; F_FRAME does not keep &0C either (dead at MLOOP)
 O('M',0x240C,0x2440,"""LD L,A
 LD H,C
 LD (gmtgm+1),HL
-LD A,(12)
-LD (LM_22BC),A
 LD A,(zaccv)
 AND 4
 LD (LM_22BB),A
@@ -2023,8 +2024,6 @@ gmtgm:
 CALL zbadcall
 LD HL,LM_22BD
 INC (HL)
-LD A,(LM_22BC)
-LD (12),A
 LD A,(LM_22BB)
 CALL zacc_tsb
 @J  LM_22D4""")
