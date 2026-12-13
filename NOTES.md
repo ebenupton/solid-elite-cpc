@@ -2152,13 +2152,19 @@ census covers flight iterations only: every store taken runs only in flight (fra
 | (W) R_DOT's pixel clip (gbr_pc) as immediates, the carry kept at every exit (PTCLS's DORND) | -2 | ~-5 |
 | dead by census (no read in the gate or any of the 36 sessions): pf_tilt's &20/&21 leftovers (the z component's m high byte and m>>2 low byte, ~300K stores), r7_go8's RZ_T1 (&21), R_DISC2's strip R_XL (&08); f_ship's f_f (B6 &8FC3: no reader in the port at all) | -26 | ~-7 |
 | F_PDOT's R_CT = GPCT (dead once R_DOT's clip is immediates: 122,695 stores in the sessions, none read); pc_circ's &1D = &70 (dead in the gate and in every session but each one's last write) | -10 | ~0 |
-| 63_data: f_behind's fb_x .. f_bdx and f_gy (B6 &9795-&979C, &95AB; R5 kept them for PDESC's scan, which cold R5 cut to 26..1) | -9 data | 0 |
+| (not kept at the merge) 63_data: f_behind's fb_x .. f_bdx and f_gy (B6 &9795-&979C, &95AB: R5 kept them for PDESC's scan, which cold R5 cut to 26..1; unread now) | -9 data | 0 |
 Totals (against master af40386): cb.py code 66704 -> 66610 (-94), data 21421 -> 21412 (-9): -103; link.log segs after
 fixed-hole packing 65298 -> 65112 (-186: the data drop moved the partition); gate POISON=0 59086 -> 59049 (-37),
 live+POISON pass, farcheck 0 / --all 0 at every step.  By annotation (flight PROF, NOPs/iter): 30_planet 8288.7 ->
 8263.2, 31_planet2 870.9 -> 860.6, 32_planet3 1602.3 -> 1597.2, 64_gB6A 49.7 -> 49.0 (65_gB6B5 / 67_gB6F move only by
 attribution: R_INIT's piece now lists a neighbour's unit, and the frame wait): about -40, none of the role's 150 spent.
 Sessions: the trap build and step 2's build all 35 replayable cov sessions IDENTICAL; final build all 36 sessions/cov IDENTICAL.
+Merged with master dda7f28 (raster, logicB4, cold R6): cb.py code 65924 (master) -> 65830 (-94), data 21421 (same);
+the shrunk code is mostly fixed-RAM code (the frame layer's low units), so link.log segs after packing stay at
+master's 64587 ([2064, 13268, 14848, 13994, 9864, 10549]).  The fb_x .. f_gy drop (-9 fixed data) was linked on the
+merge too and moved the packing the wrong way (segs 64721, +134: 4 fewer data chunks fit the fixed holes), so it was
+taken out again (it was +- in the round's own layout: 65288 -> 65112); worth retrying on a later layout.  Gate POISON=0
+58985 (master) -> 58947 (-38), live+POISON pass, farcheck 0 / --all 0; all 36 cov sessions IDENTICAL on the merged build.
 Left / for other roles:
 - (W) also holds for code outside these files: 10_platform's r7_pf16 x scan (LD A,(0x0A) / (0x0B): cold), 60_frame's
   gzp / fzq and 22_raster3 (raster) where they still read the window.  With F_PDOT no longer setting R_CT, T_GAME's
