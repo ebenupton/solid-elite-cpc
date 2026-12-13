@@ -436,11 +436,12 @@ O('M',0x297C,0x2992,'JP zsn')        # (SOUS1's exit X = &FF, A = 8: no caller r
                                       # call: the RTS after it (SOUR1, 72_gM) has no other entry and is not emitted)
 # Grind6 calls: the dashboard text-row clear (B4 8CD1-8CF2, the 6502's STA (SC),Y loops over BBC &6A08-&6FF7 through
 # zxl) straight into the CPC screen: char rows 21-23, columns 1-62 of each of the 8 lines (the BBC skips the first
-# column of each even page and the last of each odd one), A = 0 stored.  Leaves SC = &7000, X = Y = 0 as the 6502;
+# column of each even page and the last of each odd one), A = 0 stored.  Leaves X = Y = 0 as the 6502 (R6: not SC =
+# &7000: every SC reader sets it first; census: never read);
 # carry untouched (INC H steps the line).
 # (a counted loop, not 62 stores in line: 3.8 NOPs/iter for 112 bytes; DEC C keeps the carry)
 O('B4',0x8CD1,0x8CF2,'LD A,0\nLD H,0x45\nLD B,8\ngclr_ln:\nLD L,0x41\ngclr_sg:\nLD C,62\ngclr_b:\nLD (HL),A\nINC L\nDEC C\nJR NZ,gclr_b\n'
-  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJR NZ,gclr_ln\nLD (0x0A),A\nLD A,0x70\nLD (0x0B),A\nLD C,B\nLD E,B')
+  +'INC L\nJR Z,gclr_nx\nINC L\nJR gclr_sg\ngclr_nx:\n'+'INC H\n'*8+'DEC B\nJR NZ,gclr_ln\nLD C,B\nLD E,B')
 # Grind6 calls: the hottest compiled LDA #4 : TSB/TRB &FE34 sites in line (x6z ACCINL -> link.py @ACC): the frame's
 # back-buffer select (B6 860C) and the text plotter's (M 2B26/2BE3)
 ACCINL.update({('B6',0x860C),('M',0x2B26),('M',0x2BE3)})
@@ -458,7 +459,8 @@ OR (HL)
 # Grind6 calls: r7_pf16's x scan (A 86B7-86F5, the 16-bit polygon path's trivial reject) native: n = min(R_PN,16)
 # (R_POLY returns first when R_PN = 0, its only caller), RZ_T0 = OR of each vertex's code (1 left of R_CL, 3 inside
 # R_CL..R_CR, 2 right), r7_n stored; X ends &FF; Y kept.  H = &0E, L = R_PXH+X (X < 16, so R_PXL+X = L with bit 4
-# clear); B = R_CL, D = R_CR, E = the codes (DE saved).  T0 = 3 goes on in the compiled y scan (LA_86F5).
+# clear); B = R_CL, D = R_CR, E = the codes (DE saved).  T0 = 3 goes on in the y scan (LA_86F5).  (R6) RZ_T0 is not
+# stored: the y scan (64_gB6A) and R_POLY's caller never read it (census: 0 reads in the gate and the cov sessions).
 O('A',0x86B7,0x86F5,'''LD A,(0x0FC8)
 CP 17
 JR C,cpf_n
@@ -502,7 +504,6 @@ BIT 4,L
 JR NZ,cpf_x
 LD C,0xFF
 LD A,E
-LD (0x20),A
 POP DE
 LD B,0
 CP 3

@@ -2,6 +2,11 @@
 # (build/fit cnt.bin, cf4d049) and modest in the cov session replays. Each block keeps the 6502's A, X (C), Y (E),
 # carry and memory at every entry, exit and call it makes; S/Z are exact where a later branch reads them (the
 # callees here read no flags on entry). Bytes before (compiled) and after are in NOTES.md.
+# (R6) 6502 leftovers not made where nothing reads them (live masks dead at every snapshot, and no reader in the
+# dead-store census, cpce DSTORE with every iteration counted, over the gate and all 36 cov sessions; read by hand):
+# GC2's P (9150: X and Y carry the result), TT16's QQ19 / QQ19+1 (TT103 rewrites both before drawing), TT182's K+1
+# (the chart circle takes K alone), SVE's K..K+3 (the 6502's checksum bytes: A carries the chain, the two TT67 calls
+# print newlines), the title loop's first LM_2F1C = 0 (stored again before any read), TT111's S, LCASH's T1.
 
 refs['M'].add(0x2F1A)      # JSTGY (RESET)
 refs['B7c'].add(0x9886)    # QQ23_C (TT210)
@@ -177,14 +182,12 @@ LD A,(0xE2)
 @C LB7c_8BD2
 LD A,(0x71)
 LD (0xE2),A
-LD (0x6E),A
 POP AF
 LD (0x70),A
 LD A,(0xE1)
 @C LB7c_8BD2
 LD A,(0x71)
 LD (0xE1),A
-LD (0x6D),A
 LB7c_8BB5:
 CALL zicol
 DB 0xAF
@@ -1075,7 +1078,7 @@ RET''')
 refs['M'].add(0x2FC2)      # HANGFLAG
 O('B7c',0x8459,0x853C,'''LD A,0
 @C LB4_B9FB
-@C LM_2772
+@C LB6_B3C8
 @C LB4_A03B
 @J P czha7
 AND 3
@@ -1460,8 +1463,6 @@ cztla:
 LD E,0
 LD HL,0x75
 LD (HL),E
-LD HL,LM_2F1C
-LD (HL),E
 LD A,20
 LD (0x12),A
 CALL zixc
@@ -1653,7 +1654,8 @@ czen4:
 # ---- B7c wfile / rfile (save and load commander: buffer copies by LDIR, a shared name copier czfn), 97F5-9866
 # (czfn takes HL across @C: the @J before it has one space and czfn leaves by JR to the block's last RET, so there is
 # no split point and wfile, czfn and rfile stay one piece: the @C is a plain CALL; a far call's thunk would load HL)
-# (R6) rfile keeps no X over its copy (getzp's X = &F0 is gone; X is reloaded at both of LOD's exits)
+# (R6) rfile keeps no X over its copy (getzp's X = &F0 is gone; X is reloaded at both of LOD's exits) and sets no Y =
+# 255 (LOD's paths reload Y before reading it: LD DE,&FF / DETOK's own, then RDKEY's)
 refs['B7c'].add(0x97BE); refs['B7c'].add(0x97DE)
 O('B7c',0x97F5,0x9866,'''LD HL,0+(LM_36F7+8)
 LD DE,0x087E
@@ -1705,12 +1707,12 @@ LD DE,0x0791
 LD BC,77
 LDIR
 LD D,B
-LD E,255
 czfnr:
 RET''')
 
 # ---- B7c TT182 (short-range chart loop), TT81, TT111 (nearest system: warm, 0.2/iter in the gate, kept tight),
 # readdistnce, dockEd, hyp, TTX111, wW/wW2, TTX110, 8C62-8E29. FLFLLS (LDA #0 : LDY #&FF) and SCALEY2 (RTS) in line.
+# (R6) TT111's loop keeps |dx|/2 in C only: the 6502's S was read by nothing (LL5 writes its own S).
 O('B7c',0x8C62,0x8E29,'''LD A,(0x61)
 LD HL,0x0C35
 SUB (HL)
@@ -1805,7 +1807,6 @@ LB7c_8CE1:
 LD A,B
 LD (0x15),A
 LD (0x23),A
-LD (0x57),A
 LD A,(0x50)
 LD (0x14),A
 LD A,(0x63)
@@ -1852,7 +1853,6 @@ JR NC,cz111a
 NEG
 cz111a:
 SRL A
-LD (0x7B),A
 LD C,A
 LD A,(0x5F)
 INC L
@@ -2009,6 +2009,7 @@ JR LB7c_8DE1''')
 # (hyperspace arrival), TT110 (launch), TT114, SUNLAU, LCASH/MCASH, GCASH/GC2, bay, 8F75-915D. DORND reads the
 # carry (ROL), so the carry is kept exact on every path that can reach it.  (R6) GC2 (914D) loads A = QQ29 and Q = A
 # itself: both callers (TT219's buy, TT210's sell) did, the same two instructions.
+# (R6) LCASH (9105) does not store T1 = Y: it subtracts E (Y) itself and nothing reads T1 after (census: none).
 O('B7c',0x8F75,0x915D,'''LD (0x70),A
 RET
 LB7c_8F78:
@@ -2235,8 +2236,6 @@ LD A,0x80
 LD (0x0CF4),A
 RET
 LB7c_9105:
-LD A,E
-LD (0x06),A
 LD HL,0x0C40
 LD A,(HL)
 SUB C
@@ -2284,9 +2283,7 @@ LD A,(0x0C)
 LD L,A
 ADD HL,HL
 ADD HL,HL
-LD A,L
-LD (0x0C),A
-LD C,A
+LD C,L
 LD A,H
 LD E,A
 RET''')      # (915A, JMP BAY: no caller)
@@ -2766,17 +2763,13 @@ XOR 0xA9
 LD (LM_3749),A
 XOR 0xA9
 OR 0x80
-LD (0x56),A
 LD HL,0x0C42
 XOR (HL)
-LD (0x58),A
 LD L,0x3F
 XOR (HL)
-LD (0x57),A
 XOR 0x5A
 LD L,0x7C
 XOR (HL)
-LD (0x59),A
 @C LB4_963B
 @C LB4_963B
 PUSH BC
