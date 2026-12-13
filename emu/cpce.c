@@ -491,7 +491,7 @@ static uint8_t *trc; static size_t trcn, trcp; static int in_irq=0; static uint1
 static int watch=-1; static uint8_t *wrc; static size_t wrn,wrp; static uint8_t wrel[256][256];
 static uint64_t lastpins; static struct{uint16_t pc,bc,de,hl,sp;uint8_t cfg,a,f;} ring[256]; static unsigned ringp=0;
 static uint32_t *prof=0;
-static uint8_t (*smap)[16384]; static uint8_t *xcfg;
+static uint8_t (*smap)[16384]; static uint8_t *xcfg; static uint8_t *scrpc; /* SCRPC=file (bank_ scratch): per (seg<<16|pc) of the instruction: 1 wr &4000-7FFF, 2 rd there (not row31/hole), 4 rd row31/hole, 8 rd/wr &C000+, 16 rd/wr &8000-BFFF */
 static uint32_t *profs; static uint16_t curkey; static int curseg;
 /* fixed code (link_tail.py fcode.txt: 'lo hi' hex, one unit a line): code the link put in fixed RAM holes, not WILD there */
 static unsigned fc_lo[512],fc_hi[512]; static int nfc=0;
@@ -561,6 +561,10 @@ static void dbg(void *ud,uint64_t pins){
         else if((pins&rm)==rm&&(lastpins&rm)!=rm) smap[bi][a-0x4000]|=(pins&Z80_M1)?4:2; } }
     if(xcfg){ uint64_t want=Z80_M1|Z80_MREQ|Z80_RD; if((pins&want)==want&&(lastpins&want)!=want){ uint16_t pc=Z80_GET_ADDR(pins); int k=cpc.ga.ram_config&7;
         xcfg[(uint32_t)pc+((pc>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]|=k==3?2:1; } }
+    if(scrpc){ uint64_t wm=Z80_MREQ|Z80_WR, rm=Z80_MREQ|Z80_RD; int w=(pins&wm)==wm&&(lastpins&wm)!=wm, r=(pins&rm)==rm&&(lastpins&rm)!=rm&&!(pins&Z80_M1);
+      if(w||r){ uint16_t a=Z80_GET_ADDR(pins); uint32_t key=(uint32_t)curkey+(((uint32_t)curseg)<<16); int k=cpc.ga.ram_config&7;
+        if(a>=0x4000&&a<0x8000&&(k<=1||k==3)){ int spec=((a&0x7C0)==0x7C0)||((a&0x7FF)>=0x600&&k<=1); scrpc[key]|= w?(k==3?32:1):(spec?4:(k==3?64:2)); }
+        else if(a>=0xC000) scrpc[key]|=8; else if(a>=0x8000) scrpc[key]|=16; } }
     if(rprof){ uint64_t rm=Z80_MREQ|Z80_RD; if((pins&rm)==rm && (lastpins&rm)!=rm && !(pins&Z80_M1)){ uint16_t a=Z80_GET_ADDR(pins);
         rprof[(uint32_t)a+((a>=0xC000?(uint32_t)((cpc.ga.ram_config>>3)&7):0)<<16)]++; } }
     if(wprof){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
@@ -719,6 +723,7 @@ int main(int argc,char**argv){
     if(getenv("WPROF")) wprof=calloc(8*65536,4);
     if(getenv("SMAP")) smap=calloc(2,16384);
     if(getenv("XCFG")) xcfg=calloc(8*65536,1);
+    if(getenv("SCRPC")) scrpc=calloc(8*65536,1);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
     if(getenv("WATCH")) watch=strtol(getenv("WATCH"),0,16);
     if(getenv("CMP")){
@@ -759,6 +764,7 @@ int main(int argc,char**argv){
     if(profs){FILE*f=fopen(getenv("PROF"),"wb"); fwrite(profs,4,8*65536,f); fclose(f);}
     if(dsw){char q[700]; snprintf(q,sizeof q,"%s.w",getenv("DSTORE")); FILE*f=fopen(q,"wb"); fwrite(dsw,4,8*65536,f); fclose(f); snprintf(q,sizeof q,"%s.d",getenv("DSTORE")); f=fopen(q,"wb"); fwrite(dsd,4,8*65536,f); fclose(f); snprintf(q,sizeof q,"%s.r",getenv("DSTORE")); f=fopen(q,"wb"); fwrite(dsrd,4,8*65536,f); fwrite(dsri,4,8*65536,f); fclose(f);}
     if(smap){FILE*f=fopen(getenv("SMAP"),"wb"); fwrite(smap,1,2*16384,f); fclose(f);}
+    if(scrpc){FILE*f=fopen(getenv("SCRPC"),"wb"); fwrite(scrpc,1,8*65536,f); fclose(f);}
     if(xcfg){FILE*f=fopen(getenv("XCFG"),"wb"); fwrite(xcfg,1,8*65536,f); fclose(f);}
     if(rprof){FILE*f=fopen(getenv("RPROF"),"wb"); fwrite(rprof,4,8*65536,f); fclose(f);}
     if(wprof){FILE*f=fopen(getenv("WPROF"),"wb"); fwrite(wprof,4,8*65536,f); fclose(f);}
