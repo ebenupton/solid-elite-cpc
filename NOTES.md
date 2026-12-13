@@ -2388,4 +2388,11 @@ loads and steps (+5 bytes, the assertion gone).  Against master 457f306: cb.py c
 segs after fixed-hole packing 64652 -> 64127 (-525); gate POISON=0 58938 -> 58951 (+13, layout: these files about -5 by
 annotation), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00629 s00633
 IDENTICAL on the merged build.
+Merged with master ae00e1e (frameZP R7): cb.py code 65676 -> 65163 (-513), data 21421; segs after fixed-hole packing
+64652 -> 64034 (-618); gate POISON=0 58809 -> 58823 (+14, layout), live+POISON pass, farcheck 0 / --all 0; all 36
+replayable cov sessions (s36f has no events.txt) and regress s00592 s00629 s00633 IDENTICAL on this build.
+Left (frameZP's lead): k_pre's gk_t1 (57_gB4c) reads R_COLE/R_COLO at &06 inside the F_FRAME window.  Moving it to &E4
+alone is not enough to drop &06 from F_FRAME's keep: every frame-layer access to R_COLE/R_COLO must move with it -- about
+25 (6) / (7) sites in 20_raster, 60_frame, 61_frame2, 65_gB6B5, 66_gB6S and 67_gB6F (frame-layer files), each needing
+the frameZP census argument (in-window only, no game code in the window reading or writing them).  Not done here.
 Checked and left: hot copies that a shared routine or loop would price under 5 B/NOP (NORM's three TIS divisions ~2.7, MVEIT's quarter-square products ~1.9, MALW's LDI copies ~1.2, the stardust's mz4 / mz5 chains ~1.2, DVL3's unroll ~2.5, SPS2's quotient table by multiply ~1.8, PROJ's two coordinates by one routine ~4.4, the zmw_n0 / zmw_pl tails ~2.5); LB4_B9BF's @C LM_291C : RET is not a tail call (H_ hook: zdrop drops its caller's frame); KILLSHP / NWSHP's "counted ship" test as a predicate (bigger); k_settle's two gk_full halves as a loop (-3).
