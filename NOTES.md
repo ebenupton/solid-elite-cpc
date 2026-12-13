@@ -2392,9 +2392,10 @@ loads and steps (+5 bytes, the assertion gone).  Against master 457f306: cb.py c
 segs after fixed-hole packing 64652 -> 64127 (-525); gate POISON=0 58938 -> 58951 (+13, layout: these files about -5 by
 annotation), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00629 s00633
 IDENTICAL on the merged build.
-Merged with master ae00e1e (frameZP R7): cb.py code 65676 -> 65163 (-513), data 21421; segs after fixed-hole packing
-64652 -> 64034 (-618); gate POISON=0 58809 -> 58823 (+14, layout), live+POISON pass, farcheck 0 / --all 0; all 36
-replayable cov sessions (s36f has no events.txt) and regress s00592 s00629 s00633 IDENTICAL on this build.
+Merged with master 0b8de83 (frameZP R7 and its T_GAME follow-up): cb.py code 65664 -> 65151 (-513), data 21421; segs
+after fixed-hole packing 64652 -> 64022 (-630); gate POISON=0 58807 -> 58821 (+14, layout), live+POISON pass, farcheck
+0 / --all 0; all 36 replayable cov sessions (s36f has no events.txt) and regress s00592 s00629 s00633 IDENTICAL on this
+build.
 Left (frameZP's lead): k_pre's gk_t1 (57_gB4c) reads R_COLE/R_COLO at &06 inside the F_FRAME window.  Moving it to &E4
 alone is not enough to drop &06 from F_FRAME's keep: every frame-layer access to R_COLE/R_COLO must move with it -- about
 25 (6) / (7) sites in 20_raster, 60_frame, 61_frame2, 65_gB6B5, 66_gB6S and 67_gB6F (frame-layer files), each needing
