@@ -688,7 +688,10 @@ LD A,E
 CP 127
 LD A,(18)
 JP Z,LM_2B78
-JP LM_2B8A''')
+JP LM_2B8A
+; DASC's separators (M 74CF below; CPIR reads them: XSEG in farcheck if a layout ever splits the two)
+hds_t:
+DB 32,46,58,10,12''')
 O('M',0x2B8A,0x2BBA,'''LD HL,16
 INC (HL)
 CP 24
@@ -781,27 +784,23 @@ LD A,(76)''')
 # space tested first) else 0, then CHPR unless DTW4 bit 7 (the buffered path, compiled, from 74F8). X = C is
 # unchanged, as the 6502's LDX SC leaves it.
 refs['M'].update((0x74C4,0x74C6,0x74C9))
-O('M',0x74CF,0x74F8,'''LD H,A
+# (R7, size) the separator test by CPIR over hds_t (in CHPR's override, after its JP; C kept by PUSH/POP BC;
+# 0.02 calls/iter)
+O('M',0x74CF,0x74F8,'''PUSH BC
+LD HL,hds_t
+LD BC,5
+CPIR
+POP BC
+LD H,A
+LD A,0
+JR NZ,hds_s
+DEC A
+hds_s:
+LD (LM_74C4),A
 LD A,C
 LD (10),A
 LD A,0xFF
 LD (LM_74C9),A
-LD L,A
-LD A,H
-CP 32
-JR Z,hds_s
-CP 46
-JR Z,hds_s
-CP 58
-JR Z,hds_s
-CP 10
-JR Z,hds_s
-CP 12
-JR Z,hds_s
-LD L,0
-hds_s:
-LD A,L
-LD (LM_74C4),A
 LD A,H
 LD HL,LM_74C6
 BIT 7,(HL)
