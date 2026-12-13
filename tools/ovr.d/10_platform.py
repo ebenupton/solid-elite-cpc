@@ -107,46 +107,25 @@ zdksn:
 ; FILLKL: clear the logger, then set it from the keys down, ascending BBC order is not needed:
 ; KL = the highest key, each logger key decrements its byte
 zfill:
-    LD HL,0xC3
-    XOR A
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
-    INC L
-    LD (HL),A
 ; fast pass: the ten matrix lines ANDed together with the PSG port held in input mode (interrupts off,
 ; since the sound IRQ writes the PSG through port A); only if some key is down run the full scan below
     LD A,I
     PUSH AF
     DI
+    LD (zfillsp+1),SP   ; (R8) the logger &C3-&D3 cleared by PUSH, SP in zero page while interrupts are off (SPOK)
+    LD SP,0xD4
+    LD HL,0
+    PUSH HL
+    PUSH HL
+    PUSH HL
+    PUSH HL
+    PUSH HL
+    PUSH HL
+    PUSH HL
+    PUSH HL
+    LD (0xC3),HL
+zfillsp:
+    LD SP,0
     LD BC,0xF40E
     OUT (C),C
     LD BC,0xF6C0
@@ -302,6 +281,7 @@ zkey4:
     DEC (HL)
     RET
 ''')
+SPOK.append((0xC4,16))   # (R8) zfill's logger clear: SP in &C4-&D4 with interrupts off
 RTX.append(r'''
 zsnl: DB 0
 zsnvn: DB 0
@@ -336,12 +316,9 @@ zsn:
 zsn_n:                  ; noise control: rate from the low two bits
     LD A,C
     AND 3
+    LD E,A              ; (D = 0; E, the channel, is not read again)
     LD HL,zsnr
-    ADD A,L
-    LD L,A
-    JR NC,zsn_n1
-    INC H
-zsn_n1:
+    ADD HL,DE
     LD C,(HL)
     LD A,6
     JR zsn_ay
@@ -362,7 +339,7 @@ zsn_v1:
     JR zsn_ay
 zsn_d:                  ; data byte: top six bits of the period of the latched channel
     AND 63
-    LD D,A
+    LD B,A              ; (B: zsn keeps BC; D stays 0 for the index)
     LD A,(zsnl)
     RLCA
     RLCA
@@ -372,13 +349,9 @@ zsn_d:                  ; data byte: top six bits of the period of the latched c
     JR Z,zsn9
     LD E,A
     LD HL,zsnf
-    ADD A,L
-    LD L,A
-    JR NC,zsn_d1
-    INC H
-zsn_d1:
-    LD L,(HL)           ; the low 4 bits: N = D<<4 | L ; AY period = N/2
-    LD A,D
+    ADD HL,DE
+    LD L,(HL)           ; the low 4 bits: N = B<<4 | L ; AY period = N/2
+    LD A,B
     RRCA
     RRCA
     RRCA

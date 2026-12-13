@@ -136,11 +136,11 @@ LD A,(0x0C41)
 SRL A
 SRL A
 LD (0x56),A
-LD A,(0x0C35)
+LD HL,(0x0C35)
+LD A,L
 LD (0x6D),A
-LD A,(0x0C36)
-SRL A
-LD L,A
+SRL H
+LD L,H
 LD H,7
 LD (0x6E),HL
 CALL zicol
@@ -194,11 +194,11 @@ DB 0xAF
 LD A,(0x81)
 RLCA
 JR C,cz105
-LD A,(0xE1)
+LD HL,(0xE1)
+LD A,L
 LD (0x6D),A
-LD A,(0xE2)
-SRL A
-LD L,A
+SRL H
+LD L,H
 LD H,4
 LD (0x6E),HL
 @J LB7c_88A1
@@ -1628,20 +1628,22 @@ JR NC,czen4
 czen3:
 CP 6
 JR NZ,czen5
-LD A,(0x0C35)
+LD HL,(0x0C35)
+LD A,L
 CP 215
 JR NZ,czen4c
-LD A,(0x0C36)
+LD A,H
 CP 84
 JR NZ,czen4c
 @J  LB7c_859C
 czen5:
 CP 10
 JR NZ,czen4c
-LD A,(0x0C35)
+LD HL,(0x0C35)
+LD A,L
 CP 63
 JR NZ,czen4c
-LD A,(0x0C36)
+LD A,H
 CP 72
 JR NZ,czen4c
 SCF
@@ -2292,6 +2294,10 @@ RET''')      # (915A, JMP BAY: no caller)
 # view), hm, refund, 915D-9367
 # et5..etB (items 6-11: BST, ESCP, BOMB, ENGY, DKCMP, GHYP) by one loop over czett (the flag's new value, its address
 # in page &0C): Y = 111 + item - 6 for pres, X = the flag (0, or &7F for the bomb) and Y = 118 into dn as the 6502.
+# (R8) qv (92E9) and refund (933B) run only as the laser items' JSR qv : LDA #type : JSR refund: one routine, A =
+# the laser type on entry (kept on the stack over qv's menu), falling into refund with X = the view; its flags on
+# entry to refund were qv's OR A (carry clear), now the site's (each an equal CP or an XOR: carry clear too; refund
+# can pass the carry on through INC A : DEC A)
 refs['B7c'].add(0x9367)    # PRXS_C
 O('B7c',0x915D,0x9367,'''CALL czhd
 DB 32,12
@@ -2403,16 +2409,14 @@ DEC (HL)
 czet3:
 CP 4
 JR NZ,czet4
-@C LB7c_92E9
 LD A,0x0F
-@C LB7c_933B
+@C LB7c_92E9
 LD A,4
 czet4:
 CP 5
 JR NZ,czet5
-@C LB7c_92E9
 LD A,0x8F
-@C LB7c_933B
+@C LB7c_92E9
 czet5:
 LD E,111
 PUSH BC
@@ -2462,16 +2466,14 @@ JR czet11
 czet9:
 CP 12
 JR NZ,czet10
-@C LB7c_92E9
 LD A,0x97
-@C LB7c_933B
+@C LB7c_92E9
 czet10:
 INC E
 XOR 13
 JR NZ,czet11
-@C LB7c_92E9
 LD A,0x32
-@C LB7c_933B
+@C LB7c_92E9
 czet11:
 @C LB7c_92BC
 @J LB7c_915D
@@ -2502,7 +2504,13 @@ INC HL
 LD E,(HL)
 LD A,E
 RET
+LB7c_932F:
+@C LB7c_8BB5
+@C LB7c_8D18
+@C LB7c_8BB5
+@J LB4_8CB3
 LB7c_92E9:
+PUSH AF
 LD A,(0x0C97)
 CP 8
 JR C,czqvz
@@ -2540,14 +2548,7 @@ JR C,czqvt
 JR LB7c_9318
 czqvt:
 LD C,A
-OR A
-RET
-LB7c_932F:
-@C LB7c_8BB5
-@C LB7c_8D18
-@C LB7c_8BB5
-@J LB4_8CB3
-LB7c_933B:
+POP AF
 LD (0x06),A
 EX AF,AF'
 LD HL,0x0C44

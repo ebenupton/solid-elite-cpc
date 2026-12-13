@@ -2473,3 +2473,32 @@ Priced and left (under 5 B/NOP or not provable):
   general repaint: not the same R_PR* / dirty-extent side effects (round 4's szr finding); left.
 - label-relative redundant loads (LD HL,LB5_99xx with H equal by layout), 1 byte each: not taken.
 - the frame's keep (7 words): &06 (frame-colour sites, left alone this round), &0F/&12/&1E/&20/&24/&26 as round 7 lists.
+## Cold code R8: shared shapes, the logger clear by PUSH, sound indexing (role cold, round 8, 13 December 2026, on master 0b8de83)
+Files: 70_cold 72_gM 10_platform.  Angles tried: cross-routine shapes (dupseq over the listing filtered to these files,
+and a scan of the override text for repeated call shapes), a gate profile over all iterations (PROFCNT) to price
+speed-for-size trades in 72_gM's flight-adjacent code, zreach, and z80flow's findings on a fresh build.
+| change | cb.py code | RTX | gate NOPs/iter |
+|---|---|---|---|
+| qv/refund (B7c 92E9/933B): run only as the four laser items' JSR qv : LDA #type : JSR refund, now one routine entered with A = the type (PUSH AF over qv's menu, falling into refund with X = the view); refund's entry carry was qv's OR A (clear), now the site's (an equal CP or an XOR: clear) | -12 | | 0 |
+| gmqgd (72_gM): the hooks' CALL gmqg : RET NZ : CALL zdrop (LM_28EF, 28FF, 290A, 291C, and H_PTCLS's with SCF after) as one plain call: NZ: POP HL : RET is the hook's RET NZ; Z: JP zdrop drops the hook's return address under gmqgd's own (zdrop sees the same stack and keeps AF) | -12 | | ~0 (0.02 calls/iter) |
+| byte pairs as words: TT14/TT105's (0C35/0C36), (E1/E2) heads (LD HL,(nn) : SRL H; A and the carry as before where read: 88A1 reloads A, SUB sets the carry), DOENTRY's two system-coordinate compares | -6 | | 0 |
+| MA's ISDK head (M 3179): the INWK+0/3/6 sign OR is TACTICS' gmtz (@C; the later LD L,&A1 becomes LD HL,&A1: H is not trusted after a call a layout could make far) | -6 | | 0 (0 in the gate) |
+| zfill (10_platform, FILLKL, 1/iter): the logger clear (17 x LD (HL),A / INC L) by 8 PUSH HL with SP at &D4 plus LD (&C3),HL, inside the DI the fast pass already had (SPOK &C4-&D4; SP saved in the restoring LD SP's operand) | | -13 | -2 |
+| zsn (sound, 0.43/iter): the two table indexes by ADD HL,DE (D = 0; the data byte kept in B, which zsn saves, instead of D) in place of ADD A,L / JR NC / INC H | | -7 | ~-1 |
+Totals: cb.py code 65664 -> 65628 (-36), data 21421 (same); RTX (in segments, outside cb.py) -20; link.log segs after
+packing 64652 -> 64369 (-283, mostly layout); runtime unchanged.  Gate POISON=0 58807 -> 58772 (-35, layout plus the
+zfill/zsn cycles), live+POISON pass; farcheck 0 / --all 0.  No NOPs spent.
+Merged with master a152069 (logicB4 R7): cb.py code 65151 -> 65115 (-36), data 21421 (same); segs after packing
+64022 -> 63970 (-52); gate POISON=0 58821 -> 58792, live+POISON pass; farcheck 0 (407 far sites) / --all 0 (1220).
+Sessions: all 36 replayable cov sessions and s00592 / s00629 IDENTICAL on the merged build (own live masks), and on the
+pre-merge build too.
+Priced and not taken:
+- the 72_gM flight code the gate runs (TACTICS 0.1/iter, H_EE31's hook 0.24, BLINE 0.13, MA's tails 0.13) is already
+  written for size; the shared helpers available there (LD E,n : LD HL,(INF) : ADD HL,DE : LD A,(HL) at 14 sites,
+  gmtz-like OR chains, TACTICS' 16/19/1C sign OR twice) save 2-3 bytes a site for a CALL/RET (8 NOPs) each: 1-4 B/NOP.
+- unrolled code in these files that runs every iteration (zfill's ten-line fast pass, zkline/zfill's PSG set-ups,
+  zay's two strobes): rolling or sharing them costs 2-5 NOPs a byte saved.
+- zreach: only rt.asm's gmto7s (SCF, 1 byte) is unreachable; LB4_BAD5 (JP zfill, 3 bytes) has no caller but carries
+  callw.txt's FILLKL edge for the partitioner; both left.
+- z80flow's remaining findings here are the known unsafe kinds (B/D zeroings, the FDC's INC C, H-already-holds loads
+  after calls) or 1 byte (gmph22's LD C,L).
