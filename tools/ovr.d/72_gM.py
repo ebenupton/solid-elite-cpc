@@ -2263,12 +2263,9 @@ LM_315A:
 @C LB4_BB9C""")
 
 # ---- MA ISDK/scoop/collision (M 3179-3223; falls into 50_b4's PLUT test). OOPS's carry: bit 0 of INWK+35 on the
-# MA58 path, clear on MA67's; the scoop's ADCs take tnpr1's (clear) carry.
-O('M',0x3179,0x3223,"""LD A,(0x9C)
-LD HL,0x9F
-OR (HL)
-LD L,0xA2
-OR (HL)
+# MA58 path, clear on MA67's; the scoop's ADCs take tnpr1's (clear) carry.  (R8) The INWK+0/3/6 sign OR is TACTICS'
+# gmtz (by @C: H is not trusted after it).
+O('M',0x3179,0x3223,"""@C gmtz
 JP M,gmma65
 LD L,A
 LD A,(0x85)
@@ -2285,7 +2282,7 @@ LD A,C
 CP 1
 JR Z,gmma65
 LD A,(0x0C5D)
-LD L,LOW(0xA1)
+LD HL,0xA1
 AND (HL)
 JP P,gmma58
 LD A,C
@@ -2722,6 +2719,9 @@ LD A,12
 # DB &21 / DW target, patched to JP by pxpat and copied by STARS1), H_LL42/H_EE31, the QQ11|GFORCE hooks (gmqg:
 # A = QQ11 OR GFORCE, N/Z from it, carry kept, as the 6502's ORA; PLA:PLA = CALL zdrop), WSCAN/DELL1K, DELAY,
 # BOOP, BEEP. R_SX/R_SY/R_SS are indexed by L (Y <= NOST = 20: no page crossing).
+# (R8) gmqgd is a hook's CALL gmqg : RET NZ : CALL zdrop in one plain call: with NZ its POP HL : RET is the hook's
+# RET NZ (flags as gmqg left them); with Z, JP zdrop drops the hook's return address under gmqgd's own (zdrop sees
+# the same stack as the hook's CALL zdrop did, and keeps AF)
 for _a in (0x22B6,0x22BD,0x22BF,0x22C0,0x22C1,0x25C8): refs['M'].add(_a)
 O('M',0x2838,0x2974,"""LD H,0x11
 LD L,E
@@ -2865,6 +2865,11 @@ INC E
 DEC E
 SCF
 RET
+gmqgd:
+CALL gmqg
+JP Z,zdrop
+POP HL
+RET
 gmqg:
 LD A,(0x81)
 LD HL,LM_22BE
@@ -2877,30 +2882,22 @@ INC A
 DEC A
 RET
 LM_28EF:
-CALL gmqg
-RET NZ
-CALL zdrop
+CALL gmqgd
 LD A,0xFF
 LD (LM_22C0),A
 RET
 LM_28FF:
-CALL gmqg
-RET NZ
-CALL zdrop
+CALL gmqgd
 RET
 LM_290A:
 @C LB6_AC4F
-CALL gmqg
-RET NZ
-CALL zdrop
+CALL gmqgd
 XOR A
 LD C,A
 LD E,A
 RET
 LM_291C:
-CALL gmqg
-RET NZ
-CALL zdrop
+CALL gmqgd
 LD A,(0x0877)
 LD E,A
 LD HL,0x0C44
@@ -3205,10 +3202,8 @@ JR LM_2BE1''')
 # single instructions between overrides: RTS at M 282A, MA3's LDX #0 (M 3111), MAL2e (M 312C), FEED/MT16 (M 74CA,
 # MT16's operand is x6z's OM_74CD byte)
 refs['M'].update((0x2F54,0x2F55,0x2F13))
-O('M',0x2F22,0x2F54,'''CALL gmqg
-RET NZ
+O('M',0x2F22,0x2F54,'''CALL gmqgd
 SCF
-CALL zdrop
 LM_2F2A:
 @J  LB6_9A7B
 LM_2F30:
