@@ -154,7 +154,7 @@ JR C,{n}
 JR Z,{n}
 {ga}
 OR H
-JP {z}
+JR {z}
 {n}:
 CALL czCVneg{'A' if sgn=='AF' else sgn}
 {z}:
@@ -281,7 +281,7 @@ ADD A,A
 JR NZ,bzNZ{rat}
 RRA
 LD IXH,A
-JP {{done}}
+JR {{done}}
 bzNZ{rat}:
 RRA
 LD L,A
@@ -1169,7 +1169,7 @@ def _cz8(src,first):
     return f'''LD A,({src})
 OR A
 JP M,{b}
-{_czmac(first)}JP {d}
+{_czmac(first)}JR {d}
 {b}:
 AND 0x7F
 {_czmac(first)}LD A,B
@@ -1212,7 +1212,7 @@ ADC A,D
 AND 0x7F
 OR IXH
 LD D,A
-JP {z}
+JR {z}
 {n}:
 AND 0x7F
 LD L,A
@@ -1228,7 +1228,7 @@ JR C,{g}
 OR IXH
 XOR 0x80
 LD D,A
-JP {z}
+JR {z}
 {g}:
 CALL czneg3
 {z}:
@@ -1378,7 +1378,12 @@ RET
     for m in (1,2,3,4,5,8,12,13):
         t+=f'dzmm{m}:\nLD H,B\nLD L,C\nLD A,IYL\nLD E,A\nLD D,0\n'
         bits=bin(m)[3:]; first=True
-        for b in bits:
+        # (R7, size) dzmm13's last shift-add is dzsha's (JP), dzmm12's last two shifts are dzmm8's (dzmm8s): +3 NOPs
+        # a call (0.42 and 0.55 calls/iter)
+        if m==13: bits=bits[:-1]
+        if m==12: bits=bits[:-2]
+        for k,b in enumerate(bits):
+            if m==8 and k==1: t+='dzmm8s:\n'
             t+='ADD HL,HL\nRL E\n'+('' if first else 'RL D\n')
             if b=='1':
                 t+='ADD HL,BC\nLD A,E\nADC A,IYL\nLD E,A\nJR NC,$+3\nINC D\n'
@@ -1386,7 +1391,7 @@ RET
             # a shift alone keeps acc < 2^24 only while no add has happened yet and acc < 2^23 before it
             elif first:
                 first=False
-        t+='RET\n'
+        t+={13:'JP dzsha\n',12:'JR dzmm8s\n'}.get(m,'RET\n')
     return t+_dzh
 # Steps 2 and 3 both use rat (0x42): if step 2 takes its zero path (A=0) so does step 3, and step 2's zero path
 # only reloads 0xA2..A4 into C,E,D and stores them back unchanged, so jump straight to step 3's zero path.  On the
@@ -1437,7 +1442,7 @@ ADC A,E
 LD (0xA0),A
 LD A,(150)
 ADC A,D
-JP czmv2
+JR czmv2
 {_c3z}:
 LD IXH,A
 LD C,A
@@ -1584,7 +1589,7 @@ LD H,"""+_TLB+"""
 LD A,(0x86)
 LD C,A
 AND 0x7F
-JP Z,czv4az
+JR Z,czv4az
 LD B,A
 XOR C
 LD C,A
@@ -1592,12 +1597,12 @@ LD C,A
     for b in (0xA5,0xAB,0xB1):
         t+=f'LD DE,({b+2})\nLD A,({b+1})\nCALL czmadn\n'+f'LD ({b+2}),DE\nLD A,D\nLD DE,({b})\n'+_czmad()+f'LD ({b}),DE\n'
     # (size) m = 0: the six -0 -> +0 fix-ups by czm0f (alpha: INWK+9/11, +15/17, +21/23; H re-made for the beta MADs)
-    t+='JP czv4b\nczv4az:\nLD HL,0xA6\nCALL czm0f\nLD H,'+_TLB+'\n'
+    t+='JR czv4b\nczv4az:\nLD HL,0xA6\nCALL czm0f\nLD H,'+_TLB+'\n'
     t+="""czv4b:
 LD A,(0x42)
 LD C,A
 AND 0x7F
-JP Z,czv4bz
+JR Z,czv4bz
 LD B,A
 XOR C
 LD C,A
@@ -2509,35 +2514,18 @@ OR A
 JP M,bzv56
 ADD HL,DE
 JR bzv57a
+; (R7, size) z_hi | x_hi | y_hi (A) in 4..7: one left shift, then czvq4's >> 4 (+14 NOPs there, 0.16/iter); >= 16:
+; czshl shifts left until A's top bit (the old one-to-three unrolled steps)
 bzv57s:
 CP 4
 JR C,czvq12
 CP 8
 JR NC,czvq4
-LD A,E
-AND 0xF8
-OR D
-RRCA
-RRCA
-RRCA
-LD E,A
-LD A,C
-AND 0xF8
-OR B
-RRCA
-RRCA
-RRCA
-LD C,A
-LD A,L
-AND 0xF8
-OR H
-RRCA
-RRCA
-RRCA
-LD L,A
-LD D,0
-LD B,D
-JR czsh9
+ADD HL,HL
+SLA E
+RL D
+SLA C
+RL B
 czvq4:
 LD A,E
 AND 0xF0
@@ -2595,29 +2583,15 @@ OR B
 JR Z,bzv60
 CP 16
 JR C,bzv57s
-CP 128
-JR NC,czsh0
-CP 64
-JR NC,czsh1
-CP 32
-JR NC,czsh2
+czshl:
+ADD A,A
+JR C,czsh0
 ADD HL,HL
 SLA E
 RL D
 SLA C
 RL B
-czsh2:
-ADD HL,HL
-SLA E
-RL D
-SLA C
-RL B
-czsh1:
-ADD HL,HL
-SLA E
-RL D
-SLA C
-RL B
+JR czshl
 czsh0:
 LD L,H
 LD E,D
@@ -3779,7 +3753,8 @@ LD C,9
 LDIR
 LD C,0xFF''')
 
-# PROJ (9B3F-9B77) with PLS6 inline as czpls6: K3 = 128 + x/z, K4 = 96 - y/z (DVID3B2 native).  Exits as the
+# PROJ (9B3F-9B77) with PLS6 inline as czpls6: K3 = 128 + x/z, K4 = 96 - y/z (DVID3B2 native).  (R7, size) y < 0
+# shares y >= 0's tail (czpjt, +3 NOPs a call there, 0.53/iter).  Exits as the
 # 6502's: C set with A = (K+3 & &7F) | K+2 (off) or A = 0, X = K+1 (K+1 >= 4); C clear with A = K4+1, X = K+1.
 O('B4',0x9C56,0x9C8E,'''LD HL,(0x9C)
 LD (12),HL
@@ -3816,6 +3791,7 @@ LD A,H
 LD C,A
 CP 4
 JR NC,czCPS4
+czpjt:
 LD DE,0x0060
 ADD HL,DE
 LD (0x22),HL
@@ -3854,13 +3830,7 @@ SBC A,A
 SUB H
 LD H,A
 LD C,A
-LD DE,0x0060
-ADD HL,DE
-LD (0x22),HL
-LD E,D
-LD A,H
-OR A
-RET
+JR czpjt
 czCPSk:
 LD A,H
 AND 0x7F

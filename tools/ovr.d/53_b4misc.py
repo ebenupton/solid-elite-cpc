@@ -6,6 +6,7 @@
 O('B4',0xA3B9,0xA3F1,'''LD HL,(0x14)
 LD BC,(0x17)
 LD DE,(0x1A)
+bzta0:
 LD A,L
 OR C
 OR E
@@ -96,38 +97,6 @@ DEC C''')
 
 # MU8K (9054-907C; the compiled RTS at 907C stays: no item starts at 907D): (A X) = (S R) - (T1 P) sign-magnitude, sign flipped by T (the stardust's subtract path).
 # Flags are dead at both callers (live.py: A X Y out), so the 6502's CLC and final N/Z/C are not made.
-O('B4',0x9054,0x907C,'''LD A,(0x7A)
-LD HL,0x0C
-SUB (HL)
-LD C,A
-JR Z,dzmk_z
-LD A,(0x7B)
-LD L,6
-SBC A,(HL)
-JP P,dzmk_b
-dzmk_a:
-LD L,0x7C
-XOR (HL)
-RET
-dzmk_z:
-LD A,(0x7B)
-LD L,6
-SBC A,(HL)
-CP 0x81
-JR NC,dzmk_a
-dzmk_b:
-LD A,(6)
-XOR 0x80
-LD L,A
-LD A,(0x7A)
-LD H,A
-LD A,(0x0C)
-SUB H
-LD C,A
-LD A,(0x7B)
-LD H,A
-LD A,L
-SBC A,H
-LD HL,0x7C
-XOR (HL)
-RET''')
+# (R7, size) the same computation as MU8 (M 7F8A, 40_logic: same operands R S P T1 T, the same A, C, HL = 124 and
+# D = 0 at its exits), so MU8K is a tail jump to it (MU8K's only caller is PIX1's B4 8915: no gate iteration).
+O('B4',0x9054,0x907C,'''@J LM_7F8A''')
