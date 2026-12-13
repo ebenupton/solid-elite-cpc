@@ -2154,3 +2154,12 @@ left as live or unprovable: PTCLS's fallback after H_PTCLS (QQ11 <> 0 in flight 
 the face loop's XX12 leftover (czfx stores stay), RAND+3 at PTCLS's exit, BOX's XC, TT66's DTW2 and LSP, WPSHPS's
 LSP, MVT3's K+3, ZES's SCH (moving it to the slow path saves no bytes).  The runtime's zto4 / gmto7x / gmto7s now have
 callers only in 72_gM (cold's).
+Second step (z80flow findings on the first step's build, applied by hand, plus a tail call): G_FRAME tail-jumps to
+F_FRAME (@J; F_FRAME saves and restores SP, drops no return address); dead C / D / B loads (54_b4y's two LD C,&FF after
+the LDIRs into TAS2 / ls_rot: TAS2 now loads BC itself; LL28's LD D,0; MVT3's LD B,0 after its DJNZ loops; SUNUP's DEC C;
+DIALS' gen path LD C,A); the stardust head's LD A,0 -> XOR A (flags dead); DOKEY's LD HL,LM_2F1A -> LD L (H set two
+lines up, no label reached by a jump).  Left: the JP -> JR and LD HL -> LD L findings across override boundaries or
+entry labels, and the B zeroing inside the @ACC macro.  cb.py code 66362 -> 66351; segs after packing 65112 -> 65107;
+gate POISON=0 59062, live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL.
+Round 6 totals against master af40386: cb.py code 66704 -> 66351 (-353), data 21421 (same); segs 65330 -> 65107 (-223,
+layout); gate POISON=0 59086 -> 59062 (-24): none of the role's 150-NOP budget spent.

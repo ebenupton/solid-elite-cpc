@@ -104,7 +104,8 @@ LB4_A507:
 LD A,(0x0CA8)
 CPL
 XOR (HL)
-LD HL,LM_2F1A
+ASSERT HIGH(LM_2F1A)==HIGH(LM_2F1B)
+LD L,LOW(LM_2F1A)
 XOR (HL)
 LD (0xC2),A
 JR LB4_A548
@@ -377,7 +378,8 @@ LD A,195
 JR hpx_2''')
 
 # ---- G_FRAME (M 2684-2698): no &F4 writes (R6: dead on the CPC), and gback's A and flags are not wanted here:
-# G_FRAME's only caller, hframe, restores the AF it saved; F_FRAME (84C4) does not read A.
+# G_FRAME's only caller, hframe, restores the AF it saved; F_FRAME (84C4) does not read A, and is tail-jumped (it
+# drops no return address: its stack games save and restore SP).
 O('M',0x2684,0x2698,'''LD A,(129)
 INC A
 DEC A
@@ -386,8 +388,7 @@ LM_2688:
 @C LB4_BBC3
 hgf_1:
 LM_2692:
-@C LB6_84C4
-RET''')
+@J  LB6_84C4''')
 
 # ---- rp_mul16 / rp_div32 (B5 98B9-9925, the polygon and long-line 32-bit maths) in registers.
 # rp_mul16: rp_m3..m0 = rp_ma * rp_mb (rp_mb left 0, as the 6502's 16 LSRs leave it): the multiplier's bits leave

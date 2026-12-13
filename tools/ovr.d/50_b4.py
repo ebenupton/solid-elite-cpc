@@ -1857,7 +1857,6 @@ LD L,D
 LD A,(HL)
 LD L,C
 SBC A,(HL)
-LD D,0
 JR NC,bzll2
 LD C,A
 LD L,A
