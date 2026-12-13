@@ -178,7 +178,7 @@ JR NC,gbs_m3
 JR gbs_m4
 gbs_m9:
 LD HL,0x00FF
-LD (0x08),HL
+LD (0xE6),HL
 LD A,L
 LD HL,(0x14)
 LD E,L
@@ -357,30 +357,30 @@ XOR A
 CP 2
 JR NC,$+4
 LD A,2
-LD (0x08),A
+LD (0xE6),A
 LD A,C
 ADD A,(HL)
 JR C,$+6
 CP 254
 JR C,$+4
 LD A,253
-LD (0x09),A
-LD L,0x08
+LD (0xE7),A
+LD L,0xE6
 CP (HL)
 JR C,gbs_sd8
 AND 3
 LD HL,LB6_B307
 CALL gbs_tb
 LD (0x07),A
-LD A,(0x08)
+LD A,(0xE6)
 AND 3
 LD HL,LB6_B303
 CALL gbs_tb
 LD (0x06),A
-LD A,(0x08)
+LD A,(0xE6)
 CALL gbs_col
 LD C,A
-LD A,(0x09)
+LD A,(0xE7)
 RRCA
 RRCA
 AND 63
@@ -418,7 +418,7 @@ CP 254
 RET NC
 LD L,A
 LD H,A
-LD (0x08),HL
+LD (0xE6),HL
 LD E,A
 CALL gbs_col
 LD A,E
@@ -464,14 +464,14 @@ LD (0x20),A
 LD A,E
 gbs_row1:
 LD E,A
-LD A,(0x08)
+LD A,(0xE6)
 gbs_dl:
 LD HL,0x11F5
 ADD HL,DE
 CP (HL)
 JR NC,$+3
 LD (HL),A
-LD A,(0x09)
+LD A,(0xE7)
 gbs_dr:
 LD HL,0x12B5
 ADD HL,DE
@@ -706,7 +706,7 @@ LD (0x0ED2),HL
 LD (0x0EF0),HL
 LD (0x0EF2),HL''')
 O('B6',0xB3F8,0xB473,'''LD HL,0xFF00
-LD (0xE0),HL
+LD (0xFB),HL
 LD C,0
 @C LB6_9249
 LD A,(LB6_BC14)
@@ -723,7 +723,7 @@ XOR A
 LD (0x0FCA),A
 LD (0x0FC9),A
 LD HL,0xFE02
-LD (0xE0),HL
+LD (0xFB),HL
 LD C,10
 gbs_hb2:
 LD HL,LB6_BC14
@@ -737,15 +737,15 @@ POP BC
 DEC C
 JP P,gbs_hb2
 LD A,16
-LD (0xE1),A
+LD (0xFC),A
 LD A,248
 gbs_hb3:
-LD (0xE0),A
+LD (0xFB),A
 LD C,A
 LD A,(LB6_BC14)
 LD E,A
 @C LB6_8E4D
-LD A,(0xE0)
+LD A,(0xFB)
 SUB 8
 JR NZ,gbs_hb3
 @J  LB6_8E6E
@@ -757,7 +757,7 @@ LD (0x0EE0),HL
 LD H,E
 LD L,E
 LD (0x0EE2),HL
-LD HL,(0xE0)
+LD HL,(0xFB)
 LD (0x0EC0),HL
 LD A,L
 LD (0x0EC3),A
@@ -826,7 +826,7 @@ OR A
 SBC HL,DE
 POP DE
 RET Z
-LD A,(0xE0)
+LD A,(0xFB)
 ADD A,A
 ADD A,A
 XOR H

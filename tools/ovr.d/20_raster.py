@@ -95,7 +95,7 @@ def _spanloop(t,j):
     t=t.replace(a,f'AND 0xFC\nRRCA\nRRCA\nCPL\nAND 63\nINC A\nLD ({j}+1),A\n')
     return t.replace(b,f'{j}:\nLD B,1\nJR {j}t\n{j}l:\nLD (HL),D\nINC L\n{j}t:\nDJNZ {j}l\nLD B,{_RM}\n')
 # r_spc: X = xl, R_XR, RZ_COL, RZ_Y
-O('B5',0x9762,0x9813,f'''LD A,(9)
+O('B5',0x9762,0x9813,f'''LD A,(0xE7)
 LD E,A
 LD A,(22)
 JP zspan
@@ -2040,7 +2040,7 @@ ADD A,0x11
 LD H,A
 LD L,0xF5
 ADD HL,DE
-LD A,(8)
+LD A,(0xE6)
 CP (HL)
 JR NC,zmd_1
 LD (HL),A
@@ -2051,7 +2051,7 @@ LD B,0
 LD H,A
 LD L,0xB5
 ADD HL,DE
-LD A,(9)
+LD A,(0xE7)
 CP (HL)
 JR C,zmd_2
 LD (HL),A
@@ -2081,7 +2081,7 @@ LD L,0xF5
 ADD HL,DE
 LD A,(HL)
 LD (HL),0xFF
-LD (8),A
+LD (0xE6),A
 LD H,0x10
 LD L,E
 LD (HL),A
@@ -2093,7 +2093,7 @@ LD L,0xB5
 ADD HL,DE
 LD A,(HL)
 LD (HL),B
-LD (9),A
+LD (0xE7),A
 LD H,0x1D
 LD L,E
 LD (HL),A

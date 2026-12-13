@@ -1,7 +1,7 @@
 # Frame layer (B6) compiled ranges by hand (gB6 grind, 4 Dec 2026).  Label prefix gbf.
 # B6 private variables (f_si &8FC1, f_nf, f_f, f_x4, f_cnt, f_k, f_pj ...) are not in the compared state; the frame's
-# zero page &D2-&E1 is kept and restored by F_FRAME (60_frame _hzw), so its temporaries (fz_i, fz_t, fz_u, fz_n,
-# fz_p, fz_q) need only be right where frame code reads them.  Pointers fz_ft/fz_dt/fz_dl/fz_q/fz_p hold Z80
+# zero page &D2-&E1 is at &EF-&FC here (frameZP: BBC address + &1B; fz_p &F3), out of the game's zero page (60_frame
+# _hzw), so its temporaries (fz_i, fz_t, fz_u, fz_n, fz_p, fz_q) need only be right where frame code reads them.  Pointers fz_ft/fz_dt/fz_dl/fz_q/fz_p hold Z80
 # addresses (zxl is the identity for them, as 60_frame's gzsh uses them).  Ship tables 12 apart (MAXSH):
 # F_STYP &801A, F_SNF +12, F_SPL +24, F_SPH +36, F_ORD +48, F_SX4 +60; F_SZL &B4C1, F_SZH +12.
 for _a in (0x8019,0x801A,0x8026,0x8032,0x803E,0x804A,0x8056,0x8064,0x8065,0x8071,0x807D,0x8089,0x80BA,0x80BB,
@@ -22,7 +22,7 @@ LD (6),A
 LD (7),A
 RET
 LB6_8E4D:
-LD HL,(0xE0)
+LD HL,(0xFB)
 LD A,H
 LD H,B
 LD (0x0FC0),HL
@@ -40,20 +40,20 @@ XOR A
 O('B6',0x8E73,0x8F37,_gbfA+'''LD A,3
 @C LB6_8E41
 XOR A
-LD (0xDE),A
+LD (0xF9),A
 gbf_l2:
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD IX,LB6_B5ED
 ADD IX,BC
 LD A,(IX+0)
-LD (0xE0),A
+LD (0xFB),A
 LD A,(IX+10)
-LD (0xE1),A
+LD (0xFC),A
 LD E,(IX+11)
 LD C,(IX+1)
 @C LB6_8E4D
-LD HL,0xDE
+LD HL,0xF9
 INC (HL)
 LD A,(HL)
 CP 9
@@ -65,20 +65,20 @@ RET Z
 LD A,2
 @C LB6_8E41
 XOR A
-LD (0xDE),A
+LD (0xF9),A
 gbf_l1:
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD IX,LB6_8065
 ADD IX,BC
 LD A,(IX+0)
-LD (0xE0),A
+LD (0xFB),A
 LD A,(IX+12)
-LD (0xE1),A
+LD (0xFC),A
 LD E,(IX+36)
 LD C,(IX+24)
 @C LB6_8E4D
-LD HL,0xDE
+LD HL,0xF9
 INC (HL)
 LD A,(LB6_8064)
 CP (HL)
@@ -106,7 +106,7 @@ LD B,0
 LD HL,LB6_804A
 ADD HL,BC
 LD A,(HL)
-LD (0xE0),A
+LD (0xFB),A
 EXX
 CALL gbf_key
 LD B,D
@@ -141,7 +141,7 @@ RET
 gbf_o4:
 INC HL
 gbf_o5:
-LD A,(0xE0)
+LD A,(0xFB)
 LD (HL),A
 POP BC
 INC C
@@ -151,9 +151,9 @@ LD B,0
 @J  LB6_9857
 LB6_8F21:
 XOR A
-LD (0xDE),A
+LD (0xF9),A
 gbf_s8:
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD A,(LB6_8019)
 CP C
@@ -164,7 +164,7 @@ ADD HL,BC
 LD A,(HL)
 LB6_8F2F:
 @C LB6_8FC7
-LD HL,0xDE
+LD HL,0xF9
 INC (HL)
 JR gbf_s8''')
 
@@ -192,17 +192,17 @@ LD A,(HL)
 INC HL
 LD H,(HL)
 LD L,A
-LD (0xDA),HL
+LD (0xF5),HL
 LD HL,LB6_9B2C
 ADD HL,DE
 LD A,(HL)
 INC HL
 LD H,(HL)
 LD L,A
-LD (0xDC),HL
+LD (0xF7),HL
 LD L,(IX+24)
 LD H,(IX+36)
-LD (0xD6),HL
+LD (0xF1),HL
 LD A,(IX+12)
 LD (LB6_8FC2),A
 LB6_9005:
@@ -325,7 +325,7 @@ LD A,C
 LD (LB6_8FC1),A
 LD L,(IX+24)
 LD H,(IX+36)
-LD (0xD6),HL
+LD (0xF1),HL
 LD A,(IX+12)
 LD (LB6_8FC2),A
 @C LB6_9884
@@ -344,7 +344,7 @@ RET
 # ---- fsh_done .. ffi8 (90AC-921E, with 61_frame2's T_POLY call at 920A): the detail items (lines, polygons,
 # wound polygons) and the two fin passes.  Item: [0] distance limit, [1] two face nibbles, [2] colour, [3] n,
 # [4..] vertex offsets into XX3.  Entered from fsh_face with B = D = 0.
-O('B6',0x90AC,0x921E,'''LD HL,(0xDC)
+O('B6',0x90AC,0x921E,'''LD HL,(0xF7)
 LD A,(HL)
 LD C,A
 ADD A,A
@@ -361,14 +361,14 @@ OR A
 JR Z,gbf_d8
 LD (LB6_8FC5),A
 INC HL
-LD (0xD4),HL
+LD (0xEF),HL
 LB6_90D2:
 CALL gbf_it
 LD HL,LB6_8FC5
 DEC (HL)
 JR NZ,LB6_90D2
 gbf_d8:
-LD HL,(0xDC)
+LD HL,(0xF7)
 LD A,(HL)
 OR A
 RET Z
@@ -377,11 +377,11 @@ CALL gbf_fi
 LD A,2
 gbf_fi:
 LD (LB6_8FC6),A
-LD HL,(0xDC)
+LD HL,(0xF7)
 LD A,(HL)
 LD (LB6_8FC5),A
 INC HL
-LD (0xD4),HL
+LD (0xEF),HL
 gbf_f1:
 LD A,(LB6_8FC4)
 LD C,A
@@ -403,17 +403,17 @@ LD A,3
 LD (0x0FC8),A
 @C LM_23A7
 gbf_f8:
-LD HL,(0xD4)
+LD HL,(0xEF)
 LD BC,7
 ADD HL,BC
-LD (0xD4),HL
+LD (0xEF),HL
 LD A,(LB6_8FC5)
 DEC A
 LD (LB6_8FC5),A
 JR NZ,gbf_f1
 RET
 gbf_hi:
-LD HL,(0xD4)
+LD HL,(0xEF)
 INC HL
 LD A,(HL)
 RRCA
@@ -422,12 +422,12 @@ RRCA
 RRCA
 JR gbf_lv
 gbf_lo:
-LD HL,(0xD4)
+LD HL,(0xEF)
 INC HL
 LD A,(HL)
 gbf_lv:
 AND 15
-LD HL,(0xD6)
+LD HL,(0xF1)
 ADD A,L
 LD L,A
 JR NC,$+3
@@ -436,7 +436,7 @@ LD A,(HL)
 OR A
 RET
 gbf_it:
-LD HL,(0xD4)
+LD HL,(0xEF)
 LD A,(LB6_8FC4)
 LD C,A
 LD A,(HL)
@@ -447,13 +447,13 @@ JR NZ,gbf_i1
 CALL gbf_hi
 JR Z,gbf_i8
 gbf_i1:
-LD (0xE0),A
+LD (0xFB),A
 CALL gbf_iv
-LD A,(0xDF)
+LD A,(0xFA)
 CP 3
 JR C,gbf_i3
 LD (0x0FC8),A
-LD A,(0xE0)
+LD A,(0xFB)
 AND 0x40
 JR Z,gbf_i2
 @C LB6_97B8
@@ -480,7 +480,7 @@ JR C,gbf_i4
 LD D,B
 @C LM_23BA
 gbf_i8:
-LD HL,(0xD4)
+LD HL,(0xEF)
 INC HL
 INC HL
 INC HL
@@ -490,7 +490,7 @@ ADD A,L
 LD L,A
 JR NC,$+3
 INC H
-LD (0xD4),HL
+LD (0xEF),HL
 RET
 LB6_916B:
 gbf_iv:
@@ -503,7 +503,7 @@ CP C
 JR NC,$+3
 LD A,C
 LD C,A
-LD HL,(0xD4)
+LD HL,(0xEF)
 INC HL
 INC HL
 LD A,(HL)
@@ -516,7 +516,7 @@ PUSH HL
 POP HL
 INC HL
 LD A,(HL)
-LD (0xDF),A
+LD (0xFA),A
 LD B,A
 OR A
 JR NZ,$+3
@@ -1072,7 +1072,7 @@ LD A,0x80
 LD (LB6_BC23+16),A
 @J  LB6_8767
 LB6_AC94:
-LD HL,(0xD4)
+LD HL,(0xEF)
 INC HL
 INC HL
 LD A,(HL)
@@ -1091,19 +1091,19 @@ LD DE,LB6_BC23
 LD BC,52
 LDIR
 LD D,B
-LD A,(0xDF)
+LD A,(0xFA)
 gbf_po2:
 PUSH AF
 LD A,1
 @C LB6_8E41
 POP AF
 gbf_po1:
-LD (0xE1),A
+LD (0xFC),A
 DEC A
 LD DE,0x0FC0
 CALL gbf_pl
-LD A,(0xE1)
-LD HL,0xDF
+LD A,(0xFC)
+LD HL,0xFA
 CP (HL)
 JR C,$+3
 XOR A
@@ -1111,7 +1111,7 @@ LD DE,0x0FC4
 CALL gbf_pl
 LD D,B
 @C LM_23BA
-LD HL,0xE1
+LD HL,0xFC
 DEC (HL)
 LD A,(HL)
 JR NZ,gbf_po1
@@ -1349,9 +1349,9 @@ JP zacc_clr4''')
 # FRIN slot whose ship has bit 5 of byte 31 set: PTCLR through T_GAME with the game's zero page kept, f_gkeep);
 # f_lasers (931F): LASLI's four lines from (LASX, LASY) to the bottom
 O('B6',0x92C2,0x9350,'''XOR A
-LD (0xDE),A
+LD (0xF9),A
 gbf_t2:
-LD A,(0xDE)
+LD A,(0xF9)
 LD C,A
 LD A,(LB6_8095)
 CP C
@@ -1377,7 +1377,7 @@ LD C,(IX+0)
 LD A,3
 @C LM_23D5
 gbf_t4:
-LD HL,0xDE
+LD HL,0xF9
 INC (HL)
 JR gbf_t2
 gbf_t5:
@@ -1389,13 +1389,13 @@ OR A
 JR Z,gbf_t4
 LD L,(IX+0)
 LD H,(IX+12)
-LD (0xD2),HL
+LD (0xF3),HL
 LD E,31
 ADD HL,DE
 BIT 5,(HL)
 JR Z,gbf_t4
 @C LB6_995F
-LD HL,(0xD2)
+LD HL,(0xF3)
 LD E,33
 ADD HL,DE
 LD A,(HL)
@@ -1415,7 +1415,7 @@ RET Z
 LD A,1
 @C LB6_8E41
 LD HL,(0x0C1E)
-LD (0xE0),HL
+LD (0xFB),HL
 LD C,32
 LD E,191
 @C LB6_8E4D
@@ -1595,8 +1595,8 @@ LD A,(LB6_8FC2)
 OR A
 JR Z,gbf_b8
 LD B,A
-LD HL,(0xDA)
-LD DE,(0xD6)
+LD HL,(0xF5)
+LD DE,(0xF1)
 gbf_b1:
 LD A,(DE)
 OR A

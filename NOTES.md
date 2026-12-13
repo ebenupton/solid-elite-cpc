@@ -2306,3 +2306,28 @@ entry labels, and the B zeroing inside the @ACC macro.  cb.py code 66362 -> 6635
 gate POISON=0 59062, live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL.
 Round 6 totals against master af40386: cb.py code 66704 -> 66351 (-353), data 21421 (same); segs 65330 -> 65107 (-223,
 layout); gate POISON=0 59086 -> 59062 (-24): none of the role's 150-NOP budget spent.
+## F_FRAME's zero-page keep: the frame's scratch out of the game's zero page, round 7, 13 December 2026 (role frameZP, on master cfda99d)
+Files: 20_raster 60_frame 61_frame2 65_gB6B5 66_gB6S 67_gB6F (the keep itself in 60_frame's _hzw).  F_FRAME kept 15
+zero-page words on the stack round its body (LD HL,(zp) / PUSH HL ... POP HL / LD (zp),HL: 8 bytes, 17 NOPs a word, once
+an iteration) because the frame layer (BBC: f_zsv) uses the game's zero page as scratch.  On the Z80 zero page is no
+faster, so the frame's own bytes moved to the page-0 tail &E4-&FC, which nothing else on the CPC reads or writes (the
+BBC's compared zero page ends at &E3; elite.asm names no address there but the disc code's &FD/&FE; the census below
+saw no other access), and their words left the keep.  Still page 0: the H = 0 and L-relative accesses (LD HL,0xDE :
+INC (HL), fzt_clipx's LD HL,8 : INC L, gbs_sd5's LD L,0x08, B0C0's LD HL,8 : CP (HL)) work unchanged.
+Map: R_XL/R_XR &08/&09 -> &E6/&E7; FZ &D4-&E1 -> &EF-&FC (+&1B: fz_q, fz_dl, fz_ft, fz_dt, fz_i, fz_n, fz_t, fz_u);
+f_dots' cloud pointer &D2 -> &F3 (&D8/&D9's slot).  &E4/&E5 are left for R_COLE/R_COLO (below).
+Proof (scratch cpce/cpca ZPF census: every access to &06-&27 and &D2-&FC by PC, flagged in or out of the window
+LB6_85C6 .. LB6_8649, with reads before the window's first write counted; the gate and all 36 cov sessions plus
+s00592/s00633, on the build before and after): no code site runs both in and out of the window; every in-window
+access to the moved bytes is a frame-layer site in these files (none from game code called inside the frame: LL42P
+through f_proj, PTCLS / F_PDOT through f_dots' clouds); no in-window read precedes the frame's write; after the change
+nothing touches &08/&09 or &D2-&E1 inside the window and only the frame touches &E6-&FC, only inside it.
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| keep 15 words -> 7 (&08, &D2, &D4, &D6, &DA, &DC, &DE, &E0 gone): the sites remapped (88 lines, sizes unchanged) | -64 | -128 |
+Left (each needs a file this role does not own, or is the game's): &06 (R_COLE/R_COLO: 57_gB4c's k_pre gk_t1 reads
+them in the window -- one line, LD HL,(0x06) -> LD HL,(0xE4), then the frame's six (6)/(7) sites and the word go:
+-8 bytes, ~-17 NOPs); &12 (&10-&13: the planet's crossing list, 30_planet's _Z zlt, and 57_gB4c's k_ code gk_settle /
+gk_full write them in the window); &0F (&0E/&0F, the disc colours: the raster reads them before gzds5 writes them in
+thousands of windows -- the game's bytes, read as the BBC reads them -- and &10 as above); &1E, &20, &24, &26: game code
+inside the window writes them (50_b4's LL9 projection bzxt16 / czk0z, 45_hot's zj204, 70_cold's circle czcr*, 57_gB4c).
