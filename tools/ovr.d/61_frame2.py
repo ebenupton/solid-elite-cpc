@@ -98,7 +98,7 @@ OPFIX[('B6',0x96FA)]='0x18FD'; OPFIX[('B6',0x9700)]='0x18FE'
 # (raster) F_PLANET's planet case is dead here: H_CIRC (60_frame) records the planet in line, and the only caller
 # left, G_PLANET (M &2712), comes from H_SUN, reached from SUN in the space view only (QQ11 = 0), and SUN only from
 # PLANET's JMP SUN for TYPE 129 (odd) or from the short-range chart (QQ11 <> 0: H_SUN skips): always the sun's case
-_gzO('B6',0x8469,0x84A2,'''JP LB6_84A4''')
+_gzO('B6',0x8469,0x84A2,'''; (raster R8) falls into LB6_84A4 (the next piece)''')
 _gzO('B6',0x84A4,0x84C4,f'''LD HL,(0x14)
 LD (0x1DDF),HL
 LD HL,(0x22)

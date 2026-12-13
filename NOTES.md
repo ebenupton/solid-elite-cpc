@@ -2361,3 +2361,36 @@ Follow-up (72_gM, the cold role finished): T_GAME's GPCT keep of R_CT (&0C) roun
 (LM_22BC),A ... LD A,(LM_22BC) : LD (12),A) gone: no frame code reads &0C now, and the census saw no in-window access to
 &0C but ff5's write and this keep.  cb.py code 65676 -> 65664 (-12); gate POISON=0 58809 -> 58807, live+POISON pass,
 farcheck 0 / --all 0; all 36 cov sessions and s00592 / s00633 IDENTICAL.
+## Raster and frame files for size, round 8, 13 December 2026 (role raster R8, fresh eyes, on master 0b8de83)
+Files: 20_raster 21_raster2 22_raster3 60_frame 61_frame2 62_frame3.  Angle: the frame's window store (round 5's (W)
+finished: nothing reads &0A-&0D in or after the frame now), unrolls at low counts rolled where the price is >= 5 B/NOP,
+cold code shrunk, zero-cost JP -> JR / jumps to the next piece, z80flow's dead instructions read by hand.  Census:
+scratch cpce ZPF (frameZP's, extended with reads-before-write AFTER the window: every access to &06-&27 / &D2-&FC by
+PC, in F_FRAME's window LB6_85C6 .. LB6_8649 or out of it) on 0b8de83's gate.
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| master 0b8de83 | 65664 | 58807 |
+| F_FRAME's window store (hzff5: LD HL,&FD02 : LD (&0A),HL : LD HL,&BF01 : LD (&0C),HL) gone: in the window nothing but those stores touches &0A-&0D (every frame reader reads the constants as immediates since R5-R7: discs, R_POLY, stars, text, r7_pf16, R_DISCROWS; F_PDOT / R_DOT / lines read none), and after it the game writes each byte before reading it (0 reads-before-write in 9990 windows; SC/SCH, P/Q are its scratch) | -12 | -16 |
+| f_sight2's R_WR scan: the five unrolled 8-row groups (POP-read, ORed) as one DJNZ loop (B = 5); a group with a bit 7 enters fzsg_wh with HL = SP - 8 (was five LD HL,n / LD IY,ret entries) and comes back by JP fzswr (was JP (IY)); fzsg_wrd puts B = 0 back for LB6_9652 | -90 | ~+17 (0.83 scans/iter; 5.3 B/NOP) |
+| r_wclear (R_DISCROWS' head, dsc): R_WR's rows cleared 16 a pass with two entries (B = ceil(m/2), m = rows/8, an odd m entering the second half) in place of 32 a pass with four (~76 rows/iter) | -60 | ~+6 |
+| zrow1 (the disc layer's black repair of a row, cold): one rzs call for pixels L'..R' (exact in columns 0 and 63, whole bytes between: L AND &FC / R OR 3) in place of the two edge masks (zr1_eg) and the middle run; zr1_l / zr1_n gone; hole 5 (szyp+&C0) re-packed (szcae first: 4-aligned) | -83 | 0 |
+| rz2_on (0.02/iter, 17 bytes, JP C only) into hole 5's freed room (its JR back as JP) | -17 | 0 |
+| fzgk_y (f_glyph's clipped path: row 0 / edge columns, cold): the clip with the window's constants (row 0 from line 1, rows 1..23 whole), as the fast path already assumes | -16 | 0 |
+| the stars' record store as a subroutine (stq_rec, rzsp_ic's tail) for rzsp_col (cold) | -9 | 0 |
+| jumps to the next piece dropped (fzq_go -> LA_8466, _PCL's -> LA_851A, LB6_9026 -> LB6_9031, LB6_8469 -> LB6_84A4: fall-through, one unit); r_segw's JP cc,rzsg_last x4 and f_glyph's JP gzgu as JR (one piece) | -17 | ~-1 |
+| z80flow dead, each read at its line: fzq_tt's exit DEC L / CP B, gzcol_hp's LD A,HIGH(LB6_BC21) (LB6_9249 loads A first); fpj0's LD DE,&14 -> LD E (D = 0 from the loop's LD DE,&9C) | -5 | 0 |
+Totals: cb.py code 65664 -> 65357 (-307), data 21421 (same); link.log segs after fixed-hole packing 64652 -> 63810
+(-842, layout helps); gate POISON=0 58807 -> 58802 (-5; the role's spend: sight +17, wclear +6 against the window's
+-16), live+POISON pass, farcheck 0 / --all 0 at each step.
+Priced and left (under 5 B/NOP or not provable):
+- fzsg_wh's 8 unrolled rows (with its patched re-entry) as a loop: ~50 bytes for ~+43 NOPs (11 rows/iter).
+- r_wclear 8 rows a pass: ~25 bytes more for ~+20 NOPs.  The text overlay's two 8-row OR chains (LB6_9433, 1/iter):
+  8 bytes each for +27 NOPs.  The stars' record store (12 bytes, ~13 copies) as PUSH HL / EXX / POP DE / LD (HL),E..:
+  -4 bytes a copy, +3 NOPs a store (~1.2 B/NOP).
+- szk's run through szw's (D = 0 by a pushed restore stub): ~+20 NOPs a strip (6.9/iter), <1 B/NOP.
+- f_discspans' sun / planet set-ups (LB6_8915 / LB6_895B) as one: ~1 byte for the sun alone, 3.2 B/NOP both.
+- H_CIRC's CNT from STP (E = A + 64): X, Y and A are its exit values (the 9B82 code reads them): +2 NOPs for 2 bytes.
+- rzp_* / rzq_* (B5d 8507-8784, 678 bytes at 87 NOPs: the rarer two-colour rows, cold paths ~400 bytes) by tzdg's
+  general repaint: not the same R_PR* / dirty-extent side effects (round 4's szr finding); left.
+- label-relative redundant loads (LD HL,LB5_99xx with H equal by layout), 1 byte each: not taken.
+- the frame's keep (7 words): &06 (frame-colour sites, left alone this round), &0F/&12/&1E/&20/&24/&26 as round 7 lists.

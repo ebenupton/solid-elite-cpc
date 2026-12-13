@@ -1820,6 +1820,9 @@ O('B5d',0x8D58,0x8DB0,'; zrl via zspan\n'+_FROW+_dum('OB5d_8D79'))
 # repair: R_WR/R_WL from the dirty extents, the extents reset, columns L>>2..R>>2 cleared (columns 0 and 63 masked)
 refs['B5'].add(0x9E00); refs['B5'].add(0x9F00)
 O('B5d',0x8DE5,0x8EC2,f'''JP zbadcall
+; (raster R8) one rzs call for the whole row: pixels L'..R' cleared, exact (L / R) in columns 0 and 63, whole bytes
+; (L AND &FC / R OR 3) in the others -- what the edge masks (columns 0 and 63 by szm1t) and the middle run did
+; separately; nothing when L' > R' (as before: empty masks, no middle columns)
 zrow1:
 PUSH BC
 LD HL,(OB5d_8D58)
@@ -1835,70 +1838,28 @@ LD HL,(OB5d_8D6C)
 ADD HL,DE
 LD A,(HL)
 LD (HL),255
-LD (zr1_l),A
+LD C,A
 AND 0xFC
 LD H,0x10
 LD L,E
 LD (HL),A
-LD A,(zr1_l)
-RRCA
-RRCA
-AND 63
-JR NZ,zr1_nl
-; (raster) the edge masks from szm1t (page k of LB5_9E00 = r_lm[x] AND r_rm[3-k], 22_raster3)
-LD A,(zr1_r)
-CP 4
-JR C,$+4
-LD A,3
-XOR 3
-ADD A,HIGH(LB5_9E00)
-LD B,A
-LD A,(zr1_l)
-LD C,A
-LD A,(BC)
-LD C,0
-CALL zr1_eg
-LD A,1
-zr1_nl:
-LD (zr1_n),A
-LD A,(zr1_r)
-RRCA
-RRCA
-AND 63
-CP 63
-JR NZ,zr1_nr
-LD A,(zr1_r)
-AND 3
-XOR 3
-ADD A,HIGH(LB5_9E00)
-LD B,A
-LD A,(zr1_l)
+JR Z,zr1_a
 CP 252
-JR NC,$+4
-LD A,252
+JR Z,zr1_a
 LD C,A
-LD A,(BC)
-LD C,63
-CALL zr1_eg
-LD A,62
-zr1_nr:
-INC A
-LD HL,zr1_n
-CP (HL)
-JR Z,zr1_x
-JR C,zr1_x
-DEC A
-ADD A,A
-ADD A,A
+zr1_a:
+LD A,(zr1_r)
+CP 252
+JR NC,zr1_b
+CP 4
+JR C,zr1_b
 OR 3
-LD B,A
-LD A,(HL)
-ADD A,A
-ADD A,A
-LD C,A
+zr1_b:
+CP C
+JR C,zr1_x
 PUSH DE
 LD L,E
-LD E,B
+LD E,A
 LD D,0
 CALL rzs
 POP DE
@@ -1907,26 +1868,7 @@ POP BC
 LD B,0
 LD D,B
 RET
-; column C of row E: clear the pixels in mask A
-zr1_eg:
-CPL
-LD B,A
-LD H,HIGH zrl
-LD L,E
-LD A,(HL)
-INC H
-LD H,(HL)
-ADD A,C
-LD L,A
-LD A,B
-AND (HL)
-LD (HL),A
-RET
-zr1_l:
-DB 0
 zr1_r:
-DB 0
-zr1_n:
 DB 0
 '''+_dum('OB5d_8E05','OB5d_8E0F','OB5d_8E1C','OB5d_8E21'))
 # k_rows: A..X rows whose KF has bit 7 repaired (row1), KF[row] &= k_mask for every marked row
@@ -2165,7 +2107,9 @@ RET
 ''')
 # ---- r_wclear: R_WR[PRWT AND &F8 .. PRWB OR 7] = 0.  Only r_disc's head (below) uses it, in line: the routine
 # itself (B5d &880F) has no caller and is dropped
-_wcl='LD A,(LB5_99D7)\nLD HL,LB5_99D6\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nRRCA\nJR C,zwc_o\nRRCA\nJR C,zwc_2\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g3\nzwc_2:\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g1\nzwc_o:\nRRCA\nJR C,zwc_3\nAND 7\nINC A\nLD B,A\nXOR A\nJR zwc_g2\nzwc_3:\nAND 7\nINC A\nLD B,A\nXOR A\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g1:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g2:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_g3:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET'
+# (raster R8) the rows by 16 (two entries: B = ceil(m/2) for m = rows/8, the odd m entering at the second half), not
+# by 32 with four entries (one DJNZ a 16 rows; the gate clears ~76 rows/iter: ~+8 NOPs/iter), 56 bytes less
+_wcl='LD A,(LB5_99D7)\nLD HL,LB5_99D6\nCP (HL)\nRET C\nOR 7\nLD E,A\nLD A,(HL)\nAND 0xF8\nLD B,A\nLD A,E\nSUB B\nLD L,E\nLD H,0x1D\nRRCA\nRRCA\nRRCA\nAND 31\nINC A\nINC A\nRRA\nLD B,A\nLD A,0\nJR NC,zwc_h\nzwc_l:\n'+'LD (HL),A\nDEC L\n'*8+'zwc_h:\n'+'LD (HL),A\nDEC L\n'*8+'DJNZ zwc_l\nRET'
 O('B5d',0x880F,0x8846)
 # ---- r_dstars (B5d:8137): r_cwb5 (B5 &B7D1) in line: R_PRWB = max(R_PRWB, R_PRCWB), the 6502 carry of its CMP
 O('B5d',0x814D,0x8150,'''LD A,(LB5_99E0)

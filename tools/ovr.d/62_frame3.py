@@ -37,7 +37,12 @@ POP DE
 POP BC
 POP AF
 RET''')
-# F_FRAME (B6 &85C6-&85E4): f_enter2 unless GMODE bit 7, f_bufpatch, the clip window as two words, A = F_BACK
+# F_FRAME (B6 &85C6-&85E4): f_enter2 unless GMODE bit 7, f_bufpatch, A = F_BACK
+# (raster R8) not the clip window (R_CL..R_CB = 2, 253, 1, 191 at &0A-&0D): every frame reader of it reads the
+# constants as immediates now (raster R5-R7, cold R7: the discs, R_POLY, the stars, the text overlay, r7_pf16,
+# R_DISCROWS), and the CPC's F_PDOT, R_DOT and lines read none of &0A-&0D.  Census (scratch cpce ZPF, every access by
+# PC in and out of F_FRAME's window, with reads-before-write after the window): in the window nothing but these two
+# stores touched &0A-&0D; after it, the game wrote each byte before reading it (SC/SCH, P/Q: its scratch).
 refs['B6'].add(0xACF0); refs['B6'].add(0x8837); refs['M'].add(0x22B6)
 O('B6',0x85C6,0x85E4,'''LD A,(LM_22B6)
 OR A
@@ -46,10 +51,6 @@ XOR A
 CALL LB6_ACF0
 hzff5:
 CALL LB6_8837
-LD HL,0xFD02
-LD (0x0A),HL
-LD HL,0xBF01
-LD (0x0C),HL
 LD A,(LB6_8000)
 ''')
 # Grind5: F_FRAME's tail (B6 &873E-&875D): TRB &FE34, GPEND = F_BACK, F_BACK EOR 1, GFLIP = &FF; the System VIA
