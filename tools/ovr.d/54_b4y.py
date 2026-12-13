@@ -184,7 +184,15 @@ LD HL,(0x36)
 ADD HL,DE
 LD A,(HL)
 LD C,A
-; (size) the 6502's XX3 gun marks (&FF, &FF at &100 + C) and T are not made: never read (dead-store census)
+; the gun vertex's XX3 entry marked &FF, &FF: H_EE31 reads it when the ship fires at us (bit 6 of XX1+31) and
+; draws no beam if parts 6/7 left it unprojected (logicB4 R5 dropped these stores as dead: the census missed the
+; rare firing-with-hidden-gun case, and a stale entry drew a beam the BBC does not: sessions s00592 s00629 ...)
+LD L,A
+LD H,1
+LD (HL),255
+INC HL
+LD (HL),255
+; (size) T is not made: never read (dead-store census)
 LD HL,(0xA2)
 LD A,L
 SRL H

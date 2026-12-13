@@ -2130,3 +2130,26 @@ Not taken / left:
 - &F4 is still written in other roles' files: 45_hot (2 sites, hot), 43_logic4 (3), 57_gB4a (17: zto4/gmto7x/gmto7s calls and stores), 57_gB4b (1), 57_gB4c (2), 60_frame (5), 22_raster3 (1).  All dead by the argument above: each LD A,n : LD (&F4),A (5 bytes) can go where A is dead after, else the store (3); each CALL zto4 (3 bytes, now a bare RET) can go; CALL gmto7x : @J t can become @J t where t drops no return address, and CALL gmto7s : @J t becomes SCF : @J t.  Worth ~100 bytes and a few NOPs.
 - getzp (8040, the &90-&EF swap around disc commands: czosc, NEWBRK) looks removable (the native disc code uses none of &90-&EF and the swap buffer at &0390 is read by nothing else), but zcat prints through CHPR between the swaps, whose ZP writes the swap now discards: needs a check of every ZP byte CHPR and F_CHAR write in &90-&EF (~37 bytes).
 - RPROF/WPROF (cpce) over the gate and the cov sessions lists the fixed-RAM bytes written and never read: apart from buffers, SMC slots and VNT3, nothing in these files.
+
+## Regression: enemy laser beams from a stale gun vertex (13 December 2026, on master af40386)
+The Commander Claude driver (build e65b04e1f843 = af40386) failed 5 of 118 sessions with SCREEN differs, game state
+matching: s00592 (iter 5686), s00629 (6470), s00633 (8381), s00647 (12640), s00649 (18045).  Each is one red line on
+the CPC that the BBC does not draw (s00592: rear view, from the top-left corner; s00629: left view, near the bottom),
+left for two iterations (the two buffers): an enemy's laser beam.  Bisected over master (replays with the sessions'
+live.dead): 19101db, 0d513f6, a619f8e, 717ddfc, fb57fa6 (cold R5) IDENTICAL; 16bb734 (logicB4 R5 step 2) and every
+build after it differ at the same iteration.
+Cause: 16bb734 dropped LL9's two stores of &FF, &FF to the gun vertex's XX3 entry (&100 + byte #6 of the blueprint,
+54_b4y, LB4_ABDE) as "never read (dead-store census)".  They are read: H_EE31 (72_gM LM_288E) takes the beam's start
+from that entry when the ship is firing at us (bit 6 of byte #31) and draws no beam if either byte is still &FF, i.e.
+if H_LL42's one-vertex part 6 (F_GUN / LL48G) did not project the gun vertex because its faces are all hidden.  When
+the gun vertex is visible part 6 rewrites the entry before H_EE31 reads it, and when the ship is not firing nothing
+reads it, so in the gate and the census sessions every mark was overwritten or unread: the census proves a store dead
+only on the paths that ran, and the reading path here (firing with the gun vertex hidden) is rare.  Without the mark
+XX3 holds whatever an earlier ship or vertex left there, and the CPC drew a beam from it.  XX3 (&0100) is not in the
+compared state, so only the screen showed it.  Fix: the two stores back (LD L,A : LD H,1 : LD (HL),255 : INC HL :
+LD (HL),255; T stays unstored): cb.py code 66704 -> 66712 (+8), gate POISON=0 59086 (same),
+live+POISON pass, farcheck 0 / --all 0.  The commit's other drops (T there, CNT, LL17's Q/R,
+the cloud's COL) were not involved: the five sessions are IDENTICAL with only this change.
+Lesson for census-based removals: a store whose readers all sit behind a condition (a flag, a "not overwritten" case)
+needs the condition reasoned about, not just counted; a sentinel (a value written so that a later "was it updated?"
+test can see that it was not) is never dead.
