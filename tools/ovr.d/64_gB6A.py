@@ -386,13 +386,9 @@ POP HL
 gba_sst:
 LD (LA_8571),HL
 LD (LA_8573),DE
+; (R8) T - y0 = 0 by the same multiply and divide (q = r = 0; the carry into gba_sk0 is clear on both sign paths), not a
+; fast path to (0x1A) = 0, (0x18) = x0
 LD HL,(LA_856A)
-LD A,H
-OR L
-JR NZ,gba_sk
-LD D,H
-LD E,L
-JR gba_sk0
 gba_sk:
 LD (LB5_98B7),HL
 LD HL,(LA_856E)

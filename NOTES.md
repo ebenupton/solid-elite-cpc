@@ -2420,3 +2420,20 @@ fixed-hole packing 64652 -> 64487 (-165; without the data drop 64693: the partit
 POISON=0 58807 -> 58831 (+24; 64_gB6A 48.4 -> 77.4 NOPs/iter by annotation, the rest of these files the same but for
 the frame wait's attribution), live+POISON pass, farcheck 0 / --all 0.  Sessions IDENTICAL on the build before the data
 drop: dd1 cs2 cr3 cr2 dj1 dm4 dm5 dm7 eq2 kc2 dn1.
+Step 2: esgen's T - y0 = 0 fast path (LA_8843: (0x1A) = 0, (0x18) = x0 without the multiply and divide) gone: the
+general path gives q = r = 0 and a clear carry into gba_sk0 on both sign paths, the same (0x18)/(0x1A) (-8 bytes, 0.003
+edges/iter).  Merged master a152069 (logicB4 R7).  Against master a152069: cb.py code 65151 -> 64706 (-445), data 21421
+-> 21412 (-9); link.log segs after fixed-hole packing 64022 -> 63483 (-539); gate POISON=0 58821 -> 58851 (+30), live+POISON
+pass, farcheck 0 / --all 0; all 36 cov sessions and s00592 / s00633 IDENTICAL on the merged build (emu/cpca, own live masks).
+About 30 of the role's 150 NOPs spent, at ~11 B/NOP.
+Looked at and left (priced on this round's profile):
+- the other fast paths in these files are speed caches whose general path costs far more at their frequency: PC_ROWS'
+  hit and ztr (moved rows, 0.37/iter) against zcmiss's full build; the near records' inline clamps (zrq*, 1.03/iter)
+  against zrf1's zkd/zku calls (-70 B, ~+60-130 NOPs); pm_isqrt's 8-bit path qzs (1.33/iter) against the 16-bit one
+  (-51 B, ~+90 NOPs); rl_gen's i = 0 shortcut (now every line: the multiply and divide, ~+35 NOPs for -16 B); the zf6
+  row fill as 8 pairs (-16 B, ~+10 NOPs); f_proj0 (BBC work done before the flip wait: moving it after costs the
+  projection's time).  vzd0 (pc_circ's d = 0 case) is not the general path's result (PV_HX, PC_DNZ differ).
+- esgen's negative-slope r = 0 case (ea = -q, eb = 0, against ~q / edy - r) steps the same x, but 60_frame's gzp_e8c
+  reads ea/eb too (raster's file).
+- f_lines' two loops (explosion bolt, enemy lasers) as one body with patched (IX+d): ~-15 B, but neither ran in the gate.
+- r7_e16 / esgen's vertex fetches by a helper (~-5 B net), PF_HOOK's record copies by a table (~-12 B, ~+200 NOPs).
