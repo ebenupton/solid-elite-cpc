@@ -2753,12 +2753,14 @@ _K0=('B5d',0x8242)
 _hz={'rzcol':(_ovcut(('B5d',0x8507),('rzcol','rzcol3','rzcol1','rzcol4')),57),
      'rze0':(_ovcut(('B5d',0x8507),('rze0','rze0_l')),54),
      'szcol_f':(_ovcut(_K0,('szcol_f',)),9),
-     'zr1_eg':(_ovcut(('B5d',0x8DE5),('zr1_eg',)),14),
      'rzput':(_ovcut(('B5d',0x8507),('rzput',)),17),
      'rzp_rp':(_ovcut(('B5d',0x8507),('rzp_rp',)),4),
      'rzp_nq':(_ovcut(('B5d',0x8507),('rzp_nq',)),7),
      'rzq_g':(_ovcut(('B5d',0x8507),('rzq_g',)),48),
      'rz2_pw':(_ovcut(('B5d',0x88B2),('rz2_pw',)),15)}
+# (raster R8) rz2_on (0.02/iter, JP C only) into hole 5's room (zrow1's edge code left it): its JR back as a JP
+_hz['rz2_on']=(_ovcut(('B5d',0x88B2),('rz2_on',)),17)
+assert _hz['rz2_on'][0].count('JR rz2_nw\n')==1; _hz['rz2_on']=(_hz['rz2_on'][0].replace('JR rz2_nw\n','JP rz2_nw\n'),18)
 _b0,_t0=OV[_K0]
 # (raster R4) szr's variables (9 bytes), rzp's counts and colours (rzok, rznk, rzc0, rzc1: two words) and zrow1's (3)
 # into hole 5's spare room (absolute addresses only; not R_SETBUF slots, whose labels must be defined before its list)
@@ -2767,15 +2769,15 @@ assert _t0.count(_szrv)==1; _t0=_t0.replace(_szrv,'')
 _rzv='rzok:\nDB 0\nrznk:\nDB 0\nrzc0:\nDB 0\nrzc1:\nDB 0\n'
 _b1,_t1=OV[('B5d',0x8507)]; assert _t1.count(_rzv)==1; OV[('B5d',0x8507)]=(_b1,_t1.replace(_rzv,''))
 _hz['szrv']=(_szrv,9); _hz['rzv']=(_rzv,4)
-_zr1v='zr1_l:\nDB 0\nzr1_r:\nDB 0\nzr1_n:\nDB 0\n'
+_zr1v='zr1_r:\nDB 0\n'
 _b1,_t1=OV[('B5d',0x8DE5)]; assert _t1.count(_zr1v)==1; OV[('B5d',0x8DE5)]=(_b1,_t1.replace(_zr1v,''))
-_hz['zr1v']=(_zr1v,3)
+_hz['zr1v']=(_zr1v,1)
 # szcae / szcao (4-aligned: tz2s indexes them by a 2-bit sum) into hole 5's spare room at a multiple of 4
 _szc='ALIGN 4\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n'
 assert _t0.count(_szc)==1; _t0=_t0.replace(_szc,'')
-_hz['szcae']=('DS 1,0\nszcae:\nDB 0,0\nszcao:\nDB 0,0\n',5)
+_hz['szcae']=('szcae:\nDB 0,0\nszcao:\nDB 0,0\n',4)   # (raster R8) first in hole 5 (4-aligned there)
 for _mk,_bl,_n,_nx in ((';@SZH3',('rzcol',),59,'szpt+0xC0'),(';@SZH4',('rze0','szcol_f'),63,'szpt+0x100'),
-                       (';@SZH5',('zr1_eg','rzput','rzp_rp','szcae','szrv','rzv','zr1v','rzp_nq'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
+                       (';@SZH5',('szcae','rzput','rzp_rp','szrv','rzv','zr1v','rzp_nq','rz2_on'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
     assert _t0.count(_mk+'\n')==1,_mk
     _t0=_t0.replace(_mk+'\n',_hole([_hz[x] for x in _bl],_n,_nx))
 OV[_K0]=(_b0,_t0)

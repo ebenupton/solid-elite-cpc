@@ -1464,7 +1464,7 @@ LD A,C
 AND 0xF8
 LD E,A
 LD IXL,8
-JP gzgu
+JR gzgu
 fzgk_km:
 PUSH BC
 PUSH DE
@@ -1487,28 +1487,17 @@ DEC A
 CP 30
 SBC A,A
 JP Z,fzgk_x
+; (raster R8) the clip with the window's CT = 1, CB = 191 (as the fast path above: f_text2 runs in the frame): rows
+; r 1..23 whole (IXH = 0, IXL = 8), row 0 from line 1 (IXH = 1, IXL = 7)
 fzgk_y:
 LD A,(0xF9)
 LD D,A
-ADD A,A
-ADD A,A
-ADD A,A
-LD B,A
-LD A,1
-SUB B
-JR NC,$+3
-XOR A
+CP 1
+SBC A,A
+AND 1
 LD IXH,A
-LD A,191
-SUB B
-RET C
-CP 7
-JR C,$+4
-LD A,7
-INC A
+LD A,8
 SUB IXH
-RET Z
-RET C
 LD IXL,A
 LD A,C
 SUB 32
@@ -1860,8 +1849,11 @@ LD SP,7500
 ; or this buffer's R_DIRTYR >= &80 and R_DIRTYL <= &80) -> redraw (fsg3).  The 6502's pair walk and f_sgs reach
 ; the same answer; their fz_t/fz_u (&E0/&E1) are dead here.
 ; Grind4: rows 76..115 read two at a time (LD HL,(nn)), eight rows ORed per test; a group with a bit 7 is looked
-; at row by row (fzsg_wh, back through IY; the dirty extents: fzsx_c).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
+; at row by row (fzsg_wh, back to fzswr; the dirty extents: fzsx_c).  (raster R8) the five groups as one DJNZ loop (B = 5;
+; +4 NOPs a group, ~96 bytes less).  R_DIRTYL = R_DIRTYR - &C0 (rows 76..116 of R_DIRTYR: L < &40).
 ASSERT LOW(0x12B5+116)<0x40 && HIGH(0x12B5+76)==HIGH(0x12B5+116) && HIGH(0x15B5+76)==HIGH(0x15B5+116)
+LD B,5
+fzsg_gl:
 POP HL
 LD A,L
 OR H
@@ -1874,64 +1866,9 @@ OR H
 POP HL
 OR L
 OR H
-JP M,fzsw0
-fzswr0:
-POP HL
-LD A,L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-JP M,fzsw1
-fzswr1:
-POP HL
-LD A,L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-JP M,fzsw2
-fzswr2:
-POP HL
-LD A,L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-JP M,fzsw3
-fzswr3:
-POP HL
-LD A,L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-POP HL
-OR L
-OR H
-JP M,fzsw4
-fzswr4:
+JP M,fzsg_w8
+fzswr:
+DJNZ fzsg_gl
 LD SP,(fzsg_sp)
 EI
 LD A,(0x1D00+116)
@@ -2036,27 +1973,12 @@ DW 0
 fzsg_wrd:
 LD SP,(fzsg_sp)
 EI
+LD B,0
 JP LB6_9652
-fzsw0:
-LD HL,7500
-LD IY,fzswr0
-JR fzsg_wh
-fzsw1:
-LD HL,7508
-LD IY,fzswr1
-JR fzsg_wh
-fzsw2:
-LD HL,7516
-LD IY,fzswr2
-JR fzsg_wh
-fzsw3:
-LD HL,7524
-LD IY,fzswr3
-JR fzsg_wh
-fzsw4:
-LD HL,7532
-LD IY,fzswr4
-JR fzsg_wh
+; (raster R8) the group's first row: SP - 8 (L only matters: fzsg_wh sets H)
+fzsg_w8:
+LD HL,-8
+ADD HL,SP
 ; R_WL first (a group with a bit 7 is mostly rows right of the sight: R_WL > &80), then R_WR
 fzsg_wh:
 LD H,0x10
@@ -2099,7 +2021,7 @@ LD A,(HL)
 CP 0x81
 JR C,fzsg_wc
 fzsg_wb7:
-JP (IY)
+JP fzswr
 ; (size) one R_WR check for the 8 rows (0.12/iter): back to the row's fzsg_wb<K> (6 bytes each), K = (L + 4) AND 7
 ; (the groups start at L = 8n + 4), by a patched JR
 fzsg_wc:
@@ -2299,7 +2221,6 @@ LD HL,LB6_BC1F
 LD (OB6_9252),HL
 LD HL,LB6_BC21
 LD (OB6_9249),HL
-LD A,HIGH(LB6_BC21)
 RET'''
 _fzO('B6',0x921E,0x92BC,_COL)
 refs['B6'].add(0xBC1F); refs['B6'].add(0xBC21)
@@ -2309,8 +2230,7 @@ _fzO('B6',0xB3E4,0xB3F8,'@C gzcol_hp\n')
 # fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
 for _a in (0x8FC2,0x8FC3): refs['B6'].add(_a)
 refs['M'].add(0x23A7)
-_FSH='''JP LB6_9031
-LB6_9031:
+_FSH='''LB6_9031:
 LD A,(LB6_8FC2)
 OR A
 JR Z,gzsh_end
@@ -3032,7 +2952,8 @@ JR fzq_go
 fzq_bl:
 LD C,2
 fzq_go:
-JP LA_8466'''
+; (raster R8) falls into LA_8466 (20_raster's phase B set-up, the next piece: one unit)
+'''
 _fzO('A',0x8439,0x8466,_PCB)
 def _clamp(lab):
     return f'''{lab}:
@@ -3084,10 +3005,9 @@ INC E
 LD A,L
 CP B
 JR C,fzq_tt
+; (raster R8) z80flow: the 6502's DEC L and CP B here (L and the flags) are dead in every caller
 LD E,L
-DEC L
 LD A,E
-CP B
 LD B,0
 LD D,B
 RET
@@ -3131,7 +3051,8 @@ OR A
 JP P,LA_851A
 LD A,(OA_8122)
 CALL @FLM_2595@
-JP LA_851A'''
+; (raster R8) falls into LA_851A (the next piece)
+'''
 _fzO('A',0x8496,0x851A,_PCL)
 
 def _fzloop(p,one):
@@ -3145,6 +3066,7 @@ for _a in (0xB479,0x8056,0x8FC1,0x8FC2): refs['B6'].add(_a)
 # (size) the 29 record bytes by a loop two a pass (0.11 calls/iter, ~+70 NOPs a call), C reloaded after
 _FPJ='CALL LB6_995F\nLD A,(LB6_8FC1)\nLD C,A\nLD B,0\nLD HL,LB6_B479\nADD HL,BC\n'
 _FPJ+=_fzloop('fzpj_l','LD A,(HL)\nLD (DE),A\nADD HL,BC\nINC E\n')+'LD A,(LB6_8FC1)\nLD C,A\nLD E,12\n'   # (Y = 12 as before, for fzpj2)
+# (raster R8) D = 0 from the loop's LD DE,0x9C: LD E,0x14 for the XX2 copy below
 _FPJ+='''LD HL,LB6_8056
 ADD HL,BC
 LD A,(HL)
@@ -3154,7 +3076,7 @@ OR A
 JR Z,fzpj2
 LD C,A
 LD HL,(0xF1)
-LD DE,0x14
+LD E,0x14
 LDIR
 LD E,A
 fzpj2:

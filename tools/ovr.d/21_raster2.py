@@ -1273,6 +1273,8 @@ rzsp_ic:
 LD A,0
 AND D
 LD (HL),A
+; (raster R8) the record store as a subroutine for rzsp_col (cold) too
+stq_rec:
 LD A,L
 EXX
 LD (HL),A
@@ -1333,16 +1335,7 @@ rzsp_col:
 LD A,0
 AND D
 LD (HL),A
-LD A,L
-EXX
-LD (HL),A
-INC L
-EXX
-LD A,H
-EXX
-LD (HL),A
-INC L
-EXX
+CALL stq_rec
 rzsp_3n:
 INC B
 LD A,H
@@ -1956,6 +1949,8 @@ LD A,({_gnR})
 LD E,A
 JP rzdw
 '''
+# (raster R8) the jumps to rzsg_last as JR (one piece, in reach)
+_RZSG=_RZSG.replace('JP Z,rzsg_last\n','JR Z,rzsg_last\n').replace('JP NZ,rzsg_last\n','JR NZ,rzsg_last\n')
 O('B5d',0x8784,0x880F,'; zrl via zspan\n'+_RZSG)
 
 # ---- r_dla / r_dlb: one-colour disc rows C .. A-1 (r_dlb: rows may be dirty)
