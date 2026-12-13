@@ -2153,3 +2153,17 @@ the cloud's COL) were not involved: the five sessions are IDENTICAL with only th
 Lesson for census-based removals: a store whose readers all sit behind a condition (a flag, a "not overwritten" case)
 needs the condition reasoned about, not just counted; a sentinel (a value written so that a later "was it updated?"
 test can see that it was not) is never dead.
+cov mn2 with POISON=1 (STATE differs at 6457: fuel QQ14, cargo, FRIN) is not a game bug and not from the size grind:
+it fails the same way on 19101db, a619f8e, 717ddfc, 16bb734 and af40386, and is IDENTICAL without POISON.  Narrowed
+with a scratch cpce (poison only at one iteration, only chosen bytes; log the first read of each poisoned byte): the
+bytes are QQ8 (&DF, read by TT18 at the hyperspace's end, LB7c_901A) and QQ3-QQ5 (&D8-&DA, read by czqq2 just
+after).  The BBC reads them too, at the same point (replay_bbc RWATCH: TT18's SBC QQ8 at it 6457 before any write),
+yet the mask had QQ8 dead from 6363 to 9470.  livemask.mjs ignores the zero page that F_FRAME keeps and restores
+(&06-&27, &D2-&E1 but LSX) from ff1 to the instruction after the restore's last STA &27 (B6 873E), and closed the
+window only on a hook at exactly that address; jsbeeb sometimes calls no instruction hook (an execute() slice starting
+there: the same thing bfbfa21 fixed for ff1's opening), so the window stayed open into the game's next iteration
+and TT18's read went unseen.  Fix (harness): the window also closes at any instruction of the straight-line tail
+from 873E to f_reset.  The remade mask (LMDBG=223: snaps 6363..6456 now resolve as the read at 9020) differs from
+the old one in 386 bits (376 dead -> live); mn2 with it and POISON=1 is IDENTICAL through 12000 iterations.  Other
+sessions' masks may hold the same kind of hole (a POISON-only failure on &06-&27 or &D2-&E1): remake them with this
+livemask.mjs.

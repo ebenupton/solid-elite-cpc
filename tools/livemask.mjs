@@ -99,9 +99,14 @@ res = await runElite({
         let ffEnd = sy.ff1 ?? -1;
         if (ffEnd >= 0) while (physRead(cpu, 6, ffEnd) === 0xa5 && physRead(cpu, 6, ffEnd + 2) === 0x8d) ffEnd += 5;
         const ffBeq = sy.ff1 !== undefined && physRead(cpu, 6, sy.ff1 - 2) === 0xf0 ? sy.ff1 - 2 : -1;
+        // It closes at the restore's end or at any instruction of the straight-line tail after it, up to f_reset: jsbeeb
+        // sometimes calls no hook for the first one (an execute() slice starting there), and a window left open hid the
+        // game's own uses of &D2-&E1 until the next frame's end (cov mn2: TT18's read of QQ8 &DF at the hyperspace's end
+        // went unseen, QQ8 dead for 3000 iterations, a POISON failure at 6457)
+        const frTail = sy.f_reset !== undefined && sy.f_reset > frEnd && sy.f_reset < frEnd + 64 ? sy.f_reset : frEnd;
         if (frEnd >= 0) cpu.debugInstruction.add(pc => {
             if ((cpu.romsel & 15) !== 6 || pc < 0x8000 || pc >= 0xc000) return false;
-            if ((pc >= sy.ff1 && pc < ffEnd) || (pc === ffBeq && cpu.p.z)) frIn = true; else if (pc === frEnd) frIn = false;
+            if ((pc >= sy.ff1 && pc < ffEnd) || (pc === ffBeq && cpu.p.z)) frIn = true; else if (pc >= frEnd && pc <= frTail) frIn = false;
             return false; });
         const lsx = sy.LSX ?? 0xd4;
         const gz = ph => ((gzIn || (gzN & 1)) && ph >= 0x90 && ph < 0xf0) ||
