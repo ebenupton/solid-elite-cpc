@@ -2006,17 +2006,15 @@ gmtd1:
 LM_2406:
 @C LB5_B3C0
 @J  LM_22D4""")
+# (R7) T_GAME's ACCCON X bit (GPX) by AND 4 without keeping the carry: neither callee reads it (PTCLR 98B9 loads
+# and RRCAs first; LL42P's bzxt16 / XOR A), so the PUSH AF : LD L,A : POP AF : LD A,L dance is gone
 O('M',0x240C,0x2440,"""LD L,A
 LD H,C
 LD (gmtgm+1),HL
 LD A,(12)
 LD (LM_22BC),A
 LD A,(zaccv)
-PUSH AF
 AND 4
-LD L,A
-POP AF
-LD A,L
 LD (LM_22BB),A
 CALL zacc_trb
 LD HL,LM_22BD
@@ -2030,8 +2028,8 @@ LD (12),A
 LD A,(LM_22BB)
 CALL zacc_tsb
 @J  LM_22D4""")
-O('M',0x234C,0x237F,"""LD A,6
-LM_2353:
+# (R7) T_FLARE's LD A,6 (GFXBANK) gone: R_FLARE (B6 AF5F) starts LD A,E, so it reads no A
+O('M',0x234C,0x237F,"""LM_2353:
 @C LB6_AF5F
 JR NC,gmtfl9
 LD A,5
@@ -2202,12 +2200,13 @@ LD A,0x80
 LD (LM_22CB),A
 @J  LM_22D4""")
 # (R6) T_KPRE's two &F4 stores (LM_2595/259C) gone, as the others in R5: &F4 is never read on the CPC
+# (R7) T_KOFF's and T_KCOMMIT's LD A,5 (RASTBANK) gone: k_clear (B5d 8F22) and k_commit (8EF7) read no A and
+# leave it (XOR A; LD A,L = &FF) for tback
 _kpd=[lab('B7',a) for a in (0xB673,0xB6DF,0xB771,0xB680,0xB754,0xB776,0xB702)]
 O('M',0x2553,0x25C4,f"""LD HL,LM_22CB
 BIT 7,(HL)
 RET Z
 LD (HL),0
-LD A,5
 LM_2562:
 @C LB5d_8F22
 @J  LM_22D4
@@ -2215,7 +2214,6 @@ LM_2569:
 LD HL,LM_22CB
 BIT 7,(HL)
 RET Z
-LD A,5
 LM_2575:
 @C LB5d_8EF7
 @J  LM_22D4
@@ -2229,7 +2227,6 @@ LM_258C:
 POP DE
 @J  LM_22D4
 LM_2595:
-LD C,7
 LM_259C:
 @C LB7_B605
 LD C,0x85
@@ -2529,7 +2526,7 @@ INC (HL)
 LD E,0
 XOR A
 LD (0x7B),A
-JP LM_746C
+JR LM_746C
 gmk2x:
 LD HL,0x59
 SLA (HL)
@@ -2556,7 +2553,7 @@ RL (HL)""")
 O('M',0x748A,0x74C3,"""LD A,(0x4E)
 LD (0x7B),A
 INC E
-JP LM_746C
+JR LM_746C
 LM_7492:
 LD A,E
 INC A
@@ -2759,7 +2756,7 @@ LD A,(HL)
 LD (LM_25C8),A
 SCF
 LM_2856:
-@C LM_2765
+@C LB6_AE65
 LD A,(LM_25C8)
 LM_285C:
 @J  LB4_8951
@@ -2776,9 +2773,8 @@ DEC A
 LD (HL),A
 RET
 gmhso8:
-SCF
-CCF
-@J  LM_2765
+OR A
+@J  LB6_AE65
 LM_286B:
 LD A,(0xBB)
 AND 0x20
@@ -2924,11 +2920,9 @@ CALL gmqg
 RET NZ
 PUSH AF
 LM_2943:
-@C LM_2712
-POP HL
-LD H,A
-PUSH HL
+@C LB6_8469
 POP AF
+LD A,4
 RET
 LM_2948:
 CALL gmqg
@@ -2955,39 +2949,49 @@ LM_2970:
 LD E,1
 @J  LM_29C3""")
 
-# ---- G_ trampolines (M 2698-2738, 274B-2758, 2765-27BB, 27D0-27E7) and gback (M 267B-2683): A rides in L over the
-# bank byte (gA is dead: only these wrote and read it); gback leaves A = 4 with N/Z from it and the carry kept.
-O('M',0x267B,0x2683,"LD A,4\nINC A\nDEC A\nRET")
-# (a trampoline is CALL gmg6 : @J fn, rt.asm: gmg6 leaves gback's copy gmgb as fn's return address; the &F4 stores
-# here and in the bank trampolines above are gone, R5: &F4 is in no snapshot and nothing reads it)
-def _gtr(a,fn,keep=True):
-    return (f"LM_{a:04X}:\n" if a else '')+("CALL gmg6\n" if keep else "CALL gmg6a\n")+f"@J  {fn}\n"
-# (R6) G_LL42 (26AB) and G_EE31 (26BE) gone: their one caller each (H_EE31 below) calls F_ itself; A passes in as
-# through gmg6, and the trampoline's A = 4 / N Z exit is unread there (gmhee9 reloads A, sets Z and the carry; LB4_A992
-# reaches LL9's bzlogk, whose OR A comes first)
-_t=_gtr(0,'LB6_8305')+_gtr(0x26D1,'LB6_842D')+_gtr(0x26E4,'LB6_9A7B',False)
-_t+='''LM_26F1:
-LD A,6
+# ---- G_ trampolines (M 2698-2738, 274B-2758, 2765-27BB, 27D0-27E7) and gback (M 267B-2683).
+# (R7) All gone (gback too, and rt.asm's gmg6/gmg6a/gmgb): every caller now calls F_ itself.  A trampoline was CALL
+# gmg6 : @J fn (A kept, or A = 6 by gmg6a), returning gback's A = 4 with N/Z from it and fn's carry; going direct
+# keeps A in and the carry out, and changes only A and S/Z out, which no reader sees (each traced to a write first):
+#   G_SHIP (2698, LALIAS): S_SHIP B2D9 reloads A and CPs; B2D0's tail returns into H_LL42 (LM_287A), which drops
+#     its frame (the 6502's PLA leaves A = a return-address byte there), BITs, and either reloads A (LL48G) or
+#     reaches H_EE31, whose early RET (GPRJ set: only inside T_GAME, which never runs H_LL42) passes that A on
+#     unexact already, else gmhee9 sets A and the flags;
+#   G_PDOT (26D1, LALIAS): PIXEL's dot path, only with QQ11 = 0: of PIXEL's callers only PTCLR's (B4 9932, gbdb)
+#     runs then (TT22 and hst9 have QQ11 <> 0), and DEC (HL) / LD A follow it;
+#   G_SHPPT (2725, LALIAS): SHPPT's SET 3 then LSCLR (LD A,1 ...) returns into LL9's callers, which all reload A
+#     and set Z/S before reading them (zmw_ll9/zmw_ll9n, LM_328F, LM_27AE's POP AF, LL9F's gmes2 DEC (HL) / hframe
+#     -> LB4_A8EC -> B59D's AND, czbr*, TITLE's cztl2 DEC (HL); MT23's tail returns flags through DETOK's dispatch, which
+#     never matched the 6502's TAY flags);
+#   G_CLOUD (26E4): F_CLOUD reads no A (JR NC, then loads); H_PTCLSE returns into DOEXP's gbd1 (LD A : CP); H_PTCLS
+#     drops its frame into LL9's callers (above; the 6502 had A = &98 from its PLA there);
+#   G_DIRECT (26F1): TTX66's next is ZES1 (LD E,0 : LD A,E, then CPs; the 6502 reads no A or flags there); F_DIRECT
+#     reads no A (the old LD A,6 was dead); its GMODE exit (A = 9, carry clear) stays;
+#   G_PLANET (2712): H_SUN's caller reads A: A = 4 is loaded after the flags are popped (below);
+#   G_DSTAR (2765): F_DSTAR reads no A (JR NC, then LD A,E); hst9 reloads A and PIXEL sets Z first; hso8 runs only
+#     with QQ11 <> 0 (pxpat), from PIXEL2's PXOFF, whose callers there (FLIP, nWq; STARS runs only with QQ11 = 0)
+#     reload A and set the flags;
+#   G_HANGAR (27D0): HALL's only caller (B7c 80xx) does LD E,44 : DELAY (WSCAN loads A) and then LD A : BIT;
+#     F_HANGAR reads no A (the LD A,6 was dead).
+for _a,_t in ((0x2698,'LB6_8305'),(0x26D1,'LB6_842D'),(0x2725,'LB6_9AC6')): LALIAS[f'LM_{_a:04X}']=_t
+O('M',0x267B,0x2683)
+O('M',0x2698,0x2738,'''LM_26F1:
 @C LB6_AC5E
 LD HL,LM_22B6
 BIT 7,(HL)
-JR Z,gmgd9
+RET Z
 CALL zdrop
-@C LM_267B
 LD A,9
 OR A
 RET
-gmgd9:
-@J  LM_267B
-'''+_gtr(0x2712,'LB6_8469')+_gtr(0x2725,'LB6_9AC6')
-O('M',0x2698,0x2738,_t)
+''')
 # (R6) G_BOMB (274B): its one caller, H_BOMB (LM_2948, BOMBOFF's), jumps to F_BOMB (B6 9A46) itself: F_BOMB reads
 # no A (the trampoline's A = 6) and BOMBOFF sets A, Y and the flags after it, so gback's A = 4 return is unread
 O('M',0x274B,0x2758)
 refs['M'].add(0x27BB)
 # (R6) G_HANGAR (2772) gone: its one caller (HALL, 70_cold) calls F_HANGAR (B6 B3C8) itself (it reads no A; its exit
 # carry is clear either way, from f_direct's XOR A; DORND, next, reads only that carry)
-O('M',0x2765,0x27BB,_gtr(0,'LB6_AE65',False)+'''LM_277F:
+O('M',0x2765,0x27BB,'''LM_277F:
 LD A,(0x85)
 PUSH AF
 LD HL,(0x36)
@@ -3037,10 +3041,8 @@ JR NZ,gmgh1
 LM_27D4:
 @C LB4_BBC3
 gmgh1:
-LD A,6
 LM_27DE:
-@C LB6_B3B3
-@J  LM_267B
+@J  LB6_B3B3
 LM_27E4:
 @C LM_2FCF''')
 
@@ -3207,16 +3209,14 @@ refs['M'].update((0x2F54,0x2F55,0x2F13))
 O('M',0x2F22,0x2F54,'''CALL gmqg
 RET NZ
 SCF
-LM_2F2A:
-@C LM_26E4
 CALL zdrop
-RET
+LM_2F2A:
+@J  LB6_9A7B
 LM_2F30:
 CALL gmqg
 JR NZ,gmhp1
-SCF
-CCF
-@J  LM_26E4
+OR A
+@J  LB6_9A7B
 gmhp1:
 @J  LB4_98B9''')
 # (R6) NEWBRK no longer calls getzp (gone: 70_cold), nor loads A = 4 for it (XOR A follows)

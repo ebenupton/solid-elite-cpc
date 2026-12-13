@@ -2306,6 +2306,27 @@ entry labels, and the B zeroing inside the @ACC macro.  cb.py code 66362 -> 6635
 gate POISON=0 59062, live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions IDENTICAL.
 Round 6 totals against master af40386: cb.py code 66704 -> 66351 (-353), data 21421 (same); segs 65330 -> 65107 (-223,
 layout); gate POISON=0 59086 -> 59062 (-24): none of the role's 150-NOP budget spent.
+## Cold code R7: the G_ trampolines, dead bank loads, r7_pf16's window (role cold, round 7, 13 December 2026, on master cfda99d)
+Files: 72_gM 10_platform, and src/rt.asm's gmg6/gmg6a/gmgb (removed).  Leads from ROUND7.md first.
+| change | cb.py code | gate POISON=0 |
+|---|---|---|
+| master cfda99d | 65830 | 58947 |
+| the last G_ trampolines (G_SHIP 2698, G_PDOT 26D1, G_CLOUD 26E4, G_DIRECT 26F1, G_PLANET 2712, G_SHPPT 2725, G_DSTAR 2765, G_HANGAR 27D0), gback (267B) and rt.asm's gmg6/gmg6a/gmgb: every caller calls F_ itself (2698/26D1/2725 by LALIAS: their callers are 57_gB4c's).  Going direct keeps A in and the carry out; only A and S/Z out change (gback's A = 4 / NZ), and each reader was traced to a write first (72_gM's comment lists them: S_SHIP -> H_LL42's PLA path; PIXEL's dot path only from PTCLR with QQ11 = 0; SHPPT -> LSCLR -> LL9's callers; DOEXP's two hooks; TTX66 -> ZES1; G_DSTAR's PXOFF tail only with QQ11 <> 0 (pxpat) into FLIP / nWq; HALL's caller).  G_PLANET's caller (H_SUN) does read A: LD A,4 after its POP AF.  F_CLOUD, F_DSTAR, F_DIRECT, F_HANGAR read no A, so gmg6a's / the LD A,6 loads went too; H_PTCLS drops its frame before tail-jumping F_CLOUD; H_PTCLSE/hso8 clear the carry by OR A | (below) | 58940 |
+| r7_pf16's x scan (10_platform, A 86B7): R_CL / R_CR as immediates 2 / 253 (R_POLY runs only in F_FRAME's drawing, after its window set-up: 64_gB6A R6), the codes in B (0 on entry from gzp's DJNZ), D E untouched (no PUSH/POP DE), the in-window case falls into the right-side SET | (in the row above: -75 for both) | |
+| dead A loads before bank calls (the 6502's bank numbers): T_FLARE's LD A,6 (R_FLARE starts LD A,E), T_KOFF's / T_KCOMMIT's LD A,5 (k_clear, k_commit read no A and set it), T_KPRE's LD C,7 (z80flow: C dead in k_pre); T_GAME's GPX by AND 4 without the PUSH AF / POP AF carry dance (PTCLR and LL42P read no carry first) | 65745 | 58940 |
+| z80flow findings read by hand: two JP LM_746C as JR (plain JPs between TT14's pieces, already bound), gclr's LD C,B (C = 0 from its loop), the keyboard RTX's last INC D (10_platform) | 65740 | 58938 |
+Totals: cb.py code 65830 -> 65740 (-90), data 21421 (same); runtime -13 (gmg6/gmg6a/gmgb; 121 bytes free in this
+layout); link.log segs after fixed-hole packing 64587 -> 64652 (+65: layout; the step-2 build packed to 64386).  Gate
+POISON=0 58947 -> 58938 (-9: G_SHIP is 0.12 calls/iter, each trampoline ~25 NOPs), live+POISON pass; farcheck 0 /
+--all 0.  Sessions: all 36 replayable cov sessions IDENTICAL on the final build (own live masks); 14 of them also on
+the trampoline build.
+Not taken / left:
+- T_GAME's GPCT save/restore (12 B): not dead.  R_DISCROWS (B5d 8019, 20_raster) reads R_CT / R_CB (&0C/&0D) by
+  LD HL,12 : CP (HL) in f_discs, after a T_GAME in the same frame (a scratch cpce, TGW: 1136 reads in the gate before
+  any write of &0C), and a writer of &0C is reachable under T_GAME (B4 9407's divide, LD (12),A, by a crude call-graph walk
+  from PTCLR and LL42P), though the gate never took it (0 of 1136 returns changed &0C).  To drop it, first make
+  R_DISCROWS's clip immediates (1, 191) like R_POLY's (raster's file), then nothing reads &0C in the frame.
+- 72_gM's gmph22 LD C,L (X = 1 exit, z80flow dead: 1 byte), the B/D zeroings, the partial loads (layout).
 
 ## Flight logic, ship AI, lighting, dials and B4 for size, round 7 (role logicB4, fresh eyes, 13 December 2026, on master cfda99d)
 Files as rounds 3-6.  Angle: structure, not stores (no store was removed this round).  Tools (scratch logicR7_tools):
