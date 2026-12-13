@@ -2357,3 +2357,7 @@ inside the window writes them (50_b4's LL9 projection bzxt16 / czk0z, 45_hot's z
 Totals against master 457f306 (merged): cb.py code 65740 -> 65676 (-64), data 21421 (same); segs after packing 64652
 (same: the bytes went to alignment pad in this layout); gate POISON=0 58938 -> 58809 (-129), live+POISON pass, farcheck
 0 / --all 0; all 36 cov sessions and s00592 / s00633 IDENTICAL (emu/cpca, own live masks).  No NOPs spent.
+Follow-up (72_gM, the cold role finished): T_GAME's GPCT keep of R_CT (&0C) round the game call (LD A,(12) : LD
+(LM_22BC),A ... LD A,(LM_22BC) : LD (12),A) gone: no frame code reads &0C now, and the census saw no in-window access to
+&0C but ff5's write and this keep.  cb.py code 65676 -> 65664 (-12); gate POISON=0 58809 -> 58807, live+POISON pass,
+farcheck 0 / --all 0; all 36 cov sessions and s00592 / s00633 IDENTICAL.
