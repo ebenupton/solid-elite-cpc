@@ -2158,3 +2158,7 @@ Not taken / left:
   or through hook tails whose readers were not traced (2712's caller reads A); ~6 bytes each where it holds.
 - z80flow dead_insn findings left: B/D zeroings (unsound after LDIR), the FDC's INC C (port), Y/X exits feeding other
   roles' callees (1 byte each).
+Sessions on the final build (f92911e's tree, frozen): all 36 replayable cov sessions IDENTICAL with POISON=1 except mn2,
+which differs from iteration 6457 with POISON=1 on master af40386's build too (the same bytes: FRIN, QQ14, the cargo;
+a master POISON sensitivity to look at, not this round's), and is IDENTICAL without POISON on this build.  Earlier:
+sc1 sv2 dd1 IDENTICAL on step 1, and the census run (base build, ZPWIN + DSALL) IDENTICAL on all 36.
