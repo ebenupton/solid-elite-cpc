@@ -2416,6 +2416,10 @@ speed-for-size trades in 72_gM's flight-adjacent code, zreach, and z80flow's fin
 Totals: cb.py code 65664 -> 65628 (-36), data 21421 (same); RTX (in segments, outside cb.py) -20; link.log segs after
 packing 64652 -> 64369 (-283, mostly layout); runtime unchanged.  Gate POISON=0 58807 -> 58772 (-35, layout plus the
 zfill/zsn cycles), live+POISON pass; farcheck 0 / --all 0.  No NOPs spent.
+Merged with master a152069 (logicB4 R7): cb.py code 65151 -> 65115 (-36), data 21421 (same); segs after packing
+64022 -> 63970 (-52); gate POISON=0 58821 -> 58792, live+POISON pass; farcheck 0 (407 far sites) / --all 0 (1220).
+Sessions: all 36 replayable cov sessions and s00592 / s00629 IDENTICAL on the merged build (own live masks), and on the
+pre-merge build too.
 Priced and not taken:
 - the 72_gM flight code the gate runs (TACTICS 0.1/iter, H_EE31's hook 0.24, BLINE 0.13, MA's tails 0.13) is already
   written for size; the shared helpers available there (LD E,n : LD HL,(INF) : ADD HL,DE : LD A,(HL) at 14 sites,
