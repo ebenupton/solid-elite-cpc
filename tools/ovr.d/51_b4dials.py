@@ -122,27 +122,6 @@ CP 31
 JR C,czCQk8
 LD A,30
 JR czCQk8
-czCQw3:
-ADD A,32
-LD (0x0CC2),A
-LD HL,0x2020
-LD (0x0CC3),HL
-XOR A
-JR czCQen6
-czCQw1:
-LD H,A
-LD L,0
-LD (0x0CC3),HL
-JR czCQwz
-czCQw2:
-SUB 32
-LD L,A
-LD H,32
-LD (0x0CC3),HL
-czCQwz:
-XOR A
-LD (0x0CC2),A
-JR czCQen6
 czCQdp2:
 SUB B
 czCQdp3:
@@ -167,16 +146,22 @@ CP 0
 JR Z,czCQn21
 LD (gen+1),A
 SRL A
-CP 32
-JR C,czCQw1
-CP 64
-JR C,czCQw2
-SUB 96
-JR C,czCQw3
-LD H,32
-LD L,H
-LD (0x0CC1),HL
-LD (0x0CC3),HL
+; (R9, size) the energy banks by a loop: &CC4, &CC3, &CC2 take 32 each while it lasts, the rest (or 0) goes on to
+; bar 11 in A (as the 6502's four-bank split; &CC1 is never read)
+LD HL,0x0CC4
+LD B,3
+czCQe1:
+SUB 32
+JR NC,czCQe2
+ADD A,32
+LD (HL),A
+XOR A
+JR czCQe3
+czCQe2:
+LD (HL),32
+czCQe3:
+DEC L
+DJNZ czCQe1
 czCQen6:
 CP 33
 JR C,czCQk12
@@ -530,99 +515,69 @@ CP B
 LD A,(0x0CBE)
 JR NC,bzqdl2
 LD A,(0x0CBF)
+; (R9, size) bzqdil and bzqdil2 share the span and the fall into bzqdseg.  The colour (E for bzqdseg) is stored
+; and &CB1 / &CAF set before the length compare (workspace that only bzqdseg reads); ADD HL,BC and LD keep the Z
+; of CP (HL).  A changed colour or an unset cache (&FF) is the full span: C = 0 and A = 32 - k make &CAD = 0,
+; &CAE = 8 through the span code.  k (the span's round-up) is 3 for bzqdil, 5 for bzqdil2, in B.
 bzqdl2:
 LD B,0
 LD HL,LB4_8F92
 ADD HL,BC
-CP (HL)
-JR Z,bzqdl3
-LD (HL),A
-XOR A
-LD (0x0CAD),A
-LD A,8
-LD (0x0CAE),A
-JR bzqdl4
-bzqdl3:
-LD HL,LB4_8F82
-ADD HL,BC
-LD A,(HL)
-CP D
-JR Z,bzqdl9
-; (size) the changed span: &CAD = min(old, new) >> 2, &CAE = (max + 3) >> 2 (A = max, E = min)
-LD E,D
-JR NC,bzqdq1
 LD E,A
-LD A,D
-bzqdq1:
-ADD A,3
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAE),A
-LD A,E
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAD),A
-bzqdl4:
+CP (HL)
+LD (HL),A
 LD HL,LB4_8F82
 ADD HL,BC
-LD (HL),D
-XOR A
-LD (0x0CAF),A
 LD A,2
 LD (0x0CB1),A
-LD HL,LB4_8F92
-ADD HL,BC
-LD E,(HL)
-CALL bzqdseg
-; (size) the 6502's SCH += 2 at DIL's exit is not made: every bar sets SC first, and COMPAS's DOT after the bars
-; sets it too, so the leftover is dead (as &CB2, the segment count: bzqdseg takes the line count from &CB1)
-bzqdl9:
-RET
+LD A,0
+LD (0x0CAF),A
+LD B,3
+LD A,(HL)
+JR NZ,bzqdfu
+JR bzqdcm
 bzqdil2:
 LD (0x0CAF),A
 LD D,A
 ADD A,2
 LD (0x0CB0),A
 CALL bzqdxi
-LD HL,LB4_8F82
-ADD HL,BC
-LD A,(HL)
-CP 0xFF
-JR Z,bzqd23
-CP D
-JR Z,bzqd29
-; (size) as bzqdil's: &CAD = min >> 2, &CAE = (max + 5) >> 2
-LD E,D
-JR NC,bzqd21
-LD E,A
-LD A,D
-bzqd21:
-ADD A,5
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAE),A
-LD A,E
-RRCA
-RRCA
-AND 0x3F
-LD (0x0CAD),A
-JR bzqd24
-bzqd23:
-XOR A
-LD (0x0CAD),A
-LD A,8
-LD (0x0CAE),A
-bzqd24:
-LD (HL),D
 LD A,1
 LD (0x0CB1),A
 LD E,6
-CALL bzqdseg
-bzqd29:
-RET
+LD HL,LB4_8F82
+ADD HL,BC
+LD B,5
+LD A,(HL)
+CP 0xFF
+JR Z,bzqdfu
+bzqdcm:
+CP D
+RET Z
+; (the span: &CAD = min(old, new) >> 2, &CAE = (max + k) >> 2; C = min, A = max)
+LD C,D
+JR NC,bzqdq1
+LD C,A
+LD A,D
+JR bzqdq1
+bzqdfu:
+LD C,0
+LD A,32
+SUB B
+bzqdq1:
+LD (HL),D
+ADD A,B
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAE),A
+LD A,C
+RRCA
+RRCA
+AND 0x3F
+LD (0x0CAD),A
+; (size) the 6502's SCH += 2 at DIL's exit is not made: every bar sets SC first, and COMPAS's DOT after the bars
+; sets it too, so the leftover is dead (as &CB2, the segment count: bzqdseg takes the line count from &CB1)
 bzqdseg:
 LD A,(zaccv)
 AND 4
@@ -802,63 +757,101 @@ assert _rn==10, _rn
 # the roll and pitch markers likewise: (ALP1 ALP2) and (BET2 BET1) cached in their CP operands (gm1/gm2), 16 NOPs
 # when unchanged (was ~37); their JRs are turned off with the bars' for the first pass
 _g4dr+=[('m1','czCQn5'),('m2','czCQn7')]
-_g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
-assert _DIALS.count(_g4o)==1
-# (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
-_DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
-# g4s_dfix zeroes the 21 JR offsets (a full pass), g4s_dfr puts them back: one loop over a table of (operand
-# address, offset) triples, the offset ANDed with C = 0 or &FF (DE and BC kept for the caller)
-_g4all=[(f'g4s_dj{i}',n) for i,n in _g4dj]+[(f'g4s_dr{i}',n) for i,n in _g4dr]
-_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nLD A,(0xD7)\nCPL\nLD (gen+1),A\nXOR A\n'
-         'JR g4s_dset\ng4s_dfr:\nLD (HL),E\nLD A,0xFF\ng4s_dset:\nPUSH BC\nPUSH DE\nLD C,A\nLD HL,g4s_tab\n'
-         f'LD B,{len(_g4all)}\ng4s_dl:\nLD E,(HL)\nINC HL\nLD D,(HL)\nINC HL\nLD A,(HL)\nINC HL\nAND C\nLD (DE),A\nDJNZ g4s_dl\n'
-         'POP DE\nPOP BC\nRET\n;-\ng4s_tab:\n'+''.join(f'DW {j}+1\nDB {n}-{j}-2\n' for j,n in _g4all)+
-         'g4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 -\nRET\n')
-# a changed bar is drawn by a shared tail (less than 0.05 draws an iteration): czdl6 for the six (6, 0, E) bars,
-# czdlE1 (threshold in A) for the (n, E, 1) ones; the rest keep their own
-_dlp=_re.compile(r'LD HL,(\d+)\nLD \(0x0A\),HL\nLD A,(\d+)\nLD \(0x0CC0\),A\nLD A,(\w+)\nLD \(0x0CBE\),A\nLD A,(\w+)\nLD \(0x0CBF\),A\nLD A,D\nPUSH DE\nCALL bzqdil\nPOP DE\n')
-def _dlr(m):
-    a,t,c0,c1=m.groups()
-    if (t,c0,c1)==('6','0','E'): return f'LD HL,{a}\nCALL czdl6\n'
-    if (c0,c1)==('E','1'): return f'LD HL,{a}\nLD A,{t}\nCALL czdlE1\n'
-    if c0==c1 and c0!='E': return f'LD HL,{a}\nLD A,{t}\nLD B,{c0}\nCALL czdlK\n'
-    return m.group(0)
-_DIALS,_dln=_dlp.subn(_dlr,_DIALS)
-assert _DIALS.count('CALL czdl6')==6 and _DIALS.count('CALL czdlE1')==3 and _DIALS.count('CALL czdlK')==2, _dln
-_DIALS+='''czdl6:
-LD (0x0A),HL
+# (R9, size) a bar whose source changed (~0.13 an iteration in all) is handed to czbar by one CALL and the data
+# after it: DB (SC's high byte & 15) + 16 * shifts (0, 1, 3) + 64 * kind, then for kind 1 DB t, for kind 2 DB t, b;
+# SC = &70xx + that nibble, its low byte &20 or &A0 by the nibble's bit 0 (every bar's SC: asserted).  The draw
+# parameters (threshold &CC0, colours &CBE / &CBF): kind 0 (6, 0, E), kind 1 (t, E, 1), kind 2 (t, b, b).  czbar
+# writes the source into the bar's gr<i> CP operand (6 bytes before its return address: CP n : JR Z : CALL) and
+# leaves the clamp, the length compare and the colour test to bzqdil, which redraws only a changed colour or length
+# (the length compare that skipped bzqdil, g4s_dj<i>, made the same choice: DILC = f(DILQ, E) holds after each pass,
+# and in a full pass its JR was off).  SC, &CC0 and &CBE / &CBF are written when nothing is drawn too: SC is dead
+# after DIALS (COMPAS's DOT sets it on both of its paths before any read) and &CBE-&CC0 are read only by bzqdil.
+_czb=_re.compile(r'(?:LD \(gr(\d+)\+1\),A\n)?((?:SRL A\n)*)(?:CP 33\nJR C,czCQk\d+\nLD A,32\n)?czCQk\d+:\nLD D,A\n'
+                 r'LD HL,LB4_8F82\+(\d+)\nCP \(HL\)\n(?:g4s_dj\d+:\n)?JR Z,(czCQn\d+)\nczCQc\d+:\nLD HL,(\d+)\n'
+                 r'LD \(0x0A\),HL\nLD A,(\w+)\nLD \(0x0CC0\),A\nLD A,(\w+)\nLD \(0x0CBE\),A\nLD A,(\w+)\n'
+                 r'LD \(0x0CBF\),A\nLD A,D\nPUSH DE\nCALL bzqdil\nPOP DE\n(czCQn\d+):\n')
+def _czbr(m):
+    gr,srl,i,nxt,sc,t,c0,c1,nl=m.groups(); sc=int(sc); sh=srl.count('SRL')
+    assert nxt==nl and (gr is None or gr==i) and sh in (0,1,3) and sc>>12==7 and sc&255==(0xA0 if sc&256 else 0x20), m.group(0)
+    fl=(sc>>8&15)+16*sh
+    if (t,c0,c1)==('6','0','E'): d=''
+    elif (c0,c1)==('E','1'): fl+=64; d=f'DB {t}\n'
+    else:
+        assert c0==c1 and c0.isdigit(); fl+=128; d=f'DB {t},{c0}\n'
+    return f'CALL czbar{"" if gr else "1"}\n'+(f'ASSERT $-6==gr{gr}+1\n' if gr else '')+f'DB {fl}\n{d}{nl}:\n'
+_DIALS,_czn=_czb.subn(_czbr,_DIALS)
+assert _czn==11 and 'g4s_dj' not in _DIALS and 'czCQc' not in _DIALS, _czn
+_DIALS+='''
+czbar:
+POP HL
+PUSH HL
+LD BC,-6
+ADD HL,BC
+LD (HL),A
+czbar1:
+POP HL
+LD D,A
+LD C,(HL)
+INC HL
+LD A,C
+AND 0x0F
+OR 0x70
+LD (0x0B),A
+RRCA
+AND 0x80
+OR 0x20
+LD (0x0A),A
+LD A,C
+AND 0x30
+JR Z,czb1
+czb0:
+SRL D
+SUB 0x10
+JR NZ,czb0
+czb1:
 LD A,6
-LD (0x0CC0),A
-XOR A
-LD (0x0CBE),A
-LD A,E
-JR czdlKf
-czdlK:
-LD (0x0A),HL
+LD B,0
+BIT 6,C
+JR Z,czb2
+LD A,(HL)
+INC HL
+LD B,E
+LD C,1
+JR czbs
+czb2:
+BIT 7,C
+LD C,E
+JR Z,czbs
+LD A,(HL)
+INC HL
+LD B,(HL)
+INC HL
+LD C,B
+czbs:
 LD (0x0CC0),A
 LD A,B
 LD (0x0CBE),A
-czdlKf:
+LD A,C
 LD (0x0CBF),A
-JR czdl_go
-czdlE1:
-LD (0x0A),HL
-LD (0x0CC0),A
-LD A,E
-LD (0x0CBE),A
-LD A,1
-LD (0x0CBF),A
-czdl_go:
+PUSH HL
 LD A,D
 PUSH DE
 CALL bzqdil
 POP DE
 RET
 '''
-# (size) the bars' clamp to 32 (CP 33 : JR C : LD A,32, seven copies, ~0.09 runs an iteration) by CALL czcl33
-_DIALS,_cln=_re.subn(r'CP 33\nJR C,(\w+)\nLD A,32\n\1:\n',lambda m:f'CALL czcl33\n{m.group(1)}:\n',_DIALS)
-assert _cln>=7, _cln
-_DIALS+='czcl33:\nCP 33\nRET C\nLD A,32\nRET\n'
+_g4o='czqe0:\nLD E,A\nLD (czqe2+1),A\nLD (czqe3+1),A\n'
+assert _DIALS.count(_g4o)==1
+# (czqe2/czqe3's E immediates change only with E: g4s_dfix stores them)
+_DIALS=_DIALS.replace(_g4o,'czqe0:\nLD E,A\nLD HL,g4s_dle\nCP (HL)\nCALL NZ,g4s_dfix\n')
+# g4s_dfix zeroes the 12 JR offsets (a full pass), g4s_dfr puts them back: one loop over a table of (operand
+# address, offset) triples, the offset ANDed with C = 0 or &FF (DE and BC kept for the caller)
+_g4all=[(f'g4s_dr{i}',n) for i,n in _g4dr]
+_DIALS+=('\ng4s_dfix:\nLD A,E\nOR 0x80\nCP (HL)\nJR Z,g4s_dfr\nLD (HL),A\nLD A,E\nLD (czqe2+1),A\nLD (czqe3+1),A\nLD A,(0xD7)\nCPL\nLD (gen+1),A\nXOR A\n'
+         'JR g4s_dset\ng4s_dfr:\nLD (HL),E\nLD A,0xFF\ng4s_dset:\nPUSH BC\nPUSH DE\nLD C,A\nLD HL,g4s_tab\n'
+         f'LD B,{len(_g4all)}\ng4s_dl:\nLD E,(HL)\nINC HL\nLD D,(HL)\nINC HL\nLD A,(HL)\nINC HL\nAND C\nLD (DE),A\nDJNZ g4s_dl\n'
+         'POP DE\nPOP BC\nRET\n;-\ng4s_tab:\n'+''.join(f'DW {j}+1\nDB {n}-{j}-2\n' for j,n in _g4all)+
+         'g4s_dle:\nDB 0xFF\ng4s_dtsb:\n@ACC set 4 -\nRET\n')
 O('B4',0x8D0C,0x8F82,_DIALS)
 O('B4',0x8FA2,0x9054)                 # DSEG (no caller)
 
