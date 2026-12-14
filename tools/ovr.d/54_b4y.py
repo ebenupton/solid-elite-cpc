@@ -863,7 +863,8 @@ RET''')
 # (CHKON's stubs 9DED-9DEF and PLS6 after them have no caller in the port: 99_dead.py)
 
 # L_SUN (BBC3-BC05: ls_sun, ls_rot, ls_r0, ls_r1) with upstream's sun parking (SST with SUNPF bit 7 set takes the
-# sun branch).  ls_fix and ls_seed stay compiled.  Then the native lv_rot / lv_ll (52_b4light).
+# sun branch).  ls_fix and ls_seed stay compiled.  Then the native lv_rot / lv_ll (52_b4light).  ls_r0's LDIR reads
+# lv_defl AND lv_defh (6 bytes from LB4_BC16): 63_data keeps them one block (XASSERT; regfix2).
 for _a in (0xBE4A,0xBE4B,0xBC16,0xBE44): refs['B4'].add(_a)
 O('B4',0xBBC3,0xBC05,'''LD A,(0x0842)
 OR A
