@@ -178,23 +178,17 @@ zpb_d:
 ADD HL,DE
 PUSH HL
 POP IX
-EXX
-POP DE
-POP BC
-EXX
 LD A,(0xFCD)
 SUB E
 LD IYL,A
 LD IYH,E
-LD A,(6)
-LD (zpbt),A
-LD A,(7)
-LD (zpbt+1),A
-LD A,(0xFC9)
-LD (zpbt+2),A
-LD A,(0xFCA)
-LD (zpbt+3),A
-JP zpb0''')
+POP DE
+POP BC
+@J  zpb_in
+OA_8122:
+DW 0
+OA_8125:
+DW 0''')
 refs['B5'].add(0x99C9)
 # phase B's own copy of the span core (21's rzs, which is the disc window's): a CALL rzs bound the whole ANDY
 # window code (about 3.3K) into the disc unit (kzpart: one segment); with its own copy it is a unit of its own
@@ -204,11 +198,28 @@ _ZPBS=_ZPBS.replace('zspan:\nLD D,A\nLD A,(23)\nLD L,A\n','')
 for _a,_b in (('zspan_1','zpb_s1'),('zspan_y','zpb_s'),('zspan_j','zpb_sj')): _ZPBS=_ZPBS.replace(_a,_b)
 assert 'zspan' not in _ZPBS
 _ZPBS=_spanloop(_ZPBS,'zpb_sj')
-O('A',0x8000,0x81C8,'; zrl via zspan\n'+_PB+'''OA_8122:
-DW 0
-OA_8125:
-DW 0
-'''+_ZPBS)
+# (wr9) phase B (the row loop, its colour table and the span writer) is entered from phase A's set-up (LA_851A) by
+# @J zpb_in with the edge pointers in BC / DE (zpb_in moves them to BC' / DE' and copies the four colours into
+# zpbt itself), and the edge tables' base words OA_8122 / OA_8125 live with phase A: no plain reference joins phase
+# A (edges, clipping: ~2K, no screen access) to the back-buffer writer, so only phase B need sit beside the screen
+O('A',0x8000,0x81C8,'''; zrl via zspan
+zpb_in:
+PUSH BC
+PUSH DE
+EXX
+POP DE
+POP BC
+EXX
+LD A,(6)
+LD (zpbt),A
+LD A,(7)
+LD (zpbt+1),A
+LD A,(0xFC9)
+LD (zpbt+2),A
+LD A,(0xFCA)
+LD (zpbt+3),A
+JR zpb0
+'''+_PB+_ZPBS)
 
 # ---- lines
 O('A',_A('rl_lpat','A'),_A('rl_line','A'),'LD A,C\nLD (LB5_B0E1),A\nRET')

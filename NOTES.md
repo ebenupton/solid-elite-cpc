@@ -2562,3 +2562,30 @@ Options (for the user; none taken):
   (c) the far-call thunks in fixed RAM instead of row 31 (no 64-byte holes in banks 4-6: +~1.5K for banks 4-6 and
       no fragmentation, at ~400 bytes of fixed RAM): does not help bank 7.
 Steps 5-7 wait on this.
+
+## Bank-7 writer code shrunk and split from its logic (role wr9, 14 December 2026, on master eaee1f6)
+Goal (docs/BANKING.md step 4, NOTES above): less code that must sit in bank 7 beside the back buffer.  Measures, from a
+KZ4=1 link with a scratch dump of kzpart's pinned units (tools/scrw.txt's bank-1 labels): M1 = kzpart's "KZ4 pins: bank 7"
+(whole bound units); M2 = the step-4 hand-split view (raster units B5d/B5/A whole, other maps only the link pieces that
+hold a bank-1 label).  Before: M1 26,514, M2 16,337 (the step-4 estimate's 17.2K less unit 10's B5d head and SMC sharing).
+| change | M1 | M2 | gate POISON=0 |
+|---|---|---|---|
+| master eaee1f6 | 26,514 | 16,337 | 58,853 |
+| szqx one page, no szyp (22_raster3 _wr9_szq): szw's row-base operand is the real zrl/zrh base, the strip's first byte HIGH(szqx)[x] OR the base's low byte (+2 NOPs a strip, ~98/iter); the row-base loads read zrl directly (-1 NOP, ~55/iter); the szwx/szkx tails OR (HL) (+1).  -768 (szqx pages 1-3) -192 (szyp); hole 5's blocks follow szcol as plain code | 25,555 | 15,378 | 59,017 (+164; 5.8 B/NOP) |
+| R_FLARE (66_gB6S): its two back-buffer accesses in one piece, gbs_rd (a probe: LD A,(DE), @C) + gbs_wr (a row's span ORed in, @J from gbs_row1); the rest (~830 bytes) has no screen access | | | |
+| f_glyph (60_frame): the font-to-screen loop gzgw is its own piece, @J with BC = screen, DE = font, IXL = lines, IXH = mask (fzv_gm, was fzgm_m's patched AND); the text map (~630 bytes) leaves | | | |
+| k_settle (57_gB4c): its screen read gk_rd (LD A,(BC)) moved into gk_zone's piece, @C; gk_ztt/gk_settle/gk_full and the meridian unit (7.2K) are unpinned | 18,960 | 13,663 | 59,010 (-7) |
+| zsw_px after stw_cnew's JP (22_raster3): the stars text ended in a 7-byte routine, under PIECEMIN, so R_DISC2 (65_gB6B5, cold, ~940 bytes, no screen access of its own) fell into the stars unit | 17,959 | 12,662 | |
+| R_POLY (20_raster): phase A (edges, clipping, LA_81C8..LA_8D98, ~2K) reaches phase B by @J zpb_in (edge pointers in BC/DE; zpb_in moves them to BC'/DE' and fills zpbt itself); OA_8122/OA_8125 live with phase A | | | |
+| f_sight2 (60_frame): the vertical arms (hzvarm, the sight's own writes) are the piece fzsg_arm, @J with C = mask; fzsg_spn moved up so nothing plain-references it | 15,971 | 10,464 | 58,992 |
+Totals: M1 26,514 -> 15,971 (-10,543), M2 16,337 -> 10,464 (-5,873); real bytes removed (code + tables) ~980 (link
+"code bytes" and the szqx/szyp pages); gate POISON=0 58,853 -> 58,992 (+139 of the 300 allowed).
+For the banking agent (link side): the splits are @C/@J sites, so on the stock layout they are far: per iteration about
+0.34 phase-A -> phase-B jumps (polygons), 0.47 glyphs, 0.12 sight redraws (~50 far crossings' worth of NOPs);
+R_FLARE / k_settle are 0 in the gate.  tools/scrw.txt was edited by hand for the renamed access labels (gbs_v2 ->
+gbs_rd, gbs_dr -> gbs_wr, gk_v0 -> gk_rd); the other labels' instructions did not move.  Data the logic shares with
+a writer piece still binds units where a plain reference remains (gk_zone carries the k_ words gc_kta..gc_kdr that
+k_pre/k_settle read: that is why its piece shows 105 bytes; the k_ words could go to fixed RAM).
+Left: unit 108 (the disc window, 8.1K) holds cold two-colour row paths (rzp/rzq/rze ~500 bytes, 0 in the gate),
+r7_crep (LB5d_8C3F/8D06, 437 bytes, 0.06/iter) and B5 bits bound by plain CALLs; making those @C and giving them
+register-only interfaces would take another ~1K out of bank 7.  The stars unit (1.2K) is hot and unrolled.

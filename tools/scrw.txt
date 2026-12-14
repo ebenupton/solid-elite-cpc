@@ -12,10 +12,10 @@ dzddo 60
 fzgm_m 63
 gbf_bn1 3
 gbf_nx 41
-gbs_dr 63
 gbs_o2 63
 gbs_o9 63
-gbs_v2 42
+gbs_rd 42
+gbs_wr 63
 gc_bl1 60
 gc_hm4 60
 gc_hm5 60
@@ -24,7 +24,7 @@ gc_hm8 60
 gc_mb1 20
 gc_px1 60
 gclr_b 20
-gk_v0 42
+gk_rd 42
 gk_zw 42
 gk_zw1 42
 gk_zw2 21

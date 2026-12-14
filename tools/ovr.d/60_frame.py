@@ -1414,10 +1414,10 @@ OR A
 LD A,0x3F
 JR Z,$+4
 LD A,0xFC
-LD (fzgm_m+1),A
+LD (fzv_gm),A
 CALL fzgk_y
 LD A,0xFF
-LD (fzgm_m+1),A
+LD (fzv_gm),A
 RET
 ; f_glyph: A = character, E = column, (fz_i) = text row
 fzt_glyph:
@@ -1463,8 +1463,10 @@ LD D,A
 LD A,C
 AND 0xF8
 LD E,A
-LD IXL,8
-JR gzgu
+LD IX,0xFF08
+LD B,H
+LD C,L
+@J  gzgw
 fzgk_km:
 PUSH BC
 PUSH DE
@@ -1528,14 +1530,23 @@ ADD A,A
 ADD A,A
 ADD A,0x40
 ADD A,H
-LD H,A
-; (raster R4) falls into gzgu (fzgl gone)
+LD B,A
+LD C,L
+LD A,(fzv_gm)
+LD IXH,A
+; (wr9) the glyph's back-buffer writer, a piece of its own reached by @J (the text map's logic need not sit beside
+; the screen, bank 7). BC = the screen byte, DE = the font's line, IXL = lines, IXH = the font-byte mask (fzv_gm,
+; &FF, or fzgk_x's edge mask; was the patched AND operand at fzgm_m)
+@J  gzgw
+gzgw:
+LD H,B
+LD L,C
 fzgm:
 gzgu:
 LD A,(DE)
 INC E
 fzgm_m:
-AND 0xFF
+AND IXH
 JR Z,fzgm3
 LD C,A
 RRCA
@@ -1565,7 +1576,7 @@ JR NZ,fzgm
 RET
 ; (raster) the usual 8 lines by gzgu's loop too (IXL = 8): was unrolled, ~210 bytes for ~20 NOPs/iter
 fzv_gm:
-DB 0
+DB 0xFF
 fzv_rp:
 DW 0
 fzv_wl:
@@ -1975,6 +1986,19 @@ LD SP,(fzsg_sp)
 EI
 LD B,0
 JP LB6_9652
+; (raster R4) the sight's two spans (row 96, x 108..117 and 139..148) through one copy of the T_SPAN call (A = the
+; span's right end, as before)
+; (raster R6) &F4 is dead on the CPC (cold R5) and tA (LM_22D3) is written before every read: the non-K path is a
+; tail jump to R_SPAN (A, E kept; A and the flags are dead after both calls)
+fzsg_spn:
+LD E,96
+LD HL,LM_22CB
+BIT 7,(HL)
+JR NZ,fzsg_k
+@J  LB5_B0C0
+fzsg_k:
+@C LM_2331
+RET
 ; (raster R8) the group's first row: SP - 8 (L only matters: fzsg_wh sets H)
 fzsg_w8:
 LD HL,-8
@@ -2063,22 +2087,13 @@ CALL fzsg_spn
 LD A,(LB6_80C6)
 AND 0x88
 LD C,A
+; (wr9) the vertical arms, the sight's only back-buffer writes of its own (its spans go through R_SPAN), are a piece
+; of their own at the end, reached by @J (C = the colour mask): the sight's checks need not sit beside the screen
+@J  fzsg_arm
+fzsg_arm:
 '''+_varm()+'''LD C,0
 LD D,C
 SCF
-RET
-; (raster R4) the sight's two spans (row 96, x 108..117 and 139..148) through one copy of the T_SPAN call (A = the
-; span's right end, as before)
-; (raster R6) &F4 is dead on the CPC (cold R5) and tA (LM_22D3) is written before every read: the non-K path is a
-; tail jump to R_SPAN (A, E kept; A and the flags are dead after both calls)
-fzsg_spn:
-LD E,96
-LD HL,LM_22CB
-BIT 7,(HL)
-JR NZ,fzsg_k
-@J  LB5_B0C0
-fzsg_k:
-@C LM_2331
 RET'''
 _fzO('B6',0x9618,0x96BB,_SG)
 _fzO('B6',0xAE8E,0xAEB1,'')   # f_sgs (frame_cold): the native f_sight2 above checks the rows itself
