@@ -2587,3 +2587,40 @@ and the B6/meridian splits):
   banks 4-6, 1,547 one bank 4-6's own (fixed because those banks are full), 1,090 unnamed.  The four banks' contents
   come to ~65.9K against ~63.4K: ~2.5K over in all, ~1.3K of it in bank 7.  The fixed-RAM trade cannot close this: the
   data that banks 4-6 alone use (3.7K) only moves the overflow into those banks.  KZ4=1 still NO ROOM; default KZ4=0.
+
+## Regression: ships' face colours from a dropped light-vector default (14 December 2026, role regfix2, on master 32778e9)
+The Commander Claude driver (frozen build 2791d1c61810 = master a152069) failed 17 continued-career sessions with SCREEN
+differs, game state matching: s00775 s00785 s00786 s00787 s00789 s00801 s00802 s00806 s00811 s00815 s00819 s00823
+s00824 s00825 s00828 s00829 s00830 (first divergence 9,356-16,922 iterations in, always some 20 iterations into a
+fight).  They fail on 32778e9 too (s00811 at 9998, s00785 at 9433, s00819 at 11939: the later layouts move the first
+differing pixel, not the fault).
+Not a round 6-8 change.  Bisected over the driver's frozen builds (replays of s00811 with its live.dead): 2791d1c61810
+(a152069), 8730088867a3 (~0b8de83), 223556d23462 (~ae00e1e), eb6d5201981c and e65b04e1f843 (af40386), 0d8076d10235,
+37ee61eaae0c and ded2a7e8025c (11 December, the oldest kept) all differ at 9997 with the same hashes.  The earlier
+sessions passed because none of them took the path below.
+What differs (s00819 iter 11939, framebuffers dumped both sides, ADUMP): one pixel of a small ship at the screen centre,
+red on the BBC, black on the CPC.  The last writer is R_POLY's one-byte span (BBC A 80BB, CPC zpb_s1) of the same face:
+vertices identical (PCPEEK at A 81C8 / PCDUMP at gzp_f9), colour bytes R_COLE/O, R_COL2/3 different.  f_col's inputs:
+same hue ramps, different levels (BBC 28 19 5 11 20 27, CPC 6 8 8 11 11 9), so L_REC's light differed.  L_SUN's
+state, LV (LVL/LVH, B4 &BE44-&BE49: renderer state, never compared, and LLT, written each iteration before L_REC reads
+it, so dead at every snapshot): at 11917 BBC LV = (&24F3, &24F3, &DB0D), the default; CPC LVL the same, LVH = &15 &FF
+&00.  The first rotation (a full joystick roll, 11918) then made the vectors visibly different.
+Cause: gD2 (ce8d7b0, 4 December, "unread BBC bytes dropped", 63_data.py) dropped lv_defh (B4 &BC19-&BC1B) as having no
+label in use and no read in the gate or any cov session.  It is read: L_SUN's ls_r0 (54_b4y, LB4_BBE4) sets LV to the
+fixed light by one LDIR of 6 bytes from LB4_BC16 (lv_defl, 3 bytes) -- lv_defh is the second half of that copy, read
+through lv_defl's label.  ls_r0 runs only when LV is not set up (lv_ok bit 7 clear: ls_fix ran, i.e. slot 1 was empty
+in a space view) and slot 1 then holds neither the sun nor the station with the sun parked.  In s00819: witchspace
+(a Thargon, type 30, in slot 1), every ship killed (slot 1 empty from 10877: ls_fix), then a new arrival in slot 1 at
+11876: ls_r0.  No gate or cov iteration does that, and the long careers with military lasers and Thargoid fights do.
+With the bytes dropped LVH took whatever the link put after lv_defl (&15 &FF &00 on 32778e9), and every ship's face
+levels were wrong until the next reseed from the sun (never, in witchspace).
+Why the argument was wrong: "no use of any label inside" looked for labels on the dropped bytes, but a block read
+(LDIR, a counted loop, label+k) reaches bytes past its label's own item; and "no read in the gate or any cov session"
+proves nothing for a path those runs never take.  The census was right about what it saw and blind to the rest.
+Fix (63_data.py): lv_defh not dropped; refs B4 &BC19 and XASSERT('LB4_BC19==LB4_BC16+3') keep the 6 bytes one block
+whatever the layout.  cb.py code 64363 (unchanged), data +3 (21415); gate POISON=0 58853, live+POISON pass,
+farcheck 0 / --all 0.
+Verified (14 December, after the disk was freed): complete replays of all 17 sessions on the driver's frozen a152069
+build (unfixed) differ at exactly the driver's iterations (9356-16922), so the failures are real, not truncated
+outputs; on this build all 17 are IDENTICAL through their full length (16000-24000 iterations), as are all 36
+replayable cov sessions and s00592 / s00629 / s00633 (own live masks).

@@ -66,10 +66,18 @@ for _r in (('B6',0xB804,0xB836),   # f_zsv: F_FRAME's keep of &06-&27 and FZ's &
            ('M',0x3FA6,0x3FAA),    # TENS (BPRNT's constant: native number printing)
            ('B6',0x92BE,0x92C2),   # pad
            ('B6',0xAA8C,0xAA8F),   # l7_off
-           ('B4',0xBC19,0xBC1C),   # lv_defh
            ('B7',0xB572,0xB575),   # pad
            ('B6',0x8D64,0x8D67)):  # f_cxh
     DROP(*_r)
+# (regfix2) lv_defh (B4 &BC19-&BC1B) is NOT unread: L_SUN's ls_r0 (54_b4y, LB4_BBE4) copies LVL/LVH's defaults by one
+# 6-byte LDIR from LB4_BC16 (lv_defl), so lv_defh is read through lv_defl's label.  ls_r0 runs only when LV is not
+# set up (lv_ok bit 7 clear, after ls_fix) and slot 1 holds neither the sun nor the station with the sun parked
+# (witchspace, the safe zone from the start): never in the gate or the cov sessions the drop was checked on.  With
+# it dropped, LVH took whatever the layout put after lv_defl, the light vector was wrong until the next reseed from
+# the sun, and ships' face levels (renderer state, not compared) differed: SCREEN differs in 17 late career sessions.
+# The two must stay one block.
+refs['B4'].add(0xBC19)
+XASSERT.append('LB4_BC19==LB4_BC16+3')
 
 # R_SETBUF patches the high bytes only: each per-buffer pair shares its low byte (link.py's isal keeps R_S2R0/R_S2R1
 # aligned; this checks the result)
