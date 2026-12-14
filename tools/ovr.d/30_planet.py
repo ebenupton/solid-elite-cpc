@@ -254,7 +254,7 @@ LD (HL),A
 {ex()}
 {zpn('_'+s,ex(),ex('NC'))}'''
 _ROWCODE=_rowside('d','C','zkU')+_rowside('u','B','zkE')+_zpn('c','RET','RET NC')
-_ROWS=f'''LD A,(zcver)
+_ROWS=f'''LD A,(pz_zcver)
 zcv:
 CP 0
 JR NZ,zcmiss
@@ -269,7 +269,7 @@ LD A,(LB6_80BF)
 zck6:
 CP 0
 JR NZ,zcmiss
-LD A,(zmvf)
+LD A,(pz_zmvf)
 OR A
 JP NZ,ztr
 LD HL,(0x1133)
@@ -293,14 +293,10 @@ XOR A
 LD D,A
 LD B,A
 RET
-zcver:
-DB 0
-zmvf:
-DB 0
 zcmiss:
 XOR A
-LD (zmvf),A
-LD A,(zcver)
+LD (pz_zmvf),A
+LD A,(pz_zcver)
 LD (zcv+1),A
 LD A,(0x84)
 LD (zcm+1),A
@@ -1316,7 +1312,7 @@ JP zcmiss
 ; last call's disc clear of CL, dx < 0 clear of CR.  A row with four boundaries then falls back to the full rows.
 ztr:
 XOR A
-LD (zmvf),A
+LD (pz_zmvf),A
 LD HL,(LB6_80BD)
 LD DE,(zck5+1)
 SBC HL,DE
@@ -1674,9 +1670,9 @@ LD (zrwst),A
 LD HL,LB7_AEF2
 LD (HL),0x3A
 INC HL
-LD (HL),LOW(zcver)
+LD (HL),LOW(pz_zcver)
 INC HL
-LD (HL),HIGH(zcver)
+LD (HL),HIGH(pz_zcver)
 rwss9:
 JP zcmiss'''
 O('B7',0xAEF2,0xB522,_pfx(_ROWS))

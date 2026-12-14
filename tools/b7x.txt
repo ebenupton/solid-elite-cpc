@@ -1,0 +1,7 @@
+# Bank 7 code placed in fixed RAM (kzpart B7XRUNS, KZ4 only; docs/BANKING.md option (c), NOTES.md): the first label of
+# each fall-through run.  Never run in the gate: the cold rows of the frame raster (gbr_*), the meridian's gk_ztt and LB7_B605.
+LB7_B605
+gk_ztt
+gbr_row
+gbr_lay
+gbr_put
