@@ -2532,3 +2532,33 @@ assembling: "row-31 thunk copies differ" is a link error).  r31 data and the con
 way.  zdrop's local-frame test also needs the low byte >= &C0 (banks 4-6 hold code in the same pages below row 31).
 512K binaries unchanged except rt.bin (zdrop).  Gate 58,853.
 
+
+Step 4 stopped (needs a decision; groundwork committed, off by default).  tools/scrw.py turns cpce SCRPC audits into
+tools/scrw.txt (code label -> screen access; this one: the gate and all 39 replayed sessions on the step-3 build, 89
+labels).  kzpart KZ4=1 partitions into the four banks (per-bank limits _kl/_sl/_flim, banks 4-6 less KZRES46 = 640 for
+the row-31 holes; the Master's arrangement as the seed; pins: bank-1 access -> bank 7, bank-3-only -> banks 4-6;
+KZPINV=n prints the pinned units of n bytes and up).  KZ4=0 (default) links exactly as before (binaries identical).
+What it finds (KZ4=1: "NO ROOM kzpart"):
+- Bank 7's pinned units are 26,514 bytes (kzpart's bound units: plain references, stack depth, loops):
+  B5d disc window 9,063 (1,069 of it writes the screen; the rest the per-row compute bound to it), the meridian
+  window B7 7,189 (gk_zone/gk_ztt, the planet's kept-row writer, 1,116 bytes, write bank 1: seen in the cov sessions,
+  not in the gate or the six docked sessions of docs/BANKING.md's audit; LB7_B806 there makes ~15 calls/iter into the
+  rest of the meridian code), B6 frame layer 5,206 (writers 1,949: the text map LB6_9433, stars fzsg_off, hangar
+  gbf_nx, and LB6_AF5F 898 bytes run only docked), A 2,200 + 343, B5 2,190 (649 never run in the gate) and ~420 small.
+- Split by hand to writers only for B6 and B7 (plain CALLs -> @C, the SMC/variable sharing between gz_mdk, fzsg_off,
+  gbs_tbp, LB6_878C's LD (gbf_nx),BC resolved), bank 7 still holds 9,063 + 2,200 + 2,190 + ~670 + 1,949 + 1,116 =
+  17,184 bytes against 16,384 (plus its G7_ thunk tables), and the meridian split costs ~15 crossings/iter (~400 NOPs).
+  Moving B5's never-run 649 out leaves ~16.5K: still over.
+- All banks: the 512K build's segments hold ~63.0K (seg*.bin without trailing zeros) against 64,000 (4 x 16K less
+  3 x 512 of row-31 holes), before the extra crossings' thunks and the holes' fragmentation (pieces up to 2,301 bytes
+  against 1,984-byte windows in banks 4-6).
+Options (for the user; none taken):
+  (a) bytes for bank 7: grind the rasteriser (B5d/B5/A) and the screen writers (B6 text map/stars/hangar, B7
+      gk_zone/gk_ztt) by ~1K, then split B6 and B7 by hand as above (+~400 NOPs/iter for the meridian's crossings
+      unless its callees go with gk_zone);
+  (b) BANKING.md option (c): trade fixed RAM, moving fixed data read only by banks 4-6 into them and the never-run
+      bank-7 code (B5 649 bytes, the docked-only writers LB6_AF5F 898 and gk_ztt 276: about 1.8K) into the room it frees
+      (fixed code that writes bank 1 runs in C1/C3 only, so callers from banks 4-6 need a thunk);
+  (c) the far-call thunks in fixed RAM instead of row 31 (no 64-byte holes in banks 4-6: +~1.5K for banks 4-6 and
+      no fragmentation, at ~400 bytes of fixed RAM): does not help bank 7.
+Steps 5-7 wait on this.

@@ -6,6 +6,18 @@
 import collections as _kc, random
 _KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ|X)_[0-9A-F]{4})\b')
 KZLIM=int(os.environ.get('KZLIM','15600'))
+# KZ4=1 (docs/BANKING.md step 4; off by default until bank 7 fits: NOTES.md): the stock 6128's four banks.  Segment k = bank 4+k: 0-2 map at &4000 (C4-C6;
+# bank 3, the dashboard/direct-mode buffer, at &C000), 3 is bank 7 at &C000 (C1/C3, beside the back buffer).  Banks 4-6
+# keep KZRES46 bytes for the row-31 holes (eight 64-byte blocks: the thunk copies, row 31 block 7's data and the
+# configuration byte at &7FFF) and the fragmentation they cause.  Pins (tools/scrw.txt, the screen-access audit): a unit
+# that reads or writes bank 1 (the back buffer) goes in bank 7; one that touches bank 3 only, in banks 4-6.  The seed
+# is the BBC Master's arrangement by map: M B4 (+ RTX) bank 4, B7c B7 bank 5, B6 bank 6, B5 B5d A bank 7.
+# Default (KZ4=0): the 512K layout's free partition (any number of segments, as before).
+_KZ4=os.environ.get('KZ4','0')!='0'
+KZRES46=int(os.environ.get('KZRES46','640'))
+def _kl(s): return KZLIM-(KZRES46 if _KZ4 and s<3 else 0)       # a segment's code
+def _sl(s): return SEGLIM-(KZRES46 if _KZ4 and s<3 else 0)      # its code + private data
+def _flim(s): return 16384-64-(KZRES46 if _KZ4 and s<3 else 0)  # its code + data + far thunks
 def _kz_uncond(p):
     for l in reversed(p.lines):
         t=l.strip()
@@ -182,6 +194,35 @@ for ui,u in enumerate(_units):
             elif ' EQU ' in l: _lab2u[l.split()[0]]=ui
 _usz=[sum(p.size for p in u) for u in _units]
 _useg=[max({p.seg for p in u},key=lambda s:sum(q.size for q in u if q.seg==s)) for u in _units]
+_PIN={}         # unit -> 3 (bank 7 only) or -3 (not bank 7)
+if _KZ4:
+    _sw={}
+    if os.path.exists(ROOT+'tools/scrw.txt'):
+        for _ln in open(ROOT+'tools/scrw.txt'):
+            _q=_ln.split()
+            if len(_q)==2 and not _ln.startswith('#'): _sw[_q[0]]=int(_q[1],16)
+    _UAREA={'M':0,'B4':0,'B7c':1,'B7':1,'B6':2,'B5':3,'B5d':3,'A':3}
+    for _ui,_u in enumerate(_units):
+        _f=0
+        for _p in _u:
+            for _l in _p.lines:
+                if _l.endswith(':'): _f|=_sw.get(_l[:-1],0)
+        if _f&3: _PIN[_ui]=3
+        elif _f&0x60: _PIN[_ui]=-3
+        _by=_kc.Counter()
+        for _p in _u: _by[_UAREA.get(_p.mp,0)]+=_p.size
+        _useg[_ui]=_PIN[_ui] if _PIN.get(_ui)==3 else _by.most_common(1)[0][0]
+        if _PIN.get(_ui)==-3 and _useg[_ui]==3: _useg[_ui]=2
+    print('kzpart: KZ4 pins: bank 7',sum(_usz[u] for u in _PIN if _PIN[u]==3),'bytes, not bank 7',sum(_usz[u] for u in _PIN if _PIN[u]==-3),'bytes')
+    for _ui in sorted(_PIN,key=lambda u:-_usz[u]):
+        if _usz[_ui]<int(os.environ.get('KZPINV','400')): continue
+        _by=_kc.Counter()
+        for _p in _units[_ui]: _by[_p.mp]+=_p.size
+        _ls=[_l[:-1] for _p in _units[_ui] for _l in _p.lines if _l.endswith(':') and _sw.get(_l[:-1],0)&(3 if _PIN[_ui]==3 else 0x60)]
+        print('  pin',_PIN[_ui],_usz[_ui],dict(_by),'by',_ls[:6])
+def _pok(u,s):
+    p=_PIN.get(u)
+    return p is None or (s==3 if p==3 else s!=3)
 # data chunks: which units reference them; always-fixed ones
 _dlab={}
 for c in data:
@@ -267,7 +308,7 @@ for c in data:
             if u!=v: _W[(u,v)]+=KZDW; _W[(v,u)]+=KZDW
 _adj=_kc.defaultdict(dict)
 for (a_,b_),w_ in _W.items(): _adj[a_][b_]=w_
-_NS=len(segs)
+_NS=4 if _KZ4 else len(segs)
 def _kz_fits(fx_list):
     """would these fixed data chunks fit the low-RAM areas? (link.py's fixed_layout: the same placement)"""
     _o,_b,_f=fixed_layout(fx_list)
@@ -283,7 +324,7 @@ def _kz_fixed():
         ss={_useg[u] for u in us} if us else set()
         if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
-            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size; continue
+            if f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size; continue
         out.append(c)
     return out
 def _kz_state():
@@ -296,7 +337,7 @@ def _kz_state():
         ss={_useg[u] for u in us} if us else set()
         if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
-            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size; priv[s]+=c.size; continue
+            if f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size; priv[s]+=c.size; continue
         fx+=c.size
     return code,priv,fx
 def _kz_cut():
@@ -308,22 +349,23 @@ def _kz_fail(msg):
     if os.path.isdir(_o):
         for _f in os.listdir(_o): os.remove(_o+_f)
     sys.stdout.flush(); sys.exit(3)
+def _nm0(u): return next((l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')),'?')
 for _u in range(len(_units)):
-    if _usz[_u]>KZLIM: _kz_fail(f'unit {_u} ({_usz[_u]} bytes) is larger than a segment (KZLIM {KZLIM})')
+    if _usz[_u]>max(_kl(s) for s in range(_NS) if _pok(_u,s)): _kz_fail(f'unit {_u} ({_nm0(_u)}, {_usz[_u]} bytes) is larger than a segment it may go in (KZLIM {KZLIM})')
 def _kz_att(u,s):
     return sum(w for v,w in _adj[u].items() if v!=u and _useg[v]==s)
 def _kz_legalise(perbyte=False):
     """move units out of any segment over KZLIM, cheapest cut first, into segments with room"""
     code=_kz_state()[0]; nmv=0
     while True:
-        over=[s for s in range(_NS) if code[s]>KZLIM]
+        over=[s for s in range(_NS) if code[s]>_kl(s)]
         if not over: return nmv
-        s=max(over,key=lambda x:code[x]); ex=code[s]-KZLIM; best=None
+        s=max(over,key=lambda x:code[x]-_kl(x)); ex=code[s]-_kl(s); best=None
         for u in range(len(_units)):
             if _useg[u]!=s: continue
             a0=_kz_att(u,s)
             for t in range(_NS):
-                if t==s or code[t]+_usz[u]>KZLIM: continue
+                if t==s or code[t]+_usz[u]>_kl(t) or not _pok(u,t): continue
                 # cut added per byte of excess removed; a unit at least as big as the excess finishes the job
                 d=a0-_kz_att(u,t)
                 k=(0,d,_usz[u]) if _usz[u]>=ex and not perbyte else (1,(d+0.01)/min(_usz[u],ex),0)
@@ -332,8 +374,8 @@ def _kz_legalise(perbyte=False):
             # nothing fits anywhere directly: repack everything first-fit decreasing (cut is repaired later)
             code=[0]*_NS
             for u in sorted(range(len(_units)),key=lambda u:-_usz[u]):
-                t=min(range(_NS),key=lambda x:code[x])
-                if code[t]+_usz[u]>KZLIM: _kz_fail(f'code does not fit {_NS} segments of {KZLIM} bytes (total {sum(_usz)})')
+                t=min((x for x in range(_NS) if _pok(u,x)),key=lambda x:code[x]-_kl(x))
+                if code[t]+_usz[u]>_kl(t): _kz_fail(f'code does not fit {_NS} segments of {KZLIM} bytes (total {sum(_usz)})')
                 _useg[u]=t; code[t]+=_usz[u]
             return nmv+len(_units)
         _,u,t=best; _useg[u]=t; code[s]-=_usz[u]; code[t]+=_usz[u]; nmv+=1
@@ -356,7 +398,7 @@ def _kz_try(moves,gcut=None):
     code,priv,fx=_kz_state()
     g=c0-_kz_cut()+_kz_pen(fx0)-_kz_pen(fx)
     if gcut is not None and gcut>=1e5: g=1e6
-    if g>0.05 and all(code[s]<=KZLIM for s in range(_NS)) and _kzst[0]<_KZSTEPS and (not KZTH or max(_kz_full())<=16384-64):
+    if g>0.05 and all(code[s]<=_kl(s) for s in range(_NS)) and all(_pok(u,s) for u,s in moves) and _kzst[0]<_KZSTEPS and (not KZTH or all(x<=_flim(s) for s,x in enumerate(_kz_full()))):
         _kzst[0]+=1
         if _kzst[0]==_KZSTEPS: print("kzpart: last move",[(_nm(u),s) for u,s in moves][:6])
         return g
@@ -373,17 +415,18 @@ def _kz_gain(G,s):
 def _kz_evict(G,s,force=False):
     """move group G to s, first evicting s's least attached units to the emptiest other segment"""
     code=_kz_state()[0]
-    need=code[s]+sum(_usz[u] for u in G)-KZLIM
+    need=code[s]+sum(_usz[u] for u in G)-_kl(s)
     gs=set(G); ev=[]
     for v in range(len(_units)):
         if _useg[v]!=s or v in gs: continue
         att=sum(w for x,w in _adj[v].items() if _useg[x]==s)
         ev.append((att/max(_usz[v],1),v))
     ev.sort()
-    t=min((x for x in range(_NS) if x!=s),key=lambda x:code[x])
+    t=min((x for x in range(_NS) if x!=s),key=lambda x:code[x]-_kl(x))
     mv=[]; fr=0
     for _,v in ev:
         if fr>=need: break
+        if not _pok(v,t): continue
         mv.append(v); fr+=_usz[v]
     if fr<need: return None
     return _kz_try([(u,s) for u in G]+[(v,t) for v in mv],1e6 if force else None)
@@ -456,15 +499,15 @@ def _kz_group_to(G,s):
     if not mv: return None
     for u,_ in mv: code[_useg[u]]-=_usz[u]
     code[s]+=sum(_usz[u] for u,_ in mv)
-    if code[s]>KZLIM:
+    if code[s]>_kl(s):
         ev=sorted((_kz_att(v,s)/max(_usz[v],1),v) for v in range(len(_units)) if _useg[v]==s and v not in gs)
         for _,v in ev:
-            if code[s]<=KZLIM: break
-            ts=[t for t in range(_NS) if t!=s and code[t]+_usz[v]<=KZLIM]
+            if code[s]<=_kl(s): break
+            ts=[t for t in range(_NS) if t!=s and code[t]+_usz[v]<=_kl(t) and _pok(v,t)]
             if not ts: continue
             t=max(ts,key=lambda t:(_kz_att(v,t),-code[t]))
             mv.append((v,t)); code[s]-=_usz[v]; code[t]+=_usz[v]
-        if code[s]>KZLIM: return None
+        if code[s]>_kl(s): return None
     return mv
 def _kz_fixfit(maxit=60):
     """shrink the shared (fixed low RAM) data until it fits: bring all code users of one shared chunk into
@@ -482,7 +525,7 @@ def _kz_fixfit(maxit=60):
                 old=[(u,_useg[u]) for u,_ in mv]
                 for u,t in mv: _useg[u]=t
                 code,priv,fx1=_kz_state()
-                if all(x<=KZLIM for x in code) and fx1<fx0:
+                if all(x<=_kl(i_) for i_,x in enumerate(code)) and all(_pok(u,t) for u,t in mv) and fx1<fx0:
                     k=(fx0-fx1)/(max(0.0,_kz_cut()-c0)+0.5)
                     if best is None or k>best[0]: best=(k,mv,fx1)
                 for u,t in old: _useg[u]=t
@@ -502,7 +545,7 @@ def _kz_opt():
         if _kz_fixfit():
             # tidy the cut with the fixed data held below what now fits
             _FXCAP=_kz_state()[2]; _kz_refine([[u] for u in range(len(_units))]); _kz_fixfit()
-    return (0 if _kz_fits(_kz_fixed()) and max(_kz_state()[0])<=KZLIM else 1,round(_kz_cut(),2))
+    return (0 if _kz_fits(_kz_fixed()) and all(x<=_kl(i_) for i_,x in enumerate(_kz_state()[0])) else 1,round(_kz_cut(),2))
 # several starts (the search is local): the legalised greedy layout two ways, then the best result again
 _FXCAP0=_FXCAP
 def _kz_search():
@@ -516,7 +559,7 @@ def _kz_search():
             _useg[:]=_kzbest[1]; _rk=random.Random(_st)
             for _k in range(_rk.randint(2,6)):
                 _code=_kz_state()[0]; _u=_rk.randrange(len(_units))
-                _ts=[t for t in range(_NS) if t!=_useg[_u] and _code[t]+_usz[_u]<=KZLIM]
+                _ts=[t for t in range(_NS) if t!=_useg[_u] and _code[t]+_usz[_u]<=_kl(t) and _pok(_u,t)]
                 if _ts: _useg[_u]=_rk.choice(_ts)
         _r=_kz_opt()
         if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
@@ -544,7 +587,7 @@ def _kz_full():
         ss={_useg[u] for u in us} if us else set()
         if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
-            if f[s]+segpad(f[s],c)+c.size<SEGLIM: f[s]+=segpad(f[s],c)+c.size
+            if f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size
     th=[_kc.Counter() for _ in range(_NS)]
     for ui,ts in _KFR.items():
         s=_useg[ui]
@@ -553,17 +596,19 @@ def _kz_full():
     return [f[s]+sum(3 if n==1 else 5 for n in th[s].values())+8*len({_useg[_lab2u[t]] for t in th[s]}) for s in range(_NS)]
 for _try in range(6):
     _kz_search()
-    _full=_kz_full(); _ov=max(_full)-(16384-64)
+    _full=_kz_full(); _ov=max(x-_flim(s) for s,x in enumerate(_full))
     print('kzpart: segment estimate with thunks',_full)
     if _ov<=0: break
-    _d=min(_ov+64,KZLIM-max(_usz)-16)     # never below the largest unit (the legaliser could not place it)
+    _d=min(_ov+64,min(_kl(s) for s in range(_NS))-max(_usz)-16) if not _KZ4 else _ov+64     # never below the largest unit (the legaliser could not place it)
     if _d<=0: _kz_fail('segments overflow with their far thunks (largest unit %d)'%max(_usz))
     KZLIM-=_d; SEGLIM-=_d
     print('kzpart: a segment would overflow by',_ov,'- searching again with KZLIM',KZLIM)
 else: _kz_fail('segments overflow with their far thunks')
 if not _kz_fits(_kz_fixed()): _kz_fail('shared data (%d bytes) does not fit the fixed low-RAM areas'%_kz_state()[2])
 _code,_priv,_fx=_kz_state()
-if max(_code)>KZLIM: _kz_fail(f'segment code over KZLIM: {_code}')
+if any(x>_kl(s) for s,x in enumerate(_code)): _kz_fail(f'segment code over KZLIM: {_code}')
+if any(not _pok(u,_useg[u]) for u in range(len(_units))): _kz_fail('a pinned unit is in the wrong bank: '+str([( _nm0(u),_useg[u]) for u in range(len(_units)) if not _pok(u,_useg[u])][:6]))
+if _KZ4: print('kzpart: KZ4 banks 4-7 code',_code,'limits',[_kl(s) for s in range(_NS)],'with data and thunks',_kz_full(),'limits',[_flim(s) for s in range(_NS)])
 print('kzpart: cut after %.1f'%_kz_cut(),'fixed data',_fx,'seg code',_code,'priv',_priv)
 UNIT_OF={id(p):ui for ui,u in enumerate(_units) for p in u}
 segs=[[] for _ in range(_NS)]; fill=[0]*_NS

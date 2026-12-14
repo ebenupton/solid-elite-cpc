@@ -531,7 +531,7 @@ for c in data:
     for a,n,nm in rg:
         if a>=LOWTOP and c.mp=='M' and any(l.endswith(':') and l.startswith('LM_') and a<=int(l[3:7],16)<a+n for l in c.lines): c.users.add(-1)
 for c in data:
-    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+segpad(fill[list(c.users)[0]],c)+c.size<SEGLIM:
+    if len(c.users)==1 and -1 not in c.users and fill[list(c.users)[0]]+segpad(fill[list(c.users)[0]],c)+c.size<_sl(list(c.users)[0]):
         s_=list(c.users)[0]; segdata[s_].append(c); c.seg=s_; fill[s_]+=segpad(fill[s_],c)+c.size
     else: fixed.append(c); c.seg=None
 print('fixed data',sum(c.size for c in fixed),'segs',fill)
