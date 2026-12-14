@@ -432,7 +432,11 @@ zdrop:
     LD A,H
     AND 0xC7
     CP 0x47
-    JR Z,kz2dz          ; a screen row-31 page (zret<k>, zc<s>_<k>: link_tail.py): a local-thunk far frame
+    JR NZ,kz2dn
+    LD A,L              ; (banks 4-6 hold code below row 31 of the same pages: &x7C0 and up only)
+    CP 0xC0
+    JR NC,kz2dz         ; a row-31 thunk (zret<k>, zc<s>_<k>: link_tail.py): a local-thunk far frame
+kz2dn:
     LD A,H
     CP HIGH zfar_ret
     JR Z,kz2dx          ; zfar_ret's page: maybe a global far frame, the slow path

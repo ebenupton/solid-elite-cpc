@@ -2525,3 +2525,10 @@ the interrupt's SOINT call (link_tail _zirqin: C' = the configuration, mapped ba
 (link_tail emits ZSTOCK from link.py's STOCKL, 0 until step 6).  cpce CFGBYTE stops a run whose &7FFF does not name the
 configuration in force (512K: its low bits; STOCK: all of it); CFGCHK=0 turns it off.  Gate 58,853 (no change).
 
+Step 3: row-31 thunk copies for every bank that maps at &4000 (link_tail COPYB: 1, 3 on the 512K layout; 1, 3, 4, 5, 6
+on the stock one), _tcfg(k,b) the configuration load in the copy in bank b: 512K a constant per copy (as before, the
+same bytes), stock C4-C6 constants and LD BC,(zxs) for bank 7, so every copy is the same bytes (checked after
+assembling: "row-31 thunk copies differ" is a link error).  r31 data and the configuration byte are copied the same
+way.  zdrop's local-frame test also needs the low byte >= &C0 (banks 4-6 hold code in the same pages below row 31).
+512K binaries unchanged except rt.bin (zdrop).  Gate 58,853.
+

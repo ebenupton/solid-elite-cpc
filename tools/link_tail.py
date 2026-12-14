@@ -179,31 +179,45 @@ thunks+=[_zfr]
 ZRETS=8
 ZRA,ZFA=0x47C0,0x4FC0           # the two holes: zret<k>, zfN<k> (block 0 and 1 of the screen banks)
 assert len(segs)*8<=64
-for _b in (1,3):
-    _sx='' if _b==1 else '_b3'
+# (step 3, docs/BANKING.md) one copy of every row-31 thunk in each bank that maps at &4000 (COPYB): the screens 1 and 3,
+# and on the stock layout banks 4-6.  A thunk started in one copy goes on in the copy of the bank its OUT maps, so the
+# bytes after an OUT that changes the bank at &4000 must be the same in every copy.  _tcfg(k,b): the LD BC that loads
+# B = &7F and C = segment k's configuration, in the copy in bank b.  512K: a constant per copy (segment k's page bits
+# and bank b's X: the OUT never changes the bank at &4000).  Stock: banks 4-6 a constant (C4-C6); bank 7 (segment 3)
+# the X in force, LD BC,(zxs): every copy is the same bytes (asserted below).
+COPYB=[1,3,4,5,6] if STOCKL else [1,3]
+def _tcfg(k,b):
+    if not STOCKL: return f'  LD BC,0x7F00+{segbits(k)|b}'
+    return '  LD BC,(zxs)' if k==3 else f'  LD BC,0x7F00+{0xC4+k}'
+def _sxb(b): return '' if b==COPYB[0] else f'_b{b}'
+_r31f=[]       # (name, [file per copy]) of the row-31 images: identical across copies on the stock layout
+for _b in COPYB:
+    _sx=_sxb(_b)
     body.append(f' OUTPUT "{OUT}zr{_b}.bin"\n ORG {ZRA}')
-    for k in range(len(segs)): body+=[f'zret{k}{_sx}:','  EXX',f'  LD BC,0x7F00+{segbits(k)|_b}','  OUT (C),C','  EXX','  RET']
+    for k in range(len(segs)): body+=[f'zret{k}{_sx}:','  EXX',_tcfg(k,_b),'  OUT (C),C','  EXX','  RET']
     body.append(f' ASSERT $<={ZRA+64}')
     body.append(f' OUTPUT "{OUT}zf{_b}.bin"\n ORG {ZFA}')
-    for k in range(len(segs)): body+=[f'zfN{k}{_sx}:','  EXX',f'  LD BC,0x7F00+{segbits(k)|_b}','  OUT (C),C','  EXX','  JP (HL)']
+    for k in range(len(segs)): body+=[f'zfN{k}{_sx}:','  EXX',_tcfg(k,_b),'  OUT (C),C','  EXX','  JP (HL)']
     body.append(f' ASSERT $<={ZFA+64}')
-    body+=[f' ASSERT zret{k}_b3==zret{k}' for k in range(len(segs)) if _b==3]+[f' ASSERT zfN{k}_b3==zfN{k}' for k in range(len(segs)) if _b==3]
+    if _sx: body+=[f' ASSERT zret{k}{_sx}==zret{k}' for k in range(len(segs))]+[f' ASSERT zfN{k}{_sx}==zfN{k}' for k in range(len(segs))]
     loadmap+=[f'zr{_b}.bin {_b} {ZRA&0x3FFF}',f'zf{_b}.bin {_b} {ZFA&0x3FFF}']
-# row-31 call thunks (link.py ZDP direct, ZCP pair), three to a hole (18 bytes each) in blocks 2-6, again one copy
-# per bank
+_r31f+=[('zr',[f'zr{_b}.bin' for _b in COPYB]),('zf',[f'zf{_b}.bin' for _b in COPYB])]
+# row-31 call thunks (link.py ZDP direct, ZCP pair), three to a hole (18 bytes each, 19 with a bank-7 side on the stock
+# layout) in blocks 2-6, again one copy per bank
 _zcl=[(n_,s_,owner_of[t_].seg,t_) for (s_,t_),n_ in sorted(ZDP.items(),key=lambda x:x[1])]+[(n_,s_,k_,'zjphl') for (s_,k_),n_ in sorted(ZCP.items(),key=lambda x:x[1])]
 assert len(_zcl)<=15
-for _b in (1,3):
-    _sx='' if _b==1 else '_b3'
-    for _h in range(5):
-        _g=_zcl[3*_h:3*_h+3]
-        if not _g: break
-        _ha=0x4000+(_h+2)*0x800+0x7C0
+for _h in range(5):
+    _g=_zcl[3*_h:3*_h+3]
+    if not _g: break
+    _ha=0x4000+(_h+2)*0x800+0x7C0
+    for _b in COPYB:
+        _sx=_sxb(_b)
         body.append(f' OUTPUT "{OUT}zc{_h}_{_b}.bin"\n ORG {_ha}')
-        for n_,s_,k_,t_ in _g: body+=[f'{n_}{_sx}:','  EXX',f'  LD BC,0x7F00+{segbits(k_)|_b}','  OUT (C),C','  EXX',f'  CALL {t_}','  EXX',f'  LD BC,0x7F00+{segbits(s_)|_b}','  OUT (C),C','  EXX','  RET']
+        for n_,s_,k_,t_ in _g: body+=[f'{n_}{_sx}:','  EXX',_tcfg(k_,_b),'  OUT (C),C','  EXX',f'  CALL {t_}','  EXX',_tcfg(s_,_b),'  OUT (C),C','  EXX','  RET']
         body.append(f' ASSERT $<={_ha+64}')
-        if _b==3: body+=[f' ASSERT {g_[0]}_b3=={g_[0]}' for g_ in _g]
+        if _sx: body+=[f' ASSERT {g_[0]}{_sx}=={g_[0]}' for g_ in _g]
         loadmap.append(f'zc{_h}_{_b}.bin {_b} {_ha&0x3FFF}')
+    _r31f.append((f'zc{_h}',[f'zc{_h}_{_b}.bin' for _b in COPYB]))
 # bank 1's dashboard rows (link.py SCRH1): read-only data, linear offset o at &4600 + (o DIV 448)*&800 + o MOD 448
 _h1=b''.join(b_ for l_,b_ in SCRH1); _o=0
 assert len(_h1)<=8*448, 'SCRH1 overflows bank 1\'s dashboard rows'
@@ -220,12 +234,12 @@ print('screen hole bank 1 used',len(_h1),'of',8*448)
 _r31=b''.join(b_ for l_,b_ in SCR31)
 assert len(_r31)<=63, 'SCR31 overflows row 31 of block 7 (63 bytes: &7FFF is the configuration byte)'
 if True:
-    for _b in (1,3):
-        _sx='' if _b==1 else '_b3'
+    for _b in COPYB:
+        _sx=_sxb(_b)
         body.append(f' OUTPUT "{OUT}r31_{_b}.bin"\n ORG 0x7FC0')
         for l_,b_ in SCR31: body+=[f'{l_}{_sx}:']+[' DB '+','.join(str(x) for x in b_[j:j+32]) for j in range(0,len(b_),32)]
         body+=[' DS 0x7FFF-$,0',f' DB {0xC0|_b}',' ASSERT $==0x8000']
-        if _b==3: body+=[f' ASSERT {l_}_b3=={l_}' for l_,b_ in SCR31]
+        if _sx: body+=[f' ASSERT {l_}{_sx}=={l_}' for l_,b_ in SCR31]
         loadmap.append(f'r31_{_b}.bin {_b} {0x7FC0&0x3FFF}')
 print('screen row 31 block 7 used',len(_r31),'of 63 (+ the configuration byte)')
 _zl=rt.split('\n'); _zi=[i for i,s_ in enumerate(_zl) if s_.startswith(';@ZPATCH')]
@@ -296,6 +310,12 @@ open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
 r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
 print((r.stdout+r.stderr)[-900:])
+# (step 3) row-31 thunk copies: on the stock layout every copy is the same bytes (a thunk goes on in the copy of the bank
+# its OUT maps at &4000); on the 512K layout the copies differ only in the configuration constants
+if STOCKL and not any('error' in l_.lower() for l_ in (r.stdout+r.stderr).split('\n')):
+    for _n,_fs in _r31f:
+        _bs=[open(OUT+f_,'rb').read() for f_ in _fs if os.path.exists(OUT+f_)]
+        if any(b_!=_bs[0] for b_ in _bs): print(' error: row-31 thunk copies differ:',_n,_fs); W('ROW31 copies differ')
 if 'Negative BLOCK' in r.stdout+r.stderr: print(' error: a DS moved the PC backwards (overlapping chunks: the binary no longer matches the listing)'); sys.exit(1)
 # JR/DJNZ out of range (an inlined far site, LD HL,t : CALL kzt, grew the code under it): note (target, the label
 # before the JR) in ZGBAD so that the next pass keeps G thunks there, and ask link.py for another pass
