@@ -15,9 +15,13 @@ KZLIM=int(os.environ.get('KZLIM','15600'))
 # Default (KZ4=0): the 512K layout's free partition (any number of segments, as before).
 _KZ4=os.environ.get('KZ4','0')!='0'
 KZRES46=int(os.environ.get('KZRES46','640'))
-def _kl(s): return KZLIM-(KZRES46 if _KZ4 and s<3 else 0)       # a segment's code
-def _sl(s): return SEGLIM-(KZRES46 if _KZ4 and s<3 else 0)      # its code + private data
-def _flim(s): return 16384-64-(KZRES46 if _KZ4 and s<3 else 0)  # its code + data + far thunks
+KZRES7=int(os.environ.get('KZRES7','0'))     # (bank 7's reserve: negative to see what an overfull bank 7 would need)
+if _KZ4:     # four banks: their whole 16K (the far thunks' estimate is in _flim)
+    KZLIM=int(os.environ.get('KZLIM','16200')); SEGLIM=int(os.environ.get('KZSEGLIM','16300'))
+def _res(s): return (KZRES46 if s<3 else KZRES7) if _KZ4 else 0
+def _kl(s): return KZLIM-_res(s)       # a segment's code
+def _sl(s): return SEGLIM-_res(s)      # its code + private data
+def _flim(s): return 16384-64-_res(s)  # its code + data + far thunks
 def _kz_uncond(p):
     for l in reversed(p.lines):
         t=l.strip()
@@ -123,7 +127,7 @@ for ui,u in enumerate(_units):
                 v=_l2u.get(t.split()[-1])
                 if v is not None and v!=ui and not _far_ok(cl_,t.split()[-1],t.startswith('@C')): _bpar[_bf(v)]=_bf(ui); _nbj[0]+=1; _why.append(('stack',ui,v,cl_,t))
                 continue
-            if not t or t.endswith(':') or t[0] in ';' or '@F' in t: continue
+            if not t or t.endswith(':') or t[0] in ';' or '@F' in t or (_KZ4 and t.startswith('ASSERT ')): continue    # (KZ4: an ASSERT names labels, it makes no reference)
             if re.match(r'LD \(.*\),A$',t) and _KLRE.search(t) and not any(m[0]!='O' and m in _l2u for m in _IDR.findall(t[4:t.index(')')])): continue   # standard label, not a hand-written code label's byte (those bind: same segment)
             addr_=('LOW' in t or 'HIGH' in t)
             for m in _IDR.findall(t.split(';')[0]):
@@ -223,6 +227,54 @@ if _KZ4:
 def _pok(u,s):
     p=_PIN.get(u)
     return p is None or (s==3 if p==3 else s!=3)
+# KZ4: the units link.py's _fixcode may put in fixed RAM (leaves: no reference to another code unit, no DS/ALIGN/RTX)
+# take no bank room here (counted 0; _fixcode measures them and places them after the partition).  Not a unit that
+# touches bank 3 only (it reaches bank 3 through &C000 from banks 4-6); a bank-1 one only if every unit naming it
+# is pinned to bank 7 (fixed code runs in its caller's configuration: it must be C1/C3).  _FCOK: the units allowed.
+_FCOK=set(); _usz0=list(_usz)
+# KZ4: bank 7's overflow in fixed RAM (tools/b7x.txt, docs/BANKING.md option (c)): the fall-through runs holding the
+# labels listed there stay in segment 3 for the link (their calls in and out are bank 7's: near from bank 7, thunks from
+# and to banks 4-6) but link.py's _b7x places them in fixed RAM, where they run with bank 7 and a screen mapped
+# (C1/C3) like the rest of bank 7.  Their units are pinned to bank 7; their bytes are not counted in it.
+B7XRUNS=[]
+if _KZ4 and os.path.exists(ROOT+'tools/b7x.txt'):
+    _bxl={_ln.split()[0] for _ln in open(ROOT+'tools/b7x.txt') if _ln.strip() and not _ln.startswith('#')}
+    _run=[]; _runs=[]
+    for _p in pieces:
+        _run.append(_p)
+        if _kz_uncond(_p): _runs.append(_run); _run=[]
+    if _run: _runs.append(_run)
+    _seen=set()
+    for _r in _runs:
+        _ls={_l[:-1] for _p in _r for _l in _p.lines if _l.endswith(':')}
+        if not (_ls&_bxl): continue
+        _seen|=_ls&_bxl
+        if any(any(re.match(r'\s*(DS |ALIGN |; @rtx)',_l) for _l in _p.lines) for _p in _r): print('kzpart: B7X run with alignment, left in bank 7:',sorted(_ls&_bxl)); continue
+        B7XRUNS.append(_r)
+        for _p in _r:
+            _p.b7x=True; _u=_uof[id(_p)]; _usz[_u]-=_p.size; _PIN[_u]=3
+    if _bxl-_seen: print('kzpart: B7X labels not found:',sorted(_bxl-_seen))
+    print('kzpart: B7X runs',len(B7XRUNS),sum(_p.size for _r in B7XRUNS for _p in _r),'bytes (bank 7 code for fixed RAM)')
+if _KZ4:
+    _refby=_kc.defaultdict(set)
+    for _ui,_u in enumerate(_units):
+        for _p in _u:
+            for _l in _p.lines:
+                if _l.endswith(':') or ' EQU ' in _l: continue
+                for _m in _IDR.findall(_l.split(';')[0]):
+                    _v=_lab2u.get(_m)
+                    if _v is not None and _v!=_ui: _refby[_v].add(_ui)
+    for _ui,_u in enumerate(_units):
+        _L=[_l for _p in _u for _l in _p.lines]
+        if any(re.match(r'\s*(DS |ALIGN |; @rtx)',_l) for _l in _L): continue
+        _own={_l[:-1] for _l in _L if _l.endswith(':')}|{_l.split()[0] for _l in _L if ' EQU ' in _l}
+        if any(_lab2u.get(_m) not in (None,_ui) for _l in _L if not (_l.endswith(':') or ' EQU ' in _l) for _m in _IDR.findall(_l.split(';')[0]) if _m not in _own): continue
+        if _PIN.get(_ui)==-3 or any(getattr(_p,"b7x",False) for _p in _u): continue
+        if _PIN.get(_ui)==3 and not all(_PIN.get(_v)==3 for _v in _refby[_ui]): continue
+        _FCOK.add(_ui); _usz[_ui]=0
+    for _u in range(len(_units)):
+        if _PIN.get(_u)==3: _useg[_u]=3
+    print('kzpart: KZ4 fixed-code candidates',len(_FCOK),sum(_usz0[u] for u in _FCOK),'bytes (not counted in the banks)')
 # data chunks: which units reference them; always-fixed ones
 _dlab={}
 for c in data:
@@ -362,13 +414,13 @@ def _kz_legalise(perbyte=False):
         if not over: return nmv
         s=max(over,key=lambda x:code[x]-_kl(x)); ex=code[s]-_kl(s); best=None
         for u in range(len(_units)):
-            if _useg[u]!=s: continue
+            if _useg[u]!=s or not _usz[u]: continue
             a0=_kz_att(u,s)
             for t in range(_NS):
                 if t==s or code[t]+_usz[u]>_kl(t) or not _pok(u,t): continue
                 # cut added per byte of excess removed; a unit at least as big as the excess finishes the job
                 d=a0-_kz_att(u,t)
-                k=(0,d,_usz[u]) if _usz[u]>=ex and not perbyte else (1,(d+0.01)/min(_usz[u],ex),0)
+                k=(0,d,_usz[u]) if _usz[u]>=ex and not perbyte else (1,(d+0.01)/max(1,min(_usz[u],ex)),0)
                 if best is None or k<best[0]: best=(k,u,t)
         if best is None:
             # nothing fits anywhere directly: repack everything first-fit decreasing (cut is repaired later)

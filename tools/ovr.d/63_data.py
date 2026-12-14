@@ -118,3 +118,9 @@ DROP('B5',0xB0E1,0xB0E2)
 # RUPLA/RUGAL 26..1).  In this layout the drop packs better (segs after packing -206)
 DROP('B6',0x9795,0x979D)
 DROP('B6',0x95AB,0x95AC)
+
+# (bankimpl, docs/BANKING.md step 4) PC_ROWS' cache key bytes (30_planet: pz_zcver, pz_zmvf) and the meridian's last-unit
+# flag (32_planet3: vzlast), once inside their code: the planet's kept-row writer (31_planet2 LB7_B806, which must sit in
+# bank 7 beside the screens on the stock 6128) reads and writes them too, so they are fixed data (no LX_ label: no users,
+# so fixed RAM), and the writer no longer binds the whole meridian window to bank 7
+XDATA.append((0xEF10,['pz_zcver:',' DB 0','pz_zmvf:',' DB 0','vzlast:',' DB 0'],False))

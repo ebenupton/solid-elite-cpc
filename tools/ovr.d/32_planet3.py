@@ -423,8 +423,6 @@ ADD HL,DE
 EX DE,HL
 LD HL,{WR}
 '''+'LDI\n'*24+f'''RET
-vzlast:
-DB 0
 vzunit:
 PUSH AF
 CALL LB7_AC45

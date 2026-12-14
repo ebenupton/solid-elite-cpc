@@ -2562,3 +2562,28 @@ Options (for the user; none taken):
   (c) the far-call thunks in fixed RAM instead of row 31 (no 64-byte holes in banks 4-6: +~1.5K for banks 4-6 and
       no fragmentation, at ~400 bytes of fixed RAM): does not help bank 7.
 Steps 5-7 wait on this.
+
+Step 4, option (b) and the splits (the user's decision: the grind's ~1K for the writers, and here the fixed-RAM trade
+and the B6/meridian splits):
+- Splits.  B6 (60_frame LB6_9368: CALL gz_mdy x2 and CALL NZ,fzt_row1 -> @C; 62_frame3 F_FRAME's CALL LB6_8837 -> @C)
+  leaves bank 7 the text map, stars, hangar and briefing writers with what they share code variables with (2,587 bytes:
+  LB6_9433, fzsg_off, gz_mdk, gbf_nx, LB6_AF5F, fzt_row1/rowp, LB6_878C, gbs_tbp, LM_237F).  The meridian: its kept-row
+  writer LB7_B806 (31_planet2) was bound to the window by three bytes inside the window's code, PC_ROWS' cache keys
+  pz_zcver/pz_zmvf (30_planet) and vzlast (32_planet3): now fixed data (63_data XDATA, no users), so the writer unit is
+  1,482 bytes (gk_zone, gk_ztt, LB7_B605, qzt2, qzb).  kzpart (KZ4) ignores ASSERT lines (LM_2595's ASSERT named the
+  writer's operands).  Crossings of the cut by tools/farw.txt: meridian 0.9 calls/iter (qzt2 goes with the writer;
+  not the ~15/iter feared: LB7_B806's callees are its own unit), B6 2.1/iter: ~85 NOPs/iter together at ~28 a crossing.
+- Bank 7 code in fixed RAM: tools/b7x.txt lists fall-through runs (their first labels) that stay segment 3's code for the
+  link (calls in from bank 7 near, from banks 4-6 through zfN3 which maps bank 7; calls out through G3_ thunks) but
+  link.py's _b7x places in fixed RAM (measured as _fixcode does, converted as segment 3 in link_tail's segment loop so
+  their G3_ sites get thunks; fcode.txt for cpce's WILD).  Now: the five runs never executed in the gate (gbr_row/lay/put,
+  gk_ztt, LB7_B605: 984 bytes).  Any bank-7 code may go there at no speed cost; the limit is fixed RAM.
+- Fixed-code candidates (_fixcode's leaves) count 0 in the banks (kzpart _FCOK); KZ4 excludes bank-3-only writers and
+  bank-1 writers named from outside bank 7.  KZ4 limits: KZLIM 16200, KZSEGLIM 16300, KZRES7 (bank 7's reserve).
+- Where it stands (KZ4=1 with KZRES7=-2000, i.e. bank 7 allowed 18,200): bank 7's pinned code is 18,188 bytes, 17,204
+  without the B7X runs, against 16,200; banks 4-6 then fill to 15.2-15.4K of 15,680 with their data and thunks, and the
+  fixed data grows to 21,070 (more of it shared across banks than with six segments): 12,006 bytes named by fixed code or
+  reached through zxl, 1,559 shared with bank 7, 2,710 bank 7's own (fixed because bank 7 is full), 2,158 shared among
+  banks 4-6, 1,547 one bank 4-6's own (fixed because those banks are full), 1,090 unnamed.  The four banks' contents
+  come to ~65.9K against ~63.4K: ~2.5K over in all, ~1.3K of it in bank 7.  The fixed-RAM trade cannot close this: the
+  data that banks 4-6 alone use (3.7K) only moves the overflow into those banks.  KZ4=1 still NO ROOM; default KZ4=0.

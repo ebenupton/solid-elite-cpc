@@ -433,6 +433,7 @@ def _fixcode(free_):
     _cand=[]
     for ui,u in enumerate(_units):
         if ui in _fcx: continue
+        if _KZ4 and ui not in _FCOK: continue        # (kzpart: screen writers only where their callers' configuration allows)
         L=[l for p_ in u for l in p_.lines]
         if any(re.match(r'\s*(DS |ALIGN |; @rtx)',l) for l in L): continue
         own={l[:-1] for l in L if l.endswith(':')}|{l.split()[0] for l in L if ' EQU ' in l}
@@ -446,7 +447,7 @@ def _fixcode(free_):
                 o=owner_of.get(m)
                 if o is not None and o.kind=='data' and o.seg is not None: ok=False; break   # segment data
             if not ok: break
-        if ok: _cand.append((ui,_usz[ui],_inw[ui]))
+        if ok: _cand.append((ui,_usz0[ui],_inw[ui]))
     # exact sizes (the lsize estimates are rough for IX/IY and some forms): assemble every candidate alone at 0
     # (two rounds, as the link's two passes: all @J as JP, then JR where the first round's distances allow, with
     # the candidates' pieces marked fixed meanwhile, so the sizes are those of the final pass)
@@ -556,7 +557,7 @@ for c in data: _zxlchk(c.lines,'data')
 for p in pieces: _zxlchk(p.lines,'code')
 for k in warn:
     if k.startswith('ZXL'): print(k)
-for c in sorted(fixed,key=lambda c:-c.size)[:16]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
+for c in sorted(fixed,key=lambda c:-c.size)[:int(os.environ.get('KZFXN','16'))]: print('  ',c.mp,hex(c.addr),c.size,sorted(c.users))
 print('nouser',sum(c.size for c in fixed if not c.users),sorted([(c.mp,hex(c.addr),c.size) for c in fixed if not c.users],key=lambda x:-x[2])[:24])
 
 _kzfx={id(c) for c in _kz_fixed()}; _lkfx={id(c) for c in fixed}
@@ -756,6 +757,44 @@ if _FRES:
     if _rf and _rf[0][1]-_rf[0][0]>=_FRES: _rf[0][0]+=_FRES
     else: print('KZFRES: no hole at the bottom of the low code area for',_FRES,'bytes')
     print('KZFRES: kept',_FRES,'bytes above the runtime')
+B7XPL=[]      # (start, [pieces of one run], size): bank 7 code in fixed RAM (kzpart B7XRUNS)
+def _b7x(free_):
+    """(KZ4) place kzpart's B7X runs in the fixed holes, largest first, each measured by assembling it alone (converted
+    as segment 3's code, two rounds as _fixcode); a run that does not fit is a link failure (bank 7 has no room for it)"""
+    if not B7XRUNS: return
+    global PREV
+    import tempfile
+    _td=tempfile.mkdtemp(prefix='kzbx'); _far0=set(far); _loc0={k_:set(v_) for k_,v_ in locfar.items()}
+    for _round in (0,1):
+        _jn[0]=0; _tl=[]
+        for n_,r_ in enumerate(B7XRUNS):
+            _tl+=[' ORG 0',f'zbxS{n_}:']
+            for p_ in r_: _tl+=conv(p_.lines,3)
+            _tl+=[f'zbxE{n_}:']
+        open(_td+'/bx.asm','w').write('\n'.join(_tl)+'\n')
+        subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=none','--sym='+_td+'/bx.sym',_td+'/bx.asm'],capture_output=True,text=True)
+        _fs={}
+        for ln in open(_td+'/bx.sym'):
+            q_=ln.split()
+            if len(q_)>=3: _fs[q_[0].rstrip(':')]=int(q_[2],16)
+        PREV=_fs
+    PREV={}; _jn[0]=0; far.clear(); far.update(_far0); locfar.clear(); locfar.update(_loc0)
+    for f_ in os.listdir(_td): os.remove(_td+'/'+f_)
+    os.rmdir(_td)
+    for n_,r_ in sorted(enumerate(B7XRUNS),key=lambda x:-(_fs[f'zbxE{x[0]}']-_fs[f'zbxS{x[0]}'])):
+        sz=_fs[f'zbxE{n_}']-_fs[f'zbxS{n_}']+2      # (+2: a JP may not become a JR in the final pass)
+        best=None
+        for f in free_:
+            if f[1]-f[0]>=sz and (best is None or f[1]-f[0]<best[1]-best[0]): best=f
+        if best is None: print('NO ROOM B7X run',next(l for p_ in r_ for l in p_.lines if l.endswith(':')),sz); W('NO ROOM B7X'); continue
+        lo,hi,ai=best; free_.remove(best)
+        st=hi-sz if ai==RTAREA else lo
+        if st>lo: free_.append([lo,st,ai])
+        if st+sz<hi: free_.append([st+sz,hi,ai])
+        B7XPL.append((st,r_,sz))
+        for p_ in r_: segs[3].remove(p_); fill[3]-=p_.size
+    print('B7X: %d runs, %d bytes of bank 7 code in fixed RAM'%(len(B7XPL),sum(x[2] for x in B7XPL)),[(hex(st),sz) for st,r_,sz in B7XPL][:12])
+_b7x(free)
 _fixcode(free)
 _dataspill(free)
 for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))

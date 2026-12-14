@@ -50,7 +50,7 @@ JP M,hzff5
 XOR A
 CALL LB6_ACF0
 hzff5:
-CALL LB6_8837
+@C LB6_8837
 LD A,(LB6_8000)
 ''')
 # Grind5: F_FRAME's tail (B6 &873E-&875D): TRB &FE34, GPEND = F_BACK, F_BACK EOR 1, GFLIP = &FF; the System VIA

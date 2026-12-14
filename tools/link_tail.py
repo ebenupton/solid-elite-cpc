@@ -67,6 +67,16 @@ for k,sg in enumerate(segs):
         if id(p) in _uset: continue
         curpiece[0]=p; body+=conv(p.lines,k)
     curpiece[0]=None
+    # (KZ4) bank 7's code in fixed RAM (link.py B7XPL) is segment 3's: converted here, so its G3_ sites get thunks
+    if k==3:
+        _B7XTXT=[]
+        for _st,_r,_sz in B7XPL:
+            _t=[]
+            for p in _r: curpiece[0]=p; _t+=conv(p.lines,3)
+            _B7XTXT.append(_t)
+        curpiece[0]=None
+        _bxall=[l_ for t_ in _B7XTXT for l_ in t_]
+    else: _bxall=[]
     # a local thunk pushes the return into zret<k> (which maps segment k back), so no saved config word
     # Busy ones (farw/callw weight >= ZGHOT calls/iter: 5 bytes buy 9 NOPs a call back, worth it at r = 5 bytes/NOP
     # above ~0.1 calls/iter) in full (10 bytes, 13 NOPs); the rest (most: cold code's far
@@ -76,7 +86,7 @@ for k,sg in enumerate(segs):
     _gc=collections.defaultdict(list)
     # (only the thunks something calls: a site the conversion asked for may have gone since, e.g. an override's
     # far @J that became a JR, so locfar can hold targets nothing in the segment uses)
-    _gn=collections.Counter(re.findall(rf'\bG{k}_(\w+)',' '.join(body[_b0:])))
+    _gn=collections.Counter(re.findall(rf'\bG{k}_(\w+)',' '.join(body[_b0:]+_bxall)))
     # a cold target with one far site in this segment, a plain CALL or JP: LD HL,t : CALL/JP kzt<k>_<s> at the
     # site (6 bytes, not 3 + a 5-byte thunk; 3 NOPs faster, no JR)
     # (not between a JR/DJNZ and its target where an earlier pass found the JR out of range: ZGBAD, link.py)
@@ -131,10 +141,15 @@ for _n,(_ai,_st,_u,_sz) in enumerate(FCPL):
     for p in _u: curpiece[0]=p; _fcode+=conv(p.lines,-1)
     if PREV: _fcode.append(f' ASSERT $<={_st+_sz}')     # (sizes measured as the last pass makes them: the first pass's JPs overrun)
     loadmap.append(f'fc{_n}.bin {2 if _st>=0x8000 else 0} {_st&0x3FFF}')
+for _n,(_st,_r,_sz) in enumerate(B7XPL):      # (KZ4) bank 7 code in fixed RAM (converted in the segment loop)
+    _fcode.append(f' OUTPUT "{OUT}bx{_n}.bin"\n ORG {_st}')
+    _fcode+=_B7XTXT[_n]
+    if PREV: _fcode.append(f' ASSERT $<={_st+_sz}')
+    loadmap.append(f'bx{_n}.bin {2 if _st>=0x8000 else 0} {_st&0x3FFF}')
 curpiece[0]=None
 open(OUT+'stack.txt','w').write(f'{STKFLOOR:x}\n')
 open(OUT+'lowfix.txt','w').write(''.join(f'{a_[0]:x} {a_[1]:x}\n' for a_ in AREAS if a_[1]<=0x1F1E))   # (fixed RAM inside the BBC image: cpce CMP ignores CPC writes there)
-open(OUT+'fcode.txt','w').write(''.join(f'{_st:x} {_st+_sz:x}\n' for _ai,_st,_u,_sz in FCPL))
+open(OUT+'fcode.txt','w').write(''.join(f'{_st:x} {_st+_sz:x}\n' for _ai,_st,_u,_sz in FCPL)+''.join(f'{_st:x} {_st+_sz:x}\n' for _st,_r,_sz in B7XPL))
 _fth=[]
 for t in sorted(far):
     o=owner_of[t]

@@ -944,13 +944,13 @@ LD A,255
 LD (0xE6),A
 XOR A
 LD (0xE7),A
-CALL gz_mdy
+@C gz_mdy
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_825D
 ADD HL,BC
 LD E,(HL)
-CALL gz_mdy
+@C gz_mdy
 LD A,(LB6_8000)
 LD C,A
 LD HL,LB6_825B
@@ -977,7 +977,9 @@ LD HL,LB6_8001
 ADD HL,BC
 LD A,(LB6_80F1)
 AND (HL)
-CALL NZ,fzt_row1
+JR Z,fzt11n
+@C fzt_row1
+fzt11n:
 LD A,(LB6_80F4)
 CP C
 JR Z,fzt11x
