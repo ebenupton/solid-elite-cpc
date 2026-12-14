@@ -156,10 +156,12 @@ print('runtime limit',hex(RTLIM)); print('global far thunks',len(_fth)//3,'in a 
 def _zirqin():
     t=Lb('M',0x2A19); sg=owner_of[t].seg
     o=['    EXX','    PUSH BC']
-    if sg is not None: o+=['  LD A,(zsid)','  LD C,A','  LD A,(zxs)',f'  OR {segbits(sg)}','  LD B,0x7F','  OUT (C),A']
+    # C' = the configuration in force (&7FFF, with the segment's page bits on the 512K layout): mapped back as it was
+    # (the interrupt changes no X)
+    if sg is not None: o+=['  LD A,(zsid)','  LD C,A','  LD A,(0x7FFF)','  OR C','  LD C,A','  LD A,(zxs)',f'  OR {segbits(sg)}','  LD B,0x7F','  OUT (C),A']
     o+=['    EXX','    LD D,0']+(['  LD B,0'] if sg is not None else [])+[f'  CALL {t}']
     o+=['zirq9:','    EXX']
-    if sg is not None: o+=['  LD A,(zxs)','  OR C','  OUT (C),A']
+    if sg is not None: o+=['  OUT (C),C']
     return o+['    POP BC','    EXX']
 _zl=rt.split('\n'); _zi=[i for i,s in enumerate(_zl) if s.split(';')[0].strip()=='CALL zirqcall']
 assert len(_zi)==1
@@ -214,17 +216,18 @@ for _k in range(0,len(_h1),448):
 print('screen hole bank 1 used',len(_h1),'of',8*448)
 # row 31 of block 7 (&7FC0-&7FFF, link.py SCR31): read-only data, one copy per screen bank like the thunks, so it reads
 # the same whichever bank is at &4000
+# Its last byte, &7FFF, is the configuration byte (rt.asm): &C1 in bank 1, &C3 in bank 3
 _r31=b''.join(b_ for l_,b_ in SCR31)
-assert len(_r31)<=64, 'SCR31 overflows row 31 of block 7'
-if SCR31:
+assert len(_r31)<=63, 'SCR31 overflows row 31 of block 7 (63 bytes: &7FFF is the configuration byte)'
+if True:
     for _b in (1,3):
         _sx='' if _b==1 else '_b3'
         body.append(f' OUTPUT "{OUT}r31_{_b}.bin"\n ORG 0x7FC0')
         for l_,b_ in SCR31: body+=[f'{l_}{_sx}:']+[' DB '+','.join(str(x) for x in b_[j:j+32]) for j in range(0,len(b_),32)]
-        body.append(' ASSERT $<=0x8000')
+        body+=[' DS 0x7FFF-$,0',f' DB {0xC0|_b}',' ASSERT $==0x8000']
         if _b==3: body+=[f' ASSERT {l_}_b3=={l_}' for l_,b_ in SCR31]
         loadmap.append(f'r31_{_b}.bin {_b} {0x7FC0&0x3FFF}')
-print('screen row 31 block 7 used',len(_r31),'of 64')
+print('screen row 31 block 7 used',len(_r31),'of 63 (+ the configuration byte)')
 _zl=rt.split('\n'); _zi=[i for i,s_ in enumerate(_zl) if s_.startswith(';@ZPATCH')]
 assert len(_zi)==1
 del _zl[_zi[0]]; rt='\n'.join(_zl)
@@ -248,15 +251,16 @@ for op_,m_ in sorted({(o,m) for o,m,k in ZACCV}):
         else: thunks+=[f'{n_}:',f'  JR {t_}']
     if any(k>=0 for k in ks):
         thunks+=[f'{t_}:','  LD HL,zaccv']+[f'  {"SET" if op_=="set" else "RES"} {b},(HL)' for b in range(8) if m_>>b&1]
-        if m_&4: thunks+=['  INC HL',f'  LD (HL),{3 if op_=="set" else 1}','  OUT (C),C','  POP BC']
+        if m_&4: thunks+=['  INC HL',f'  LD (HL),{0xC3 if op_=="set" else 0xC1}','  OUT (C),C','  POP BC']
         thunks+=['  RET']
 assert rt.count(';@ZACCX')==1; rt=rt.replace(';@ZACCX','\n'.join(_zaccx))
 thunks+=[f'zrets EQU {ZRETS}']
 thunks+=[f'zretn EQU {len(segs)}']
 body+=[f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']
-# zfarS<k> only for the segments some global far thunk F_<t> enters
-for k in sorted({owner_of[t].seg for t in far}): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  LD A,(zsid)','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
-    '  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
+# zfarS<k> only for the segments some global far thunk F_<t> enters (pushes the configuration in force: rt.asm)
+# (HL = the target: C' is the scratch, B' C' being changed by any far call)
+for k in sorted({owner_of[t].seg for t in far}): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  EXX','  LD A,(zsid)','  LD C,A','  LD A,(0x7FFF)','  OR C','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
+    '  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 # runtime routines that only some builds call (zfw: a cross-segment code store from fixed code; zacc_sta: x6z's
 # STA &FE34; zoscli: x6z's JSR OSCLI): dropped from rt.asm when nothing calls them
 def _rtdrop(rt,lab,txt):
@@ -267,8 +271,8 @@ def _rtdrop(rt,lab,txt):
 _alltxt='\n'.join(body+bodyA+thunks+_fth+_fcode)
 for _l in ('zfw','zacc_sta','zoscli'): rt=_rtdrop(rt,_l,_alltxt)
 acc=json.load(open(SNAPDIR+'init.regs.json'))['acccon']
-rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
- f'zaccv: DB {acc}','zxs: DB 1','zsid EQU 0xFFFF','zspsave: DW zstack','zfws: DB 0','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f'zrtend:',f' ASSERT $<={RTLIM}']
+rtA=[f' OUTPUT "{OUT}rt.bin"\n ORG 0x1F1E',f'ZSTOCK EQU {1 if STOCKL else 0}']+[f'{a} EQU {b}' for a,b in eq]+[zv,rt]+thunks+[
+ f'zaccv: DB {acc}','zxs: DB 0xC1,0x7F','zsid EQU 0xFFFF','zspsave: DW zstack','zfws: DB 0','OM_74CD: DB 65']+[f'{x}: DW 0' for x in sorted(RUNO)]+[f'zrtend:',f' ASSERT $<={RTLIM}']
 def _xtab():
     assert KZSCR==0xBF00   # (rt.asm zxl: LD H,0xBF)
     # (data role) zxc/zxd (zxl's page tables, &3800/&3900) are computed in zxl now: &3800-&39FF is fixed RAM (AREAS)

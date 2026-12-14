@@ -604,6 +604,10 @@ static void dbg(void *ud,uint64_t pins){
         if(trace>0){trace--; z80_t*z=&cpc.cpu; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%02x%02x de%02x%02x hl%02x%02x sp%04x\n",pc,cpc.ga.ram_config,z->a,z->f,z->b,z->c,z->d,z->e,z->h,z->l,z->sp);}
         { static int nops=0; if(mrd(pc)==0&&segat(pc)>=0) nops++; else nops=0;
           if(nops==4&&!stopped){ fprintf(stderr,"NOPS at %04x\n",pc); for(int i=0;i<200;i++){int j=(ringp-200+i)&255; fprintf(stderr,"T %04x c%02x a%02x f%02x bc%04x de%04x hl%04x sp%04x\n",ring[j].pc,ring[j].cfg,ring[j].a,ring[j].f,ring[j].bc,ring[j].de,ring[j].hl,ring[j].sp);} stopped=true; return; } }
+        /* CFGBYTE: the configuration byte at &7FFF of the bank at &4000 (rt.asm) must name the configuration in force
+           (512K: its low bits, &C1/&C3; STOCK: all of it); CFGCHK=0 turns the check off (builds before it) */
+        { static int cc=-1; if(cc<0) cc=!getenv("CFGCHK")||atoi(getenv("CFGCHK")); uint8_t c=cpc.ga.ram_config; int k=c&7;
+          if(cc&&c&&!stopped&&(k==1||k==3||(stock&&k>=4&&k<=6))&&mrd(0x7FFF)!=(stock?c:(0xC0|k))){ fprintf(stderr,"CFGBYTE &7FFF=%02x cfg=%02x pc=%04x iter=%d\n",mrd(0x7FFF),c,pc,iter); stopped=true; return; } }
         if(stock&&!stopped){ uint8_t c=cpc.ga.ram_config; int k=c&7; const char*why=0;
             if(c) stockboot=0;
             if(c&0x38) why="config with page bits (512K expansion)";

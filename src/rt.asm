@@ -1,6 +1,9 @@
 ; Z80 runtime for the CPC port (hand written)
-; The gate array RAM configuration in force is (zsid) | (zxs): zsid (0xFFFF) holds 0xC0|page<<3 in every segment
-; (link_tail.py), zxs the low config bits (1 or 3, bit 1 = ACCCON X).  Nothing stores the configuration itself.
+; The gate array RAM configuration in force (docs/BANKING.md) is the byte at &7FFF of the bank at &4000: &C1 in bank 1,
+; &C3 in bank 3 (the last byte of row 31 block 7, link_tail.py), &C4-&C6 in banks 4-6 (ZSTOCK, the stock 6128 layout).
+; On the 512K layout (ZSTOCK 0) the segment's page bits are ORed in from zsid (0xFFFF of every segment: 0xC0|page<<3).
+; zxs holds the configuration for code in bank 7 / the segment at &C000 with the X in force (&C1 or &C3: bit 1 =
+; ACCCON X), zxs+1 holds &7F (LD BC,(zxs): the gate array port and that configuration).
 zstart:
     DI
     IM 2
@@ -295,12 +298,18 @@ zacc_nc:
     RET
 ; (link_tail.py: zacc_set<m>_x / zacc_clr<m>_x, PUSH AF : LD A,m : JR kzatsb / kzatrb)
 ;@ZACCX
-kz2ax:                  ; A = 2: zxs with X flipped. zxs first: an interrupt in between maps (zsid)|(zxs),
-    XOR (HL)            ; the new X early, which the OUT below repeats
+kz2ax:                  ; A = 2: zxs with X flipped (zxs first: an interrupt in between restores the configuration
+    XOR (HL)            ; it found at &7FFF, the old X, which the OUT below then changes)
     LD (HL),A
 ;@ZPATCH (link_tail.py: removed; the zfN<k>/zret<k> thunks need no patching, one copy per screen bank)
-    LD HL,zsid
+ IF ZSTOCK
+    LD HL,0x7FFF        ; banks 4-6 at &4000 (C4-C6): X is only recorded (zxs, zaccv); the next switch to bank 7 uses it
+    BIT 2,(HL)
+    JR NZ,zacc_nc
+ ELSE
+    LD HL,zsid          ; (512K: the segment's page bits)
     OR (HL)
+ ENDIF
     EXX                 ; B' is scratch (far calls/returns leave it 0x7F; interrupts save BC'); C' kept
     LD B,0x7F
     OUT (C),A
@@ -376,14 +385,19 @@ zh1r:
     PUSH AF
     PUSH BC
     LD HL,(0x3A)
-    LD A,(zsid)
+ IF ZSTOCK
+    LD A,(0x7FFF)       ; the configuration in force
     LD C,A
-    LD A,(zxs)
-    OR C
+    LD A,0xC1           ; bank 1 at &4000 (and bank 7 at &C000)
+ ELSE
+    LD A,(zsid)
     LD B,A
-    LD A,C
-    OR 1
-    LD C,B
+    LD A,(0x7FFF)
+    OR B
+    LD C,A              ; the configuration in force
+    LD A,B
+    OR 1                ; bank 1 at &4000, the segment kept
+ ENDIF
     LD B,0x7F
     DI
     OUT (C),A
@@ -450,16 +464,30 @@ zdrop1:
 zdr_ret:
     JP 0                ; operand patched by zdrop
 ; store A at (HL) in segment zfws (0xC0|k<<3), interrupts off meanwhile
+; (zfws: 512K the segment's page bits 0xC0|k<<3, ORed with zxs; ZSTOCK the bank's configuration, &C4-&C6, or 0 for
+; bank 7: zxs)
 zfw:
     EX AF,AF'
     PUSH BC
-    LD A,(zxs)
-    LD B,A
-    LD A,(zsid)
-    OR B
+ IF ZSTOCK
+    LD A,(0x7FFF)
     LD C,A
     LD A,(zfws)
+    OR A
+    JR NZ,kzfw1
+    LD A,(zxs)
+kzfw1:
+ ELSE
+    LD A,(zsid)
+    LD B,A
+    LD A,(0x7FFF)
     OR B
+    LD C,A
+    LD A,(zxs)
+    LD B,A
+    LD A,(zfws)
+    OR B
+ ENDIF
     LD B,0x7F
     DI
     OUT (C),A

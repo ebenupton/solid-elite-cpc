@@ -690,7 +690,7 @@ def conv(lines,src):
                 out.append('  LD HL,zaccv')
                 out+=[f'  {"SET" if op_=="set" else "RES"} {b},(HL)' for b in range(8) if m_>>b&1]
                 if m_&4:
-                    zx_=3 if op_=='set' else 1
+                    zx_=0xC3 if op_=='set' else 0xC1
                     out+=['  INC HL',f'  LD (HL),{zx_}']
                     if r_=='BC': out+=[f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C']
                     elif r_=='K': out+=['  PUSH BC',f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C','  POP BC']
@@ -742,6 +742,8 @@ def conv(lines,src):
 # fixed code and segment data into the fixed holes (gW: _fixcode, _dataspill above), before the row-31 thunk
 # weights, which see only segment code
 PREV={}; ZJNO=set(); _jn=[0]; ZDP={}; ZCP={}; ZACCV=set(); SMC16BAD=[]
+# STOCKL: the stock 6128 layout (docs/BANKING.md: banks 4-6 at &4000, bank 7 at &C000); 0 = the 512K layout
+STOCKL=int(os.environ.get('STOCKL','0'))
 # (shipsB6) room for the runtime's growth: the global far thunks F_<t> (6 bytes each, link_tail.py) go into the largest
 # hole left in [RTLIM, &2C00], else into the runtime, which must end by RTLIM.  Their number depends on the partition
 # (which segments a DW table's code targets land in) and is known only after link_tail's first pass, but _fixcode and

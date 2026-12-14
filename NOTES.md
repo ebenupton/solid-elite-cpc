@@ -2502,3 +2502,26 @@ Priced and not taken:
   callw.txt's FILLKL edge for the partitioner; both left.
 - z80flow's remaining findings here are the known unsafe kinds (B/D zeroings, the FDC's INC C, H-already-holds loads
   after calls) or 1 byte (gmph22's LD C,L).
+
+## Stock-6128 banking, implementation (docs/BANKING.md's steps; role bankimpl, 13-14 December 2026, on master 32778e9)
+
+The plan in docs/BANKING.md, worked through in order, one commit a step.  Every step: POISON=0 and live+POISON gate
+PASS, farcheck and farcheck --all 0 findings, all 36 sessions/cov sessions with a live.dead + s00592 s00629 s00633
+(sessions/regress) IDENTICAL (replays of a frozen copy of the build, 6 at once: about 30-60 minutes under the
+machine's load).
+
+Step 1 (48c1c0c): cpce STOCK=1 models a stock 6128: the run stops (STOCK ...) on a RAM configuration with page bits
+(the 512K expansion), on C2/C7 (C0 only at boot), on a code fetch from a screen bank at &4000 outside row 31, on a
+fetch from bank 3 at &C000 (C4-C6), and on a loadmap block above 7.  segat(): the link segment at an address in the
+configuration in force (512K: page bits at &C000; STOCK: segment k = bank 4+k at &4000 for k = 0-2, segment 3 = bank 7
+at &C000); profile keys, hooks, lmap, CODEWRITE, WILD, NOPS use it.  Off by default: gate unchanged (58,853).
+
+Step 2: the configuration byte.  &7FFF (the last byte of row 31 block 7) holds &C1 in bank 1 and &C3 in bank 3 (and
+will hold &C4-&C6 in banks 4-6); SCR31's data may use 63 bytes.  zxs now holds the whole bank-7 configuration, &C1 or
+&C3 (bit 1 = X), with &7F after it, so LD BC,(zxs) gives the gate-array port and that configuration (the stock
+layout's bank-7 thunks).  The runtime reads the configuration in force from &7FFF: zh1r, zfw, zacc's X flip (kz2ax),
+the interrupt's SOINT call (link_tail _zirqin: C' = the configuration, mapped back by OUT (C),C), zfarS/zfar_ret.  On the
+512K layout the segment's page bits still come from zsid (&FFFF); rt.asm/zfar.asm have both forms under IF ZSTOCK
+(link_tail emits ZSTOCK from link.py's STOCKL, 0 until step 6).  cpce CFGBYTE stops a run whose &7FFF does not name the
+configuration in force (512K: its low bits; STOCK: all of it); CFGCHK=0 turns it off.  Gate 58,853 (no change).
+
