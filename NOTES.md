@@ -2624,3 +2624,5 @@ Verified (14 December, after the disk was freed): complete replays of all 17 ses
 build (unfixed) differ at exactly the driver's iterations (9356-16922), so the failures are real, not truncated
 outputs; on this build all 17 are IDENTICAL through their full length (16000-24000 iterations), as are all 36
 replayable cov sessions and s00592 / s00629 / s00633 (own live masks).
+- Checks of step 4b merged with master 01f8958 (KZ4=0, the 512K build: the splits relayout it): gate POISON=0 58,829
+  (-24), live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
