@@ -78,6 +78,11 @@ for _r in (('B6',0xB804,0xB836),   # f_zsv: F_FRAME's keep of &06-&27 and FZ's &
 # The two must stay one block.
 refs['B4'].add(0xBC19)
 XASSERT.append('LB4_BC19==LB4_BC16+3')
+# (dropaud) fl_htab (B6 &B33D-&B371, the flare's half-width tables fl_h3 .. fl_h18) is read with H = HIGH(LB6_B33D) and L
+# from gbs_disc's LOW() table (66_gB6S), d = 0..r: the BBC asserts it in one page, the port did not (its chunk, from
+# fl_dk &B2FB, is not aligned and sat at &3500 by luck).  The dropped fl_ml .. fl_lev after it (&B372-&B37A) are not
+# read: fl_rad,X and fl_hl,X pick the radius and its own table, so d never passes &B371.
+XASSERT.append('HIGH(LB6_B33D)==HIGH(LB6_B35F+18)')
 
 # R_SETBUF patches the high bytes only: each per-buffer pair shares its low byte (link.py's isal keeps R_S2R0/R_S2R1
 # aligned; this checks the result)
@@ -132,3 +137,6 @@ DROP('B6',0x95AB,0x95AC)
 # bank 7 beside the screens on the stock 6128) reads and writes them too, so they are fixed data (no LX_ label: no users,
 # so fixed RAM), and the writer no longer binds the whole meridian window to bank 7
 XDATA.append((0xEF10,['pz_zcver:',' DB 0','pz_zmvf:',' DB 0','vzlast:',' DB 0'],False))
+# (dropaud) vzlast is set by 32_planet3's LD HL,vzlast : LD (HL),H (the flag is its own address's high byte), so it
+# must not be placed in page 0
+XASSERT.append('HIGH(vzlast)!=0')
