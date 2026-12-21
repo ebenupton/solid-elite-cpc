@@ -154,7 +154,7 @@ class Analysis:
         """key of the code at address a as seen from instruction i (None: ambiguous / not code).
         A &C000+ target named by a label in the source text resolves to that label's segment
         (fixed code such as zirqcall maps it first); a segment's code otherwise sees its own."""
-        if a >= 0xC000:
+        if model.segwin(a):
             m = re.search(r'([A-Za-z_]\w*)\s*$', i.text)
             if m and i.mn in ('JP', 'JR', 'DJNZ', 'CALL', 'RST'):
                 key = self.P.labels.get(m[1])
@@ -164,7 +164,7 @@ class Analysis:
                     return key
             if i.space < 0:
                 return None
-            return (i.space, a)
+            return model.skey(i.space, a)
         return (-1, a)
 
     # ------------------------------------------------------------ SMC (syntactic part)
@@ -201,11 +201,11 @@ class Analysis:
                 for k in range(w):
                     aa = (a + k) & 0xFFFF
                     if rw == 'w':
-                        if aa >= 0xC000 and i.space < 0:
+                        if model.segwin(aa) and i.space < 0:
                             for s in range(P.nseg):
                                 n += self._mark((s, aa), f'store at {i.line} (fixed code)', i.key, k)
                         else:
-                            n += self._mark((i.space if aa >= 0xC000 else -1, aa), f'store at line {i.line}', i.key, k)
+                            n += self._mark(model.skey(i.space, aa), f'store at line {i.line}', i.key, k)
             # pointer immediates naming the inside of an instruction (a label+k or an O<map> slot)
             if i.mn == 'LD' and len(i.ops) == 2 and isinstance(i.ops[1], tuple) and i.ops[1][0] == 'nn':
                 key = self._text_target(i)
@@ -511,7 +511,7 @@ class Analysis:
                         a = (o[2] + k) & 0xFFFF
                         if not ok(a):
                             continue
-                        if a >= 0xC000:
+                        if model.segwin(a):
                             if i.space >= 0:
                                 key = model.mkey(i.space, a)
                                 if (i.space, a) not in P.cover:
@@ -528,7 +528,7 @@ class Analysis:
                 if rng and rng[0] == rng[1]:
                     for kk in range(w):
                         a = (rng[0] + kk) & 0xFFFF
-                        if ok(a) and (i.space if a >= 0xC000 else -1, a) not in P.cover:
+                        if ok(a) and model.skey(i.space, a) not in P.cover:
                             key = model.mkey(i.space, a)
                             if key is not None:
                                 U.add(key)
@@ -567,7 +567,7 @@ class Analysis:
             r = 0
             for a in range(lo, hi + 1):
                 a &= 0xFFFF
-                if a >= 0xC000 and space < 0:
+                if model.segwin(a) and space < 0:
                     for s in range(self.P.nseg):
                         r |= self.ubit.get(model.mkey(s, a), 0)
                 else:
@@ -601,7 +601,7 @@ class Analysis:
                 else:
                     lo = o[2]; hi = (o[2] + wd - 1) & 0xFFFF
                     bits = self.mrange(i.space, lo, hi); must = True
-                    if i.space < 0 and lo >= 0xC000:
+                    if i.space < 0 and model.segwin(lo):
                         must = False
             else:
                 rng = None
@@ -612,7 +612,7 @@ class Analysis:
                 else:
                     lo, hi = rng[0], rng[1] + wd - 1
                     bits = self.mrange(i.space, lo, hi)
-                    must = lo == rng[1] and not (i.space < 0 and lo >= 0xC000)
+                    must = lo == rng[1] and not (i.space < 0 and model.segwin(lo))
             if rw == 'r':
                 r |= bits
             else:
@@ -620,7 +620,7 @@ class Analysis:
                 if must:
                     wm |= bits
                 if lo is None or any(STACK_LO <= a <= STACK_HI or SCREEN_LO <= a <= SCREEN_HI or
-                                     (i.space if a >= 0xC000 else -1, a) in P.cover
+                                     model.skey(i.space, a) in P.cover
                                      for a in (range(lo, hi + 1) if hi - lo < 64 else [lo, hi])):
                     side = True
                 if lo is not None and hi - lo >= 64:
@@ -1090,7 +1090,7 @@ class Analysis:
                 if rng and rng[0] == rng[1]:
                     a = rng[0]
                     if i.mn == 'CALL' and self.resolve(i, i.tgt) in self.zfarS:
-                        key = (self.zfarS[self.resolve(i, i.tgt)], a) if a >= 0xC000 else (-1, a)
+                        key = model.skey(self.zfarS[self.resolve(i, i.tgt)], a)
                     else:
                         key = self.resolve(i, a)
                     if key in P.ins and self.jp_resolved.get(i.key) != key:
@@ -1099,7 +1099,7 @@ class Analysis:
                 rng = pair_range(st, 'HL')
                 seg = st.mem.get(self.zfws) if self.zfws is not None else None
                 if rng and rng[0] == rng[1] and seg is not None and seg[0] == seg[1]:
-                    key = (((seg[0] >> 3) & 7), rng[0]) if rng[0] >= 0xC000 else (-1, rng[0])
+                    key = model.skey(model.zfws_seg(seg[0]), rng[0])
                     if self._mark(key, f'zfw store at line {i.line}'):
                         ch = True
         for k, recs in self.patches.items():
@@ -1177,7 +1177,7 @@ class Analysis:
                     out.add(lo | hi << 8)
         keys = []
         for a in sorted(out):
-            t = self.resolve(j, a) if a < 0xC000 or j.space >= 0 else None
+            t = self.resolve(j, a) if not model.segwin(a) or j.space >= 0 else None
             if t is None or t not in P.ins:
                 return None
             keys.append(t)
@@ -1208,12 +1208,12 @@ class Analysis:
         mloop = None
         if 'MLOOP' in P.hooks:
             sg, a = P.hooks['MLOOP']
-            mloop = (sg if a >= 0xC000 else -1, a)
+            mloop = model.skey(sg, a)
         self.mloop = mloop
         dks5 = None
         if 'DKS5' in P.hooks:
             sg, a = P.hooks['DKS5']
-            dks5 = (sg if a >= 0xC000 else -1, a)
+            dks5 = model.skey(sg, a)
         order = sorted(P.ins, key=lambda k: -P.ins[k].idx)
         live_in = {k: 0 for k in P.ins}
         live_out = {k: 0 for k in P.ins}

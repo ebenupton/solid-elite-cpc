@@ -3,6 +3,10 @@
 # ELITE_ROOT defaults to the directory holding this script. Prints PASS/FAIL and NOPs/iter.
 R=$(cd "$(dirname "$0")" && pwd)/
 export ELITE_ROOT=$R
+# the stock 6128 layout (docs/BANKING.md: banks 4-6 at &4000, bank 7 at &C000; cpce runs it as a stock 6128, STOCK=1)
+# unless STOCKL=0 (the 512K expansion layout)
+export STOCKL=${STOCKL:-1}
+echo "layout: $([ "$STOCKL" = 0 ] && echo 512K || echo stock 6128)"
 cd "$R/tools" && { python3 link.py > "$R/build/link.log" 2>&1 || { tail -5 "$R/build/link.log"; echo "LINK FAILED"; echo "GATE FAIL"; exit 1; }; }
 grep -E " error|NO ROOM" "$R/build/link.log" | head -5
 cd "$R/emu" && clang -O2 -w -I. -o cpce cpce.c

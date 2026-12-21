@@ -1,6 +1,11 @@
 OUT=ROOT+'build/out/'
 _jn[0]=0      # zj<n> site labels of near @J (link.py conv): numbered afresh every pass
 segbits=lambda k:0xC0|(k<<3)
+# _cfgA(k): A = segment k's configuration with the X in force (512K: (zxs) | page bits; stock: C4-C6 for banks 4-6,
+# (zxs) = C1/C3 for bank 7).  Flags changed.
+def _cfgA(k):
+    if not STOCKL: return ['  LD A,(zxs)',f'  OR {segbits(k)}']
+    return ['  LD A,(zxs)'] if k==3 else [f'  LD A,{0xC4+k}']
 assert len(segs)<=8, 'more than 8 code segments: segbits(8) wraps onto segment 0'
 os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT): os.remove(OUT+f)
@@ -48,12 +53,80 @@ def _units_of(sg):
         if any(re.match(r'\s*(DS |ALIGN )',l) for l in L): continue      # (alignment inside: keep it where it is)
         out.append((sum(p.size for p in u[1])+3*sum(1 for l in L if l.startswith('@'))+4,u[1]))
     return out,au
+# (STOCKL, docs/BANKING.md step 6) the stock 6128: segments 0-2 are banks 4-6 at &4000, segment 3 bank 7 at &C000.
+# Banks 4-6 hold the row-31 thunk copies at &x7C0-&x7FF of each 2K block (link_tail COPYB), so their code and data are
+# packed into the eight windows [&4000+b*&800, +&7C0): _stkpack.  Items: fall-through runs of pieces (split at a piece
+# boundary with a JP when a run is longer than a window), aligned code units (_AU), data chunks, the thunk table.  Each
+# item's size is measured between its markers in the previous pass (zqS/zqE<k>_<n>), estimated generously before.
+STKBAD=[False]
+def _segbase(k): return (0x4000 if k<3 else 0xC000) if STOCKL else 0xC000
+def _stkwin(k):
+    return [[0x4000+b*0x800,0x4000+b*0x800+0x7C0] for b in range(8)]
+def _stkest(L):
+    n=0
+    for l in L:
+        for x in str(l).split('\n'): n+=lsize(x)
+    return n
+def _stkpack(k,items):
+    """items: dicts with lines, amask (None, 63, 255), paddr; returns [(addr, item)] in address order"""
+    free_=_stkwin(k); slack=int(os.environ.get('STKSLACK','0')); out=[]
+    def size(it):
+        a,b=f'zqS{k}_{it["n"]}',f'zqE{k}_{it["n"]}'
+        if a in PREV and b in PREV and not it.get('inal'): return PREV[b]-PREV[a]+slack
+        return int(_stkest(it['lines'])*1.15)+16+(it['amask'] or 0)*0 + (255 if it.get('inal') else 0)
+    for it in sorted([i for i in items if i['amask']],key=lambda i:-size(i))+sorted([i for i in items if not i['amask']],key=lambda i:-size(i)):
+        sz=size(it); best=None
+        for f in free_:
+            if it['amask']:
+                a=f[0]+((it['paddr']-f[0])&it['amask'])
+            else: a=f[0]
+            if a+sz<=f[1]:
+                w=(f[1]-f[0]) if not it['amask'] else (a-f[0])
+                if best is None or w<best[0]: best=(w,f,a)
+        if best is None:
+            print(' error: stock bank',4+k,'has no room for',it['name'],sz,'free',sorted(f_[1]-f_[0] for f_ in free_)); STKBAD[0]=True; W('NO ROOM stock bank'); continue
+        _,f,a=best; free_.remove(f)
+        if a>f[0]: free_.append([f[0],a])
+        if a+sz<f[1]: free_.append([a+sz,f[1]])
+        out.append((a,it))
+    print('stock bank',4+k,'items',len(out),'free',sum(f_[1]-f_[0] for f_ in free_),'largest',max([f_[1]-f_[0] for f_ in free_]+[0]))
+    return sorted(out,key=lambda x:x[0])
 for k,sg in enumerate(segs):
-    body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG 0xC000')
+    body.append(f' OUTPUT "{OUT}seg{k}.bin"\n ORG {_segbase(k)}')
     _b0=len(body)
-    # code units may fill the pads before page-aligned data (one unit = pieces that fall through into each other)
-    _us,_au=_units_of(sg); _ord,_uused=_dorder(segdata[k],_us,_au)
-    for c in _ord:
+    _STK=STOCKL and k<3
+    if _STK:
+        # items in a fixed creation order (conv numbers zj labels in conversion order: the same every pass)
+        _its=[]; _run=[]
+        def _flush():
+            if _run: _its.append(dict(kind='run',pieces=list(_run))); _run.clear()
+        for p in sg:
+            _run.append(p)
+            if _kz_uncond(p): _flush()
+        _flush()
+        for c in segdata[k]: _its.append(dict(kind='data',chunk=c))
+        _bo=[]
+        for n_,it in enumerate(_its):
+            it['n']=n_; it['amask']=None; it['paddr']=0
+            if it['kind']=='data':
+                c=it['chunk']; it['name']=f'{c.mp}:{c.addr:x}'
+                it['lines']=conv(c.lines,k)
+                if isal(c): it['amask']=255; it['paddr']=c.paddr
+            else:
+                L=[]
+                for p in it['pieces']: curpiece[0]=p; L+=conv(p.lines,k)
+                curpiece[0]=None
+                it['name']=next((l[:-1] for l in L if l.endswith(':')),'?')
+                t0=[l.strip() for l in L if l.strip() and not l.strip().endswith(':') and not l.strip().startswith(';')][:1]
+                if t0 and t0[0] in ('DS (-$)&255,0','ALIGN 256,0'): it['amask']=255
+                elif t0 and t0[0]=='ALIGN 64,0': it['amask']=63
+                if any(re.match(r'\s*(DS \(|ALIGN )',l) for l in L[1:] if l.strip()!=(t0[0] if t0 else '')): it['inal']=True
+                it['lines']=L
+            it['b0']=len(body); body+=it['lines']; it['b1']=len(body)
+    else:
+     # code units may fill the pads before page-aligned data (one unit = pieces that fall through into each other)
+     _us,_au=_units_of(sg); _ord,_uused=_dorder(segdata[k],_us,_au)
+     for c in _ord:
         if isinstance(c,list):
             for p in c: curpiece[0]=p; body+=conv(p.lines,k)
             continue
@@ -62,8 +135,8 @@ for k,sg in enumerate(segs):
             continue
         if isal(c): body.append(f' DS ({c.paddr}-$)&255,0')
         body+=conv(c.lines,k)
-    _uset={id(p) for u in _us if id(u[1]) in _uused for p in u[1]}|{id(p) for a in _au for p in a.pieces}
-    for p in sg:
+     _uset={id(p) for u in _us if id(u[1]) in _uused for p in u[1]}|{id(p) for a in _au for p in a.pieces}
+     for p in sg:
         if id(p) in _uset: continue
         curpiece[0]=p; body+=conv(p.lines,k)
     curpiece[0]=None
@@ -115,9 +188,41 @@ for k,sg in enumerate(segs):
                 body+=[f'G{k}_{t_}:',f'  LD HL,{t_}',f'  JR {_tl}']
             if len(_r)==1: body+=([f'kzt{k}_{s_}:'] if j_==0 and s_ in _kzt else [])+[f'{_tl}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
     for s_ in sorted(_kzt-set(_gc)): body+=[f'kzt{k}_{s_}:','  PUSH HL',f'  LD HL,zret{k}','  EX (SP),HL',f'  JP zfN{s_}']
-    # zsid: the segment's own config bits at its last byte (the configuration in force = (zsid) | (zxs))
-    body+=[' ASSERT $<=0xFFFF',' DS 0xFFFF-$,0',f' DB {segbits(k)}']
-    loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
+    if not STOCKL:
+        # zsid: the segment's own config bits at its last byte (the configuration in force = (zsid) | (zxs))
+        body+=[' ASSERT $<=0xFFFF',' DS 0xFFFF-$,0',f' DB {segbits(k)}']
+        loadmap.append(f'seg{k}.bin {4+4*k+3} 0')
+    elif not _STK:
+        body+=[' ASSERT $<=0x10000']; loadmap.append(f'seg{k}.bin 7 0')      # bank 7 at &C000
+    else:
+        _thk=body[_its[-1]['b1'] if _its else _b0:]
+        _its.append(dict(kind='thunks',n=len(_its),amask=None,paddr=0,name=f'thunks{k}',lines=_thk))
+        _seq=[]
+        for it in _its[:-1]: _seq.append(body[it['b0']:it['b1']])      # (lines after the thunk logic's in-place edits)
+        for it,L in zip(_its[:-1],_seq): it['lines']=L
+        # runs longer than a window: split at a piece boundary (each piece starts with a label) with a JP
+        _maxw=0x7C0-16; _its2=[]
+        for it in _its:
+            if it['kind']=='run' and (f'zqS{k}_{it["n"]}' not in PREV) and _stkest(it['lines'])*1.15+16>_maxw or \
+               it['kind']=='run' and f'zqS{k}_{it["n"]}' in PREV and PREV[f'zqE{k}_{it["n"]}']-PREV[f'zqS{k}_{it["n"]}']>_maxw:
+                L=it['lines']; cut=[]; acc=0; last=0
+                for i_,l in enumerate(L):
+                    if i_>last and l.endswith(':') and not l.startswith(' ') and acc>_maxw*0.6: cut.append(i_); acc=0; last=i_
+                    acc+=_stkest([l])
+                pts=[0]+cut+[len(L)]
+                for j_ in range(len(pts)-1):
+                    seg_=L[pts[j_]:pts[j_+1]]+([f'  JP {L[pts[j_+1]][:-1]}'] if j_<len(pts)-2 else [])
+                    _its2.append(dict(it,n=f'{it["n"]}s{j_}',lines=seg_,amask=it['amask'] if j_==0 else None))
+            else: _its2.append(it)
+        if PREV: _pl=_stkpack(k,_its2)
+        else:       # (first pass: no sizes yet: one after another, measured, and another pass)
+            _pl=[]; STKBAD[0]=True
+            for it in _its2: _pl.append((None,it))
+        del body[_b0:]
+        for a,it in _pl:
+            body+=([f' DS {a}-$,0'] if a is not None else [])+[f'zqS{k}_{it["n"]}:']+it['lines']+[f'zqE{k}_{it["n"]}:']
+        if PREV: body+=[' ASSERT $<=0x7FC0']
+        loadmap.append(f'seg{k}.bin {4+k} 0')
 bodyA=[]
 for n_,A_ in enumerate(AREAS):
     if not A_[2]: continue
@@ -148,6 +253,7 @@ for _n,(_st,_r,_sz) in enumerate(B7XPL):      # (KZ4) bank 7 code in fixed RAM (
     loadmap.append(f'bx{_n}.bin {2 if _st>=0x8000 else 0} {_st&0x3FFF}')
 curpiece[0]=None
 open(OUT+'stack.txt','w').write(f'{STKFLOOR:x}\n')
+if STOCKL: open(OUT+'stock.txt','w').write('stock 6128 layout: banks 4-6 at &4000, bank 7 at &C000 (cpce runs it with STOCK=1)\n')
 open(OUT+'lowfix.txt','w').write(''.join(f'{a_[0]:x} {a_[1]:x}\n' for a_ in AREAS if a_[1]<=0x1F1E))   # (fixed RAM inside the BBC image: cpce CMP ignores CPC writes there)
 open(OUT+'fcode.txt','w').write(''.join(f'{_st:x} {_st+_sz:x}\n' for _ai,_st,_u,_sz in FCPL)+''.join(f'{_st:x} {_st+_sz:x}\n' for _st,_r,_sz in B7XPL))
 _fth=[]
@@ -173,7 +279,7 @@ def _zirqin():
     o=['    EXX','    PUSH BC']
     # C' = the configuration in force (&7FFF, with the segment's page bits on the 512K layout): mapped back as it was
     # (the interrupt changes no X)
-    if sg is not None: o+=['  LD A,(zsid)','  LD C,A','  LD A,(0x7FFF)','  OR C','  LD C,A','  LD A,(zxs)',f'  OR {segbits(sg)}','  LD B,0x7F','  OUT (C),A']
+    if sg is not None: o+=(['  LD A,(zsid)','  LD C,A','  LD A,(0x7FFF)','  OR C','  LD C,A'] if not STOCKL else ['  LD A,(0x7FFF)','  LD C,A'])+_cfgA(sg)+['  LD B,0x7F','  OUT (C),A']
     o+=['    EXX','    LD D,0']+(['  LD B,0'] if sg is not None else [])+[f'  CALL {t}']
     o+=['zirq9:','    EXX']
     if sg is not None: o+=['  OUT (C),C']
@@ -264,8 +370,8 @@ del _zl[_zi[0]]; rt='\n'.join(_zl)
 # a shared tail per caller segment (kzw<s>). No DI: an interrupt meanwhile maps back whatever segment it found
 # ((zsid)), and B' (0x7F) survives it. A, F, BC, DE kept; AF' and B' as after a far call.
 for s_ in sorted({s_ for s_,k_ in ZWP}):
-    for k_ in sorted(k_ for s2,k_ in ZWP if s2==s_): thunks+=[f'zw{s_}_{k_}:',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(k_)}',f'  JR kzw{s_}']
-    thunks+=[f'kzw{s_}:','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  LD (HL),A',"  EX AF,AF'",'  LD A,(zxs)',f'  OR {segbits(s_)}','  EXX','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
+    for k_ in sorted(k_ for s2,k_ in ZWP if s2==s_): thunks+=[f'zw{s_}_{k_}:',"  EX AF,AF'"]+_cfgA(k_)+[f'  JR kzw{s_}']
+    thunks+=[f'kzw{s_}:','  EXX','  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  LD (HL),A',"  EX AF,AF'"]+_cfgA(s_)+['  EXX','  OUT (C),A','  EXX',"  EX AF,AF'",'  RET']
 # zacc_set<m>_<k> / zacc_clr<m>_<k> (link.py): ACCCON |= m / &= ~m for code in segment k; with X (bit 2) in m, zxs and
 # the gate array too, with the segment's constant config byte (entry: PUSH BC : LD BC,&7F00+cfg : JR to a tail shared
 # by the mask; B and C saved, C' may be live).  A, F kept.  _x: any segment (fixed code), through zacc_tsb/trb.
@@ -276,6 +382,7 @@ for op_,m_ in sorted({(o,m) for o,m,k in ZACCV}):
     for k_ in ks:
         n_=f'zacc_{op_}{m_}_{k_ if k_>=0 else "x"}'
         if k_<0: _zaccx+=[f'{n_}:','  PUSH AF',f'  LD A,{m_}',f'  JR kzat{"sb" if op_=="set" else "rb"}']    # (zacc_tsb/trb after their PUSH AF: rt.asm ;@ZACCX)
+        elif m_&4 and STOCKL: raise Exception('per-segment zacc variants are not made on the stock layout')
         elif m_&4: thunks+=[f'{n_}:','  PUSH BC',f'  LD BC,0x7F00+{segbits(k_)|(3 if op_=="set" else 1)}',f'  JR {t_}']
         else: thunks+=[f'{n_}:',f'  JR {t_}']
     if any(k>=0 for k in ks):
@@ -288,7 +395,7 @@ thunks+=[f'zretn EQU {len(segs)}']
 body+=[f' ASSERT zret{len(segs)-1}-zret0=={ZRETS*(len(segs)-1)}',f' ASSERT HIGH(zret0)==HIGH(zret0+{ZRETS*len(segs)-1})']
 # zfarS<k> only for the segments some global far thunk F_<t> enters (pushes the configuration in force: rt.asm)
 # (HL = the target: C' is the scratch, B' C' being changed by any far call)
-for k in sorted({owner_of[t].seg for t in far}): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  EXX','  LD A,(zsid)','  LD C,A','  LD A,(0x7FFF)','  OR C','  PUSH AF','  LD A,(zxs)',f'  OR {segbits(k)}',
+for k in sorted({owner_of[t].seg for t in far}): thunks+=[f'zfarS{k}:',"  EX AF,AF'",'  EXX']+(['  LD A,(zsid)','  LD C,A','  LD A,(0x7FFF)','  OR C'] if not STOCKL else ['  LD A,(0x7FFF)'])+['  PUSH AF']+_cfgA(k)+[
     '  LD B,0x7F','  OUT (C),A','  EXX',"  EX AF,AF'",'  JP zfar_call']
 # runtime routines that only some builds call (zfw: a cross-segment code store from fixed code; zacc_sta: x6z's
 # STA &FE34; zoscli: x6z's JSR OSCLI): dropped from rt.asm when nothing calls them
@@ -331,7 +438,9 @@ if STOCKL and not any('error' in l_.lower() for l_ in (r.stdout+r.stderr).split(
     for _n,_fs in _r31f:
         _bs=[open(OUT+f_,'rb').read() for f_ in _fs if os.path.exists(OUT+f_)]
         if any(b_!=_bs[0] for b_ in _bs): print(' error: row-31 thunk copies differ:',_n,_fs); W('ROW31 copies differ')
-if 'Negative BLOCK' in r.stdout+r.stderr: print(' error: a DS moved the PC backwards (overlapping chunks: the binary no longer matches the listing)'); sys.exit(1)
+if 'Negative BLOCK' in r.stdout+r.stderr:
+    if STOCKL: print(' stock layout: an item outgrew its place (sizes of the previous pass): pass again'); STKBAD[0]=True
+    else: print(' error: a DS moved the PC backwards (overlapping chunks: the binary no longer matches the listing)'); sys.exit(1)
 # JR/DJNZ out of range (an inlined far site, LD HL,t : CALL kzt, grew the code under it): note (target, the label
 # before the JR) in ZGBAD so that the next pass keeps G thunks there, and ask link.py for another pass
 ZGRETRY=False
