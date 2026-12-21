@@ -2740,3 +2740,5 @@ Second pass (same role, on master b604648, merged with 3075ec3):
   thunks fill blocks 2-6 three at a time (12 ZDP now: block 6 free), so zhx (70, one sequential table) fits nowhere and
   zqx (37) only while ZDP <= 12: not without packing the thunks differently (link_tail).  NOISE by IX/IY: z80flow has
   IX and IY live after every NOISE call (conservative: unknown callees), so not provable cheaply.
+- Sessions on the merged build (8be2c0a): all 36 replayable cov sessions and s00592 s00629 s00633 IDENTICAL, each with
+  its live-mode line and its end iteration equal to its event count.
