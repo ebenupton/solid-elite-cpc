@@ -2238,8 +2238,10 @@ LD HL,LM_25C4
 ADD HL,BC
 LD A,(HL)
 LD ({_kpd[0]}),A
-INC HL
-INC HL
+; (bankimpl) HL afresh: the store above is a cross-segment SMC store (link.py: LD HL,t : CALL zw<s>_<k>, HL lost)
+; when the partition puts k_pre (bank 7) elsewhere, as the stock 6128's four banks do
+LD HL,LM_25C4+2
+ADD HL,BC
 LD A,(HL)
 LD ({_kpd[3]}),A
 RET""")

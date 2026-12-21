@@ -58,7 +58,7 @@ def find(an, F):
         if i.origin and i.origin[0] == 'thunk':
             continue
         words = idre.findall(i.text.split(None, 1)[1] if ' ' in i.text else '')
-        seglabs = [(w, P.labels[w]) for w in words if w in P.labels and P.labels[w][0] >= 0 and P.labels[w][1] >= 0xC000]
+        seglabs = [(w, P.labels[w]) for w in words if w in P.labels and P.labels[w][0] >= 0 and model.segwin(P.labels[w][1])]
         if not seglabs:
             continue
         for w, key in seglabs:

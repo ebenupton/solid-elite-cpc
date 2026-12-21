@@ -185,7 +185,7 @@ class Fwd:
             s.kill_all(st); return
         for a in range(lo, hi + 1):
             a &= 0xFFFF
-            if a >= 0xC000 and i.space < 0:
+            if model.segwin(a) and i.space < 0:
                 for sg in range(s.P.nseg):
                     s.kill_key(st, model.mkey(sg, a))
             else:
@@ -619,7 +619,7 @@ def run_forward(an):
     for nm, (sg, a) in P.hooks.items():
         if nm in ('ENTRY', 'XX21', 'SOPR'):
             continue
-        k = (sg if a >= 0xC000 else -1, a)
+        k = model.skey(sg, a)
         hooks.add(k)
         if nm == 'DKS5':
             dks5 = k

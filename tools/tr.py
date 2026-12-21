@@ -15,8 +15,12 @@ def load():
     for k in tabs: tabs[k].sort()
     return tabs
 T=load()
+STOCK=os.path.exists(OUT+'stock.txt')     # (docs/BANKING.md: segments 0-2 = banks 4-6 at &4000, 3 = bank 7 at &C000)
 def nm(a,cfg=0):
-    seg=(cfg>>3)&7 if a>=0xC000 else -1
+    # cfg: a gate-array configuration (a trace's c..), or a profile key's segment << 3 (zprof)
+    if not STOCK: seg=(cfg>>3)&7 if a>=0xC000 else -1
+    elif cfg&7: k=cfg&7; seg=k-4 if 4<=k<=6 and 0x4000<=a<0x8000 else 3 if k in (1,3) and a>=0xC000 else -1
+    else: s_=(cfg>>3)&7; seg=s_ if (0x4000<=a<0x8000 if s_<3 else a>=0xC000) else -1
     t=T.get(seg,[])
     i=bisect.bisect_right(t,(a,'~'))-1
     return f'{t[i][1]}+{a-t[i][0]}' if i>=0 else '?'

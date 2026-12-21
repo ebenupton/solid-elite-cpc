@@ -531,6 +531,13 @@ zxl:
     LD A,H
     ADD A,D
     LD H,A
+ IF ZSTOCK
+    LD A,(0x7FFF)       ; (step 5) banks 4-6 at &4000 (C4-C6): the screen they reach is bank 3, at &C000
+    AND 4
+    JR Z,kzx_s
+    SET 7,H
+kzx_s:
+ ENDIF
     LD D,0
     EX AF,AF'
     RET

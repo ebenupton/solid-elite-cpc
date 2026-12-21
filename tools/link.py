@@ -45,6 +45,11 @@ SCRH1=[]
 # as SCR31.append((label, bytes)) is placed there once per bank, at the same address (link_tail.py), so it reads the
 # same with either bank at &4000 (64 bytes)
 SCR31=[]
+# STOCKL: the stock 6128 layout (docs/BANKING.md: banks 4-6 at &4000, bank 7 at &C000; implies kzpart's KZ4); 0 = the 512K
+# layout.  Overrides may read it (the bank-3 writers' screen addresses, step 5: ZS3 = &80 on the stock layout)
+STOCKL=int(os.environ.get('STOCKL','1'))
+if STOCKL: os.environ['KZ4']='1'
+ZS3=0x80 if STOCKL else 0
 exec(compile(open(ROOT+'tools/ovr.py').read(),ROOT+'tools/ovr.py','exec'))
 _skip=set(open(ROOT+'tools/rebase_skip.txt').read().split()) if os.path.exists(ROOT+'tools/rebase_skip.txt') else set()
 for f_ in sorted(glob.glob(ROOT+'tools/ovr.d/*.py')):
@@ -618,11 +623,25 @@ def _smclabs(l):
     m=_SMCST.match(l)
     return LRE.findall(l)+([m[1]] if m and not LRE.match(m[1]) else [])
 _SMC16=re.compile(r'\s*LD \(([A-Za-z_]\w*)(?:[+-][^)]*)?\),(HL|DE|BC|SP|IX|IY)$')
+def _zwhl(lines,li):
+    """(bankimpl) a cross-segment SMC store becomes LD HL,t : CALL zw..: HL is lost.  ZWHL (a link failure): code after
+    it reads HL (H, L, (HL)) before writing it (k_setbuf7's INC HL : INC HL after one, under the four-bank partition)"""
+    for l in lines[li+1:li+12]:
+        t=l.split(';')[0].strip()
+        if not t or t.endswith(':'): continue
+        if re.match(r'(LD HL,|LD H,[^(]|POP HL|EX DE,HL|LD L,[^(].*\n?LD H,)',t) and not re.match(r'LD H,L|LD H,H',t): return
+        if re.match(r'(RET|JP|JR|CALL|@|DJNZ)',t): return
+        if re.search(r'\bHL\b|\(HL\)|\bH\b|\bL\b',t): W(f'ZWHL {t} after a cross-segment code store (HL lost)'); return
 def conv(lines,src):
     out=[]; curl[0]=None
     skip=[False]
-    for li,l in enumerate(lines):
-        if skip[0]: skip[0]=False; continue
+    _s3=STOCKL and src is not None and 0<=src<3     # (step 5) code in banks 4-6 reaches bank 3 (the dashboard,
+    for li,l in enumerate(lines):                     # direct-mode drawing) at &C000: '@S3' = SET 7,H there;
+        if skip[0]: skip[0]=False; continue           # ZS3A / ZS3H = &8000 / &80 there, else 0
+        if l.strip()=='@S3':
+            if _s3: out.append('  SET 7,H')
+            continue
+        if 'ZS3' in l: l=l.replace('ZS3A','0x8000' if _s3 else '0').replace('ZS3H','0x80' if _s3 else '0')
         if l.endswith(':') and l[0]=='L': curl[0]=l[:-1]
         _m16=_SMC16.match(l)
         if _m16 and src is not None and src>=-1:
@@ -692,9 +711,10 @@ def conv(lines,src):
                 if m_&4:
                     zx_=0xC3 if op_=='set' else 0xC1
                     out+=['  INC HL',f'  LD (HL),{zx_}']
-                    if r_=='BC': out+=[f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C']
-                    elif r_=='K': out+=['  PUSH BC',f'  LD BC,0x7F00+{segbits(src)|zx_}','  OUT (C),C','  POP BC']
-                    else: out+=['  LD B,0x7F',f'  LD A,{segbits(src)|zx_}','  OUT (C),A','  LD B,0']
+                    if STOCKL and src<3: pass       # (banks 4-6 at &4000: X is only recorded; the next switch to bank 7 uses it)
+                    elif r_=='BC': out+=[f'  LD BC,0x7F00+{segbits(src)|zx_ if not STOCKL else zx_}','  OUT (C),C']
+                    elif r_=='K': out+=['  PUSH BC',f'  LD BC,0x7F00+{segbits(src)|zx_ if not STOCKL else zx_}','  OUT (C),C','  POP BC']
+                    else: out+=['  LD B,0x7F',f'  LD A,{segbits(src)|zx_ if not STOCKL else zx_}','  OUT (C),A','  LD B,0']
                 if r_=='A': out.append(f'  LD A,{m_}')
         elif l.startswith('@C'):
             t=l.split()[1]
@@ -705,18 +725,19 @@ def conv(lines,src):
                 # ;@Cn marks a near @C (a comment: the binaries are unchanged) for tools/farcheck.py --all, which checks
                 # every @C/@J site as if a layout made it far (near @J sites carry their zj<n> label)
                 out+=([';@Cn'] if f_==t else [])+[f'  CALL {f_}']
-        elif not ' EQU ' in l and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in _smclabs(l)):
+        elif not ' EQU ' in l and not l.lstrip().startswith('ASSERT') and (re.match(r'\s*LD \(.*\),A$',l) or re.search(r'\bO[A-Za-z0-9]+_[0-9A-F]{4}',l)) and any((owner_of.get(m) is not None and owner_of[m].seg!=src and owner_of[m].seg is not None and owner_of[m].kind=='code') for m in _smclabs(l)):
             m_=[m for m in _smclabs(l) if owner_of.get(m) is not None and owner_of[m].kind=='code'][0]; sb=0xC0|(owner_of[m_].seg<<3)
+            if STOCKL: sb=0 if owner_of[m_].seg==3 else 0xC4+owner_of[m_].seg
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
-                if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']
+                if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']; _zwhl(lines,li)
                 else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
             else:
                 m2=re.match(r'\s*LD HL,(.*)$',l)
                 n2=lines[li+1].strip() if li+1<len(lines) else ''
                 m3=re.match(r'LD \(HL\),([CE])$',n2)
                 if m2 and m3:
-                    if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=['  PUSH AF',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}',f'  CALL zw{src}_{owner_of[m_].seg}','  POP AF']; skip[0]=True
+                    if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=['  PUSH AF',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}',f'  CALL zw{src}_{owner_of[m_].seg}','  POP AF']; skip[0]=True; _zwhl(lines,li+1)
                     else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}','  CALL zfw','  POP AF']; skip[0]=True
                 else:
                     W('XSEG form: '+l.strip()[:40]+' / '+n2); out.append(l)
@@ -742,8 +763,7 @@ def conv(lines,src):
 # fixed code and segment data into the fixed holes (gW: _fixcode, _dataspill above), before the row-31 thunk
 # weights, which see only segment code
 PREV={}; ZJNO=set(); _jn=[0]; ZDP={}; ZCP={}; ZACCV=set(); SMC16BAD=[]
-# STOCKL: the stock 6128 layout (docs/BANKING.md: banks 4-6 at &4000, bank 7 at &C000); 0 = the 512K layout
-STOCKL=int(os.environ.get('STOCKL','0'))
+# (STOCKL: defined before kzpart, below ovr.d)
 # (shipsB6) room for the runtime's growth: the global far thunks F_<t> (6 bytes each, link_tail.py) go into the largest
 # hole left in [RTLIM, &2C00], else into the runtime, which must end by RTLIM.  Their number depends on the partition
 # (which segments a DW table's code targets land in) and is known only after link_tail's first pass, but _fixcode and
@@ -834,8 +854,8 @@ print('pass1 ok')
 PREV=dict(sym)
 far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
 exec(open(ROOT+'tools/link_tail.py').read())
-for _zp in range(3):
-    if not ZGRETRY: break
+for _zp in range(6 if STOCKL else 3):
+    if not ZGRETRY and not (STOCKL and STKBAD[0]): break
     print('pass again (ZGBAD)'); PREV=dict(sym)
     far=set(); cnt[0]=0; locfar.clear(); ZWP.clear(); SMC16BAD.clear()
     exec(open(ROOT+'tools/link_tail.py').read())
@@ -849,6 +869,6 @@ if 'zrtend' in sym and sym['zrtend']>RTLIM and int(os.environ.get('KZFRESN','0')
     print('runtime overflow by',sym['zrtend']-RTLIM,'bytes: linking again with KZFRES',os.environ['KZFRES']); sys.stdout.flush()
     os.execv(sys.executable,[sys.executable,os.path.abspath(__file__)])   # (link.py takes no arguments; sys.argv is x6z's)
 if SMC16BAD: print('SMC16 cross-segment 16-bit code stores (no zfw for them):',SMC16BAD[:5])
-if _bad or SMC16BAD or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
+if _bad or SMC16BAD or any(k.startswith('ZWHL') for k in warn) or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
     print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
     sys.exit(2)

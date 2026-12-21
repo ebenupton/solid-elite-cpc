@@ -211,8 +211,10 @@ if _KZ4:
         for _p in _u:
             for _l in _p.lines:
                 if _l.endswith(':'): _f|=_sw.get(_l[:-1],0)
+                elif 'ZS3' in _l or _l.strip()=='@S3': _f|=0x100     # (step 5: reaches bank 3 at &C000 from banks 4-6)
+        if _f&3 and _f&0x100: print('kzpart: KZ4 unit both writes bank 1 and reaches bank 3 at &C000:',_ui)
         if _f&3: _PIN[_ui]=3
-        elif _f&0x60: _PIN[_ui]=-3
+        elif _f&0x160: _PIN[_ui]=-3
         _by=_kc.Counter()
         for _p in _u: _by[_UAREA.get(_p.mp,0)]+=_p.size
         _useg[_ui]=_PIN[_ui] if _PIN.get(_ui)==3 else _by.most_common(1)[0][0]

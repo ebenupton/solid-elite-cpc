@@ -34,12 +34,47 @@ MAPS = 'M|B4|B7c|B7|B5d|B5|A|B6|HZ'
 LRE = re.compile(r'^L(' + MAPS + r')_([0-9A-F]{4})$')
 
 
+# The paged windows (docs/BANKING.md): the 512K layout pages segment k at &C000; the stock 6128 layout (build/out/
+# stock.txt) has segments 0-2 = banks 4-6 at &4000 and segment 3 = bank 7 at &C000 (the screens at &4000 beside bank 7,
+# bank 3 at &C000 beside banks 4-6).  segwin(a): a is in a paged window; inseg(sp, a): a is segment sp's own code/data
+# there; skey(sp, a): the space an address names for code in space sp.
+STOCK = False
+
+
+def segbase(sp):
+    return (0x4000 if sp < 3 else 0xC000) if STOCK else 0xC000
+
+
+def segwin(a):
+    return (0x4000 <= a < 0x8000 or a >= 0xC000) if STOCK else a >= 0xC000
+
+
+B7XR = []      # (lo, hi): segment 3's code that the link put in fixed RAM (link.py _b7x, build/out/b7xr.txt)
+
+
+def inseg(sp, a):
+    if sp == 3 and any(lo <= a < hi for lo, hi in B7XR):
+        return True
+    return sp is not None and sp >= 0 and segbase(sp) <= a < segbase(sp) + 0x4000
+
+
+def skey(sp, a):
+    return (sp if inseg(sp, a) else -1, a)
+
+
+def zfws_seg(v):
+    """the segment a zfws value names (rt.asm zfw)"""
+    return (3 if v == 0 else v - 0xC4) if STOCK else (v >> 3) & 7
+
+
 def mkey(space, addr):
-    if addr < 0xC000:
+    if not segwin(addr):
         return addr
-    if space < 0:
-        return None            # &C000+ from fixed code: whichever segment is paged
-    return ((space + 1) << 16) | addr
+    if space is None or space < 0:
+        return None            # a paged window from fixed code: whichever segment is paged
+    if inseg(space, addr):
+        return ((space + 1) << 16) | addr
+    return addr                # (stock: the screen bank beside the segment)
 
 
 def kaddr(k):
@@ -89,24 +124,31 @@ def load(root=ROOT, quiet=False):
         m = re.match(r'\s*OUTPUT "(?:.*/)?(\w+)\.bin"', l)
         if m:
             f = m[1]
-            sp = int(f[3:]) if f.startswith('seg') else -1
+            sp = int(f[3:]) if f.startswith('seg') else 3 if f.startswith('bx') else -1   # (bx<n>: segment 3's, in fixed RAM)
             blocks.append((n, sp, f))
     P.blocks = blocks
     P.nseg = 1 + max(b[1] for b in blocks)
     for k in range(P.nseg):
         P.img[k] = bytearray(65536)
+    global STOCK, B7XR
+    STOCK = os.path.exists(out + 'stock.txt')
+    B7XR = [tuple(int(x, 16) for x in l.split()) for l in open(out + 'b7xr.txt')] if os.path.exists(out + 'b7xr.txt') else []
     load_at = {}
     for l in open(out + 'loadmap.txt'):
         p = l.split()
         if len(p) == 3:
             f, bank, off = p[0][:-4], int(p[1]), int(p[2])
-            load_at[f] = 0xC000 if f.startswith('seg') else (0x8000 if bank == 2 else 0x4000 if bank in (1, 3) else 0) + off   # (banks 1/3: the screens at &4000, row-31 thunks)
+            load_at[f] = segbase(int(f[3:])) if f.startswith('seg') else (0x8000 if bank == 2 else 0x4000 if bank in (1, 3) else 0) + off   # (banks 1/3: the screens at &4000, row-31 thunks)
     for (n, sp, f) in blocks:
         data = open(out + f + '.bin', 'rb').read()
         org = load_at[f]
         P.img[sp][org:org + len(data)] = data
-    for k in range(P.nseg):              # segments see the fixed RAM below &C000
-        P.img[k][0:0xC000] = P.img[-1][0:0xC000]
+        if f.startswith('bx'):
+            P.img[-1][org:org + len(data)] = data       # (fixed RAM: what segment 3 sees there too)
+    for k in range(P.nseg):              # segments see the fixed RAM outside their window
+        b_ = segbase(k)
+        P.img[k][0:b_] = P.img[-1][0:b_]
+        P.img[k][b_ + 0x4000:0x10000] = P.img[-1][b_ + 0x4000:0x10000]
     blk_lines = [b[0] for b in blocks]
 
     def space_of_line(n):
@@ -173,10 +215,10 @@ def load(root=ROOT, quiet=False):
             if s.upper().startswith('EQU'):
                 v = P.symval.get(lab)
                 if v is not None:
-                    P.labels[lab] = (sp if v >= 0xC000 else -1, v)
-                    P.lab_at[(sp if v >= 0xC000 else -1, v)].append(lab)
+                    P.labels[lab] = skey(sp, v)
+                    P.lab_at[skey(sp, v)].append(lab)
                 continue
-            key = (sp if a >= 0xC000 else -1, a)
+            key = skey(sp, a)
             P.labels[lab] = key
             P.lab_at[key].append(lab)
             m = LRE.match(lab)
@@ -195,7 +237,7 @@ def load(root=ROOT, quiet=False):
             if op not in ('ORG', 'OUTPUT', 'ASSERT', 'IF', 'ENDIF', 'ELSE', 'DEVICE', 'END'):
                 P.data_lines.append((sp, a, n))
             continue
-        space = sp if a >= 0xC000 else -1
+        space = sp if inseg(sp, a) else -1
         img = P.img[sp if sp >= 0 else -1]
         ins = z80.decode(lambda x: img[x & 0xFFFF], a)
         lb = lbytes.get(n, b'')
@@ -246,7 +288,7 @@ def load(root=ROOT, quiet=False):
 
 
 def name_of(P, space, a):
-    ns = P.lab_at.get((space if a >= 0xC000 else -1, a))
+    ns = P.lab_at.get(skey(space, a))
     if ns:
         return ns[0]
     return None

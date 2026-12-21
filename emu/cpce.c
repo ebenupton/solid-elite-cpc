@@ -281,7 +281,7 @@ static uint64_t shotpend=0;
    there, and on a code fetch from &C000+ while bank 3 is there (C4-C6).  Segment k of the link is then bank 4+k
    (at &4000 in C4-C6, k = 0-2) or bank 7 (at &C000 in C1/C3, k = 3): profile keys, hooks and lmap use that k.
    Off by default (the 512K layout: segment k at &C000 with page bits k). */
-static int stock=0, stockboot=1;
+static int stock=0, stockboot=1; static uint32_t *bankw;
 /* the link segment whose code is at address a in the configuration in force, or -1 (fixed RAM, a screen) */
 static int segat(uint16_t a);
 static long trace=0;
@@ -539,6 +539,9 @@ static void dbg(void *ud,uint64_t pins){
     { uint64_t wm=Z80_MREQ|Z80_WR;
       if((pins&wm)==wm && (lastpins&wm)!=wm){ uint16_t a=Z80_GET_ADDR(pins);
         if(a>=0x4000&&a<0x8000&&(a&0x7C0)==0x7C0&&!stopped){ fprintf(stderr,"ROW31WRITE [%04x]=%02x pc=%04x cfg=%02x iter=%d\n",a,Z80_GET_DATA(pins),cpc.cpu.pc,cpc.ga.ram_config,iter); stopped=true; }
+        /* BANKW=file (STOCK): per (segment<<16|pc) of the writer, writes to &4000-&7FFF while banks 4-6 are there (their
+           own data and code stores; a screen write that should go to bank 3 at &C000 lands here too: step 5) */
+        if(bankw&&a>=0x4000&&a<0x8000&&(cpc.ga.ram_config&7)>=4&&(cpc.ga.ram_config&7)<=6) bankw[(uint32_t)curkey+(((uint32_t)curseg)<<16)]++;
         /* bank 1's dashboard rows 24-30 (offset &600-&7BF of each 2K block) hold read-only data (link.py SCRH1) */
         if(a>=0x4000&&a<0x8000&&(a&0x7FF)>=0x600&&(cpc.ga.ram_config&7)<=1&&!stopped){ fprintf(stderr,"HOLEWRITE [%04x]=%02x pc=%04x cfg=%02x iter=%d\n",a,Z80_GET_DATA(pins),cpc.cpu.pc,cpc.ga.ram_config,iter); stopped=true; } } }
     if(lmap_fix&&wcode){ uint64_t wm=Z80_MREQ|Z80_WR;
@@ -607,7 +610,7 @@ static void dbg(void *ud,uint64_t pins){
         /* CFGBYTE: the configuration byte at &7FFF of the bank at &4000 (rt.asm) must name the configuration in force
            (512K: its low bits, &C1/&C3; STOCK: all of it); CFGCHK=0 turns the check off (builds before it) */
         { static int cc=-1; if(cc<0) cc=!getenv("CFGCHK")||atoi(getenv("CFGCHK")); uint8_t c=cpc.ga.ram_config; int k=c&7;
-          if(cc&&c&&!stopped&&(k==1||k==3||(stock&&k>=4&&k<=6))&&mrd(0x7FFF)!=(stock?c:(0xC0|k))){ fprintf(stderr,"CFGBYTE &7FFF=%02x cfg=%02x pc=%04x iter=%d\n",mrd(0x7FFF),c,pc,iter); stopped=true; return; } }
+          if(cc&&c&&!stopped&&(k==1||k==3||(stock&&k>=4&&k<=6))&&mrd(0x7FFF)!=(0xC0|(stock?c:k))){ fprintf(stderr,"CFGBYTE &7FFF=%02x cfg=%02x pc=%04x iter=%d\n",mrd(0x7FFF),c,pc,iter); stopped=true; return; } }
         if(stock&&!stopped){ uint8_t c=cpc.ga.ram_config; int k=c&7; const char*why=0;
             if(c) stockboot=0;
             if(c&0x38) why="config with page bits (512K expansion)";
@@ -677,8 +680,9 @@ int main(int argc,char**argv){
     { static char ob[600]; snprintf(ob,sizeof ob,"%sbuild/out/",getenv("ELITE_ROOT")?getenv("ELITE_ROOT"):"/Users/ebenupton/elite_cpc/"); OUT=argc>1?argv[1]:ob; }
     { static char rb[600]; snprintf(rb,sizeof rb,"%sref/gate/",getenv("ELITE_SHARED")?getenv("ELITE_SHARED"):"/Users/ebenupton/elite_cpc_up/"); REF=argc>2?argv[2]:rb; }
     if(argc>3) maxit=atoi(argv[3]);
-    stock=getenv("STOCK")&&atoi(getenv("STOCK"));
+    stock=getenv("STOCK")?atoi(getenv("STOCK")):0;     /* (and a stock build: build/out/stock.txt, below) */
     A_ZXL=symval(OUT,"zxl");
+    if(!getenv("STOCK")){ char q[700]; snprintf(q,sizeof q,"%sstock.txt",OUT); FILE*f=fopen(q,"r"); if(f){ stock=1; fclose(f); } }   /* a stock build runs STOCK=1 */
     { char q[700]; snprintf(q,sizeof q,"%sstack.txt",OUT); FILE*f=fopen(q,"r"); if(f){ if(fscanf(f,"%x",&stkfloor)!=1) stkfloor=0x3000; fclose(f); } }
     { char q[700]; snprintf(q,sizeof q,"%slowfix.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nlf<64&&fscanf(f,"%x %x",&lf_lo[nlf],&lf_hi[nlf])==2) nlf++; fclose(f); } }
     { char q[700]; snprintf(q,sizeof q,"%sfcode.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nfc<512&&fscanf(f,"%x %x",&fc_lo[nfc],&fc_hi[nfc])==2) nfc++; fclose(f); } }
@@ -750,6 +754,7 @@ int main(int argc,char**argv){
     if(getenv("SMAP")) smap=calloc(2,16384);
     if(getenv("XCFG")) xcfg=calloc(8*65536,1);
     if(getenv("SCRPC")) scrpc=calloc(8*65536,1);
+    if(getenv("BANKW")) bankw=calloc(8*65536,4);
     if(getenv("WLOG")) wlog=strtol(getenv("WLOG"),0,16);
     if(getenv("WATCH")) watch=strtol(getenv("WATCH"),0,16);
     if(getenv("CMP")){
@@ -791,6 +796,7 @@ int main(int argc,char**argv){
     if(dsw){char q[700]; snprintf(q,sizeof q,"%s.w",getenv("DSTORE")); FILE*f=fopen(q,"wb"); fwrite(dsw,4,8*65536,f); fclose(f); snprintf(q,sizeof q,"%s.d",getenv("DSTORE")); f=fopen(q,"wb"); fwrite(dsd,4,8*65536,f); fclose(f); snprintf(q,sizeof q,"%s.r",getenv("DSTORE")); f=fopen(q,"wb"); fwrite(dsrd,4,8*65536,f); fwrite(dsri,4,8*65536,f); fclose(f);}
     if(smap){FILE*f=fopen(getenv("SMAP"),"wb"); fwrite(smap,1,2*16384,f); fclose(f);}
     if(scrpc){FILE*f=fopen(getenv("SCRPC"),"wb"); fwrite(scrpc,1,8*65536,f); fclose(f);}
+    if(bankw){FILE*f=fopen(getenv("BANKW"),"wb"); fwrite(bankw,4,8*65536,f); fclose(f);}
     if(xcfg){FILE*f=fopen(getenv("XCFG"),"wb"); fwrite(xcfg,1,8*65536,f); fclose(f);}
     if(rprof){FILE*f=fopen(getenv("RPROF"),"wb"); fwrite(rprof,4,8*65536,f); fclose(f);}
     if(wprof){FILE*f=fopen(getenv("WPROF"),"wb"); fwrite(wprof,4,8*65536,f); fclose(f);}

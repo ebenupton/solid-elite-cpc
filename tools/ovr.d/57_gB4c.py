@@ -496,6 +496,7 @@ LD A,(HL)
 ADD A,C
 INC H
 LD H,(HL)
+@S3
 LD L,A
 LD A,(0x4A)
 AND 3
@@ -587,6 +588,7 @@ AND 63
 ADD A,(HL)
 INC H
 LD H,(HL)
+@S3
 LD L,A
 LD A,C
 AND 3
@@ -659,6 +661,7 @@ LD A,(HL)
 ADD A,C
 INC H
 LD H,(HL)
+@S3
 LD L,A
 LD A,(DE)
 INC DE
@@ -709,7 +712,7 @@ ADD A,A
 NEG
 ADD A,12+0x80
 LD L,A
-LD H,0x4F
+LD H,0x4F+ZS3H
 LD BC,gc_msk
 gc_mb1:
 LD A,(BC)
@@ -728,7 +731,7 @@ LD E,A
 LD A,H
 ADD A,8
 LD H,A
-CP 0x77
+CP 0x77+ZS3H
 JR NZ,gc_mb1
 CALL zacc_clr4
 POP BC
@@ -773,8 +776,8 @@ LD (0x4C),A
 @C gc_bos2
 @C gc_bos2
 LD A,(0x11)
-LD (0x4000),A
-LD (0x403F),A
+LD (0x4000+ZS3A),A
+LD (0x403F+ZS3A),A
 POP AF
 LD (0x11),A
 CALL zacc_clr6

@@ -2746,6 +2746,31 @@ Second pass (same role, on master b604648, merged with 3075ec3):
   39 sessions IDENTICAL through their full length (live-mode lines, end iteration = event count).
 
 
+## Stock 6128: steps 5-6 done, the build runs as a stock 6128 (role bankimpl, 21 December 2026, on master 3075ec3)
+The default build is now the stock layout (link.py/gate.sh STOCKL=1; STOCKL=0 links the 512K layout, still passing:
+gate POISON=0 59,034 = master, live+POISON pass).  Segments 0-2 = banks 4-6 at &4000 (C4-C6), segment 3 = bank 7 at
+&C000 (C1/C3); cpce runs a stock build as a stock 6128 (build/out/stock.txt).  HACKING.md "Memory map" has the rules.
+- Step 5, bank-3 writers through &C000: in the units the screen audit pins to banks 4-6, the screen address gets +&8000:
+  57_gB4c HLOIN rows, PIXEL (gc_px1), bulbs (gc_bl1): '@S3' after the zrh row lookup; the missile blocks (H = &4F,
+  loop end &77: ZS3H on both); CLYNS's edge bytes (ZS3A); 51_b4dials bzqcpd and 50_b4 bzcpc (SCAN/DIALS' BBC->CPC
+  conversion: &38+ZS3H); 54_b4y dzLxy (LOIN, the docked lines: OR &40+ZS3H; dzLst's row steps work modulo the window);
+  40_logic zes (the dashboard text-row clear: &40+ZS3H); 10_platform's CLYNS clear (H = &45+ZS3H).  zxl adds &80 in
+  C4-C6 (CHPR's glyph writer and the compiled ones), zacc only records X there.  kzpart pins every unit with @S3/ZS3 to
+  banks 4-6 (never fixed code, never bank 7).
+- Step 6, the relink: link_tail _stkpack packs banks 4-6 into the eight windows around the row-31 holes (first pass in
+  order and measured, then placed best fit with those sizes; a run longer than a window is split with a JP; up to six
+  passes for JR/size changes).  Configuration loads for the stock layout (_cfgA: C4-C6 constants, (zxs) for bank 7) in
+  the interrupt's SOINT call, zw/zfarS thunks, @ACC (no OUT in banks 4-6), zfw (zfws = C4-C6 or 0 for bank 7).
+  z80flow/farcheck/tr.py know the paged windows (model.segwin/inseg/skey; build/out/b7xr.txt: segment 3's code in fixed
+  RAM).  cpce BANKW=file: writes into banks 4-6 by writer (stock).
+- Found on the way: k_setbuf7 (72_gM LM_25A7) kept HL across a cross-segment SMC store (LD HL,t : CALL zw.. loses it),
+  bound to k_pre only by an ASSERT line before; under the four-bank partition the kept-row extents went to WP (cr2, cr3,
+  dd1 differed).  Fixed (HL afresh) and link.py now fails with ZWHL on that pattern.
+- Fill (stock link): banks 4/5/6 free 585/509/858 bytes in their windows (seg0-2.bin 15,781/15,821/15,489 to the last
+  window); bank 7 15,384 of 16,384 (1,000 free); B7X 992 bytes of bank 7 code in fixed RAM; runtime 39 bytes free.
+- Cost: gate POISON=0 59,232 NOPs/iter (512K layout 59,034: +198; the plan estimated +110 to +150), under 60,300.
+- Checks (stock): gate POISON=0 and live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
+
 ## Ships, frame layer and planet files for size, round 9, 14 December 2026 (role shipsB6, non-writer code, on master 607d286)
 Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3, the non-writer code only (the writers
 of tools/scrw.txt and what the bank split keeps with them in bank 7 were the writer grind's).  Base: cb.py code 64362 +
@@ -2785,3 +2810,7 @@ an inline copy costs 1-10 NOPs/iter for every ~5-15 bytes):
 - Merged again with master 3075ec3 (dropaud: F_FRAME keeps K3/K4 again): cb.py code 63150 (master) -> 63132 (-18); KZ4=1 the
   same partition as master's, segs [16556, 15177, 15765, 17148] -> [16556, 15177, 15747, 17148] (bank 6 -18), fixed data 21085
   both.  Gate POISON=0 59042, live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL.
+- Merged with master d148a02 (shipsB6 R9): stock gate POISON=0 59,236 (512K 59,042: +194), live+POISON pass, farcheck
+  0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL (stock).  Free: banks 4/5/6 585/509/874, bank 7 1,000.
+- Step 7 (measured above; open): SOINT is still in a segment (the interrupt maps its bank, as on the 512K layout); the
+  +194 NOPs/iter is the four-bank partition's crossings (kzpart cut ~14 calls/iter vs ~8) and the bank-7 thunks' LD BC,(zxs).

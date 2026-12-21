@@ -457,13 +457,13 @@ class PtrCheck:
             return {}                            # a pair site's LD HL,t: the thunk's
         expr = i.text.split(',', 1)[1] if ',' in i.text else ''
         labs = [w for w in _IDRE.findall(expr) if w in self.P.labels and self.P.labels[w][0] >= 0
-                and self.P.labels[w][1] >= 0xC000]
+                and model.segwin(self.P.labels[w][1])]
         if not labs:
             return {}
         tag = lambda part: frozenset((w, part) for w in labs)
         u = expr.upper().replace(' ', '')
         if sv[0] == 'nn':
-            if d not in PR or sv[1] < 0xC000:
+            if d not in PR or not model.segwin(sv[1]):
                 return {}
             h, l = PR[d]
             return {h: tag('hi'), l: tag('lo')}
@@ -599,7 +599,7 @@ def main():
         words = idre.findall(i.text.split(None, 1)[1] if ' ' in i.text else '')
         for w in words:
             key = P.labels.get(w)
-            if key is None or key[0] < 0 or key[1] < 0xC000 or key[0] == i.space:
+            if key is None or key[0] < 0 or not model.segwin(key[1]) or key[0] == i.space:
                 continue
             out['XSEG'].append(f'{where(P, i)}: names {w} in segment {key[0]} from '
                                f'{"fixed code" if i.space < 0 else "segment %d" % i.space}')
