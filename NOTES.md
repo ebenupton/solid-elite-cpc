@@ -2626,3 +2626,31 @@ outputs; on this build all 17 are IDENTICAL through their full length (16000-240
 replayable cov sessions and s00592 / s00629 / s00633 (own live masks).
 - Checks of step 4b merged with master 01f8958 (KZ4=0, the 512K build: the splits relayout it): gate POISON=0 58,829
   (-24), live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
+
+## Flight logic, ship AI, lighting, dials and B4 for size, round 9 (role logicB4, 14-21 December 2026, on master 607d286)
+Files as rounds 3-8.  Target: what lands in banks 4-6 (KZ4=1).  Angle: repeated parametrised structure in cold code
+(the DIALS bars), never-read stores (the BBC source's own "never used" notes), and peepholes the earlier scans missed.
+| change | cb.py bytes | NOPs/iter |
+|---|---|---|
+| DIALS (51_b4dials): a bar whose source changed (~0.13/iter) is handed to czbar by one CALL and the data after it (SC's high nibble + shifts + kind; then t, b by kind); czbar writes the gr<i> CP-operand cache 6 bytes before its return address (asserted per site), sets SC / &CC0 / &CBE / &CBF and calls bzqdil, which makes the clamp, colour and length tests itself (the g4s_dj length JRs, their 9 g4s_tab entries, czdl6/czdlK/czdlE1/czcl33 gone) | -165 | ~+5 |
+| DIALS: the energy banks (&CC4, &CC3, &CC2 = 32 each while it lasts, the rest to bar 11) by a 3-step loop; &CC1 (never read) not stored | -37 | 0 |
+| DIALS: bzqdil and bzqdil2 share the span code (k = 3 / 5 in B; a changed colour or an unset &FF cache is the full span through the same code: C = 0, A = 32 - k) and fall into bzqdseg (no CALL/RET); &CB1 / &CAF / the colour are written before the length compare (workspace only bzqdseg reads) | -56 | ~-3 |
+| DOEXP: frump (&CA6) not stored: no code reads it (BBC source: "never actually used"; not in the commander file) | -3 | 0 |
+| TT66: COL / &11 by one LD HL,&FF0B : LD (&10),HL | -4 | 0 |
+| PIXEL2: JP LB4_894E -> JR (the next override, bound by fall-through) | -1 | 0 |
+Totals against master 607d286: cb.py code 64362 -> 64096 (-266), data 21418 (same).  KZ4=1 (KZRES7=-2000) link: banks 4-6
+segs 16013 + 15458 + 15658 = 47129 -> 15658 + 15270 + 15739 = 46667 (-462), fixed data 20820 -> 21066 (+246, the
+partition moves private data), bank 7 19071 -> 19021; all four banks + fixed 87020 -> 86754 (-266).  kzpart's
+estimate with data and thunks: [15343, 15586, 15567, 18307] -> [14746, 15528, 15428, 18312].  Gate POISON=0 58829 ->
+58831 (+2), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00811 s00819
+IDENTICAL through their full length on the final build (own live masks).
+Debugging note: czbar1 (bar 11's entry, no cache write) first lacked the POP of its data pointer: WILD at iteration 1
+(a RET into the runtime); replays of that build also stopped at iteration 1 yet printed "IDENTICAL through 1
+iterations" -- check each replay's iteration count against its events, not only the verdict word.
+Priced and left: SPS2's 64-byte quotient table as (13 n) >> 6 (exact for n < 64; 12 bytes, +17 NOPs a call, 2 calls/iter:
+1.7 B/NOP); the compass dot table (32 bytes) as 8 masks AND a per-row colour pattern (&FF, or &5F / &AF by row parity:
+exact) saves ~14 bytes net but changes C at CPIX's exit, which the compass cache keeps; TIDY's two NORM copy-in/out
+blocks as one routine (3.4 B/NOP); LL48's nine log patches (~2 B/NOP); the M% key tests' carry-keeping AND (_nzand,
+3 copies) as a helper (~5 bytes).  The cold code in these files has now had four peephole/census rounds; the static
+scans this round (adjacent byte-pair stores, stores with no reader anywhere, JP -> JR, 3+-fold repeated shapes) found
+only the items above.
