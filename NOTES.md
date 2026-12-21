@@ -2742,6 +2742,8 @@ Second pass (same role, on master b604648, merged with 3075ec3):
   IX and IY live after every NOISE call (conservative: unknown callees), so not provable cheaply.
 - Sessions on the merged build (8be2c0a): all 36 replayable cov sessions and s00592 s00629 s00633 IDENTICAL, each with
   its live-mode line and its end iteration equal to its event count.
+- Merged with master d148a02 (shipsB6 R9): gate POISON=0 59047 (master 59042), live+POISON pass, farcheck 0 / --all 0,
+  39 sessions IDENTICAL through their full length (live-mode lines, end iteration = event count).
 
 
 ## Ships, frame layer and planet files for size, round 9, 14 December 2026 (role shipsB6, non-writer code, on master 607d286)
