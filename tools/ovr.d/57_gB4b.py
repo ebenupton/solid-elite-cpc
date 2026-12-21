@@ -407,7 +407,8 @@ JR NZ,LB4_9819
 LB4_9833:
 RET''')
 
-# ---- EX2, DOEXP, PTCLS/PTCLR (explosion cloud), EXS1. The cloud's random steps call DORND (its body is the
+# ---- EX2, DOEXP, PTCLS/PTCLR (explosion cloud), EXS1.  (R9) frump (&CA6, the cloud counter's copy) is not stored: no code reads it (the
+# BBC source: "the number is never actually used"; it is not in the commander file). The cloud's random steps call DORND (its body is the
 # 6502's in-line copy) after clearing the carry.  (size) COL from coltabl is not set per particle: the cloud is only
 # drawn in record mode (QQ11 = 0 in flight), where PIXEL's H_DOT hook takes the dot to the frame layer and COL is
 # not read (the sessions' dead-store census: 33,110 stores, none read).
@@ -441,7 +442,6 @@ LD (0x79),A
 LD HL,(0xBD)
 INC HL
 LD A,(HL)
-LD (0x0CA6),A
 ADC A,4
 JR C,LB4_9848
 LD (HL),A
