@@ -431,7 +431,7 @@ src='\n'.join(rtA+bodyA+imt+body+_fcode+[f' ASSERT LOW({e})==0' for e in sorted(
 src=src.replace('zstack','0x3E00').replace('zswap','0x0300')
 open(OUT+'elite.asm','w').write(src+'\n')
 open(OUT+'loadmap.txt','w').write('\n'.join(loadmap)+'\n')
-r=subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
+r=subprocess.run([os.environ.get('SJASMPLUS','/Users/ebenupton/lander_cpc/tools/bin/sjasmplus'),'--nologo','--msg=war','--sym='+OUT+'elite.sym','--lst='+OUT+'elite.lst',OUT+'elite.asm'],capture_output=True,text=True)
 print((r.stdout+r.stderr)[-900:])
 # (step 3) row-31 thunk copies: on the stock layout every copy is the same bytes (a thunk goes on in the copy of the bank
 # its OUT maps at &4000); on the 512K layout the copies differ only in the configuration constants
