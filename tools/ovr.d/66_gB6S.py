@@ -896,19 +896,18 @@ RET''')
 # ---- F_GUN (B6 9A2A): CNT = A, Y = A + A/2, XX20 = Y + 6, V = XX0 + 20 (carry from its high byte), A = Y.
 # F_BOMB (9A46): F_BX/F_BY = BOMBTBX/BOMBTBY (10 + 10 bytes, both pairs adjacent), X = f_bomb = &FF.
 O('B6',0x9A2A,0x9A5B,'''LD (0x8A),A
+LD L,A
 SRL A
-LD HL,0x8A
-ADD A,(HL)
+ADD A,L
 LD E,A
 ADD A,6
 LD (0x8E),A
 LD HL,(0x36)
-PUSH DE
-LD DE,20
-ADD HL,DE
-POP DE
-LD (0x3A),HL
 LD A,E
+LD E,20
+ADD HL,DE
+LD E,A
+LD (0x3A),HL
 RET
 LB6_9A46:
 PUSH DE
