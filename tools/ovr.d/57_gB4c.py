@@ -565,7 +565,7 @@ JP zacc_clr6''')
 # no PIXEL there), else the dot (or two rows when ZZ < 80) straight into the CPC screen.
 # Exit as the 6502: A = the last screen byte written, X = x AND 3, Y kept.  (63_data's ylookup site at 895E is in here.)
 # (R6) hdA (M 2F54, H_DOT's copy of A) is not stored: nothing reads it (G_PDOT takes A) and it is in no snapshot.
-refs['M'].add(0x2F54); refs['B4'].add(0x8259)
+refs['B4'].add(0x8259)
 _O('B4',0x894E,0x89B2,'''@J LM_2838
 LB4_8951:
 LD D,A

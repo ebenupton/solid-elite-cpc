@@ -4,7 +4,6 @@
 refs['M'].add(0x36B2)      # QQ16 (digrams)
 refs['M'].add(0x3808)      # UNIV
 refs['B4'].add(0x9834)     # QQ18IX
-refs['B4'].add(0x9994)     # coltabl
 refs['B4'].add(0xA37D)     # spasto
 refs['HZ'].add(0xC000)     # XX21
 refs['HZ'].add(0xC042)     # E%

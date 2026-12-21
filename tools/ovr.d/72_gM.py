@@ -3201,7 +3201,7 @@ JR LM_2BE1''')
 # ---- H_PTCLS/H_PTCLSE/H_DOT (M 2F22-2F54), NEWBRK/BRBRLOOP (M 2F56-2F79, falls into 11_disc's @JX), and the
 # single instructions between overrides: RTS at M 282A, MA3's LDX #0 (M 3111), MAL2e (M 312C), FEED/MT16 (M 74CA,
 # MT16's operand is x6z's OM_74CD byte)
-refs['M'].update((0x2F54,0x2F55,0x2F13))
+refs['M'].update((0x2F13,))
 O('M',0x2F22,0x2F54,'''CALL gmqgd
 SCF
 LM_2F2A:

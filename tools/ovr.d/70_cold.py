@@ -2564,7 +2564,7 @@ LD (HL),A
 RET''')
 
 for _a in (0x9645,0x976B,0x976C,0x97A6,0x97AC,0x97BE,0x97DE): refs['B7c'].add(_a)
-for _a in (0x2F1E,0x2F13,0x2F55,0x374A,0x3749): refs['M'].add(_a)
+for _a in (0x2F1E,0x2F13,0x374A,0x3749): refs['M'].add(_a)
 
 # ---- B7c MT26 (read a line: OSW0L..OSW06; the BIT-skip bytes become jumps), 95F4-9645 (RLINE's data stays)
 O('B7c',0x95F4,0x9645,'''LD A,(0x11)

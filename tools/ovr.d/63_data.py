@@ -67,7 +67,15 @@ for _r in (('B6',0xB804,0xB836),   # f_zsv: F_FRAME's keep of &06-&27 and FZ's &
            ('B6',0x92BE,0x92C2),   # pad
            ('B6',0xAA8C,0xAA8F),   # l7_off
            ('B7',0xB572,0xB575),   # pad
-           ('B6',0x8D64,0x8D67)):  # f_cxh
+           ('B6',0x8D64,0x8D67),   # f_cxh
+           # (cold R9) whole fixed chunks no code names (link.log "nouser"), each its own chunk, so no neighbouring
+           # label's block read can reach it (chunks are placed apart); their 6502 readers are all replaced:
+           ('M',0x2F54,0x2F56),    # hdA, stackpt (H_DOT's copy of A, SVE's stack byte: R6, unread)
+           ('M',0x2683,0x2684),    # gA (gback's, gone in R7)
+           ('M',0x3C7D,0x3C80),    # fkn, fki, fkrb (the BBC's FILLKL/fkdet column scan: native zfill)
+           ('B4',0x9992,0x9998),   # exlook, coltabl (DOEXP's: the cloud is native, COL not set per particle)
+           ('B4',0x9AF9,0x9B00),   # cpox .. cpsc (COMPAS's old-dot cache: the native COMPAS XORs its dot away)
+           ('B4',0xA7AC,0xA7AE)):  # buf (KTRAN's head: a key logger left over from the 6502SP version)
     DROP(*_r)
 # (regfix2) lv_defh (B4 &BC19-&BC1B) is NOT unread: L_SUN's ls_r0 (54_b4y, LB4_BBE4) copies LVL/LVH's defaults by one
 # 6-byte LDIR from LB4_BC16 (lv_defl), so lv_defh is read through lv_defl's label.  ls_r0 runs only when LV is not
