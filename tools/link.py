@@ -204,8 +204,7 @@ for mp in ORDER:
     for c in allc[mp]: c.size=csize(c)
 code=[c for mp in ORDER for c in allc[mp] if c.kind=='code']
 data=[c for mp in ORDER for c in allc[mp] if c.kind=='data']
-# runtime variables that need no particular place: fixed data (no users: fixed RAM), out of the runtime's area
-_rtv=Chunk('data','RT',0x0101); _rtv.lines=['zcmd:',' DS 80,0']; _rtv.size=80; data.append(_rtv)
+# (R9: the runtime's one such variable, DOSCLI's 80-byte copy zcmd, is gone: zdos reads the command in place, 11_disc)
 for _xa,_xl,_xf in XDATA:
     _xc=Chunk('data','X',_xa); _xc.lines=list(_xl); _xc.size=csize(_xc); data.append(_xc)
     if _xf: _xc.force=True

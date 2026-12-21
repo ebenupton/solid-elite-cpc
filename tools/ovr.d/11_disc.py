@@ -4,20 +4,23 @@
 # a disc command runs in direct mode, and the first record-mode frame after it (f_enter2, 67_gB6F) forgets them
 # (f_hwr = f_hw2r = 0), as the BBC's f_enter does after using them as its buffer.
 RTX.append(r'''
-zdos:
+zdos:                   ; DE = the command (DOSCLI's string, in fixed RAM: see DOSCLI below)
     DI
+    PUSH DE
     CALL zmoton
     LD A,0xC1
     LD (zsec),A
     LD A,39
     CALL zseek          ; (ztrk = 39)
     CALL zrd
-    LD A,(zcmd)
+    POP HL
+    LD A,(HL)
+    LD (zcmdl),A
     CP 'C'
     JP Z,zcat
     CALL zname
     CALL zfind          ; Z: HL = the entry, C = its slot
-    LD A,(zcmd)
+    LD A,(zcmdl)
     JR NZ,zdnew
     CP 'L'
     JR Z,zload
@@ -75,7 +78,8 @@ zdnf:
     EI
     LD HL,zdnfm
     LD (0xFD),HL
-    @J  LM_2F56
+    JP LM_2F56          ; (R9) plain: NEWBRK reads the message through (&FD) with its own segment mapped, so zdnfm
+                        ; must be in NEWBRK's segment (the plain JP binds them; an @J left it to the layout)
 zdend:                  ; (B, C, D, E: DOSCLI's override zeroes them after @C zdos)
     CALL zmotoff
     EI
@@ -120,8 +124,7 @@ zcat4:
     CALL znext
     DJNZ zcat1
     RET
-zname:                  ; znam := the name after ":d." (dir prefix kept), padded with spaces
-    LD HL,zcmd
+zname:                  ; znam := the name after ":d." in the command at HL (dir prefix kept), padded with spaces
 zname1:
     LD A,(HL)
     INC HL
@@ -318,23 +321,21 @@ zcb: DB 0,0
 ztrk: DB 0,0
 zsec: DB 0,2,0,0x2A,0xFF
 znam: DS 16
+zcmdl: DB 0
 zbuf EQU LB6_B604
 ''')
 refs['M'].add(0x22C8)
 refs['B6'].add(0xB604)   # (zbuf)
-# DOSCLI: copy the command somewhere every segment can see, then the native handler
+# DOSCLI: the native handler, given the command's address in DE.  (R9) The four command strings (CAT, DELETE, SAVE,
+# LOAD: B7c 97A6-97F5, one data chunk) are in fixed RAM, so zdos reads them whatever segment is mapped: their
+# address is stored as data (XDATA below), which puts the chunk in fixed RAM (link.py, kzpart).  Was: a copy of the
+# string into zcmd (link.py's 80 fixed bytes) by a loop here.
+XDATA.append((0xEF20,['zdcmds:',' DW LB7c_97A6'],False))
+XASSERT.append('LB7c_97AC==LB7c_97A6+6 && LB7c_97BE==LB7c_97A6+24 && LB7c_97DE==LB7c_97A6+56')
 O('B7c',0x98E7,0x993B,'''LD A,0x80
 LD (LM_22C8),A
-LD H,E
-LD L,C
-LD DE,zcmd
-zdc1:
-LD A,(HL)
-LD (DE),A
-INC HL
-INC DE
-CP 13
-JR NZ,zdc1
+LD D,E
+LD E,C
 @C zdos
 LD BC,0
 LD DE,0

@@ -110,7 +110,9 @@ LD H,(HL)
 LD L,A
 LD A,E
 RRCA
-LD A,(HL)
+EX DE,HL
+@C gbs_rd
+LD D,0
 CPL
 JR NC,$+4
 XOR 5
@@ -478,6 +480,13 @@ ADD HL,DE
 CP (HL)
 JR C,$+3
 LD (HL),A
+; (wr9) the flare's back-buffer accesses are one piece, gbs_rd (a probe's byte, DE = its address) and gbs_wr (a
+; row's span ORed in), reached only by @C / @J: the rest of R_FLARE need not sit beside the screen (bank 7)
+@J  gbs_wr
+gbs_rd:
+LD A,(DE)
+RET
+gbs_wr:
 LD L,E
 LD H,HIGH zrl
 LD A,(0x27)

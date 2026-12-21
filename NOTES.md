@@ -2627,6 +2627,105 @@ replayable cov sessions and s00592 / s00629 / s00633 (own live masks).
 - Checks of step 4b merged with master 01f8958 (KZ4=0, the 512K build: the splits relayout it): gate POISON=0 58,829
   (-24), live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
 
+## Cold code R9: DOSCLI's copy gone, the entry flags TT27 and DETOK never read (role cold, round 9, 21 December 2026, on master 607d286)
+Files: 11_disc 70_cold, and tools/link.py (one line: the RT chunk zcmd).  Target: bytes in banks 4-6 (KZ4) and fixed RAM.
+Earlier rounds left the cold UI at ~1.0-1.3 Z80 bytes per 6502 byte (scratch ovsz.py over the listing); a gate PROFCNT
+run shows 72_gM's never-run code (docking computer, STARS2/6, ISDK, TACTICS' rare paths, ~2.3K) is as tight as the
+cold screens.  Two structural leads paid:
+| change | cb.py | fixed RAM | gate |
+|---|---|---|---|
+| master 607d286 | code 64362 data 21418 | free after packing 513 | 58829 |
+| DOSCLI copied its command (CAT/DELETE/SAVE/LOAD, B7c 97A6-97F5) into link.py's 80-byte RT chunk zcmd for zdos.  The four strings are now fixed data themselves (an XDATA word zdcmds = LB7c_97A6, an address stored as data, makes link.py and kzpart fix the chunk; XASSERT keeps its four labels one block) and zdos takes the address in DE (DOSCLI: LD D,E : LD E,C; thunks pass DE), keeps it on the stack over the motor/seek/read, and keeps the command letter in zcmdl.  zcmd and DOSCLI's copy loop gone | code -13, data -78 | +78 free | 58829 |
+| zdnf's jump to NEWBRK is a plain JP: NEWBRK prints "File not found" from (&FD) = zdnfm, an RTX label, with its own segment mapped; with @J they shared a segment only by the layout's luck (a latent bug of the kind farcheck cannot see: an address stored to memory) | 0 | | |
+| TT27 (B4 9747 and its entries 9742/973C/963B/9637, 70_cold's 8730/8733/8740/8F0D/czp2/92BC) reads no entry flag for A >= 10: its first EX AF,AF' parks them and CP 10 sets its own; every A >= 10 path (ex, QQ16, the plain characters) sets the carry before any reader.  DETOK (B7c 8124) hands its entry flags to its exit only for an empty token (AF' at DTEX); TKN1's empty tokens are 4, 25, 111-114, 198, 199, 214 (RUTOK has none), and DETOK2's MT calls get SRL's carry.  So carry keeps before such calls with A a constant >= 10 (a non-empty token for DETOK) are dead: STATUS's flag tests (INC A : DEC A -> OR A, EX AF,AF' round ADD HL, CP &32 : CCF, CP 117 : CCF), refund's EX AF,AF' and INC A : DEC A (no et* site reads its exit carry), TT25/TT210/TT219/DETOK2/DOENTRY/SVE/BRIEF SCFs and CCFs, EQSHP/qv's CP : CCF before B4 8CB3 (starts XOR A), PDESC's second RUGAL load (kept in C) | code -35 | | |
+Totals: cb.py code 64362 -> 64314 (-48), data 21418 -> 21340 (-78); fixed RAM +78 free; gate POISON=0 58829 (0 NOPs
+spent), live+POISON pass; farcheck 0 (456 far sites) / --all 0 (1219).  KZ4 (KZRES7=-2000): banks 4-6 with data and thunks
+15343/15586/15567 -> 15408/14761/15678, bank 7 18307 -> 18299, fixed data 19721 -> 20322: the partition moved data
+between banks and fixed RAM, so per bank the change is lost in its noise; banks 4-7 + fixed 84524 -> 84468 (-56).
+Sessions: all 36 replayable cov sessions and s00592 s00629 s00811 IDENTICAL on this build (frozen copy, own live masks,
+each with its live-mode line).  The disc path: sc1, sv1, sv2, pc1 replayed again with PROFCNT: zdos ran 11 times
+(SAVE 7, LOAD 4; zname/zfind each time), all IDENTICAL.  CAT, DELETE and "File not found" (zcat, zdnew, zdnf) are run
+by no session; their changes are zdos's shared head (command from DE) and zdnf's plain JP.
+Priced and left (leads for other owners):
+- the same TT27/DETOK fact holds in 57_gB4*/45_hot callers (logicB4's files): SCF/CCF/INC-DEC carry keeps before a TT27
+  with a constant A >= 10 are dead.  Not before NOISE (LM_29C3 returns at once with the entry carry when sound is off)
+  or pr2/TT11/TT26/pr5 (read it).
+- row 31 of the screen banks, blocks 0-6: on the stock layout each bank keeps whole 64-byte blocks for the thunk copies
+  (KZRES46), but zret/zfN use 32 of each block's 64 and the zc thunks fill blocks 2-6 only as ZDP/ZCP need.  Read-only
+  data copied there (as SCR31 does for block 7) costs nothing in banks 4-6: DETOK's zhx (70) and ex's zqx (37) would
+  leave the banks.  A link_tail change (link owner's).
+- nouser fixed bytes M 2F54-2F55 (hdA, stackpt), M 2683 (gA), M 3C7D-3C7F (fkn, fki, fkrb): 6 bytes, a 63_data DROP each.
+- NOISE's table lookups by IX/IY (~12 bytes): every caller's IX/IY would have to be dead after it (not checked).
+- Huffman text (bank 1's hole, 3583 of 3584): an order-0 optimum is 3391 bytes and pair merging (BPE) gains under 5%:
+  the tokens already carry the text's structure.
+
+
+
+## Bank-7 writer code shrunk and split from its logic (role wr9, 14 December 2026, on master eaee1f6)
+Goal (docs/BANKING.md step 4, NOTES above): less code that must sit in bank 7 beside the back buffer.  Measures, from a
+KZ4=1 link with a scratch dump of kzpart's pinned units (tools/scrw.txt's bank-1 labels): M1 = kzpart's "KZ4 pins: bank 7"
+(whole bound units); M2 = the step-4 hand-split view (raster units B5d/B5/A whole, other maps only the link pieces that
+hold a bank-1 label).  Before: M1 26,514, M2 16,337 (the step-4 estimate's 17.2K less unit 10's B5d head and SMC sharing).
+| change | M1 | M2 | gate POISON=0 |
+|---|---|---|---|
+| master eaee1f6 | 26,514 | 16,337 | 58,853 |
+| szqx one page, no szyp (22_raster3 _wr9_szq): szw's row-base operand is the real zrl/zrh base, the strip's first byte HIGH(szqx)[x] OR the base's low byte (+2 NOPs a strip, ~98/iter); the row-base loads read zrl directly (-1 NOP, ~55/iter); the szwx/szkx tails OR (HL) (+1).  -768 (szqx pages 1-3) -192 (szyp); hole 5's blocks follow szcol as plain code | 25,555 | 15,378 | 59,017 (+164; 5.8 B/NOP) |
+| R_FLARE (66_gB6S): its two back-buffer accesses in one piece, gbs_rd (a probe: LD A,(DE), @C) + gbs_wr (a row's span ORed in, @J from gbs_row1); the rest (~830 bytes) has no screen access | | | |
+| f_glyph (60_frame): the font-to-screen loop gzgw is its own piece, @J with BC = screen, DE = font, IXL = lines, IXH = mask (fzv_gm, was fzgm_m's patched AND); the text map (~630 bytes) leaves | | | |
+| k_settle (57_gB4c): its screen read gk_rd (LD A,(BC)) moved into gk_zone's piece, @C; gk_ztt/gk_settle/gk_full and the meridian unit (7.2K) are unpinned | 18,960 | 13,663 | 59,010 (-7) |
+| zsw_px after stw_cnew's JP (22_raster3): the stars text ended in a 7-byte routine, under PIECEMIN, so R_DISC2 (65_gB6B5, cold, ~940 bytes, no screen access of its own) fell into the stars unit | 17,959 | 12,662 | |
+| R_POLY (20_raster): phase A (edges, clipping, LA_81C8..LA_8D98, ~2K) reaches phase B by @J zpb_in (edge pointers in BC/DE; zpb_in moves them to BC'/DE' and fills zpbt itself); OA_8122/OA_8125 live with phase A | | | |
+| f_sight2 (60_frame): the vertical arms (hzvarm, the sight's own writes) are the piece fzsg_arm, @J with C = mask; fzsg_spn moved up so nothing plain-references it | 15,971 | 10,464 | 58,992 |
+Totals: M1 26,514 -> 15,971 (-10,543), M2 16,337 -> 10,464 (-5,873); real bytes removed (code + tables) ~980 (link
+"code bytes" and the szqx/szyp pages); gate POISON=0 58,853 -> 58,992 (+139 of the 300 allowed).
+For the banking agent (link side): the splits are @C/@J sites, so on the stock layout they are far: per iteration about
+0.34 phase-A -> phase-B jumps (polygons), 0.47 glyphs, 0.12 sight redraws (~50 far crossings' worth of NOPs);
+R_FLARE / k_settle are 0 in the gate.  tools/scrw.txt was edited by hand for the renamed access labels (gbs_v2 ->
+gbs_rd, gbs_dr -> gbs_wr, gk_v0 -> gk_rd); the other labels' instructions did not move.  Data the logic shares with
+a writer piece still binds units where a plain reference remains (gk_zone carries the k_ words gc_kta..gc_kdr that
+k_pre/k_settle read: that is why its piece shows 105 bytes; the k_ words could go to fixed RAM).
+Left: unit 108 (the disc window, 8.1K) holds cold two-colour row paths (rzp/rzq/rze ~500 bytes, 0 in the gate),
+r7_crep (LB5d_8C3F/8D06, 437 bytes, 0.06/iter) and B5 bits bound by plain CALLs; making those @C and giving them
+register-only interfaces would take another ~1K out of bank 7.  The stars unit (1.2K) is hot and unrolled.
+After merging master 607d286 (bankimpl step 4b: B6/meridian splits, tools/b7x.txt), with the step-4b measure (KZ4=1):
+- KZRES7=-2000 (bank 7 allowed 18,200): pins 18,188 (master; 17,204 without the B7X runs) -> 13,326 here (no B7X run
+  is pinned any more: gk_ztt/LB7_B605 hold no screen access, gbr_* left the stars unit); bank 7's placed code
+  17,572 -> 16,794 (the partitioner fills the room with unpinned raster code).
+- KZ4=1 at the default limits now LINKS (it was NO ROOM): banks 4-7 code [15048, 14996, 15093, 15754] of 15,129 x 3 /
+  15,769 (kzpart's retry with KZLIM 15769), segs after packing [15213, 15164, 15300, 15995], runtime KZFRES 89, elite.lst
+  0 errors.  Only the link was checked (STOCK=1 runs need steps 5-7); the margins are small (bank 4 +81 bytes of data
+  room), so the other roles' grind in banks 4-6 still matters.
+Checks on the merge with 607d286: gate POISON=0 58,999 (master 58,829: +170), live+POISON pass, farcheck 0 / --all 0,
+all 36 cov sessions and s00592 / s00629 / s00633 IDENTICAL (emu/cpca, own live masks, each with its live-mode line).
+
+## Flight logic, ship AI, lighting, dials and B4 for size, round 9 (role logicB4, 14-21 December 2026, on master 607d286)
+Files as rounds 3-8.  Target: what lands in banks 4-6 (KZ4=1).  Angle: repeated parametrised structure in cold code
+(the DIALS bars), never-read stores (the BBC source's own "never used" notes), and peepholes the earlier scans missed.
+| change | cb.py bytes | NOPs/iter |
+|---|---|---|
+| DIALS (51_b4dials): a bar whose source changed (~0.13/iter) is handed to czbar by one CALL and the data after it (SC's high nibble + shifts + kind; then t, b by kind); czbar writes the gr<i> CP-operand cache 6 bytes before its return address (asserted per site), sets SC / &CC0 / &CBE / &CBF and calls bzqdil, which makes the clamp, colour and length tests itself (the g4s_dj length JRs, their 9 g4s_tab entries, czdl6/czdlK/czdlE1/czcl33 gone) | -165 | ~+5 |
+| DIALS: the energy banks (&CC4, &CC3, &CC2 = 32 each while it lasts, the rest to bar 11) by a 3-step loop; &CC1 (never read) not stored | -37 | 0 |
+| DIALS: bzqdil and bzqdil2 share the span code (k = 3 / 5 in B; a changed colour or an unset &FF cache is the full span through the same code: C = 0, A = 32 - k) and fall into bzqdseg (no CALL/RET); &CB1 / &CAF / the colour are written before the length compare (workspace only bzqdseg reads) | -56 | ~-3 |
+| DOEXP: frump (&CA6) not stored: no code reads it (BBC source: "never actually used"; not in the commander file) | -3 | 0 |
+| TT66: COL / &11 by one LD HL,&FF0B : LD (&10),HL | -4 | 0 |
+| PIXEL2: JP LB4_894E -> JR (the next override, bound by fall-through) | -1 | 0 |
+Totals against master 607d286: cb.py code 64362 -> 64096 (-266), data 21418 (same).  KZ4=1 (KZRES7=-2000) link: banks 4-6
+segs 16013 + 15458 + 15658 = 47129 -> 15658 + 15270 + 15739 = 46667 (-462), fixed data 20820 -> 21066 (+246, the
+partition moves private data), bank 7 19071 -> 19021; all four banks + fixed 87020 -> 86754 (-266).  kzpart's
+estimate with data and thunks: [15343, 15586, 15567, 18307] -> [14746, 15528, 15428, 18312].  Gate POISON=0 58829 ->
+58831 (+2), live+POISON pass, farcheck 0 / --all 0; all 36 replayable cov sessions and regress s00592 s00811 s00819
+IDENTICAL through their full length on the final build (own live masks).
+Debugging note: czbar1 (bar 11's entry, no cache write) first lacked the POP of its data pointer: WILD at iteration 1
+(a RET into the runtime); replays of that build also stopped at iteration 1 yet printed "IDENTICAL through 1
+iterations" -- check each replay's iteration count against its events, not only the verdict word.
+Priced and left: SPS2's 64-byte quotient table as (13 n) >> 6 (exact for n < 64; 12 bytes, +17 NOPs a call, 2 calls/iter:
+1.7 B/NOP); the compass dot table (32 bytes) as 8 masks AND a per-row colour pattern (&FF, or &5F / &AF by row parity:
+exact) saves ~14 bytes net but changes C at CPIX's exit, which the compass cache keeps; TIDY's two NORM copy-in/out
+blocks as one routine (3.4 B/NOP); LL48's nine log patches (~2 B/NOP); the M% key tests' carry-keeping AND (_nzand,
+3 copies) as a helper (~5 bytes).  The cold code in these files has now had four peephole/census rounds; the static
+scans this round (adjacent byte-pair stores, stores with no reader anywhere, JP -> JR, 3+-fold repeated shapes) found
+only the items above.
+
 ## Ships, frame layer and planet files for size, round 9, 14 December 2026 (role shipsB6, non-writer code, on master 607d286)
 Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3, the non-writer code only (the writers
 of tools/scrw.txt and what the bank split keeps with them in bank 7 were the writer grind's).  Base: cb.py code 64362 +
