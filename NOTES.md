@@ -2742,3 +2742,44 @@ Second pass (same role, on master b604648, merged with 3075ec3):
   IX and IY live after every NOISE call (conservative: unknown callees), so not provable cheaply.
 - Sessions on the merged build (8be2c0a): all 36 replayable cov sessions and s00592 s00629 s00633 IDENTICAL, each with
   its live-mode line and its end iteration equal to its event count.
+
+
+## Ships, frame layer and planet files for size, round 9, 14 December 2026 (role shipsB6, non-writer code, on master 607d286)
+Files: 64_gB6A 65_gB6B5 66_gB6S 67_gB6F 63_data 30_planet 31_planet2 32_planet3, the non-writer code only (the writers
+of tools/scrw.txt and what the bank split keeps with them in bank 7 were the writer grind's).  Base: cb.py code 64362 +
+data 21418; KZ4=1 KZRES7=-2000 link: segs [16013, 15458, 15658, 19071], fixed data 20820; gate POISON=0 58829.
+Where my files land in the KZ4 link (code bytes by output file, the base): 30_planet 3764 and 32_planet3 1364 (bank 5),
+31_planet2 152 (pm_isqrt, bank 5) + 842 (PF_HOOK, pf_tilt: bank 7 only because KZRES7=-2000 lets kzpart fill bank 7;
+they are not pinned), 67_gB6F ~2.2K (bank 6) + fixed, 66_gB6S ~1.5K across banks 4-6 (f_slot, F_PDOT, F_DSTAR, f_winding,
+the hangar), 64_gB6A and 65_gB6B5 bank 7 / fixed (the writer grind's).
+| change | cb.py code | NOPs/iter |
+|---|---|---|
+| f_ship's and f_proj0's identical heads (slot -> C, IX, type E, F_SX4, the FC_MINVIS compare) as one subroutine gbf_sh (67_gB6F; the plain CALL binds 8FC7 and 9857 into one unit, as kzpart had them) | -11 | ~+2 (0.24 calls/iter) |
+| f_ship's last XOR A before fsh_face (60_frame's 9026/9031 loads A at once: dead) | -1 | 0 |
+| f_direct0's two 21-byte clears (&0FD0 R_SS, &1DC0 F_DSS) as one loop called once and fallen into (its tail A = 0, C = &FF runs twice) | -4 | 0 (cold) |
+| F_GUN: A + A/2 with the original in L (not LD HL,&8A : ADD A,(HL)); V = XX0 + 20 by LD E,20 : ADD HL,DE with Y parked in A (not PUSH/POP DE), the exit's LD A,E gone (A = Y already) | -4 | 0 (cold) |
+Step 1 (g1): cb.py code 64362 -> 64344 (-18), data 21418 (same); KZ4 link segs [15973, 15458, 15642, 19012], fixed data
+20917 (the four banks + fixed data 87020 -> 87002: the partition moves bytes between banks and fixed data, the sum is the
+code saved); gate POISON=0 58833 (+4, layout), live+POISON pass, farcheck 0 / --all 0; all 36 sessions/cov with a live.dead
+and s00592 / s00811 / s00819 IDENTICAL through their full length (emu/cpca on a frozen copy of the build, own live masks).
+Looked at and left (this round's prices; the hot planet code runs 1-9 times an iteration, so a CALL or a loop in place of
+an inline copy costs 1-10 NOPs/iter for every ~5-15 bytes):
+- PC_ROWS' two row-side copies (333 bytes each, rows in C / B, exits zkU / zkE) as one: by CALL/RET ~1.8 B/NOP; by swapping
+  B and C around the up side with the exit telling the sides apart by B < C, +~16 NOPs a row (~17 rows/iter) and k = 0
+  ambiguous: no.
+- vzflush's 24 LDI as LDIR (-43 B, +24 NOPs, 0.94/iter) or LDI x8 loops (-26 B, +11): 1.8-2.4 B/NOP.  pct1's two unrolled
+  thresholds as a loop (~-55 B, ~+40 NOPs).  zfnorm / zfnormv share all but their last branch (~-17 B), but only by a
+  test per call (6/iter) or by sending zfnormv's zero numerator through zfdz (changes zfas's pzv_vs and the exit registers).
+  ztr's four window tests by a ztlc+ztrc helper (-8 B, ~+7 NOPs).
+- Ship blueprint edges (the solid build reads no edge list): the upstream blueprints already have none (each faces offset
+  equals its edges offset), so nothing to drop.  F_HW/F_HW2, F_TM, F_SR, F_RP: all read (the disc rows, f_enter's border
+  copy, the text map, the face levels, F_FRAME's record copy of &9C-&A4 and &24-&37).
+- f_lines' two loops as one body (cold, never in the gate): patching three (IX+d) displacements and the base costs about
+  what it saves.
+- Merged with master b604648 (cold R9, wr9, logicB4 R9): cb.py code 63134 (master) -> 63116 (-18), data 21340 (same); KZ4=1
+  (default limits, links now) segs [16556, 15177, 15749, 17148] fixed data 21085 (master) -> [16422, 15377, 15657, 17201]
+  fixed data 21040: banks 4-6 47482 -> 47456 (-26), bank 7 +53, fixed data -45, all -18.  Gate POISON=0 59008 (master's wr9
+  merge 58999), live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL on the merged build.
+- Merged again with master 3075ec3 (dropaud: F_FRAME keeps K3/K4 again): cb.py code 63150 (master) -> 63132 (-18); KZ4=1 the
+  same partition as master's, segs [16556, 15177, 15765, 17148] -> [16556, 15177, 15747, 17148] (bank 6 -18), fixed data 21085
+  both.  Gate POISON=0 59042, live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL.

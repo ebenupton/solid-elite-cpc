@@ -170,17 +170,10 @@ JR gbf_s8''')
 
 # ---- f_ship up to the face loop (8FC7-9026): A = the slot; far (> FC_MINVIS) -> f_sdot; the face and detail tables,
 # levels pointer and face count; f_proj, f_behind (carry: hidden -> return); a dot as well when F_SZH >= FC_DOTZ;
-# A = 0 and on into fsh_face (60_frame: 9026 jumps to 9031); (R6) f_f (B6 8FC3) is not stored: nothing reads it (the face loop counts in registers)
-O('B6',0x8FC7,0x9026,'''LD C,A
-LD (LB6_8FC1),A
-LD IX,LB6_801A
-ADD IX,BC
-LD E,(IX+0)
-LD A,(IX+60)
+# on into fsh_face (60_frame: 9026 jumps to 9031, which loads A: (R9) the 6502's A = 0 is not kept); (R6) f_f (B6 8FC3) is not stored: nothing reads it (the face loop counts in registers)
+O('B6',0x8FC7,0x9026,'''LD (LB6_8FC1),A
+CALL gbf_sh
 LD (LB6_8FC4),A
-LD HL,LB6_A76A
-ADD HL,DE
-CP (HL)
 JR Z,gbf_s1
 @J NC LB6_8F37
 gbf_s1:
@@ -223,8 +216,7 @@ ADD HL,DE
 CP (HL)
 JR C,gbf_s2
 @C LB6_8F37
-gbf_s2:
-XOR A''')
+gbf_s2:''')
 
 # ---- (shipsB6 R4) the pirates' face lists: FC_S24_F (Cobra Mk III pirate), FC_S26_F (Python pirate) and FC_S15_F
 # (Rock hermit) are their originals' (FC_S11_F, FC_S12_F, FC_S7_F: the asteroid) but for each face's first byte
@@ -311,14 +303,7 @@ DB {",".join(str(x) for x in _gbfprt)}
 # ---- f_proj0 (9857): the nearest ship's projection ahead of time; f_proj (9884): skip when f_si = f_pj (done
 # already: f_pj = &FF), else on into fpj0 (60_frame's 9892 override)
 O('B6',0x9857,0x9892,'''LD A,(LB6_804A)
-LD C,A
-LD IX,LB6_801A
-ADD IX,BC
-LD E,(IX+0)
-LD A,(IX+60)
-LD HL,LB6_A76A
-ADD HL,DE
-CP (HL)
+CALL gbf_sh
 JR Z,$+3
 RET NC
 LD A,C
@@ -338,6 +323,18 @@ LD HL,LB6_9856
 CP (HL)
 @J NZ LB6_9892
 LD (HL),0xFF
+RET
+; (R9) f_ship's and f_proj0's head: A = the slot -> C, IX = F_STYP + slot, E = the type, A = F_SX4[slot], flags of
+; its compare with FC_MINVIS[type]
+gbf_sh:
+LD C,A
+LD IX,LB6_801A
+ADD IX,BC
+LD E,(IX+0)
+LD A,(IX+60)
+LD HL,LB6_A76A
+ADD HL,DE
+CP (HL)
 RET
 '''+_gbfpir)
 
@@ -856,17 +853,14 @@ LD C,0
 LD E,23
 @C LB6_8288
 LD HL,0x0FD0
+CALL gbf_di0
+LD HL,0x1DC0
+gbf_di0:
 LD B,21
 gbf_di1:
 LD (HL),0
 INC HL
 DJNZ gbf_di1
-LD HL,0x1DC0
-LD B,21
-gbf_di2:
-LD (HL),0
-INC HL
-DJNZ gbf_di2
 LD A,B
 LD C,0xFF
 RET''')
