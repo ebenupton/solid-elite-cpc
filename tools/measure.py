@@ -1,6 +1,6 @@
 import re,subprocess,os,sys
 B='/Users/ebenupton/elite_cpc/build/z/'
-SJ='/Users/ebenupton/lander_cpc/tools/bin/sjasmplus'
+SJ=__import__('os').environ.get('SJASMPLUS','/Users/ebenupton/lander_cpc/tools/bin/sjasmplus')
 ms='M B4 B7c HZ B5 B5d B7 A B6'.split()
 defs={}
 txt={}

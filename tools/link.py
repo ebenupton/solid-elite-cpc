@@ -468,7 +468,7 @@ def _fixcode(free_):
             for p_ in _units[ui]: _tl+=conv(p_.lines,-1)
             _tl+=[f'zfcE{ui}:']
         open(_td+'/fc.asm','w').write('\n'.join(_tl)+'\n')
-        subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=none','--sym='+_td+'/fc.sym',_td+'/fc.asm'],capture_output=True,text=True)
+        subprocess.run([os.environ.get('SJASMPLUS','/Users/ebenupton/lander_cpc/tools/bin/sjasmplus'),'--nologo','--msg=none','--sym='+_td+'/fc.sym',_td+'/fc.asm'],capture_output=True,text=True)
         _fs={}
         for ln in open(_td+'/fc.sym'):
             q_=ln.split()
@@ -791,7 +791,7 @@ def _b7x(free_):
             for p_ in r_: _tl+=conv(p_.lines,3)
             _tl+=[f'zbxE{n_}:']
         open(_td+'/bx.asm','w').write('\n'.join(_tl)+'\n')
-        subprocess.run(['/Users/ebenupton/lander_cpc/tools/bin/sjasmplus','--nologo','--msg=none','--sym='+_td+'/bx.sym',_td+'/bx.asm'],capture_output=True,text=True)
+        subprocess.run([os.environ.get('SJASMPLUS','/Users/ebenupton/lander_cpc/tools/bin/sjasmplus'),'--nologo','--msg=none','--sym='+_td+'/bx.sym',_td+'/bx.asm'],capture_output=True,text=True)
         _fs={}
         for ln in open(_td+'/bx.sym'):
             q_=ln.split()

@@ -344,14 +344,25 @@ static void fillkl(int *keys,int n){
     cpc.ram[0][KY19]&=cpc.ram[0][KY6]^0xff;
     cpc.cpu.c=cpc.ram[0][KL];
 }
-static void shot(const char *path) {
+/* SHOTRAW=1: shots are PGMs of the gate array's hardware colour numbers, the border repainted as &1F (no ink of the
+   game's), for tools/shot2png.py (the true CPC palette, cropped to the display); SHOTF may hold a %d (the iteration);
+   SHOTEVERY=n takes one every n iterations.  A shot waits for the next vsync, so it is one whole frame. */
+static int shotraw=0, shotit=0, shotvs=0;
+static void shot(const char *path0) {
     chips_display_info_t di = cpc_display_info(&cpc);
     const uint8_t *fb = di.frame.buffer.ptr; const uint32_t *pal = di.palette.ptr;
     int w = di.screen.width, h = di.screen.height, fw = di.frame.dim.width;
-    FILE *f = fopen(path, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
+    char path[700]; snprintf(path, sizeof path, path0, shotit);
+    FILE *f = fopen(path, "wb");
+    if (shotraw) { fprintf(f, "P5\n%d %d\n255\n", w, h); for (int y = 0; y < h; y++) fwrite(fb + (y + di.screen.y) * fw + di.screen.x, 1, w, f); fclose(f); return; }
+    fprintf(f, "P6\n%d %d\n255\n", w, h);
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { uint32_t c = pal[fb[(y + di.screen.y) * fw + x + di.screen.x]]; fputc(c & 255, f); fputc((c >> 8) & 255, f); fputc((c >> 16) & 255, f); }
     fclose(f);
 }
+/* SHOTMS=ms[,ms...]: shots at those emulated times (SHOTF's %d is then the ms); SHOTSTOP=1 stops after the last */
+static long shotms[64]; static int nshotms=0, shotmi=0;
+static void shotnext(void){ if(shotmi<nshotms){ shotit=(int)shotms[shotmi]; shotpend=(uint64_t)shotms[shotmi++]*4000; } else if(getenv("SHOTSTOP")) stopped=true; }
+static int shotnow(void){ int v=cpc.crtc.vs, r=v&&!shotvs; shotvs=v; if(shotraw) cpc.ga.regs.border=0x1F; return r; }
 static void die(const char *m){ fprintf(stderr,"STOP iter %d tt100 %d: %s  pc=%04x cfg=%02x\n",iter,tt100,m,cpc.cpu.pc,cpc.ga.ram_config); stopped=true; }
 static void sha_like(void){}
 extern void sha1_16(const uint8_t*d,size_t n,char*o);
@@ -472,6 +483,7 @@ static void hook(int id){
               fprintf(asc,"%d %s %s\n",iter,o0,o1); }
             if(cmpfrom>=0&&iter==cmpfrom) cmpon=1;
             if(getenv("TRACEIT")&&iter==atoi(getenv("TRACEIT"))) trace=atol(getenv("TRACEN"));
+            if(getenv("SHOTEVERY")&&iter%atoi(getenv("SHOTEVERY"))==0&&!shotpend){ shotpend=ticks+1; shotit=iter; }
             iter++; if(iter>=maxit) stopped=true; break; }
 #endif
         int c=nextev(); if(c!='M'){die("event mismatch M");fprintf(stderr,"got %s",evline);return;}
@@ -492,7 +504,8 @@ static void hook(int id){
               if(getenv("SCRSTOP")) stopped=true; }
           } }
         if(cmpfrom>=0&&iter==cmpfrom){cmpon=1;}
-        if(getenv("SHOT")&&iter==atoi(getenv("SHOT"))) shotpend=ticks+4000000/25*3;
+        if(getenv("SHOT")&&iter==atoi(getenv("SHOT"))){ shotpend=ticks+4000000/25*3; shotit=iter; }
+        if(getenv("SHOTEVERY")&&iter%atoi(getenv("SHOTEVERY"))==0&&!shotpend){ shotpend=ticks+1; shotit=iter; }
         if(getenv("TRACEIT")&&iter==atoi(getenv("TRACEIT"))) trace=atol(getenv("TRACEN"));
         if(b){ fprintf(stderr,"DIVERGED at iter %d: %d bytes\n",iter,b); stopped=true; return;}
         iter++;
@@ -516,8 +529,27 @@ static int fcok(unsigned pc){ for(int i=0;i<nfc;i++) if(pc>=fc_lo[i]&&pc<fc_hi[i
 static uint32_t *wprof;   /* WPROF=file: memory writes per (segment, address), as RPROF */
 static uint32_t *rprof;   /* RPROF=file: memory reads (not M1) per (segment, address), segment 0 below &C000 */
 static uint32_t *profc;   /* PROFCNT=file: M1 opcode fetches per (segment, pc) (a prefixed instruction counts at each prefix byte) */
+/* BOOT=1 (with DISK=a game disc, tools/mkdsk.py --game): no image is put in; the machine starts from its ROMs, BOOTKEYS
+   (default run"elite and RETURN) is typed from 3s, and when the loader enters the game (an opcode fetch at ENTRY in C0)
+   all 128K is compared with the image the harness would have put in (BOOT: n bytes differ ...); the run then goes on
+   as usual (BOOTSTOP=1 stops it there).  BOOTDUMP=file writes the RAM at that point. */
+static int booting=0; static unsigned bootent; static uint8_t *bootimg; static const char *bootkeys;
+static void bootstep(uint64_t pins){
+    if(shotnow()&&shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); shotnext(); }
+    if(ticks>=12000000ull&&(ticks-12000000ull)%200000ull==0){ uint64_t i=(ticks-12000000ull)/200000ull;   /* a key every 100ms from 3s, held 50ms */
+        if(i/2<strlen(bootkeys)){ if(i&1) cpc_key_up(&cpc,bootkeys[i/2]); else cpc_key_down(&cpc,bootkeys[i/2]); } }
+    uint64_t want=Z80_M1|Z80_MREQ|Z80_RD;
+    if((pins&want)==want&&Z80_GET_ADDR(pins)==bootent&&cpc.ga.ram_config==0){
+        booting=0; long nd=0; int nr=0;
+        for(int k=0;k<8;k++) for(int a=0;a<0x4000;a++) if(cpc.ram[k][a]!=bootimg[k*0x4000+a]){ nd++;
+            if(nr<16&&(a==0||cpc.ram[k][a-1]==bootimg[k*0x4000+a-1])){ int e=a; while(e<0x4000&&cpc.ram[k][e]!=bootimg[k*0x4000+e]) e++; fprintf(stderr,"BOOT: bank %d &%04x-&%04x differs\n",k,a,e-1); nr++; } }
+        fprintf(stderr,"BOOT: entry &%04x reached at %.2fs, %ld bytes of 128K differ from the image\n",bootent,ticks/4e6,nd);
+        if(getenv("BOOTDUMP")){ FILE*f=fopen(getenv("BOOTDUMP"),"wb"); for(int k=0;k<8;k++) fwrite(cpc.ram[k],1,0x4000,f); fclose(f); }
+        if(getenv("BOOTSTOP")&&atoi(getenv("BOOTSTOP"))) stopped=true; }
+}
 static void dbg(void *ud,uint64_t pins){
     (void)ud; ticks++;
+    if(booting){ bootstep(pins); return; }
     if(playmode&&pki<pkn&&(long)(ticks/4000)>=pkt[pki]){ int c=pkc[pki]; if(c>=0) cpc_key_down(&cpc,c); else cpc_key_up(&cpc,-c); pki++; }
 #ifdef AGENT
     if(amode&&!arep&&ticks>=anext){ anext+=80000;
@@ -531,7 +563,7 @@ static void dbg(void *ud,uint64_t pins){
           aio.taps_done+=cq_step(aqf,!agate||polled||anopoll>=100); }
         aqf++; if(!aparked) aio.frame++; }
 #endif
-    if(shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); if(getenv("SHOTSTOP")) stopped=true; }
+    if(shotnow()&&shotpend&&ticks>shotpend){ shotpend=0; shot(getenv("SHOTF")?getenv("SHOTF"):"/tmp/shot.ppm"); shotnext(); }
     if(profs && (!proffl || (lastTTiter>=0 && iter-lastTTiter<=1 && tt100>2))) profs[(uint32_t)curkey + (((uint32_t)curseg)<<16)]++;
     if(wlog>=0){ uint64_t wm=Z80_MREQ|Z80_WR; if((pins&wm)==wm && (lastpins&wm)!=wm && Z80_GET_ADDR(pins)==wlog){ fprintf(stderr,"WL [%04x]=%02x pc=%04x cfg=%02x hl=%02x%02x de=%02x%02x bc=%02x%02x a=%02x iter=%d sp=%04x pc=%04x ret=%02x%02x\n",wlog,Z80_GET_DATA(pins),ring[(ringp-1)&255].pc,cpc.ga.ram_config,cpc.cpu.h,cpc.cpu.l,cpc.cpu.d,cpc.cpu.e,cpc.cpu.b,cpc.cpu.c,cpc.cpu.a,iter,cpc.cpu.sp,cpc.cpu.pc,mrd(cpc.cpu.sp+1),mrd(cpc.cpu.sp));} }
     /* screen row 31 (offset &7C0-&7FF of the 2K blocks 0-7 at &4000) holds the far-call thunks (link_tail.py): a
@@ -688,11 +720,15 @@ int main(int argc,char**argv){
     { char q[700]; snprintf(q,sizeof q,"%sfcode.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nfc<512&&fscanf(f,"%x %x",&fc_lo[nfc],&fc_hi[nfc])==2) nfc++; fclose(f); } }
     { char q[700]; snprintf(q,sizeof q,"%sspok.txt",OUT); FILE*f=fopen(q,"r"); if(f){ while(nspok<16&&fscanf(f,"%x %x",&spok_lo[nspok],&spok_hi[nspok])==2) nspok++; fclose(f); } }
     if(getenv("V")) verbose=atoi(getenv("V")); if(getenv("TRACE")) trace=atol(getenv("TRACE"));
-    const char *roms="/Users/ebenupton/CLK/ROMImages/AmstradCPC"; char p[1024]; size_t n;
+    const char *roms=getenv("CPC_ROMS")?getenv("CPC_ROMS"):"/Users/ebenupton/CLK/ROMImages/AmstradCPC";   /* os6128.rom, basic6128.rom, amsdos.rom */ char p[1024]; size_t n;
     snprintf(p,sizeof p,"%s/os6128.rom",roms); void*os=slurp(p,&n);
     snprintf(p,sizeof p,"%s/basic6128.rom",roms); void*bs=slurp(p,&n);
     snprintf(p,sizeof p,"%s/amsdos.rom",roms); void*am=slurp(p,&n);
     cpc_init(&cpc,&(cpc_desc_t){.type=CPC_TYPE_6128,.roms.cpc6128={.os={os,0x4000},.basic={bs,0x4000},.amsdos={am,0x4000}}});
+    /* the keypad's f0-f9 as key codes &E0-&E9 (PLAY=ms:#e0:hold): chips' own &F1-&FA have f0 and f4-f9 at the wrong
+       matrix places (line and bit swapped) */
+    { static const uint8_t fk[10][2]={{1,7},{1,5},{1,6},{0,5},{2,4},{1,4},{0,4},{1,2},{1,3},{0,3}};
+      for(int i=0;i<10;i++) kbd_register_key(&cpc.kbd,0xE0+i,fk[i][0],fk[i][1],0); }
     cpc.debug.stopped=&stopped; cpc.debug.callback.func=dbg;
     /* let firmware init a little then take over */
     /* images */
@@ -739,11 +775,12 @@ int main(int argc,char**argv){
         fprintf(stderr,"LIVE %s: %zu iterations%s\n",getenv("LIVE"),liven/livestride,poison?", POISON":""); }
     else if(getenv("POISON")&&atoi(getenv("POISON"))){ fprintf(stderr,"POISON needs LIVE\n"); exit(1); }
     snprintf(p,sizeof p,"%sevents.txt",REF); evf=fopen(p,"r");
-    if(getenv("SHOTMS")) shotpend=(uint64_t)atol(getenv("SHOTMS"))*4000;
+    shotraw=getenv("SHOTRAW")&&atoi(getenv("SHOTRAW"));
+    if(getenv("SHOTMS")){ char*q=getenv("SHOTMS"); while(*q&&nshotms<64){ shotms[nshotms++]=strtol(q,&q,10); if(*q==',') q++; else break; } shotnext(); }
     snprintf(p,sizeof p,"%ssnaps.bin",REF); snf=fopen(p,"rb");
     snprintf(p,sizeof p,"%sscreens.txt",REF); scf=fopen(p,"r");
-    if(getenv("PLAY")){ playmode=1; char*q=getenv("PLAY"); /* ms:key:hold,... */
-        while(q&&*q){ long t=strtol(q,&q,10); q++; int c=*q++; if(*q==':'){ q++; long h=strtol(q,&q,10); pkt[pkn]=t;pkc[pkn++]=c; pkt[pkn]=t+h;pkc[pkn++]=-c; } if(*q==',')q++; } }
+    if(getenv("PLAY")){ playmode=1; char*q=getenv("PLAY"); /* ms:key:hold,... (key: a character, or #hh: chips' key code, e.g. #fa for f0) */
+        while(q&&*q){ long t=strtol(q,&q,10); q++; int c=*q++; if(c=='#') c=(int)strtol(q,&q,16); if(*q==':'){ q++; long h=strtol(q,&q,10); pkt[pkn]=t;pkc[pkn++]=c; pkt[pkn]=t+h;pkc[pkn++]=-c; } if(*q==',')q++; } }
     if(getenv("WCODE")) wcode=1; if(getenv("INV")) invchk=1;
     if(getenv("PROF")) profs=calloc(8*65536,4);
     proffl=getenv("PROFFLIGHT")&&atoi(getenv("PROFFLIGHT"));   /* PROF/PROFCNT over flight iterations only (as the NOPs/iter figure) */
@@ -782,10 +819,17 @@ int main(int argc,char**argv){
 #endif
     if(getenv("DISK")){ size_t dn; void*dd=slurp(getenv("DISK"),&dn); if(!cpc_insert_disc(&cpc,(chips_range_t){dd,dn})) fprintf(stderr,"bad disc\n"); }
     /* start */
+    if(getenv("BOOT")&&atoi(getenv("BOOT"))){ booting=1; bootent=ent; bootimg=malloc(0x20000); for(int k=0;k<8;k++) memcpy(bootimg+k*0x4000,cpc.ram[k],0x4000);
+        memset(cpc.ram,0,sizeof cpc.ram); bootkeys=getenv("BOOTKEYS")?getenv("BOOTKEYS"):"run\"elite\r";
+        if(!getenv("DISK")) fprintf(stderr,"BOOT needs DISK\n"); }
+    else {
     cpc.ga.regs.config=AM40010_CONFIG_LROMEN|AM40010_CONFIG_HROMEN|1;
     cpc.ga.ram_config=0;
     cpc.ga.bankswitch_cb(cpc.ga.ram_config,cpc.ga.regs.config,cpc.ga.rom_select,cpc.ga.user_data);
+    if(getenv("INITDUMP")){ FILE*f=fopen(getenv("INITDUMP"),"wb"); for(int k=0;k<8;k++) fwrite(cpc.ram[k],1,0x4000,f); fclose(f);   /* the starting image (banks 0-7) and the entry: tools/mkgame.py */
+        fprintf(stderr,"INITDUMP entry %04x\n",ent); return 0; }
     cpc.pins=z80_prefetch(&cpc.cpu,(uint16_t)ent);
+    }
 #ifdef AGENT
 #endif
     uint64_t lim=(uint64_t)(getenv("MAXS")?atof(getenv("MAXS")):3000)*1000000ull;

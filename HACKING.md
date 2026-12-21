@@ -86,6 +86,12 @@ tables: zrl/zrh at &3A00/&3B00 are the only xt tables). Two banks: X bit of ACCC
   PROFFLIGHT=1 limits PROF/PROFCNT to flight iterations (their sum is then the gate's NOPs/iter); DSTORE=prefix writes a
   dead-store census (per writer: bytes written, bytes never read before rewritten or dead at the snapshot; NOTES.md
   "Speed headroom").
+- The disc: python3 tools/mkdsk.py --game solid-elite-cpc.dsk (src/loader.asm as ELITE.BIN, the starting image from cpce
+  INITDUMP=file in B0-B7/S0-S6.BIN, tracks 35-39 kept for commanders as hidden CMDRS.SYS).  BOOT=1 DISK=solid-elite-cpc.dsk
+  ./cpce boots it from the ROMs, types RUN"ELITE (BOOTKEYS), checks all 128K against the image at the game's entry (the
+  loader's 64-byte tail at &3D40 differs: dead stack), then runs on as usual (the gate passes so).  Screenshots:
+  SHOTRAW=1 SHOTMS=ms,ms.. or SHOTEVERY=n SHOTF=dir/s%d.pgm, then tools/shot2png.py (true palette, display crop);
+  free play: PLAY=ms:key:hold,... (#e0-#e9 = keypad f0-f9).  SJASMPLUS and CPC_ROMS override the tool and ROM paths.
 - tools/show.py MAP:START-END prints 6502 with source. BBC source: solid-elite-bbc-master/1-source-files/main-sources/.
 - Data reached through a zero-page pointer in x6z's SCRZP goes through zxl, which sends pages &C0-&FF to a scratch page:
   such data must sit in fixed low RAM, never in a paged segment. link.py fails with "ZXL ..." if it finds a segment-data
