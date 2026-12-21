@@ -2655,3 +2655,13 @@ k_pre/k_settle read: that is why its piece shows 105 bytes; the k_ words could g
 Left: unit 108 (the disc window, 8.1K) holds cold two-colour row paths (rzp/rzq/rze ~500 bytes, 0 in the gate),
 r7_crep (LB5d_8C3F/8D06, 437 bytes, 0.06/iter) and B5 bits bound by plain CALLs; making those @C and giving them
 register-only interfaces would take another ~1K out of bank 7.  The stars unit (1.2K) is hot and unrolled.
+After merging master 607d286 (bankimpl step 4b: B6/meridian splits, tools/b7x.txt), with the step-4b measure (KZ4=1):
+- KZRES7=-2000 (bank 7 allowed 18,200): pins 18,188 (master; 17,204 without the B7X runs) -> 13,326 here (no B7X run
+  is pinned any more: gk_ztt/LB7_B605 hold no screen access, gbr_* left the stars unit); bank 7's placed code
+  17,572 -> 16,794 (the partitioner fills the room with unpinned raster code).
+- KZ4=1 at the default limits now LINKS (it was NO ROOM): banks 4-7 code [15048, 14996, 15093, 15754] of 15,129 x 3 /
+  15,769 (kzpart's retry with KZLIM 15769), segs after packing [15213, 15164, 15300, 15995], runtime KZFRES 89, elite.lst
+  0 errors.  Only the link was checked (STOCK=1 runs need steps 5-7); the margins are small (bank 4 +81 bytes of data
+  room), so the other roles' grind in banks 4-6 still matters.
+Checks on the merge with 607d286: gate POISON=0 58,999 (master 58,829: +170), live+POISON pass, farcheck 0 / --all 0,
+all 36 cov sessions and s00592 / s00629 / s00633 IDENTICAL (emu/cpca, own live masks, each with its live-mode line).
