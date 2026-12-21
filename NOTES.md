@@ -2626,3 +2626,35 @@ outputs; on this build all 17 are IDENTICAL through their full length (16000-240
 replayable cov sessions and s00592 / s00629 / s00633 (own live masks).
 - Checks of step 4b merged with master 01f8958 (KZ4=0, the 512K build: the splits relayout it): gate POISON=0 58,829
   (-24), live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
+
+## Cold code R9: DOSCLI's copy gone, the entry flags TT27 and DETOK never read (role cold, round 9, 21 December 2026, on master 607d286)
+Files: 11_disc 70_cold, and tools/link.py (one line: the RT chunk zcmd).  Target: bytes in banks 4-6 (KZ4) and fixed RAM.
+Earlier rounds left the cold UI at ~1.0-1.3 Z80 bytes per 6502 byte (scratch ovsz.py over the listing); a gate PROFCNT
+run shows 72_gM's never-run code (docking computer, STARS2/6, ISDK, TACTICS' rare paths, ~2.3K) is as tight as the
+cold screens.  Two structural leads paid:
+| change | cb.py | fixed RAM | gate |
+|---|---|---|---|
+| master 607d286 | code 64362 data 21418 | free after packing 513 | 58829 |
+| DOSCLI copied its command (CAT/DELETE/SAVE/LOAD, B7c 97A6-97F5) into link.py's 80-byte RT chunk zcmd for zdos.  The four strings are now fixed data themselves (an XDATA word zdcmds = LB7c_97A6, an address stored as data, makes link.py and kzpart fix the chunk; XASSERT keeps its four labels one block) and zdos takes the address in DE (DOSCLI: LD D,E : LD E,C; thunks pass DE), keeps it on the stack over the motor/seek/read, and keeps the command letter in zcmdl.  zcmd and DOSCLI's copy loop gone | code -13, data -78 | +78 free | 58829 |
+| zdnf's jump to NEWBRK is a plain JP: NEWBRK prints "File not found" from (&FD) = zdnfm, an RTX label, with its own segment mapped; with @J they shared a segment only by the layout's luck (a latent bug of the kind farcheck cannot see: an address stored to memory) | 0 | | |
+| TT27 (B4 9747 and its entries 9742/973C/963B/9637, 70_cold's 8730/8733/8740/8F0D/czp2/92BC) reads no entry flag for A >= 10: its first EX AF,AF' parks them and CP 10 sets its own; every A >= 10 path (ex, QQ16, the plain characters) sets the carry before any reader.  DETOK (B7c 8124) hands its entry flags to its exit only for an empty token (AF' at DTEX); TKN1's empty tokens are 4, 25, 111-114, 198, 199, 214 (RUTOK has none), and DETOK2's MT calls get SRL's carry.  So carry keeps before such calls with A a constant >= 10 (a non-empty token for DETOK) are dead: STATUS's flag tests (INC A : DEC A -> OR A, EX AF,AF' round ADD HL, CP &32 : CCF, CP 117 : CCF), refund's EX AF,AF' and INC A : DEC A (no et* site reads its exit carry), TT25/TT210/TT219/DETOK2/DOENTRY/SVE/BRIEF SCFs and CCFs, EQSHP/qv's CP : CCF before B4 8CB3 (starts XOR A), PDESC's second RUGAL load (kept in C) | code -35 | | |
+Totals: cb.py code 64362 -> 64314 (-48), data 21418 -> 21340 (-78); fixed RAM +78 free; gate POISON=0 58829 (0 NOPs
+spent), live+POISON pass; farcheck 0 (456 far sites) / --all 0 (1219).  KZ4 (KZRES7=-2000): banks 4-6 with data and thunks
+15343/15586/15567 -> 15408/14761/15678, bank 7 18307 -> 18299, fixed data 19721 -> 20322: the partition moved data
+between banks and fixed RAM, so per bank the change is lost in its noise; banks 4-7 + fixed 84524 -> 84468 (-56).
+Sessions: all 36 replayable cov sessions and s00592 s00629 s00811 IDENTICAL on this build (frozen copy, own live masks,
+each with its live-mode line).  The disc path: sc1, sv1, sv2, pc1 replayed again with PROFCNT: zdos ran 11 times
+(SAVE 7, LOAD 4; zname/zfind each time), all IDENTICAL.  CAT, DELETE and "File not found" (zcat, zdnew, zdnf) are run
+by no session; their changes are zdos's shared head (command from DE) and zdnf's plain JP.
+Priced and left (leads for other owners):
+- the same TT27/DETOK fact holds in 57_gB4*/45_hot callers (logicB4's files): SCF/CCF/INC-DEC carry keeps before a TT27
+  with a constant A >= 10 are dead.  Not before NOISE (LM_29C3 returns at once with the entry carry when sound is off)
+  or pr2/TT11/TT26/pr5 (read it).
+- row 31 of the screen banks, blocks 0-6: on the stock layout each bank keeps whole 64-byte blocks for the thunk copies
+  (KZRES46), but zret/zfN use 32 of each block's 64 and the zc thunks fill blocks 2-6 only as ZDP/ZCP need.  Read-only
+  data copied there (as SCR31 does for block 7) costs nothing in banks 4-6: DETOK's zhx (70) and ex's zqx (37) would
+  leave the banks.  A link_tail change (link owner's).
+- nouser fixed bytes M 2F54-2F55 (hdA, stackpt), M 2683 (gA), M 3C7D-3C7F (fkn, fki, fkrb): 6 bytes, a 63_data DROP each.
+- NOISE's table lookups by IX/IY (~12 bytes): every caller's IX/IY would have to be dead after it (not checked).
+- Huffman text (bank 1's hole, 3583 of 3584): an order-0 optimum is 3391 bytes and pair merging (BPE) gains under 5%:
+  the tokens already carry the text's structure.

@@ -369,7 +369,6 @@ LD A,188
 JR cz25e
 cz25a:
 LD A,173
-SCF
 @C LB4_9747
 JR cz25c
 cz25d:
@@ -509,8 +508,7 @@ SCF
 ADC A,(HL)
 LD (HL),A
 LD A,(0x7A)
-INC A
-DEC A
+OR A
 JR Z,cz222
 @C LB7c_92BC
 cz222:
@@ -654,7 +652,6 @@ LD A,(0x81)
 CP 4
 JR NZ,cz212
 LD A,205
-SCF
 @C LB4_9747
 LD A,206
 @C LB7c_8124
@@ -694,7 +691,6 @@ SCF
 @C LB7c_92C4
 @J  LB7c_8A11
 cz212b:
-CCF
 @C LB4_9637
 LD HL,(0x0C64)
 LD A,L
@@ -738,7 +734,6 @@ LD A,(0x0C4A)
 CP 26
 @J C LB7c_8AAB
 LD A,107
-SCF
 @C LB4_9747
 @J  LB7c_8AAB''')
 
@@ -878,7 +873,8 @@ LD (0x0C98),HL
 @J LB4_9FD3''')
 
 # ---- B7c FLKB, NLIN3/NLIN4/NLIN/NLIN5 (title underline), STATUS (status screen), plf2, 82D1-83DD. The equipment
-# flags are tested in line (LD A,(flag) : INC A : DEC A keeps the carry plf's TT27 reads; czq took HL across a far @C);
+# flags are tested in line (R9: by OR A: TT27 with A >= 10 reads no entry flags -- they go to AF' and CP 10 sets
+# its own -- so plf's carry in is dead for every token here; czq took HL across a far @C);
 # czp2 (plf's TT27 and XC = 6) is called by plain CALL NZ where a flag picks it (it binds into STATUS's segment).
 O('B7c',0x82D1,0x83DD,'''RET
 LB7c_82D2:
@@ -936,10 +932,8 @@ DEC E
 JR NZ,czdk
 LD A,(0x0870)
 LD E,A
-EX AF,AF'
 LD HL,0x0843
 ADD HL,DE
-EX AF,AF'
 LD C,(HL)
 INC C
 DEC C
@@ -957,8 +951,7 @@ LD A,125
 @C LB7c_8740
 LD A,(0x0C68)
 LD E,A
-INC E
-DEC E
+OR A
 LD A,19
 JR Z,czst5
 LD A,E
@@ -988,20 +981,17 @@ ADD A,21
 LD A,18
 @C czp2
 LD A,(0x0C62)
-INC A
-DEC A
+OR A
 LD A,112
 CALL NZ,czp2
 czqT1:
 LD A,(0x0C5D)
-INC A
-DEC A
+OR A
 LD A,111
 CALL NZ,czp2
 czqT2:
 LD A,(0x0C5C)
-INC A
-DEC A
+OR A
 LD A,108
 CALL NZ,czp2
 czqT3:
@@ -1009,10 +999,8 @@ LD A,113
 LD (0x8D),A
 czqv:
 LD E,A
-EX AF,AF'
 LD HL,0x0BED
 ADD HL,DE
-EX AF,AF'
 LD C,(HL)
 INC C
 DEC C
@@ -1022,8 +1010,7 @@ LD HL,0x8D
 INC (HL)
 LD A,(HL)
 CP 117
-CCF
-JR NC,czqv
+JR C,czqv
 LD C,0
 czst:
 LD L,LOW(0x8A)
@@ -1054,8 +1041,6 @@ CP 0x32
 JR Z,czl
 LD L,103
 czl:
-CP 0x32
-CCF
 LD A,L
 @C czp2
 czst1:
@@ -1454,8 +1439,7 @@ LD A,10
 CALL zixc
 DB 6
 LD A,(LM_2F18)
-INC A
-DEC A
+OR A
 JR Z,cztla
 LD A,13
 @C LB7c_8124
@@ -1581,7 +1565,8 @@ LD (HL),E
 RET''')
 
 # ---- B7c DOENTRY (docking: hangar, then the mission checks), 8084-8106. BAY/BRIEF* read the carry: a CMP's carry
-# reaches them through czen4c (CCF) or an explicit SCF.
+# reaches BAY through czen4c (CCF).  (R9) The BRIEF* paths print a non-empty TKN1 token (DETOK 11, 222, 223, 15, 10)
+# before BAY, so BAY's carry there is DETOK's last character's, and 85AA's SCF is gone.
 O('B7c',0x8084,0x8106,'''@C LB7c_9412
 @C LB7c_8532
 LD A,0
@@ -1646,7 +1631,6 @@ JR NZ,czen4c
 LD A,H
 CP 72
 JR NZ,czen4c
-SCF
 @J  LB7c_85AA
 czen4c:
 CCF
@@ -2297,7 +2281,8 @@ RET''')      # (915A, JMP BAY: no caller)
 # (R8) qv (92E9) and refund (933B) run only as the laser items' JSR qv : LDA #type : JSR refund: one routine, A =
 # the laser type on entry (kept on the stack over qv's menu), falling into refund with X = the view; its flags on
 # entry to refund were qv's OR A (carry clear), now the site's (each an equal CP or an XOR: carry clear too; refund
-# can pass the carry on through INC A : DEC A)
+# can pass the carry on through INC A : DEC A).  (R9) No site reads refund's exit carry (et3/et4 CP next, et9 XOR 13,
+# et10 TT162: TT27 with A >= 10 reads no entry flags), and czref1 starts ADD A,A: the carry is not kept over its ADD HL
 refs['B7c'].add(0x9367)    # PRXS_C
 O('B7c',0x915D,0x9367,'''CALL czhd
 DB 32,12
@@ -2349,8 +2334,7 @@ INC A
 LD C,A
 LD HL,0x79
 CP (HL)
-CCF
-JR NC,czeql1
+JR C,czeql1
 @C LB4_8CB3
 LD A,127
 @C LB7c_8E85
@@ -2534,8 +2518,7 @@ INC (HL)
 LD E,(HL)
 LD A,E
 CP 20
-CCF
-JR NC,czqvl
+JR C,czqvl
 @C LB4_8CB3
 LB7c_9318:
 LD A,175
@@ -2550,13 +2533,10 @@ czqvt:
 LD C,A
 POP AF
 LD (0x06),A
-EX AF,AF'
 LD HL,0x0C44
 ADD HL,BC
-EX AF,AF'
 LD A,(HL)
-INC A
-DEC A
+OR A
 JR Z,czref3
 LD E,4
 CP 0x0F
@@ -2649,7 +2629,9 @@ LD (17),A
 RET''')
 
 # ---- B7c FILEPR, ZERO, CATS (catalogue), DELT (delete), SVE (disc menu), loading, SV1 (save), SVEX, 964A-976B.
-# The 6502's equal-compare paths leave the carry set (CMP): SCF where the next reader (DETOK) takes it.
+# The 6502's equal-compare paths leave the carry set (CMP).  (R9) No SCF for it: the next reader would be DETOK, whose
+# entry flags reach its exit only for an empty token (TKN1 4, 25, 111-114, 198, 199, 214: AF' at DTEX), and these
+# print non-empty ones (2, 8, 224) before any other flag reader
 O('B7c',0x964A,0x976B,'''LD A,(LM_2F1E)
 ADD A,3
 @J LB7c_8124
@@ -2714,14 +2696,12 @@ CP 0x33
 JR Z,cz96ct
 CP 0x34
 JR NZ,cz96j18
-SCF
 @C LB7c_9687
 JR LB7c_96B7
 cz96j18:
 CP 0x35
 JR NZ,cz96f13
 LD A,224
-SCF
 @C LB7c_8124
 @C LB7c_93ED
 JR NC,cz96f13
@@ -2731,12 +2711,10 @@ cz96f13:
 OR A
 RET
 cz96ct:
-SCF
 @C LB7c_965E
 @C LB4_A5BA
 JR LB7c_96B7
 cz96ld:
-SCF
 @C LB7c_95D1
 @C LB7c_976D
 RET C
@@ -2746,7 +2724,6 @@ LD (LB7c_97DE+6),A
 SCF
 RET
 cz96sv:
-SCF
 @C LB7c_95D1
 @C LB7c_95B6
 LD HL,0x0C7D
@@ -2897,7 +2874,6 @@ PUSH DE
 LD HL,(0x3A)
 PUSH HL
 LD A,C
-SCF
 @C LB4_9747
 JR LB7c_81CC
 LB7c_817C:
@@ -3104,15 +3080,13 @@ CP (HL)
 JR NZ,czpd2
 LD HL,LHZ_D79B-1
 ADD HL,DE
-LD A,(HL)
+LD C,(HL)
+LD A,C
 AND 0x7F
 LD HL,0x0C43
 CP (HL)
 JR NZ,czpd2
-LD HL,LHZ_D79B-1
-ADD HL,DE
-LD A,(HL)
-OR A
+OR C
 JP M,LB7c_856A
 LD A,(0x0C34)
 SRL A
@@ -3175,7 +3149,6 @@ JR LB7c_8592
 LB7c_85CF:
 LD HL,0x0C34
 SET 0,(HL)
-OR A
 @C LB7c_862C
 @C LB4_9FD3
 LD A,0x1F
