@@ -1618,6 +1618,15 @@ assert len(_hzw)==15
 # (&E4/&E5 are kept for them): 57_gB4c's k_pre (gk_t1, in the window) reads them too.
 _hzw=[a for a in _hzw if a not in (0x08,0xD2,0xD4,0xD6,0xDA,0xDC,0xDE,0xE0)]
 assert len(_hzw)==7
+# (dropaud) K3 (&14/&15) and K4 (&22/&23) kept again: SHPPT (57_gB4c LB4_A7BF) reads K3+1 and K4 after PROJ even on
+# PROJ's overflow exit (czCPS4: A = 0, carry set, K3 or K4 not written), as the 6502 does (PLS6's BCS, ORA K3+1 /
+# LDA K4), so a far ship off screen sideways (|x| >= 4z) or vertically (|y| >= 4z) with no game PROJ since the last
+# frame (e.g. witchspace: no planet in slot 0) reads the K3/K4 left from before.  The BBC's F_FRAME keeps &06-&27, so
+# that is the game's last projection; without the keep the CPC read the frame's leftovers (the flare's &14-&1F,
+# gba_eg's &22) and could record a dot / set INWK+31 bit 3 where the BBC does not, or the reverse.  The census that
+# dropped them (no read or live byte in the gate or the cov sessions) never took that path.
+_hzw=_hzw+[0x14,0x22]
+assert len(_hzw)==9
 _fzO('B6',0x84D1,0x85C6,''.join(f'LD HL,({a})\nPUSH HL\n' for a in _hzw))
 _fzO('B6',0x8649,0x873E,''.join(f'POP HL\nLD ({a}),HL\n' for a in reversed(_hzw)))
 
