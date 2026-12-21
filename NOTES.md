@@ -2790,3 +2790,7 @@ an inline copy costs 1-10 NOPs/iter for every ~5-15 bytes):
 - Merged again with master 3075ec3 (dropaud: F_FRAME keeps K3/K4 again): cb.py code 63150 (master) -> 63132 (-18); KZ4=1 the
   same partition as master's, segs [16556, 15177, 15765, 17148] -> [16556, 15177, 15747, 17148] (bank 6 -18), fixed data 21085
   both.  Gate POISON=0 59042, live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL.
+- Merged with master d148a02 (shipsB6 R9): stock gate POISON=0 59,236 (512K 59,042: +194), live+POISON pass, farcheck
+  0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL (stock).  Free: banks 4/5/6 585/509/874, bank 7 1,000.
+- Step 7 (measured above; open): SOINT is still in a segment (the interrupt maps its bank, as on the 512K layout); the
+  +194 NOPs/iter is the four-bank partition's crossings (kzpart cut ~14 calls/iter vs ~8) and the bank-7 thunks' LD BC,(zxs).
