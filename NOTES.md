@@ -2762,3 +2762,6 @@ an inline copy costs 1-10 NOPs/iter for every ~5-15 bytes):
   (default limits, links now) segs [16556, 15177, 15749, 17148] fixed data 21085 (master) -> [16422, 15377, 15657, 17201]
   fixed data 21040: banks 4-6 47482 -> 47456 (-26), bank 7 +53, fixed data -45, all -18.  Gate POISON=0 59008 (master's wr9
   merge 58999), live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL on the merged build.
+- Merged again with master 3075ec3 (dropaud: F_FRAME keeps K3/K4 again): cb.py code 63150 (master) -> 63132 (-18); KZ4=1 the
+  same partition as master's, segs [16556, 15177, 15765, 17148] -> [16556, 15177, 15747, 17148] (bank 6 -18), fixed data 21085
+  both.  Gate POISON=0 59042, live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL.
