@@ -1333,8 +1333,10 @@ gk_v0:
 AND 63
 LD HL,(gc_krow)
 ADD A,L
-LD L,A
-LD A,(HL)
+LD C,A
+LD B,H
+@C gk_rd
+LD B,0
 LD (0x1D),A
 LD A,(0x10)
 LD HL,0x21
@@ -1535,4 +1537,8 @@ OB7_B67E:
 OB7_B700:
 OB7_B752:
 OB7_B774:
-DW 0x12B5''')
+DW 0x12B5
+; (wr9) the kept row's screen byte (BC = its address) for gk_settle: its one back-buffer read, in gk_zone's piece
+gk_rd:
+LD A,(BC)
+RET''')

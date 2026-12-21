@@ -1669,7 +1669,7 @@ assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==4,_tzt.count('LD A,C\nRRCA\nR
 def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
 def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'szq_blk:\nDS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'szq_blk:\nDS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(1) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
 # ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
 # read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
 # row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
@@ -1877,11 +1877,10 @@ _tb+=_hole([(_hb['szm_go'],33),(_szgv,17),(_szck,4),('szv_dl:\nDW 0x11F5\nszv_dr
 _tb+='DB '+_pt(0x40)+'\n'
 _tb+=_hole([(_hb['LB5d_82C2']+_hb['rzm_gg'],30),(_hb['szg_nk2'],11),(_hb['szo3'],10),(_hb['rzm1_rl2'],7)],0x3F,'szpt+0x80')
 _tb+='DB '+','.join(_pt(x) for x in range(0x80,0x85))+'\n;@SZH3\nDB '+_pt(0xC0)+'\n;@SZH4\n'
-_tb+='szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(12))+';@SZH5\n'
-_tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n'
+_tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n;@SZH5\n'
 _tzt=_tzt[:_i]+_tb+_tzt[_j+len('szcol:\nDS 512,0\n'):]
-assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szyp:')<_tzt.index('szcol:')
-XASSERT.append('HIGH(szpt)==HIGH(szqx)+4 && LOW(szpt)==0 && HIGH(szyp)==HIGH(szpt)+1 && HIGH(szcol)==HIGH(szyp)+1 && LOW(szcol)==0')
+assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szcol:') and 'szyp:' not in _tzt
+XASSERT.append('HIGH(szpt)==HIGH(szqx)+1 && LOW(szpt)==0 && HIGH(szcol)==HIGH(szpt)+1 && LOW(szcol)==0')
 # (raster R4) no clip in the one-colour rows: every span R_NDISCL/R_NDISCR hold when r_dmb runs is inside CL..CR or
 # empty (255, 0): f_discspans' rows are clipped by construction (fzfast only when cx-r >= CL and cx+r <= CR; fzslow's
 # thresholds give L = CL once n >= cx-CL and R = CR once n >= CR-cx, rows empty below ET; fzsl_all, R_DISCROWS' and
@@ -2779,6 +2778,8 @@ _hz['szcae']=('szcae:\nDB 0,0\nszcao:\nDB 0,0\n',4)   # (raster R8) first in hol
 for _mk,_bl,_n,_nx in ((';@SZH3',('rzcol',),59,'szpt+0xC0'),(';@SZH4',('rze0','szcol_f'),63,'szpt+0x100'),
                        (';@SZH5',('szcae','rzput','rzp_rp','szrv','rzv','zr1v','rzp_nq','rz2_on'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
     assert _t0.count(_mk+'\n')==1,_mk
+    if _mk==';@SZH5':   # (wr9) no szyp page: hole 5's blocks follow szcol's second page as plain code (szcae first, 4-aligned there)
+        _t0=_t0.replace(_mk+'\n',''.join(_hz[x][0]+';-\n' for x in _bl)+' ASSERT (szcae&3)==0\n'); continue
     _t0=_t0.replace(_mk+'\n',_hole([_hz[x] for x in _bl],_n,_nx))
 OV[_K0]=(_b0,_t0)
 # (raster R4) rzs (the disc window's span core) ends in szw's jump-in run: both patch a JR at 128 - 2k (k = whole
@@ -2900,3 +2901,34 @@ def _r5szf(t):
     assert n==9,n
     return t
 _b,_t=OV[_K0]; OV[_K0]=(_b,_r5szf(_t))
+# (wr9, bank-7 bytes) szqx as one page (x>>2) and no szyp: szw's row base operand holds the real row base (zrl/zrh),
+# the strip's first byte is HIGH(szqx)[x] OR the base's low byte (+2 NOPs a strip, ~98 strips/iter); the row base
+# loads read zrl directly (LD H,HIGH zrl ... INC H: -1 NOP each, ~55/iter); the szwx/szkx tails OR (HL) (+1 NOP).
+# -768 bytes of szqx pages 1-3 and the 192-byte szyp table (Grind5's speed tables, kept out of bank 7 now)
+def _wr9_szq(t):
+    n=t.count('LD H,HIGH szyp\n'); assert n==t.count('LD H,HIGH(zrl)+1\n')==15,(n,t.count('LD H,HIGH(zrl)+1\n'))
+    # every szyp load reaches its LD H,HIGH(zrl)+1 with L = row and H untouched: check, then rewrite
+    for m in _re.finditer(r'LD H,HIGH szyp\n((?:[^\n]*\n)*?)LD H,HIGH\(zrl\)\+1\n',t):
+        for x in m[1].split('\n')[:-1]:
+            assert x in ('LD L,C','LD A,(HL)','LD B,(HL)','LD C,D','LD C,A','LD D,B','LD D,A'),(x,m[0])
+    t=t.replace('LD H,HIGH szyp\n','LD H,HIGH zrl\n').replace('LD H,HIGH(zrl)+1\n','INC H\n')
+    o='LD B,(HL)\nINC H\nLD H,(HL)\nLD A,(BC)\nLD L,A\nJP sz'
+    n=t.count(o); assert n==4,n
+    t=t.replace(o,'LD B,HIGH(szqx)\nLD A,(BC)\nOR (HL)\nINC H\nLD H,(HL)\nLD L,A\nJP sz')
+    assert 'LD B,(HL)\nINC H' not in t
+    for h in ('szw_h','szk_h','szwt_h','szkt_h'):
+        o=f'{h}:\nLD B,L\nLD A,(BC)\nLD L,A\n'; assert t.count(o)==1,h
+        t=t.replace(o,f'{h}:\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\n')
+    assert 'szyp' not in t
+    return t
+_b,_t=OV[_K0]; OV[_K0]=(_b,_wr9_szq(_t))
+for _k,(_b,_t) in OV.items(): assert 'szyp' not in _t and 'HIGH(zrl)+1' not in _t,_k
+# (wr9) zsw_px (7 bytes, the stars' clipped-pixel mask) was the stars text's last routine: under PIECEMIN its RET could
+# not end a piece, so R_DISC2 (65_gB6B5's B5 BABB, cold, no screen access of its own) fell into the stars' unit and
+# would sit in bank 7 with them.  It goes after stw_cnew's JP stw_b instead; the stars text now ends at zsw_b2's RET.
+_k=('B5',0xB800); _b,_t=OV[_k]
+_a='zsw_px:\nLD B,HIGH(LB5_9E00)\nLD A,(BC)\nLD H,A\nDEC B\nLD A,(BC)\nAND H\nRET\n'
+assert _t.count(_a)==1 and _t.rstrip().endswith(_a.rstrip()),_t[-200:]
+_t=_t.replace(_a,'')
+assert _t.count('JP stw_b\n')==1
+OV[_k]=(_b,_t.replace('JP stw_b\n','JP stw_b\n'+_a))
