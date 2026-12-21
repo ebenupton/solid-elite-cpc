@@ -15,7 +15,7 @@ KZLIM=int(os.environ.get('KZLIM','15600'))
 # Default (KZ4=0): the 512K layout's free partition (any number of segments, as before).
 _KZ4=os.environ.get('KZ4','0')!='0'
 KZRES46=int(os.environ.get('KZRES46','640'))
-KZRES7=int(os.environ.get('KZRES7','0'))     # (bank 7's reserve: negative to see what an overfull bank 7 would need)
+KZRES7=int(os.environ.get('KZRES7','-900'))   # bank 7's reserve: negative because kzpart counts bank 7's private data that link.py then spills into fixed holes (~900 bytes); -900 lets bank 7 take the hot units it should (bankimpl step 7: 13.9 -> 8.9 crossings/iter)
 if _KZ4:     # four banks: their whole 16K (the far thunks' estimate is in _flim)
     KZLIM=int(os.environ.get('KZLIM','16200')); SEGLIM=int(os.environ.get('KZSEGLIM','16300'))
 def _res(s): return (KZRES46 if s<3 else KZRES7) if _KZ4 else 0

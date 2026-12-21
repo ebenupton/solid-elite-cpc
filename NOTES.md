@@ -2814,3 +2814,19 @@ an inline copy costs 1-10 NOPs/iter for every ~5-15 bytes):
   0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL (stock).  Free: banks 4/5/6 585/509/874, bank 7 1,000.
 - Step 7 (measured above; open): SOINT is still in a segment (the interrupt maps its bank, as on the 512K layout); the
   +194 NOPs/iter is the four-bank partition's crossings (kzpart cut ~14 calls/iter vs ~8) and the bank-7 thunks' LD BC,(zxs).
+
+## Stock 6128 step 7: the crossings won back (role bankimpl, 21 December 2026, on master e96e9c1)
+Profile of the far crossings per flight iteration (PROFFLIGHT=1 PROFCNT at every thunk entry; scratch xings.py): stock
+13.93 against the 512K layout's 7.58.  The largest extra: 1.92/iter of zw2_3, R_SETBUF (LB5d_8150, B5d: the Master's
+bank-5 rasteriser) left in bank 6 patching the rasteriser's operands in bank 7 through the cross-bank store thunk; then
+bank 7 <-> bank 6 calls (LB6_8DC1, LB6_886D) and the frame layer's calls into bank 7 (LB5d_8242, zpb_in).  Cause: kzpart
+counted bank 7 as full (16,305 of 16,320 with data and thunks) though the link leaves ~900 bytes free there (bank 7's
+private data goes to fixed holes after the partition: _dataspill).  KZRES7 now defaults to -900 (bank 7 may hold that
+much more by kzpart's count): R_SETBUF and its fellows go back to bank 7 with the rasteriser, as on the Master.
+- Crossings 13.93 -> 8.91/iter; gate POISON=0 59,266 -> 59,081 (512K layout 59,049); bank 7 16,262 of 16,384 (122 free),
+  banks 4/5/6 free 554/323/1,776 (were 589/292/819: 2,653 in all against 1,700).  KZRES7=-700 gave a worse local optimum
+  (14.6 crossings, 59,221): the partition search is not smooth in it.
+- SOINT stays in its bank: the interrupt reaches it 0.10 times an iteration (2 NOPs/iter for the map/unmap); no fixed RAM.
+- The playable disc rebuilt (mkdsk.py --game, TMPDIR in the scratchpad): BOOT=1 reaches the entry with the 55-byte loader
+  tail different (as before) and the live+POISON gate passes from that boot (59,081).
+- Checks: gate POISON=0 59,081 and live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
