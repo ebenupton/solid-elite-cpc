@@ -623,6 +623,15 @@ def _smclabs(l):
     m=_SMCST.match(l)
     return LRE.findall(l)+([m[1]] if m and not LRE.match(m[1]) else [])
 _SMC16=re.compile(r'\s*LD \(([A-Za-z_]\w*)(?:[+-][^)]*)?\),(HL|DE|BC|SP|IX|IY)$')
+def _zwhl(lines,li):
+    """(bankimpl) a cross-segment SMC store becomes LD HL,t : CALL zw..: HL is lost.  ZWHL (a link failure): code after
+    it reads HL (H, L, (HL)) before writing it (k_setbuf7's INC HL : INC HL after one, under the four-bank partition)"""
+    for l in lines[li+1:li+12]:
+        t=l.split(';')[0].strip()
+        if not t or t.endswith(':'): continue
+        if re.match(r'(LD HL,|LD H,[^(]|POP HL|EX DE,HL|LD L,[^(].*\n?LD H,)',t) and not re.match(r'LD H,L|LD H,H',t): return
+        if re.match(r'(RET|JP|JR|CALL|@|DJNZ)',t): return
+        if re.search(r'\bHL\b|\(HL\)|\bH\b|\bL\b',t): W(f'ZWHL {t} after a cross-segment code store (HL lost)'); return
 def conv(lines,src):
     out=[]; curl[0]=None
     skip=[False]
@@ -721,14 +730,14 @@ def conv(lines,src):
             if STOCKL: sb=0 if owner_of[m_].seg==3 else 0xC4+owner_of[m_].seg
             mm=re.match(r'\s*LD \((.*)\),A$',l)
             if mm:
-                if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']
+                if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=[f'  LD HL,{mm[1]}',f'  CALL zw{src}_{owner_of[m_].seg}']; _zwhl(lines,li)
                 else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A','  POP AF',f'  LD HL,{mm[1]}','  CALL zfw']
             else:
                 m2=re.match(r'\s*LD HL,(.*)$',l)
                 n2=lines[li+1].strip() if li+1<len(lines) else ''
                 m3=re.match(r'LD \(HL\),([CE])$',n2)
                 if m2 and m3:
-                    if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=['  PUSH AF',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}',f'  CALL zw{src}_{owner_of[m_].seg}','  POP AF']; skip[0]=True
+                    if src>=0: ZWP.add((src,owner_of[m_].seg)); out+=['  PUSH AF',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}',f'  CALL zw{src}_{owner_of[m_].seg}','  POP AF']; skip[0]=True; _zwhl(lines,li+1)
                     else: out+=['  PUSH AF',f'  LD A,{sb}','  LD (zfws),A',f'  LD A,{m3[1]}',f'  LD HL,{m2[1]}','  CALL zfw','  POP AF']; skip[0]=True
                 else:
                     W('XSEG form: '+l.strip()[:40]+' / '+n2); out.append(l)
@@ -860,6 +869,6 @@ if 'zrtend' in sym and sym['zrtend']>RTLIM and int(os.environ.get('KZFRESN','0')
     print('runtime overflow by',sym['zrtend']-RTLIM,'bytes: linking again with KZFRES',os.environ['KZFRES']); sys.stdout.flush()
     os.execv(sys.executable,[sys.executable,os.path.abspath(__file__)])   # (link.py takes no arguments; sys.argv is x6z's)
 if SMC16BAD: print('SMC16 cross-segment 16-bit code stores (no zfw for them):',SMC16BAD[:5])
-if _bad or SMC16BAD or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
+if _bad or SMC16BAD or any(k.startswith('ZWHL') for k in warn) or any(k.startswith('undefined') or k.startswith('NO ROOM') or (k.startswith('ZXL') and not os.environ.get('ZXLOK')) for k in warn):
     print('NO ROOM link: %d assembler errors%s'%(len(_bad),', undefined labels' if any(k.startswith('undefined') for k in warn) else ''))
     sys.exit(2)

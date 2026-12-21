@@ -253,6 +253,7 @@ for _n,(_st,_r,_sz) in enumerate(B7XPL):      # (KZ4) bank 7 code in fixed RAM (
     loadmap.append(f'bx{_n}.bin {2 if _st>=0x8000 else 0} {_st&0x3FFF}')
 curpiece[0]=None
 open(OUT+'stack.txt','w').write(f'{STKFLOOR:x}\n')
+open(OUT+'b7xr.txt','w').write(''.join(f'{_st:x} {_st+_sz:x}\n' for _st,_r,_sz in B7XPL))   # (z80flow: segment 3's code in fixed RAM)
 if STOCKL: open(OUT+'stock.txt','w').write('stock 6128 layout: banks 4-6 at &4000, bank 7 at &C000 (cpce runs it with STOCK=1)\n')
 open(OUT+'lowfix.txt','w').write(''.join(f'{a_[0]:x} {a_[1]:x}\n' for a_ in AREAS if a_[1]<=0x1F1E))   # (fixed RAM inside the BBC image: cpce CMP ignores CPC writes there)
 open(OUT+'fcode.txt','w').write(''.join(f'{_st:x} {_st+_sz:x}\n' for _ai,_st,_u,_sz in FCPL)+''.join(f'{_st:x} {_st+_sz:x}\n' for _st,_r,_sz in B7XPL))

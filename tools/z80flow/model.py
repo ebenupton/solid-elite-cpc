@@ -49,7 +49,12 @@ def segwin(a):
     return (0x4000 <= a < 0x8000 or a >= 0xC000) if STOCK else a >= 0xC000
 
 
+B7XR = []      # (lo, hi): segment 3's code that the link put in fixed RAM (link.py _b7x, build/out/b7xr.txt)
+
+
 def inseg(sp, a):
+    if sp == 3 and any(lo <= a < hi for lo, hi in B7XR):
+        return True
     return sp is not None and sp >= 0 and segbase(sp) <= a < segbase(sp) + 0x4000
 
 
@@ -119,14 +124,15 @@ def load(root=ROOT, quiet=False):
         m = re.match(r'\s*OUTPUT "(?:.*/)?(\w+)\.bin"', l)
         if m:
             f = m[1]
-            sp = int(f[3:]) if f.startswith('seg') else -1
+            sp = int(f[3:]) if f.startswith('seg') else 3 if f.startswith('bx') else -1   # (bx<n>: segment 3's, in fixed RAM)
             blocks.append((n, sp, f))
     P.blocks = blocks
     P.nseg = 1 + max(b[1] for b in blocks)
     for k in range(P.nseg):
         P.img[k] = bytearray(65536)
-    global STOCK
+    global STOCK, B7XR
     STOCK = os.path.exists(out + 'stock.txt')
+    B7XR = [tuple(int(x, 16) for x in l.split()) for l in open(out + 'b7xr.txt')] if os.path.exists(out + 'b7xr.txt') else []
     load_at = {}
     for l in open(out + 'loadmap.txt'):
         p = l.split()
@@ -137,6 +143,8 @@ def load(root=ROOT, quiet=False):
         data = open(out + f + '.bin', 'rb').read()
         org = load_at[f]
         P.img[sp][org:org + len(data)] = data
+        if f.startswith('bx'):
+            P.img[-1][org:org + len(data)] = data       # (fixed RAM: what segment 3 sees there too)
     for k in range(P.nseg):              # segments see the fixed RAM outside their window
         b_ = segbase(k)
         P.img[k][0:b_] = P.img[-1][0:b_]

@@ -53,6 +53,26 @@ Interrupts run compiled code (H_VSYNC, SOINT) at any instruction: no global temp
 5: LD HL,(nn) LD (nn),HL CALL LDI LD r,(IX+d) ALU (IX+d)   6: LD rr,(nn) (BC,DE,SP) LD (nn),rr  LDIR per byte
 BBC: 2 cycles = 1 NOP-time.  The budget is 79.3K NOPs per flight iteration.
 
+## Memory map: a stock CPC 6128 (docs/BANKING.md, after BBC Master Elite's banks)
+The default build (link.py STOCKL=1; STOCKL=0 is the old 512K-expansion layout) uses the real configurations only:
+bank 0 (&0000) and bank 2 (&8000) always (runtime, fixed data, fixed code); segment 0-2 = banks 4-6 at &4000 (C4-C6:
+game logic, the cold pass and meridian, the frame layer; bank 3, the dashboard/direct-mode buffer, is then at &C000);
+segment 3 = bank 7 at &C000 (C1/C3: the rasteriser and every routine that reads or writes the back buffer, beside the
+screen X picks at &4000).  cpce runs a stock build as a stock 6128 (build/out/stock.txt: STOCK=1): a 512K configuration,
+C2/C7, code run from a screen bank or from bank 3, a load above bank 7 stop the run; CFGBYTE checks &7FFF.
+- The configuration in force is the byte at &7FFF of the bank at &4000 (&C1/&C3/&C4-&C6); zxs holds bank 7's (&C1/&C3,
+  the X in force) with &7F after it (LD BC,(zxs)).  In C4-C6 an X flip (zacc_*, @ACC) is only recorded.
+- Banks 4-6 keep row 31 of every 2K block (&x7C0-&x7FF) for the far-call thunk copies, row 31 block 7's data and the
+  configuration byte, byte for byte the copies in banks 1 and 3 (link_tail COPYB): their code and data are packed into
+  the eight 1,984-byte windows between (link_tail _stkpack; markers zqS/zqE<k>_<n> measure each item for the next pass).
+- Pins (kzpart KZ4, tools/scrw.txt from cpce SCRPC): code that reads or writes bank 1 goes in bank 7; code that reaches
+  bank 3 only goes in banks 4-6 and forms its screen addresses with +&8000: '@S3' (SET 7,H), ZS3A (&8000), ZS3H (&80)
+  in the override text, made by link.py's conv only for segments 0-2 (0 elsewhere and on the 512K layout); zxl adds &80
+  to H itself in C4-C6.  A screen writer may sit in fixed RAM only when every caller is in bank 7.
+- tools/b7x.txt: bank 7 code the link places in fixed RAM (segment 3's for every other purpose).
+- A cross-segment SMC store (LD (O..),A to another bank's code) is LD HL,t : CALL zw<s>_<k>: HL is lost; link.py fails
+  with ZWHL when the code after it reads HL (k_setbuf7 did, once the four-bank partition put k_pre in bank 7).
+
 ## Screens
 Back buffer is at &4000 in CPC layout: address = &4000 + (y&7)*&800 + (y>>3)*64 + col (64 bytes a line, 4 px a byte; the byte
 format equals BBC MODE 1 exactly). Table zrl/zrh (page aligned, index y) give the row base low/high. BBC-layout pointers
