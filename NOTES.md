@@ -2725,3 +2725,18 @@ blocks as one routine (3.4 B/NOP); LL48's nine log patches (~2 B/NOP); the M% ke
 3 copies) as a helper (~5 bytes).  The cold code in these files has now had four peephole/census rounds; the static
 scans this round (adjacent byte-pair stores, stores with no reader anywhere, JP -> JR, 3+-fold repeated shapes) found
 only the items above.
+Second pass (same role, on master b604648, merged with 3075ec3):
+- Replays of master b604648 (frozen copy, own live masks): all 36 replayable cov sessions and s00592 s00629 s00633
+  IDENTICAL, each with its live-mode line and its end iteration equal to its event count (6000-24000).
+- Six whole fixed chunks that no code names (link.log "nouser") dropped in 63_data: hdA/stackpt (M 2F54), gA (2683),
+  fkn/fki/fkrb (3C7D), exlook/coltabl (B4 9992), cpox..cpsc (9AF9, COMPAS's old-dot cache: the native COMPAS XORs),
+  buf (A7AC, KTRAN's head); each is its own chunk (placed apart by the link), so no block read from a neighbouring
+  label can reach it, and their regions are in no snapshot.  cb.py data 21340 -> 21319 (-21, fixed RAM).  Gate POISON=0
+  59043 on the merge with 3075ec3 (59010 on b604648 + the drops), live+POISON pass, farcheck 0 / --all 0.
+- KZ4=1 (default limits) on the merge: banks 4-7 with data and thunks [15539, 15680, 15248, 16019], fixed data 21279,
+  runtime at its limit after two KZFRES retries (the partition's noise: master's [15617, 15373, 15479] has the same sum).
+- Leads checked and left: the TT27/DETOK carry fact finds nothing in 57_gB4*/45_hot (their SCFs before those calls feed
+  pr2/TT11's decimal point).  Row 31: on the stock layout blocks 0/1 have 32 bytes free each (4 x 8 used) and the zc
+  thunks fill blocks 2-6 three at a time (12 ZDP now: block 6 free), so zhx (70, one sequential table) fits nowhere and
+  zqx (37) only while ZDP <= 12: not without packing the thunks differently (link_tail).  NOISE by IX/IY: z80flow has
+  IX and IY live after every NOISE call (conservative: unknown callees), so not provable cheaply.
