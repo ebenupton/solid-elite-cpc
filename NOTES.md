@@ -2758,3 +2758,7 @@ an inline copy costs 1-10 NOPs/iter for every ~5-15 bytes):
   copy, the text map, the face levels, F_FRAME's record copy of &9C-&A4 and &24-&37).
 - f_lines' two loops as one body (cold, never in the gate): patching three (IX+d) displacements and the base costs about
   what it saves.
+- Merged with master b604648 (cold R9, wr9, logicB4 R9): cb.py code 63134 (master) -> 63116 (-18), data 21340 (same); KZ4=1
+  (default limits, links now) segs [16556, 15177, 15749, 17148] fixed data 21085 (master) -> [16422, 15377, 15657, 17201]
+  fixed data 21040: banks 4-6 47482 -> 47456 (-26), bank 7 +53, fixed data -45, all -18.  Gate POISON=0 59008 (master's wr9
+  merge 58999), live+POISON pass, farcheck 0 / --all 0; 36 cov + s00592 s00811 s00819 IDENTICAL on the merged build.
