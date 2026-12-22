@@ -835,6 +835,38 @@ LB4_B749:
 @J  bzmtx1''')
 # MVEIT's body lives with the lighting code (52_b4light.py appends it there): the entry above stays a small
 # unit the partitioner may bind to TACTICS (which drops its caller's frame) without dragging the body along.
+# (speed) MV30's rotation runs in the shadow set from its first test to MV45 (one EXX each way, not one pair a
+# product): mu16r leaves the product (P+2 P+1) in DE, not in P (P's stores between are dead: the next product or the
+# end's store overwrites them, and only this code reads them), and the MVT6 steps are in line (_mt6r: same sign ADD,
+# the other sign by bzrn) with the coordinate loaded by LD HL,(nn).  C = q, B = the product's sign; the end stores P
+# as the 6502 leaves it (x, or the coordinate when ALP1 = 0).
+def mu16r(ahi,alo):
+    return f'''LD A,({ahi})
+{m8('LD B,A')}
+LD IYH,A
+LD A,({alo})
+{m8('')}
+ADD A,B
+LD E,A
+LD A,IYH
+ADC A,0
+LD D,A
+'''
+def _mt6r(k,sa,sb,t):
+    # (t+2 t+1 t) coordinate +/- DE with the sign sa EOR (sb) -> HL magnitude, A sign (the old bzmt6's results)
+    return f'''LD A,{sa}
+LD HL,{sb}
+XOR (HL)
+LD B,A
+LD L,{t+2}
+XOR (HL)
+LD HL,({t})
+JP M,bzrn{k}
+ADD HL,DE
+LD A,B
+bzrd{k}:
+'''
+_RNT=''.join(f'bzrn{k}:\nCALL bzrn\nJP bzrd{k}\n' for k in (1,2,4))
 _MVBODY=f'''bzMV30:
 {_SCC}
 LD A,(183)
@@ -865,54 +897,33 @@ bzsp2:
 LD (183),A
 XOR A
 LD (184),A
+EXX
 LD A,(71)
 OR A
 JP Z,czrot0
-EXX
 LD C,A
-{mu16(157,156)}
-EXX
-LD A,(73)
-LD HL,158
-XOR (HL)
-LD L,0x9F
-CALL bzmt6
-LD (150),A
+{mu16r(157,156)}{_mt6r(1,'(73)',158,0x9F)}LD (150),A
 LD (148),HL
 czrot1:
 LD A,(67)
 OR A
 JP Z,czrot2
-EXX
 LD C,A
-{mu16(149,148)}
-EXX
-LD A,(150)
-LD HL,115
-XOR (HL)
-LD L,0xA2
-CALL bzmt6
-LD (164),A
+{mu16r(149,148)}{_mt6r(2,'(150)',115,0xA2)}LD (164),A
 LD (162),HL
-EXX
-{mu16(163,162)}
-EXX
-czrot3:
+{mu16r(163,162)}czrot3:
 LD A,(150)
 LD (161),A
 LD HL,115
 XOR (HL)
 LD L,164
 XOR (HL)
+LD HL,(148)
 JP P,bzMV43
-LD HL,(13)
-LD DE,(148)
 ADD HL,DE
 LD (159),HL
 JR bzMV44
 bzMV43:
-LD HL,(148)
-LD DE,(13)
 SCF
 SBC HL,DE
 LD (159),HL
@@ -931,18 +942,11 @@ bzMV44:
 LD A,(71)
 OR A
 JP Z,czrot4
-EXX
 LD C,A
-{mu16(160,159)}
-EXX
-LD A,(72)
-LD HL,161
-XOR (HL)
-LD L,0x9C
-CALL bzmt6
-LD (158),A
+{mu16r(160,159)}{_mt6r(4,'(72)',161,0x9C)}LD (158),A
 LD (156),HL
-JR LB4_B6BC
+LD (13),HL
+JR czrotx
 ; ALP1 = 0 (czrot0, czrot4) or BET1 = 0 (czrot2): the product is 0 and MVT6 gives the coordinate back, with
 ; the sign byte's low bits from INWK+2 as the 6502's EORs leave them; the y step (MV43/MV44, its borrow) runs.
 czrot0:
@@ -966,12 +970,13 @@ LD A,(0xA4)
 AND 0x80
 OR C
 LD (0xA4),A
-LD HL,0
-LD (13),HL
+LD DE,0
 JP czrot3
 czrot4:
 LD HL,(0x9C)
 LD (13),HL
+czrotx:
+EXX
 LB4_B6BC:
 ; MV45: z -= DELTA (MVT1 with sign &80) inline; the rare carries into the middle byte go to bzmt1's tails
 LD A,(117)
@@ -1141,38 +1146,22 @@ AND 0x7F
 OR B
 LD (HL),A
 RET
-; bzmt6 = MVT6: (P+2 P+1) +/-= coordinate at HL, sign A; returns the sign in A and (P+2 P+1) in HL.  Uses C, DE.
-bzmt6:
-LD C,A
-LD E,(HL)
-INC L
-LD D,(HL)
-INC L
-XOR (HL)
-LD HL,(13)
-JP M,bzmt6n
-ADD HL,DE
-LD (13),HL
-LD A,C
-RET
-bzmt6n:
-EX DE,HL
+; bzrn: MVT6's other-sign case for _mt6r: HL = |coordinate - DE|, A = its sign (B = the product's sign).  Uses A.
+{_RNT}bzrn:
 OR A
 SBC HL,DE
-JR C,bzmt6m
-LD (13),HL
-LD A,C
+LD A,B
+JR C,bzrnm
 XOR 0x80
 RET
-bzmt6m:
+bzrnm:
 XOR A
 SUB L
 LD L,A
 SBC A,A
 SUB H
 LD H,A
-LD (13),HL
-LD A,C
+LD A,B
 RET
 ''' + _SCAN
 
@@ -3537,7 +3526,10 @@ RET
 # Numerator normalised into 64..127 (A) with P+1 in B; denominator to 8 bits; the 8 quotient bits by an
 # unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; the
 # 6502's P+1/P+2/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
+# (speed) czdvh: the entry with (P+1 P) already in HL (PROJ, which has just stored it there: 5 NOPs a call)
 O('B4',0x9487,0x953C,'''LB4_949F:
+LD HL,(12)
+czdvh:
 LD E,A
 LD A,(0xA4)
 XOR E
@@ -3545,7 +3537,6 @@ AND 0x80
 LD IYL,A
 LD A,E
 LD E,0xF9
-LD HL,(12)
 LD B,H
 AND 0x7F
 JR NZ,czCDv9
@@ -3817,7 +3808,7 @@ LD C,0xFF''')
 O('B4',0x9C56,0x9C8E,'''LD HL,(0x9C)
 LD (12),HL
 LD A,(0x9E)
-CALL LB4_949F
+CALL czdvh
 LD HL,(0x58)
 LD A,H
 ADD A,A
@@ -3837,7 +3828,7 @@ LD HL,(0x9F)
 LD (12),HL
 LD A,(0xA1)
 XOR 0x80
-CALL LB4_949F
+CALL czdvh
 LD HL,(0x58)
 LD A,H
 ADD A,A
