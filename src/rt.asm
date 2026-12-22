@@ -127,17 +127,6 @@ zirq5:
 zirqv:
     LD A,LOW zirq1
     LD (zirqj),A
-    LD BC,0xBC0C        ; next view's start: the front buffer
-    OUT (C),C
-    LD A,(zaccv)
-    RRCA
-    SBC A,A
-    AND 0x20
-    OR 0x10
-zirqv1:
-    INC B
-    OUT (C),A
- ASSERT HIGH(kz2n2)==HIGH(zirqv1)
     LD A,(zvscan1)
     LD (0x5C),A
 ; H_VSYNC (M:2618: the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0) done here with A and C only,
@@ -176,6 +165,17 @@ kzhv1:
     RLCA                ; zaccv with bit 0 = carry
 kzhv9:
     LD (zaccv),A
+; the next view's start (R12, latched when this dashboard section ends): the front buffer as just decided, so the
+; display changes buffers at the vsync that releases the frame layer's wait (written before the bookkeeping, it showed
+; the old front, by then the frame layer's back buffer, for one more frame)
+    RRCA
+    SBC A,A
+    AND 0x20
+    OR 0x10
+    LD BC,0xBC0C
+    OUT (C),C
+    INC B
+    OUT (C),A
 ; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
     LD BC,(LM_2A7A)
     LD A,(LM_2A7A+2)
