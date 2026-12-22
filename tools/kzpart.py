@@ -5,6 +5,7 @@
 # low RAM) no larger than with the greedy placement.
 import collections as _kc, random
 _KLRE=re.compile(r'\b([LO](?:M|B4|B7c|B7|B5d|B5|A|B6|HZ|X)_[0-9A-F]{4})\b')
+import math
 KZLIM=int(os.environ.get('KZLIM','15600'))
 # KZ4=1 (docs/BANKING.md step 4; off by default until bank 7 fits: NOTES.md): the stock 6128's four banks.  Segment k = bank 4+k: 0-2 map at &4000 (C4-C6;
 # bank 3, the dashboard/direct-mode buffer, at &C000), 3 is bank 7 at &C000 (C1/C3, beside the back buffer).  Banks 4-6
@@ -14,11 +15,29 @@ KZLIM=int(os.environ.get('KZLIM','15600'))
 # is the BBC Master's arrangement by map: M B4 (+ RTX) bank 4, B7c B7 bank 5, B6 bank 6, B5 B5d A bank 7.
 # Default (KZ4=0): the 512K layout's free partition (any number of segments, as before).
 _KZ4=os.environ.get('KZ4','0')!='0'
-KZRES46=int(os.environ.get('KZRES46','640'))
+# (parity/layout) with KZB7AUTO and the runs' assembled sizes (tools/runsz.txt) the reserves were set again by what a
+# link left free (docs/parity/layout.md): KZRES46 150 (was 640: the eight holes are 448 bytes beyond _flim's 64, but
+# the assembled sizes already hold the far sites' extra bytes that the thunk estimate counts again, ~230 a bank, and
+# the pads before aligned data are filled by the packer), KZB7M 500 for bank 7 and its overflow.
+KZRES46=int(os.environ.get('KZRES46','150' if os.environ.get('KZB7AUTO','1')!='0' and _KZ4 else '640'))
 KZRES7=int(os.environ.get('KZRES7','-900'))   # bank 7's reserve: negative because kzpart counts bank 7's private data that link.py then spills into fixed holes (~900 bytes); -900 lets bank 7 take the hot units it should (bankimpl step 7: 13.9 -> 8.9 crossings/iter)
 if _KZ4:     # four banks: their whole 16K (the far thunks' estimate is in _flim)
     KZLIM=int(os.environ.get('KZLIM','16200')); SEGLIM=int(os.environ.get('KZSEGLIM','16300'))
-def _res(s): return (KZRES46 if s<3 else KZRES7) if _KZ4 else 0
+# (parity/layout) KZB7AUTO (default 1): the fixed RAM that the fixed data leaves free is bank 7's overflow (link.py's
+# _b7xauto moves bank 7 runs there after the partition), so bank 7's limits rise by _B7ROOM = the fixed areas' size
+# - the fixed data of the layout being judged - _B7RES (KZFRES, the runtime's growth; KZB7M, default 500, for holes too
+# small to use and the estimates; b7x.txt's own runs).  Updated by _b7room() wherever a layout is judged: a move that
+# makes data private to a bank 4-6 gives bank 7 that many bytes, one that shares data takes them.  KZRES7 stays the
+# (Data that only bank 7's code reads is counted as fixed data, never as bank 7's own: with the overflow the two are one
+# pool, and counting it by where it fits made the room depend on itself.)
+# estimate's correction.  With it there is no fixed code (KZFCODE defaults to 0: link.py): those leaf units cost
+# their bank bytes and the fixed room goes to bank 7, which is the bank that binds.
+_B7AUTO=_KZ4 and os.environ.get('KZB7AUTO','1')!='0'
+_B7ROOM=0; _FIXTOT=None; _B7RES=0
+def _b7room(fx):
+    global _B7ROOM
+    if _FIXTOT is not None: _B7ROOM=max(0,_FIXTOT-fx-_B7RES)
+def _res(s): return (KZRES46 if s<3 else KZRES7-_B7ROOM) if _KZ4 else 0
 def _kl(s): return KZLIM-_res(s)       # a segment's code
 def _sl(s): return SEGLIM-_res(s)      # its code + private data
 def _flim(s): return 16384-64-_res(s)  # its code + data + far thunks
@@ -32,6 +51,29 @@ def _kz_uncond(p):
         return False
     return False
 _kp=[p for p in pieces]
+# (parity/layout) tools/runsz.txt (link_tail.py's build/out/runsz.txt of an earlier link, copied by relayout.sh): the
+# assembled size of each fall-through run whose text is still the same (hash) replaces the lsize estimate, spread over
+# the run's pieces; the others keep the estimate.  KZRUNSZ=0: estimates only.  With it KZRES46 / KZRES7 are physical
+# (the row-31 holes; nothing), no longer corrections for the estimate.
+_rsz={}
+if os.path.exists(ROOT+'tools/runsz.txt') and os.environ.get('KZRUNSZ','1')!='0':
+    import hashlib as _hl
+    for _ln in open(ROOT+'tools/runsz.txt'):
+        _q=_ln.split()
+        if len(_q)>=3: _rsz[_q[0]]=(int(_q[1]),_q[2])
+    _run=[]; _rn=0; _re0=0; _rm=0
+    for _p in _kp+[None]:
+        if _p is not None: _run.append(_p)
+        if _run and (_p is None or _kz_uncond(_p)):
+            _L=[_l for _q in _run for _l in _q.lines]
+            _f=next((_l[:-1] for _l in _L if _l.endswith(':')),None)
+            _e=sum(_q.size for _q in _run)
+            if _f in _rsz and _e>0 and _rsz[_f][1]==_hl.md5(chr(10).join(_L).encode()).hexdigest()[:12]:
+                _m=_rsz[_f][0]; _acc=0
+                for _q in _run: _q.size0=_q.size; _q.size=_q.size*_m//_e; _acc+=_q.size
+                _run[0].size+=_m-_acc; _rn+=1; _re0+=_e; _rm+=_m
+            _run=[]
+    print('kzpart: assembled sizes for',_rn,'runs:',_re0,'bytes by the estimate,',_rm,'assembled')
 # units: runs of pieces that fall through into the next one stay together, in order
 _units=[]; _cur=[]
 for p in _kp:
@@ -273,6 +315,7 @@ if _KZ4:
         if any(_lab2u.get(_m) not in (None,_ui) for _l in _L if not (_l.endswith(':') or ' EQU ' in _l) for _m in _IDR.findall(_l.split(';')[0]) if _m not in _own): continue
         if _PIN.get(_ui)==-3 or any(getattr(_p,"b7x",False) for _p in _u): continue
         if _PIN.get(_ui)==3 and not all(_PIN.get(_v)==3 for _v in _refby[_ui]): continue
+        if os.environ.get('KZFCODE','0' if _B7AUTO else '1')=='0': continue      # (no fixed code: link.py's _fixcode is off too, the unit keeps its bank bytes)
         _FCOK.add(_ui); _usz[_ui]=0
     for _u in range(len(_units)):
         if _PIN.get(_u)==3: _useg[_u]=3
@@ -378,7 +421,7 @@ def _kz_fixed():
         ss={_useg[u] for u in us} if us else set()
         if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
-            if f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size; continue
+            if not (_B7AUTO and s==3) and f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size; continue
         out.append(c)
     return out
 def _kz_state():
@@ -391,7 +434,7 @@ def _kz_state():
         ss={_useg[u] for u in us} if us else set()
         if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
-            if f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size; priv[s]+=c.size; continue
+            if not (_B7AUTO and s==3) and f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size; priv[s]+=c.size; continue
         fx+=c.size
     return code,priv,fx
 def _kz_cut():
@@ -434,6 +477,12 @@ def _kz_legalise(perbyte=False):
             return nmv+len(_units)
         _,u,t=best; _useg[u]=t; code[s]-=_usz[u]; code[t]+=_usz[u]; nmv+=1
 _kz_u0=list(_useg)
+if _B7AUTO:
+    _o,_b,_f=fixed_layout(_kz_fixed())
+    _FIXTOT=sum(f_[1]-f_[0] for f_ in _f)+_kz_state()[2]-sum(c.size for c in _b)
+    _B7RES=int(os.environ.get('KZFRES','100'))+int(os.environ.get('KZB7M','500'))+sum(p.size for r in B7XRUNS for p in r)
+    _b7room(_kz_state()[2])
+    print('kzpart: KZB7AUTO fixed areas',_FIXTOT,'reserve',_B7RES,'bank 7 room at the start',_B7ROOM)
 print('kzpart: start seg code',_kz_state()[0]); print('kzpart: legalise moves',_kz_legalise(),'seg code',_kz_state()[0])
 _code,_priv,_fx0=_kz_state()
 _FXCAP=int(os.environ.get('KZFIX','21800'))+sum(c.size for c in data if c.mp=='RT')   # (the runtime's own variables, zcmd, are fixed data outside the cap)
@@ -449,7 +498,7 @@ def _kz_try(moves,gcut=None):
     old=[(u,_useg[u]) for u,_ in moves]
     fx0=_kz_state()[2]; c0=_kz_cut()
     for u,s in moves: _useg[u]=s
-    code,priv,fx=_kz_state()
+    code,priv,fx=_kz_state(); _b7room(fx)
     g=c0-_kz_cut()+_kz_pen(fx0)-_kz_pen(fx)
     if gcut is not None and gcut>=1e5: g=1e6
     if g>0.05 and all(code[s]<=_kl(s) for s in range(_NS)) and all(_pok(u,s) for u,s in moves) and _kzst[0]<_KZSTEPS and (not KZTH or all(x<=_flim(s) for s,x in enumerate(_kz_full()))):
@@ -457,6 +506,7 @@ def _kz_try(moves,gcut=None):
         if _kzst[0]==_KZSTEPS: print("kzpart: last move",[(_nm(u),s) for u,s in moves][:6])
         return g
     for u,s in old: _useg[u]=s
+    _b7room(fx0)
     return None
 def _kz_gain(G,s):
     gs=set(G); cur=_useg[G[0]]; g=0.0
@@ -605,7 +655,17 @@ _FXCAP0=_FXCAP
 def _kz_search():
     global _kzbest
     _kzbest=None
-    for _st in range(int(os.environ.get('KZSTARTS','80'))):
+    if _KZASG and os.environ.get('KZSTARTS')=='0':
+        _useg[:]=_kz_u0; _b7room(_kz_state()[2]); print('kzpart: KZASSIGN layout as given, cut %.2f'%_kz_cut(),'fixed data',_kz_state()[2]); return
+    if _KZSEED:
+        # (parity/layout) the last linked layout first (tools/kzseed.txt): legalised, tidied by the same moves
+        _useg[:]=_kz_u0
+        for _u,_s in _KZSEED.items():
+            if _pok(_u,_s): _useg[_u]=_s
+        _b7room(_kz_state()[2]); _kz_legalise(); _r=_kz_opt()
+        print('kzpart: seed layout (tools/kzseed.txt,',len(_KZSEED),'units) result',_r,'fixed data',_kz_state()[2])
+        _kzbest=(_r,list(_useg))
+    for _st in range(int(os.environ.get('KZSTARTS','12' if _KZSEED else '80'))):
         if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
         else:
             # iterated local search: kick a few units of the best layout into other segments (seeded, so the
@@ -619,6 +679,86 @@ def _kz_search():
         if KZV or _st<2: print('kzpart: start',_st,'result',_r,'fixed data',_kz_state()[2])
         if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
     _useg[:]=_kzbest[1]
+    _kz_anneal()
+def _kz_anneal():
+    """(parity/layout) simulated annealing from the search's best layout (KZSA steps, default 60000; 0 = off; seeded:
+    the build stays reproducible).  The moves above only take a step that is legal and gains at once, and the far
+    thunks' bytes were met by searching again under a lower KZLIM, which threw good layouts away (KZRES7=-700,
+    KZRES46=100 and KZFCODE=0 all ended in worse local optima: NOTES.md).  Here one unit changes bank, or two swap,
+    judged by the cut plus KZSAL (0.02 calls/iter) for each byte over a limit: code over KZLIM, code + private data +
+    far thunks over the bank's window (_kz_full's sum), fixed data over its room.  The best layout with nothing over
+    is kept if its cut is below the search's."""
+    IT=int(os.environ.get('KZSA','60000'))
+    if IT<=0: return
+    N=len(_units); rnd=random.Random(12345); LAM=float(os.environ.get('KZSAL','0.02'))
+    du=[(c,sorted(_dusers.get(id(c),())),id(c) in _dfix) for c in data]
+    kfr=[(ui,_lab2u[t],t,n) for ui,ts in _KFR.items() for t,n in ts.items()]
+    fcap=(_FIXTOT-_B7RES) if _FIXTOT is not None else None
+    def st():
+        code=[0]*_NS
+        for u in range(N):
+            if _useg[u] is not None: code[_useg[u]]+=_usz[u]
+        f=list(code); fx=0
+        for c,us,dfx in du:
+            if us and not dfx:
+                s_=_useg[us[0]]
+                if s_ is not None and all(_useg[u]==s_ for u in us):
+                    pad=segpad(f[s_],c)
+                    if not (_B7AUTO and s_==3) and f[s_]+pad+c.size<_sl(s_): f[s_]+=pad+c.size; continue
+            fx+=c.size
+        _b7room(fx)
+        th=[{} for _ in range(_NS)]; ts=[set() for _ in range(_NS)]
+        for ui,tu,t,n in kfr:
+            s_=_useg[ui]
+            if _useg[tu]!=s_: th[s_][t]=th[s_].get(t,0)+n; ts[s_].add(_useg[tu])
+        ov=0
+        for s_ in range(_NS):
+            full=f[s_]+sum(3 if n==1 else 5 for n in th[s_].values())+8*len(ts[s_])
+            ov+=max(0,code[s_]-_kl(s_))+max(0,full-_flim(s_))
+        if fcap is not None: ov+=max(0,fx-fcap)
+        elif fx>_FXCAP0: ov+=fx-_FXCAP0
+        return ov
+    def dcut(u,s_):
+        d=0.0; cu=_useg[u]
+        for v,w in _adj[u].items():
+            if _useg[v]==cu: d+=w
+            elif _useg[v]==s_: d-=w
+        return d
+    mov=[u for u in range(N) if _useg[u] is not None and (_usz[u]>0 or _adj.get(u) or _udata.get(u))]
+    if not mov: return
+    c0=_kz_cut(); c=c0; ov=st(); e=c+LAM*ov; best=None; T0=0.3; T1=0.02
+    start=list(_useg)
+    for it in range(IT):
+        T=T0*(T1/T0)**(it/IT)
+        u=rnd.choice(mov)
+        ch=[s_ for s_ in range(_NS) if s_!=_useg[u] and _pok(u,s_)]
+        if not ch: continue
+        s_=rnd.choice(ch); old=[(u,_useg[u])]
+        d=dcut(u,s_); _useg[u]=s_
+        if rnd.random()<0.35:
+            v=rnd.choice(mov)
+            if v!=u and _useg[v]==s_ and _pok(v,old[0][1]):
+                d+=dcut(v,old[0][1]); old.append((v,s_)); _useg[v]=old[0][1]
+        if d>0 and ov==0 and rnd.random()>=math.exp(-d/T):
+            for x,sx in old: _useg[x]=sx
+            continue
+        ov2=st(); e2=c+d+LAM*ov2
+        if e2<=e or rnd.random()<math.exp((e-e2)/T):
+            e=e2; c+=d; ov=ov2
+            if ov==0 and (best is None or c<best[0]-1e-9): best=(c,list(_useg))
+        else:
+            for x,sx in old: _useg[x]=sx
+    # the candidates by kzpart's own accounting (the fixed layout's holes and alignment included)
+    def legal():
+        _b7room(_kz_state()[2])
+        return _kz_fits(_kz_fixed()) and all(x<=_kl(i_) for i_,x in enumerate(_kz_state()[0])) and all(x<=_flim(i_) for i_,x in enumerate(_kz_full()))
+    _useg[:]=start; ok0=legal()
+    if best is not None:
+        _useg[:]=best[1]
+        if legal() and (not ok0 or _kz_cut()<c0-0.01):
+            print('kzpart: annealing %d steps: cut %.2f -> %.2f'%(IT,c0,_kz_cut()),'(the search\'s layout was over a limit)' if not ok0 else ''); return
+    _useg[:]=start; _b7room(_kz_state()[2])
+    print('kzpart: annealing %d steps: nothing better than cut %.2f'%(IT,c0))
 # far thunks are not in the unit sizes: estimate them and search again with tighter limits if a segment would
 # overflow its 16K window.  link_tail.py: a target with one (unconditional) far site in a segment costs 3 bytes more
 # at the site (LD HL,t : CALL tail), with more sites a 5-byte G thunk; 8 bytes of shared tail per target segment
@@ -641,13 +781,40 @@ def _kz_full():
         ss={_useg[u] for u in us} if us else set()
         if len(ss)==1 and k not in _dfix and None not in ss:
             s=next(iter(ss))
-            if f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size
+            if not (_B7AUTO and s==3) and f[s]+segpad(f[s],c)+c.size<_sl(s): f[s]+=segpad(f[s],c)+c.size
     th=[_kc.Counter() for _ in range(_NS)]
     for ui,ts in _KFR.items():
         s=_useg[ui]
         for t,n in ts.items():
             if _useg[_lab2u[t]]!=s: th[s][t]+=n
     return [f[s]+sum(3 if n==1 else 5 for n in th[s].values())+8*len({_useg[_lab2u[t]] for t in th[s]}) for s in range(_NS)]
+if os.environ.get('KZJSON'):
+    # the partition problem as data (scratch searches: docs/parity/layout.md): units, pins, edges, data chunks, far sites
+    import json as _js
+    _js.dump({'units':[{'n':_nm0(u),'sz':_usz[u],'pin':_PIN.get(u),'seg0':_kz_u0[u],'labs':[l[:-1] for p in _units[u] for l in p.lines if l.endswith(':')][:400]} for u in range(len(_units))],
+        'edges':[(a_,b_,w) for (a_,b_),w in _W.items() if a_<b_],
+        'data':[{'mp':c.mp,'addr':c.addr,'sz':c.size,'users':sorted(_dusers.get(id(c),())),'dfix':id(c) in _dfix,'al':bool(isal(c)),'paddr':getattr(c,'paddr',0)} for c in data],
+        'kfr':[(ui,_lab2u[t],t,n) for ui,ts in _KFR.items() for t,n in ts.items()],
+        'KZRES46':KZRES46,'KZRES7':KZRES7,'KZLIM':KZLIM,'SEGLIM':SEGLIM,'FIXTOT':_FIXTOT,'B7RES':_B7RES,'FXCAP':_FXCAP,'NS':_NS},open(os.environ['KZJSON'],'w'))
+if os.environ.get('KZJSON') and os.environ.get('KZSTOP')=='json': print('kzpart: KZSTOP json'); sys.exit(0)
+# KZASSIGN=file ("label bank" lines, bank 0-3 = 4-7): those units start in (and, with KZSTARTS=0, stay in) the named
+# banks: a layout found outside (scratch search) judged and linked by the same rules
+_KZASG={}
+if os.environ.get('KZASSIGN'):
+    for _ln in open(os.environ['KZASSIGN']):
+        _q=_ln.split()
+        if len(_q)==2 and _q[0] in _lab2u: _KZASG[_lab2u[_q[0]]]=int(_q[1])
+    for _u,_s in _KZASG.items(): _kz_u0[_u]=_s
+    print('kzpart: KZASSIGN',len(_KZASG),'units of',len(_units))
+# (parity/layout) tools/kzseed.txt ("label bank" lines: link_tail.py writes build/out/kzseed.txt, every unit's first
+# label and its bank, and relayout.sh copies it): the search's first start.  The search is local and its own two
+# starts end far from the best layouts known (cut 10-15 against 8), so a good layout is carried from link to link and
+# improved; units it does not name keep their seed bank.  KZSEED=0: without it.
+_KZSEED={}
+if os.path.exists(ROOT+'tools/kzseed.txt') and os.environ.get('KZSEED','1')!='0' and _KZ4:
+    for _ln in open(ROOT+'tools/kzseed.txt'):
+        _q=_ln.split()
+        if len(_q)==2 and _q[0] in _lab2u: _KZSEED[_lab2u[_q[0]]]=int(_q[1])
 for _try in range(6):
     _kz_search()
     _full=_kz_full(); _ov=max(x-_flim(s) for s,x in enumerate(_full))
@@ -685,8 +852,23 @@ if os.environ.get('KZUNIT'):
         _u=_lab2u.get(_l)
         if _u is None: print('  unit?',_l); continue
         print('  unit',_l,_u,'seg',_useg[_u],'size',_usz[_u],'first',_nm(_u),'edges',sorted(((round(w,2),_nm(v),_useg[v]) for v,w in _adj[_u].items()),reverse=True)[:8])
+if os.environ.get('KZB7RUNS') and _KZ4:
+    # KZB7RUNS=file: every fall-through run (as tools/b7x.txt's: up to an unconditional transfer) with its bank, size,
+    # whether b7x.txt may name it (no DS/ALIGN/rtx) and its labels: the list b7x.txt is chosen from (docs/parity/layout.md)
+    _run=[]; _rr=[]
+    for _p in pieces:
+        _run.append(_p)
+        if _kz_uncond(_p): _rr.append(_run); _run=[]
+    if _run: _rr.append(_run)
+    with open(os.environ['KZB7RUNS'],'w') as _f:
+        for _r in _rr:
+            _ss=sorted({_useg[_uof[id(_p)]] for _p in _r})
+            _al=any(any(re.match(r'\s*(DS |ALIGN |; @rtx)',_l) for _l in _p.lines) for _p in _r)
+            _f.write('%s %d %s %s %s\n'%(','.join(map(str,_ss)),sum(_p.size for _p in _r),'b7x' if any(getattr(_p,'b7x',False) for _p in _r) else 'aligned' if _al else 'free',
+                ','.join(str(_uof[id(_p)]) for _p in _r[:1]),' '.join(_l[:-1] for _p in _r for _l in _p.lines if _l.endswith(':'))))
 if os.environ.get('KZDATA'):
     for c in data:
         us=_dusers.get(id(c))
         if c.size>500 and us:
             print('  data',c.mp,hex(c.addr),c.size,'fix' if id(c) in _dfix else '',sorted((_useg[u],_nm(u),_usz[u]) for u in us))
+if os.environ.get('KZSTOP'): print('kzpart: KZSTOP (layout experiments: the partition only)'); sys.exit(0)

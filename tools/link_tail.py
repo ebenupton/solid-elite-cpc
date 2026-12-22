@@ -530,3 +530,32 @@ print('zirq',hex(sym['zirq']),hex(sym['zirq9']))
 open(OUT+'zirq.txt','w').write(f"{sym['zirq']:x} {sym['zirqr']+1:x}\n")
 # SP ranges allowed with interrupts off (link.py SPOK): 'lo hi' hex, for cpce's WILD check
 open(OUT+'spok.txt','w').write(''.join(f'{a_:x} {a_+n_:x}\n' for a_,n_ in ((l_ if isinstance(l_,int) else sym[l_],n_) for l_,n_ in SPOK if isinstance(l_,int) or l_ in sym)))   # label or fixed address
+# (parity/layout) build/out/runsz.txt: each fall-through run's size as assembled ("first label, bytes, hash of its text,
+# the estimate"), for kzpart.py, which reads tools/runsz.txt (tools/relayout.sh copies it there with the call weights):
+# the partition's lsize estimates ran 130-900 bytes a bank over the assembled code (IX/IY forms, @J as JR), room the
+# partition could not use.  From the labels' addresses (first to last, the tail after the last label by lsize); not for
+# a run with DS/ALIGN/rtx lines, labels out of order (a run split over two row-31 windows) or a size far from the estimate.
+import hashlib as _hl
+def _runsz():
+    out=[]; run=[]
+    def flush():
+        if not run: return
+        L=[l for p_ in run for l in p_.lines]
+        ix=[i for i,l in enumerate(L) if l.endswith(':')]
+        est=sum(getattr(p_,'size0',p_.size) for p_ in run)
+        if ix and all(L[i][:-1] in sym for i in ix) and not any(re.match(r'\s*(DS |ALIGN |; @rtx)',l) for l in L):
+            ad=[sym[L[i][:-1]] for i in ix]
+            if all(a<=b for a,b in zip(ad,ad[1:])):
+                m=ad[-1]-ad[0]+sum(lsize(l) for l in L[ix[-1]+1:])+sum(lsize(l) for l in L[:ix[0]])
+                if est*0.5<=m<=est*1.25+8: out.append(f"{L[ix[0]][:-1]} {m} {_hl.md5(chr(10).join(L).encode()).hexdigest()[:12]} {est}")
+        run.clear()
+    for p_ in pieces:
+        run.append(p_)
+        if _kz_uncond(p_): flush()
+    flush()
+    open(OUT+'runsz.txt','w').write('\n'.join(out)+'\n')
+_runsz()
+# (parity/layout) build/out/kzseed.txt: this link's partition (each unit's first label and bank), kzpart's first start
+# next time once relayout.sh has copied it to tools/kzseed.txt
+if STOCKL: open(OUT+'kzseed.txt','w').write(''.join(f'{_nm0(u)} {_useg[u]}\n' for u in range(len(_units)) if _useg[u] is not None and _nm0(u)!='?'))
+

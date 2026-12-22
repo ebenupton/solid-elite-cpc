@@ -800,12 +800,14 @@ def _b7x(free_):
     PREV={}; _jn[0]=0; far.clear(); far.update(_far0); locfar.clear(); locfar.update(_loc0)
     for f_ in os.listdir(_td): os.remove(_td+'/'+f_)
     os.rmdir(_td)
-    for n_,r_ in sorted(enumerate(B7XRUNS),key=lambda x:-(_fs[f'zbxE{x[0]}']-_fs[f'zbxS{x[0]}'])):
+    for n_,r_ in sorted(enumerate(B7XRUNS),key=lambda x:(id(x[1]) in _B7XAUTO,-(_fs[f'zbxE{x[0]}']-_fs[f'zbxS{x[0]}']))):    # (b7x.txt's runs first: kzpart has taken them off bank 7)
         sz=_fs[f'zbxE{n_}']-_fs[f'zbxS{n_}']+2      # (+2: a JP may not become a JR in the final pass)
         best=None
         for f in free_:
             if f[1]-f[0]>=sz and (best is None or f[1]-f[0]<best[1]-best[0]): best=f
-        if best is None: print('NO ROOM B7X run',next(l for p_ in r_ for l in p_.lines if l.endswith(':')),sz); W('NO ROOM B7X'); continue
+        if best is None:
+            if id(r_) in _B7XAUTO: continue      # (an automatic run that does not fit stays in bank 7)
+            print('NO ROOM B7X run',next(l for p_ in r_ for l in p_.lines if l.endswith(':')),sz); W('NO ROOM B7X'); continue
         lo,hi,ai=best; free_.remove(best)
         st=hi-sz if ai==RTAREA else lo
         if st>lo: free_.append([lo,st,ai])
@@ -813,6 +815,68 @@ def _b7x(free_):
         B7XPL.append((st,r_,sz))
         for p_ in r_: segs[3].remove(p_); fill[3]-=p_.size
     print('B7X: %d runs, %d bytes of bank 7 code in fixed RAM'%(len(B7XPL),sum(x[2] for x in B7XPL)),[(hex(st),sz) for st,r_,sz in B7XPL][:12])
+    print('B7X automatic:',sum(1 for st,r_,sz in B7XPL if id(r_) in _B7XAUTO),'runs',sum(sz for st,r_,sz in B7XPL if id(r_) in _B7XAUTO),'bytes',' '.join(sorted(next(l[:-1] for p_ in r_ for l in p_.lines if l.endswith(':')) for st,r_,sz in B7XPL if id(r_) in _B7XAUTO)))
+# (parity/layout) KZB7AUTO (default 1 with KZ4): fixed RAM left after the fixed data is bank 7's overflow.  After the
+# partition, more of bank 7's fall-through runs are offered to _b7x besides tools/b7x.txt's (which kzpart knows and has
+# taken off its units): any run of segment 3 with no DS/ALIGN/rtx line, taken with every run it shares a literal
+# JR/DJNZ with (the group must be adjacent in the bank's order, and moves as one block), largest first while the
+# holes have room by the size estimates; _b7x then measures each and leaves in bank 7 what does not fit.  Code in
+# fixed RAM runs as bank 7's (same thunks, same calls), at the same speed, so which runs go does not matter: kzpart's
+# KZRES7 counts on the room (kzpart.py).  KZB7XNO = labels whose runs must stay (comma-separated); KZB7XKEEP = bytes
+# of holes left alone.
+_B7XAUTO=set()
+def _b7xauto(free_):
+    if not _KZ4 or os.environ.get('KZB7AUTO','1')=='0': return
+    L=segs[3]; runs=[]; cur=[]
+    for p_ in L:
+        cur.append(p_)
+        if _kz_uncond(p_): runs.append(cur); cur=[]
+    if cur: runs.append(cur)
+    no={x for x in os.environ.get('KZB7XNO','').split(',') if x}
+    lab={}; bad=set()
+    for i_,r_ in enumerate(runs):
+        for p_ in r_:
+            if getattr(p_,'b7x',False): bad.add(i_)
+            for l in p_.lines:
+                if l.endswith(':'):
+                    lab[l[:-1]]=i_
+                    if l[:-1] in no: bad.add(i_)
+                elif ' EQU ' in l: lab[l.split()[0]]=i_
+                elif re.match(r'\s*(DS |ALIGN |; @rtx|ASSERT )',l): bad.add(i_)
+    par=list(range(len(runs)))
+    def fnd(x):
+        while par[x]!=x: par[x]=par[par[x]]; x=par[x]
+        return x
+    _jr=re.compile(r'\s*(?:JR|DJNZ)\s+(?:\w+\s*,\s*)?([A-Za-z_]\w*)\s*$')
+    for i_,r_ in enumerate(runs):
+        for p_ in r_:
+            for l in p_.lines:
+                m_=_jr.match(l.split(';')[0])
+                if not m_: continue
+                j_=lab.get(m_[1])
+                if j_ is None: bad.add(i_)            # (a relative jump out of bank 7's runs: never)
+                elif j_!=i_: par[fnd(i_)]=fnd(j_)
+    grp=collections.defaultdict(list)
+    for i_ in range(len(runs)): grp[fnd(i_)].append(i_)
+    cand=[]
+    for g_ in grp.values():
+        if any(i_ in bad for i_ in g_) or g_[-1]-g_[0]+1!=len(g_): continue
+        ps=[p_ for i_ in g_ for p_ in runs[i_]]
+        if not any(l.endswith(':') for p_ in ps for l in p_.lines): continue
+        cand.append((sum(p_.size for p_ in ps),g_[0],ps))
+    room=sorted((f[1]-f[0] for f in free_),reverse=True); keep=int(os.environ.get('KZB7XKEEP','0'))
+    for r_ in B7XRUNS:        # (b7x.txt's runs come first: the same best fit as _b7x, by the estimates)
+        sz=sum(p_.size for p_ in r_)+2; k_=[x for x in room if x>=sz]
+        if k_: room.remove(min(k_)); room.append(min(k_)-sz)
+    n=0; b=0
+    for sz,_,ps in sorted(cand,key=lambda x:(-x[0],x[1])):
+        k_=[x for x in room if x>=sz+2+keep]
+        if not k_: continue
+        room.remove(min(k_)); room.append(min(k_)-sz-2)
+        B7XRUNS.append(ps); _B7XAUTO.add(id(ps)); n+=1; b+=sz
+        for p_ in ps: p_.b7x=True
+    print('B7X automatic: offered',n,'runs',b,'bytes of',len(cand),'candidates',sum(x[0] for x in cand),'bytes')
+_b7xauto(free)
 _b7x(free)
 _fixcode(free)
 _dataspill(free)
