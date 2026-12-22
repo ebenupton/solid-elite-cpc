@@ -198,6 +198,21 @@ _ZPBS=_ZPBS.replace('zspan:\nLD D,A\nLD A,(23)\nLD L,A\n','')
 for _a,_b in (('zspan_1','zpb_s1'),('zspan_y','zpb_s'),('zspan_j','zpb_sj')): _ZPBS=_ZPBS.replace(_a,_b)
 assert 'zspan' not in _ZPBS
 _ZPBS=_spanloop(_ZPBS,'zpb_sj')
+# (parity) the span writer in line in the row loop (it has no other caller: was CALL zpb_s / RET, 8 NOPs a row):
+# the row falls into it and it falls into the loop's tail; the one-byte case (zpb_s1) sits after the loop and jumps
+# back.  The empty row's skip goes by zpbsk (the tail is out of a JR's reach now).
+def _zpb_inl():
+    k=_ZPBS.index('zpb_s:\n')
+    s1,mn=_ZPBS[:k],_ZPBS[k:]
+    assert s1.rstrip().endswith('RET') and mn.rstrip().endswith('RET') and s1.count('RET')==1 and mn.count('RET')==1
+    s1=s1.rstrip()[:-3]+'JR zpbs\n'
+    mn=mn.rstrip()[:-3]
+    t=_PB
+    for a,b in (('CALL zpb_s\nzpbs:\n',mn+'zpbs:\n'),('JR NZ,zpb0\nJR zpbx\n','JP NZ,zpb0\nLD B,0\nLD D,B\nRET\n'+s1),
+                ('JR NC,zpbs\n','JR NC,zpbsk\n'),('zpbx:\nLD B,0\nLD D,B\nRET\n','zpbsk:\nJP zpbs\n')):
+        assert t.count(a)==1,a
+        t=t.replace(a,b)
+    return t
 # (wr9) phase B (the row loop, its colour table and the span writer) is entered from phase A's set-up (LA_851A) by
 # @J zpb_in with the edge pointers in BC / DE (zpb_in moves them to BC' / DE' and copies the four colours into
 # zpbt itself), and the edge tables' base words OA_8122 / OA_8125 live with phase A: no plain reference joins phase
@@ -219,7 +234,7 @@ LD (zpbt+2),A
 LD A,(0xFCA)
 LD (zpbt+3),A
 JR zpb0
-'''+_PB+_ZPBS)
+'''+_zpb_inl())
 
 # ---- lines
 O('A',_A('rl_lpat','A'),_A('rl_line','A'),'LD A,C\nLD (LB5_B0E1),A\nRET')

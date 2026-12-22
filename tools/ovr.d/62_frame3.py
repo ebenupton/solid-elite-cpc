@@ -43,6 +43,9 @@ RET''')
 # R_DISCROWS), and the CPC's F_PDOT, R_DOT and lines read none of &0A-&0D.  Census (scratch cpce ZPF, every access by
 # PC in and out of F_FRAME's window, with reads-before-write after the window): in the window nothing but these two
 # stores touched &0A-&0D; after it, the game wrote each byte before reading it (SC/SCH, P/Q: its scratch).
+# (parity) f_bufpatch (38 NOPs a frame) is not called here: its two operands (f_wcov's, this buffer's dirty pages)
+# are read by gz_mdy and f_flt's flare alone, on rare paths (f_text1's and f_sight1's marks, the sun's flare), which
+# call it themselves (60_frame LB6_9368, 61_frame2 LB6_95BE and LB6_B37B); C = F_BACK as it left it.
 refs['B6'].add(0xACF0); refs['B6'].add(0x8837); refs['M'].add(0x22B6)
 O('B6',0x85C6,0x85E4,'''LD A,(LM_22B6)
 OR A
@@ -50,8 +53,8 @@ JP M,hzff5
 XOR A
 CALL LB6_ACF0
 hzff5:
-@C LB6_8837
 LD A,(LB6_8000)
+LD C,A
 ''')
 # Grind5: F_FRAME's tail (B6 &873E-&875D): TRB &FE34, GPEND = F_BACK, F_BACK EOR 1, GFLIP = &FF; the System VIA
 # writes (A = 2, &82) are no-ops on the CPC and the flags are dead (f_reset's LDA follows)

@@ -80,6 +80,8 @@ CP 0xC0
 JR NC,gzft9
 SUB 0x60
 LD (0x11),A
+; (parity) f_bufpatch here (F_FRAME no longer calls it)
+@C LB6_8837
 LD A,(gzwc_dl+2)
 LD C,A
 LD A,(gzwc_dr+2)
@@ -225,8 +227,9 @@ CP (HL)
 JR Z,gzds5
 LD (HL),A
 CALL gz_dd
-gzds5:
 LD A,(LB6_88F5)
+; (parity) A = f_d1 still on the usual way in (was reloaded)
+gzds5:
 OR A
 JR Z,gzds9
 DEC A
@@ -235,17 +238,16 @@ LD HL,0x5A05
 LD (0x0E),HL
 @C LB6_895B
 ; Grind5: f_bounds inline (was a far call to the compiled one); A is dead at R_DISCROWS
-XOR A
-LD (0x17F5),A
+; (parity) &17F5 written once (0 at gzdb9z, 1 here; was cleared first)
 LD A,(0x1133)
 LD HL,0x1134
 CP (HL)
 JR Z,gzdb1
-JR NC,gzdb9
+JR NC,gzdb9z
 gzdb1:
 LD HL,LM_22C9
 BIT 7,(HL)
-JR Z,gzdb9
+JR Z,gzdb9z
 LD A,1
 LD (0x17F5),A
 LD HL,0xAF5F
@@ -255,6 +257,9 @@ LD A,H
 INC A
 DEC A
 RET
+gzdb9z:
+XOR A
+LD (0x17F5),A
 ; (raster R4) one T_DISCROWS call (carry clear) for the three ways out
 gzdb9:
 OR A
@@ -456,6 +461,8 @@ LD A,(LM_22BF)
 OR A
 RET NZ
 LD (HL),A
+; (parity) f_bufpatch here, before gz_mdy (F_FRAME no longer calls it)
+@C LB6_8837
 LD A,0x6C
 LD (0xE6),A
 LD A,0x94

@@ -28,6 +28,7 @@ refs['B6'].add(0xB804)   # hz: the planet rows' keep flag (was gzdc_v, a code-se
 # F_FRAME after it sets R_CL, R_CR, R_CT, R_CB = 2, 253, 1, 191 (and nothing writes them before f_dots: see fdk_chk),
 # so the loops' CL / CR slots hold 2 / 253 from the start (gz_crcl, which patched them when the window changed, gone)
 # and the clip tests read immediates
+_fzcl='LD A,H\nOR A\nLD A,L\nCALL NZ,fzcl1\n'
 _DS=f'''LD HL,(7647)
 LD DE,(7649)
 LD A,(LM_22C4)
@@ -73,22 +74,59 @@ JR NZ,fz38_c
 LD H,D
 LD L,E
 fzds_1b:
-; f_discspans' choice (the BBC's fdk_*: F_DROK &1BBA, fdk_chk below): the rows kept, as they are now -> return
-PUSH HL
-PUSH AF
-CALL fdk_chk
-JR NZ,fzds_bd
-POP AF
-POP HL
+; f_discspans' choice (the BBC's fdk_*: F_DROK &1BBA; the key's note is below): the rows kept, as they are now ->
+; return.  (parity) fdk_chk and fdk_mv in line, on registers (HL = cy, C = r; was a CALL around two PUSHes, the key
+; read back from fzv_*): Z80 flags and A on return are not the callers' (f_discs and f_disc2 load A next).
+LD C,A
+LD A,(fdk_y)
+CP L
+JR NZ,fdk_mv
+LD A,(fzv_cx)
+LD B,A
+LD A,(fdk_x)
+CP B
+JR NZ,fdk_mv
+LD A,(fdk_r)
+CP C
+JR NZ,fdk_mv
+LD A,(0x1BBA)
+OR A
+JP P,fdk_new
+LD A,(fdk_k)
+CP H
+JR NZ,fdk_new
+LD A,(fdk_k+1)
+LD B,A
+LD A,(fzv_cx+1)
+CP B
+JR NZ,fdk_new
+LD A,(fdk_k+2)
+LD B,A
+LD A,(fzv_tab+1)
+CP B
+JR NZ,fdk_new
+LD HL,(fdk_t)
+LD (0x1133),HL
 LD B,0
 LD D,B
 RET
+fdk_new:
+LD A,1
+LD (fdk_nt),A
+JR fzds_bd
+fdk_mv:
+LD A,L
+LD (fdk_y),A
+LD A,(fzv_cx)
+LD (fdk_x),A
+LD A,C
+LD (fdk_r),A
+XOR A
+LD (0x1BBA),A
+LD (fdk_nt),A
 fzds_bd:
-POP AF
-POP HL
 ; Grind5: the 6502's leftovers in fz_p/fz_q/fz_t/fz_n (&D2-&E1) are not stored: F_FRAME restores that zero
 ; page and nothing reads them before (the kept-rows path leaves them unwritten too)
-LD C,A
 LD B,0
 OR A
 SBC HL,BC
@@ -120,40 +158,57 @@ fzdx4:
 LD A,L
 CP E
 JR C,fzds_none
-LD (0x1134),A
-LD A,E
-LD (0x1133),A
-LD A,(fzv_cx+1)
+; (parity) R_NDT / R_NDB as one word; the fast test on registers (C = r still, HL = cx); the fast loops' cx and
+; 2cx + 1 in IXL / IXH (were six patched immediates a build; IX is free here: the clipped tail counts in IXL)
+LD H,A
+LD L,E
+LD (0x1133),HL
+LD HL,(fzv_cx)
+LD A,H
 OR A
 JR NZ,fzslow
-LD HL,fzv_r
-LD A,(fzv_cx)
-SUB (HL)
+LD A,L
+SUB C
 JR C,fzslow
 CP 2
 JR C,fzslow
-LD A,(fzv_cx)
-ADD A,(HL)
+LD A,L
+ADD A,C
 JR C,fzslow
 CP 253
 JR Z,fzfast
 JR NC,fzslow
 fzfast:
-LD A,(fzv_cx)
-LD (fzfs_c1+1),A
-LD (fzfs_c3+1),A
-LD (fzft_c1+1),A
+LD A,L
+LD IXL,A
 SCF
 RLA
-LD (fzfs_c2+1),A
-LD (fzfs_c4+1),A
-LD (fzft_c2+1),A
+LD IXH,A
+; (parity) the row driver's two loop entries (fzk_sym, fzk_tail) are patched only when the last build was of the
+; other kind (fzk_md: 1 fast, 2 clipped; was four stores a build)
+LD A,(fzk_md)
+DEC A
+CALL NZ,fzk_f
+CALL fzrun
+JP gzdc_end
+fzk_f:
 LD HL,fzfs
 LD (fzk_sym+1),HL
 LD HL,fzft
 LD (fzk_tail+1),HL
-CALL fzrun
-JP gzdc_end
+LD A,1
+LD (fzk_md),A
+RET
+fzk_s:
+LD HL,gzs_go
+LD (fzk_sym+1),HL
+LD HL,gzt_go
+LD (fzk_tail+1),HL
+LD A,2
+LD (fzk_md),A
+RET
+fzk_md:
+DB 0
 fzds_none:
 LD A,1
 LD (0x1133),A
@@ -162,36 +217,30 @@ LD (0x1134),A
 JP gzdc_end
 fzslow:
 fzsl1:
-LD HL,(fzv_cx)
+; (parity) HL = cx here (every way in comes from the fast test); the clipped loops' cx in IXH and 2cx + 1 in IXL
+; (were eight patched immediates a build; the tail's 2cx + 1, gzt_c2a, stays patched: it counts its rows in IXL);
+; fzclamp's usual case (0 <= HL < 256: A = L, carry clear) in line (_fzcl)
 LD A,H
 INC A
 CP 3
 JP NC,fzsl_all
 LD A,L
-; cx low byte -> the clipped loops' cx and 2cx+1 slots
-LD (gzs_c1a+1),A
-LD (gzs_c1b+1),A
-LD (gzs_c1c+1),A
-LD (gzt_c1a+1),A
-LD (gzt_c1b+1),A
-LD (gzt_c1c+1),A
+LD IXH,A
 RLA
-LD (gzs_c2a+1),A
+LD IXL,A
 LD (gzt_c2a+1),A
-LD DE,(fzv_cx)
+EX DE,HL
 LD HL,2
 OR A
 SBC HL,DE
-CALL fzclamp
-JP C,fzsl_all
+{_fzcl}JP C,fzsl_all
 LD (gzv_et),A
 LD C,253
 EX DE,HL
 PUSH HL
 SBC HL,BC
 POP DE
-CALL fzclamp
-JP C,fzsl_all
+{_fzcl}JP C,fzsl_all
 LD HL,gzv_et
 CP (HL)
 JR C,fzsl2
@@ -200,8 +249,7 @@ fzsl2:
 LD HL,253
 OR A
 SBC HL,DE
-CALL fzclamp
-LD (gzv_bt),A
+{_fzcl}LD (gzv_bt),A
 SBC A,A
 LD (gzv_bn),A
 LD C,2
@@ -209,14 +257,12 @@ LD H,D
 LD L,E
 OR A
 SBC HL,BC
-CALL fzclamp
-LD (gzv_lt),A
+{_fzcl}LD (gzv_lt),A
 SBC A,A
 LD (gzv_ln),A
-LD HL,gzs_go
-LD (fzk_sym+1),HL
-LD HL,gzt_go
-LD (fzk_tail+1),HL
+LD A,(fzk_md)
+CP 2
+CALL NZ,fzk_s
 CALL fzrun
 JP gzdc_end
 ; ---- f_discspans' key, exactly as the BBC's (gfx-frame.asm): cy, cx (low bytes) and r as at the last build,
@@ -229,54 +275,7 @@ JP gzdc_end
 ; R_CL..R_CB = 2, 253, 1, 191 and before f_dots, and nothing between writes them (their only writers are F_FRAME,
 ; R_INIT and F_PDOT, which f_dots calls later; T_GAME puts R_CT, FMLTU's P, back; LL42P leaves &06-&0F alone):
 ; the key's window always equals the window, so those four compares never failed
-fdk_chk:
-LD HL,fdk_y
-LD A,(fzv_cy)
-CP (HL)
-JR NZ,fdk_mv
-INC HL
-LD A,(fzv_cx)
-CP (HL)
-JR NZ,fdk_mv
-INC HL
-LD A,(fzv_r)
-CP (HL)
-JR NZ,fdk_mv
-LD A,(0x1BBA)
-OR A
-JP P,fdk_new
-INC HL
-LD A,(fzv_cy+1)
-CP (HL)
-JR NZ,fdk_new
-INC HL
-LD A,(fzv_cx+1)
-CP (HL)
-JR NZ,fdk_new
-INC HL
-LD A,(fzv_tab+1)
-CP (HL)
-JR NZ,fdk_new
-LD HL,(fdk_t)
-LD (0x1133),HL
-RET
-fdk_mv:
-LD A,(fzv_cy)
-LD (fdk_y),A
-LD A,(fzv_cx)
-LD (fdk_x),A
-LD A,(fzv_r)
-LD (fdk_r),A
-XOR A
-LD (0x1BBA),A
-LD (fdk_nt),A
-INC A
-RET
-fdk_new:
-LD A,1
-LD (fdk_nt),A
-OR A
-RET
+; (parity: the check itself is in line at fzds_1b)
 gzdc_end:
 LD A,(fdk_nt)
 OR A
@@ -330,14 +329,9 @@ INC C
 DEC E
 JR NZ,fzsla1
 JP gzdc_end
-; HL signed -> A = max(HL,0) if HL < 256, carry clear; HL >= 256: carry set, A = 0
-fzclamp:
-LD A,H
-OR A
-JR NZ,fzcl1
-LD A,L
-RET
+; HL signed -> A = max(HL,0) if HL < 256, carry clear; HL >= 256: carry set, A = 0 (_fzcl: H = 0 in line)
 fzcl1:
+LD A,H
 RLA
 CCF
 LD A,0
@@ -479,12 +473,12 @@ fzfs_x:
 EXX
 LD A,(DE)
 fzfs_c1:
-ADD A,0
+ADD A,IXL
 LD (HL),A
 LD (BC),A
 CPL
 fzfs_c2:
-ADD A,0
+ADD A,IXH
 INC E
 DEC L
 INC C
@@ -497,12 +491,12 @@ fzfs_y:
 EXX
 LD A,(DE)
 fzfs_c3:
-ADD A,0
+ADD A,IXL
 LD (HL),A
 LD (BC),A
 CPL
 fzfs_c4:
-ADD A,0
+ADD A,IXH
 INC E
 DEC L
 INC C
@@ -520,11 +514,11 @@ JR fzfs_y
 fzft:
 LD A,(DE)
 fzft_c1:
-ADD A,0
+ADD A,IXL
 LD (HL),A
 CPL
 fzft_c2:
-ADD A,0
+ADD A,IXH
 LD (BC),A
 INC DE
 fzft_d1:
@@ -649,7 +643,7 @@ CP 0
 JR C,gzs_disp
 gzs_p2:
 gzs_c1c:
-ADD A,0
+ADD A,IXH
 LD (HL),A
 LD (BC),A
 INC E
@@ -673,7 +667,7 @@ JR C,gzs_disp
 gzs_p1:
 NEG
 gzs_c1b:
-ADD A,0
+ADD A,IXH
 EXX
 LD (HL),A
 LD (DE),A
@@ -699,12 +693,12 @@ CP 0
 JP C,gzs_disp
 gzs_p0:
 gzs_c1a:
-ADD A,0
+ADD A,IXH
 LD (HL),A
 LD (BC),A
 CPL
 gzs_c2a:
-ADD A,0
+ADD A,IXL
 INC E
 DEC L
 INC C
@@ -807,7 +801,7 @@ gzt_j:
 JR gzt_p0
 gzt_p0:
 gzt_c1a:
-ADD A,0
+ADD A,IXH
 LD (HL),A
 CPL
 gzt_c2a:
@@ -817,14 +811,14 @@ JR gzt_n
 gzt_p1:
 NEG
 gzt_c1b:
-ADD A,0
+ADD A,IXH
 LD (BC),A
 gzt_cr1:
 LD (HL),253
 JR gzt_n
 gzt_p2:
 gzt_c1c:
-ADD A,0
+ADD A,IXH
 LD (HL),A
 gzt_cl2:
 LD A,2
@@ -940,6 +934,8 @@ LD A,(HL)
 CP 192
 JR NC,fzt10
 LD E,A
+; (parity) f_bufpatch here, before gz_mdy (F_FRAME no longer calls it; A C D HL only)
+@C LB6_8837
 LD A,255
 LD (0xE6),A
 XOR A
@@ -970,6 +966,8 @@ LD (LB6_80F2),A
 LD A,(LB6_80F3)
 AND C
 RET Z
+; (parity) f_bufpatch here too: fzt_row1 marks through gz_mdy
+@C LB6_8837
 LD A,(LB6_80F5)
 LD C,A
 fzt11:
@@ -1127,6 +1125,15 @@ ADD A,A
 ADD A,A
 LD L,A
 LD E,A
+; (parity) R_WR is 0 outside the blocks (R_PRWT AND &F8) .. (R_PRWB OR 7) (r_wclear's invariant, as f_sight2 uses
+; it): R_PRWT >= 8r + 8 -> the row's eight R_WR are 0, not read (86% of the gate's frames: the text is row 1)
+LD A,(LB5_99D6)
+SUB E
+JR C,fzt2_wr
+CP 8
+LD A,0
+JR NC,fzt2_w0
+fzt2_wr:
 LD H,0x1D
 LD A,(HL)
 INC L
@@ -1143,6 +1150,7 @@ INC L
 OR (HL)
 INC L
 OR (HL)
+fzt2_w0:
 LD IXH,A
 LD A,(LB6_8000)
 OR A
@@ -1903,8 +1911,7 @@ fzsg_r1:
 ; Grind6: this buffer's dirty extents are empty outside R_PRDYT..R_PRDYB (R_DISCROWS empties the rows it takes
 ; and starts the range afresh; every later mark widens it) but for f_discdirty's stale ones (fzsg_dc above):
 ; none of rows 76..116 inside -> no R_DIRTYR test
-LD A,(LB6_8000)
-LD C,A
+; (parity) BC = F_BACK still (the R_WR scan's DJNZ leaves B = 0 and nothing there writes C)
 LD HL,fzsg_dc
 ADD HL,BC
 LD A,(HL)
@@ -2256,6 +2263,13 @@ _fzO('B6',0xB3E4,0xB3F8,'@C gzcol_hp\n')
 # fz_ft &DA (face entry), fz_dl &D6 (levels), f_f, f_nf; vertices XX3 (&100) -> R_PXL/PXH/PYL/PYH (&EC0, 16 apart)
 for _a in (0x8FC2,0x8FC3): refs['B6'].add(_a)
 refs['M'].add(0x23A7)
+def _gzsh_gather():
+    t=''
+    for i in range(8):
+        t+=(f'LD A,(DE)\nINC DE\nLD L,A\nLD A,(HL)\nLD ({0x0EC0+i}),A\nINC L\nLD A,(HL)\nLD ({0x0ED0+i}),A\nINC L\nOR C\nLD C,A\n'
+            f'LD A,(HL)\nLD ({0x0EE0+i}),A\nINC L\nLD A,(HL)\nLD ({0x0EF0+i}),A\nOR C\nLD C,A\n')
+        if 2<=i<7: t+='DEC B\n'+('JP' if i<3 else 'JR')+' Z,gzsh_g9\n'
+    return t
 _FSH='''LB6_9031:
 LD A,(LB6_8FC2)
 OR A
@@ -2323,118 +2337,42 @@ CALL gzfc
 POP DE
 gzsh_cr:
 LD A,(0xFA)
+SUB 2
 LD B,A
 LD H,1
-; (size) the face's vertices (3..8) by a loop, IX = the X/Y store pointer (&EC0+i, &EE0+i): +5 NOPs a vertex,
-; ~155 bytes less than 8 copies; the high bytes are only ORed here (stored by hzsh_h16 if any is not zero)
-LD IX,3776
+; (parity) the face's vertices (3..8) by eight copies with absolute stores, all four bytes of each as the 6502's
+; gather stores them (was a loop on IX storing the low bytes, +5 NOPs a vertex, with the high bytes stored by a
+; second pass, hzsh_h16, when one was not zero and zeroed by a third, hzsh_z16, after a 16-bit face): C = the OR of
+; the high bytes.  n >= 3: no count test after the first two (B = n - 2).
 LD C,0
-gzsh_cl:
-LD A,(DE)
-INC DE
-LD L,A
-LD A,(HL)
-LD (IX+0),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC L
-LD A,(HL)
-LD (IX+32),A
-INC L
-LD A,C
-OR (HL)
-LD C,A
-INC IX
-DJNZ gzsh_cl
-gzsh_g9:
-LD A,C
-LD (gzsh_hi),A
-OR A
-CALL NZ,hzsh_h16
-LD A,(hzsh_m)
-OR A
-CALL NZ,hzsh_z16
+'''+_gzsh_gather()+'''gzsh_g9:
 LD A,(0xFB)
 BIT 6,A
-JR Z,gzsh_dr
-CALL LB6_97B8
-JR NC,gzsh_pop
+JR NZ,gzsh_wd
 gzsh_dr:
 XOR A
 LD (0x1BBA),A
-LD A,(gzsh_hi)
-OR A
+OR C
 JR NZ,gzsh_d16
 @C gzp_f8
 JR gzsh_pop
+; a far face (bit 6 of its level): f_winding first (C kept in gzsh_hi)
+gzsh_wd:
+LD A,C
+LD (gzsh_hi),A
+CALL LB6_97B8
+JR NC,gzsh_pop
+LD A,(gzsh_hi)
+LD C,A
+JR gzsh_dr
 gzsh_hi:
 DB 0
-hzsh_m:
-DB 0
-; an 8-bit face after a 16-bit one: its high bytes zeroed as the 6502's gather leaves them
-hzsh_z16:
-LD A,(gzsh_hi)
-OR A
-RET NZ
-LD A,(0xFA)
-LD B,A
-LD HL,hzsh_m
-CP (HL)
-JR C,$+4
-LD (HL),0
-LD HL,0x0ED0
-XOR A
-hzsh_z1:
-LD (HL),A
-SET 5,L
-LD (HL),A
-RES 5,L
-INC L
-DJNZ hzsh_z1
-RET
-hzsh_h16:
-LD A,(0xFA)
-LD HL,hzsh_m
-CP (HL)
-JR C,$+3
-LD (HL),A
-POP BC
-POP HL
-PUSH HL
-PUSH BC
-INC HL
-INC HL
-INC HL
-INC HL
-EX DE,HL
-LD A,(0xFA)
-LD B,A
-LD C,0xD0
-hzsh_h1:
-LD A,(DE)
-INC DE
-LD L,A
-LD H,1
-INC L
-LD A,(HL)
-EX AF,AF'
-INC L
-INC L
-LD A,(HL)
-LD H,0x0E
-LD L,C
-SET 5,L
-LD (HL),A
-RES 5,L
-EX AF,AF'
-LD (HL),A
-INC C
-DJNZ hzsh_h1
-RET
+; a high byte not zero: R_POLY past its own scan of them (gzp_p16: B = 0, r7_n set)
 gzsh_d16:
-@C LA_81C8
+LD A,(0x0FC8)
+LD (LB5_AAC2),A
+LD B,0
+@C gzp_p16
 gzsh_pop:
 POP HL
 POP DE
@@ -2687,6 +2625,7 @@ INC L
 DJNZ gzp_h2
 OR A
 JR Z,gzp_8
+gzp_p16:
 CALL LA_86B7
 OR A
 RET Z
