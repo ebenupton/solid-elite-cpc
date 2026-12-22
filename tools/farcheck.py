@@ -105,14 +105,16 @@ class FarAnalysis(analysis.Analysis):
                     self.far[i.key] = ('G', j.key, m[3], i.mn != 'CALL')
                     self.hypo.add(i.key)
             prev = i
-        # thunk bodies: from a thunk label to its RET / JP
+        # thunk bodies: from a thunk label to its RET / JP / JR (a G thunk ends LD HL,t : JR kzg<s>_<k>_<n>, its
+        # shared tail: without the JR the body ran on into the routine the link put after the last thunk, whose
+        # calls then counted as unknown)
         inb = False
         for i in P.order:
             if any(_THK.match(l) for l in i.labels):
                 inb = True
             if inb:
                 self.thunk_body.add(i.key)
-                if i.mn in ('RET', 'JP') and not i.cc:
+                if i.mn in ('RET', 'JP', 'JR') and not i.cc:
                     inb = False
         # the analysis's own thunk map (F_/G_ labels -> target): kinds come from self.far instead
         self.notes.append(f'farcheck: {len(self.far)} far sites modelled')
