@@ -3158,6 +3158,35 @@ for _w in ('szwt','szkt'):
     _t=_t.replace(_o,f'{_w}:\nLD HL,(szw_b+1)\n{_w}_m:\nLD A,L\nAND 0xC0\nLD L,A\n{_w}_h:\n')
     assert f'JP {_w}_h\n' not in _t and f'CALL {_w}_h\n' not in _t
 OV[_K]=(_b,_t)
+# ---- (parity, disc) tests that cannot take, by the spans' form: an empty span is 255, 0 at both ends, new
+# (R_NDISCL / R_NDISCR: f_discspans, R_DISCROWS' and f_disc2's fills; the clamps' note above) and old (every store of
+# R_DISCL / R_DISCR is a new span as it stood, or 255, 0).  So a row with one end the same and the other not has
+# neither span empty (255 = 255 would make both empty, and then 0 = 0 at the other end), and they overlap:
+#   tzrf (the left end the same, 8.3 rows/iter): no old-right < new-left or new-empty test, as the Master's r_dpr
+#     (its D3) has none; and its grown / shrunk test is the loop's own CP E (old - new: NC = shrunk), still in F;
+#   tzl_1 (the right end the same): no new-empty or new-right < old-left test;
+#   the new span empty (sz1_emp, 2.4 rows/iter: reached only from sz1_cf, the left end changed, so the old span is
+#     there): its own path from sz1_cf (sz1_ne: the stores, WR, then tzrf's black tail tzr_bm with the old span as
+#     the strip), without sz1_f's row-base store and reload and szkt's; sz1_f, now reached only from tzl's two
+#     "apart" exits (the new span there), loses its new-empty test.
+# tzrf's block follows the loop's own test (it was a JP away: 3 NOPs a row).  None of the tests took in the gate.
+_K=('B5d',0x8242)
+for _o,_r,_n in (
+ ('tzrf:\nLD IXL,C\nLD A,H\nCP D\nJR C,tz_d1\nLD A,E\nCP D\nJR C,tz_d1\nLD B,IXH\nLD (BC),A\nCP H\nJR C,tzr_b\n','tzrf:\nLD IXL,C\nLD A,E\nLD B,IXH\nLD (BC),A\nJR NC,tzr_b\n',1),
+ ('tzl_1:\nLD L,B\nCP D\nJP C,sz1_d\nLD A,E\nCP L\nJP C,sz1_d\n','tzl_1:\nLD L,B\n',1),
+ # sz1_cf's new-empty exit to its own path (sz1_ne), ending in tzrf's black tail (tzr_bm: A = x0, E = x1, WR written)
+ ('LD L,B\nCP D\nJR C,tz_d1\nLD A,H\ntzl:\n','LD L,B\nCP D\nJR C,sz1_ne\nLD A,H\ntzl:\n',1),
+ ('tz_d2f:\nJP tzl_1\nsz1_cf:\n','tz_d2f:\nJP tzl_1\nsz1_ne:\nLD (IX+0),0\nszpl4:\nLD B,HIGH(szsl0)\nLD A,255\nLD (BC),A\nLD A,H\nOR 3\nLD B,0x1D\nLD (BC),A\nLD E,H\nLD A,L\nJP tzr_bm\nsz1_cf:\n',1),
+ ('LD H,(IX+0)\nLD L,B\nLD A,E\nCP D\nJP C,sz1_emp\nLD (IX+0),E\n','LD H,(IX+0)\nLD L,B\nLD (IX+0),E\n',1),
+ ('; new empty: sl, sr = 255, 0; the old span black (if any)\nsz1_emp:\nLD (IX+0),0\nszpl4:\nLD B,HIGH(szsl0)\nLD A,255\nLD (BC),A\nLD A,H\nCP L\nJR C,szm_rl\nLD A,L\nAND 0xFC\nLD B,0x10\nLD (BC),A\nLD A,H\nOR 3\nLD B,0x1D\nLD (BC),A\nLD C,L\nLD E,H\nJP szkt\n','',1)):
+    _sx(_K,_o,_r,_n)
+_b,_t=OV[_K]
+_i=_t.index('tzrf:\n'); _j=_t.index('JP szkx\n',_t.index('tzr_bm:\n',_i))+len('JP szkx\n')
+_blk=_t[_i:_j]
+assert _t[_j:].startswith('tz_d1:\nJP sz1_d\n') and _t[:_i].endswith('JP szm_nx\n') and _blk.count('tzr_cm:\n')==1 and _blk.count('tzr_b:\n')==1
+_t=_t[:_i]+_t[_j:]
+assert _t.count('CP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n')==1 and _t.count('tzrf')==1
+OV[_K]=(_b,_t.replace('CP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n','CP E\nJR Z,szm_nx\nLD H,A\n'+_blk))
 if _os.environ.get('SZTXT'):
     _os.makedirs(_os.environ['SZTXT'],exist_ok=True)
     for (_m,_a),(_b,_t) in OV.items():
