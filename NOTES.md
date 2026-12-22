@@ -2855,7 +2855,7 @@ here as 57_gB4c's unrolled stores, G18 is the BBC's ADC).  Hot compiled code is 
 Done:
 | change | NOPs/iter (gate POISON=0) | bytes |
 |---|---|---|
-| MALC (40_logic zm1_ng): TYPE < 0 takes its own entry; the sun (slot 1, TYPE bit 0), outside TIDY's iteration and with byte 31's bits 7/5 clear, copies bytes 0-9 and 26-36 only (5 + 5 POP pairs and one LD SP): its vectors are read by TIDY alone, and MALW copies back 0-8 on exactly those iterations | 59,081 -> 59,041 (counted 39) | bank 4 +66 |
+| MALC (40_logic zm1_ng): TYPE < 0 takes its own entry; the sun (slot 1, TYPE bit 0), outside TIDY's iteration and with byte 31's bits 7/5 clear, copies bytes 0-9 and 26-36 only (5 + 5 POP pairs and one LD SP): its vectors are read by TIDY alone, and MALW copies back 0-8 on exactly those iterations | 59,081 -> 59,041 (counted 39) | bank 4 +66; REVERTED (below) |
 | vsync interrupt (rt.asm kzhv9): R12 (the next view's start) written after the flip bookkeeping, from the front buffer just decided, with A already holding zaccv | 59,041 -> 59,036 (counted 12) | runtime -3 |
 The second is also a display fix: written first, R12 showed the old front for one more frame after the vsync that
 releases the frame layer's wait, so the picture was 20 ms late and, when a light iteration was waiting on the flip, the
@@ -2882,3 +2882,13 @@ Priced and left:
 - Interrupts: R6 and R7 must both change twice a frame with a 24-row view and a 15-row dashboard section (a constant
   R7 needs the vsync section to be the longest); the three empty handlers are at their 17 NOPs.
 - MALW by PUSH (4.5 against 5 NOPs a byte, less the SP set-up): nothing.  R_STARPLOT's (IX+k) as absolute loads: 20.
+Result: gate POISON=0 59,081 -> 59,067 (the vsync change alone; relayout noise is larger), live+POISON pass, farcheck
+0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL (scratch replayall.sh: replay.sh with each session's live.dead).
+Banks 4/5/6 free 554/323/1,776, bank 7 122, runtime 0.
+- The sun's partial MALC copy was reverted: it passed both gates, but the first six session replays differed in
+  INWK+13 (&A9) alone, live at the snapshot on 8 to 1,808 iterations a session (screens identical): something reads
+  the last slot's INWK+13 before the next MALC when that slot is the sun.  The gate's masks never show it; a change
+  that leaves INWK different needs the sessions, not the gate.
+Parity is not reached and this round does not close it: 3,709 NOPs remain.  What could: bank-7-visible bytes at no
+crossing cost for the 960 bytes of tables (~160), the disc layer's page-aligned old-span arrays (~300), the star
+records (~120); beyond that the port needs savings the Master does not have, of the circle engine's kind.
