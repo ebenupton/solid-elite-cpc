@@ -53,7 +53,7 @@ LD (14),A'''
 # ---------------- MVEIT .. MVT6 (B179-B416); MV40 stays compiled and rejoins at MV45 ----------------
 _fml=''; _fmx=''
 for _i,(_nose,_co) in enumerate(((166,0x9C),(168,0x9F),(170,0xA2))):
-    _s=_u('fs'); _x=_u('fx')
+    _s=_u('fs'); _x=_u('fx'); _n=_u('fn'); _r=_u('fr')
     _fml+=f'''LD A,({_nose})
 LD C,A
 AND 0x7F
@@ -77,7 +77,24 @@ LD A,(HL)
 EXX
 LD D,A
 LD HL,{_co+2}
-CALL bzmt1
+LD A,B
+XOR (HL)
+LD L,{_co}
+JP M,{_n}
+LD A,(HL)
+ADD A,D
+LD (HL),A
+CALL C,g4s_mt1c
+{_r}:
+'''
+    # (speed) MVT1 in line (bzmt1's same-sign path; the other sign out of line, back by JP): no CALL/RET, the low
+    # byte's address made by LD L (5 NOPs a same-sign step, 2 the other, ~4.4 steps an iteration)
+    _fmx+=f'''{_n}:
+LD A,(HL)
+SUB D
+LD (HL),A
+CALL C,g4s_mtnc
+JP {_r}
 '''
     if _i<2:
         _fmx+=f'''{_x}:
@@ -682,38 +699,6 @@ JR bzsc5bp
 ; Y2 at &CC9-&CCD, scratch: the native SCAN does not use dstab); its second SCAN (czscan_d) draws the new blip,
 ; and when that is the same blip both XORs cancel: only the leftovers (SC, Y2, registers) are produced, by the
 ; draw without screen writes or the bank switch-in.  Otherwise, and at MVD1, the old blip is drawn first.
-czscan_e:
-LD A,(0xBB)
-AND 0x10
-JR Z,czse0
-LD A,(0x85)
-LD C,A
-OR A
-JP M,czse0
-LD A,(0x9D)
-LD HL,0xA0
-OR (HL)
-LD L,0xA3
-OR (HL)
-AND 0xC0
-JR NZ,czse0
-; (size) the position by czspar (Y2 comes back in C: the record is &CCD, Y2 itself is left alone)
-CALL czspar
-LD A,C
-LD (0x0CCD),A
-LD A,(0x0CC5)
-LD L,A
-LD (0x0CCA),HL
-LD A,1
-LD (0x0CC9),A
-LD B,0
-LD D,0
-RET
-czse0:
-XOR A
-LD (0x0CC9),A
-LD B,A
-RET
 czscan_d:
 LD A,(0x0CC9)
 OR A
@@ -867,12 +852,44 @@ LD A,B
 bzrd{k}:
 '''
 _RNT=''.join(f'bzrn{k}:\nCALL bzrn\nJP bzrd{k}\n' for k in (1,2,4))
+# (speed) czscan_e (MVEIT's first SCAN, its only caller) in line at bzMV30's head: no CALL/RET (~7 NOPs a ship)
+_SCE='''LD A,(0xBB)
+AND 0x10
+JR Z,czse0
+LD A,(0x85)
+LD C,A
+OR A
+JP M,czse0
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JR NZ,czse0
+; (size) the position by czspar (Y2 comes back in C: the record is &CCD, Y2 itself is left alone)
+CALL czspar
+LD A,C
+LD (0x0CCD),A
+LD A,(0x0CC5)
+LD L,A
+LD (0x0CCA),HL
+LD A,1
+LD (0x0CC9),A
+LD B,0
+LD D,0
+JR czse1
+czse0:
+XOR A
+LD (0x0CC9),A
+LD B,A
+czse1:
+'''
 _MVBODY=f'''bzMV30:
-{_SCC}
-LD A,(183)
+{_SCE}LD A,(183)
 ADD A,A
 ADD A,A
-JR Z,bzq0
+JP Z,bzq0
 EXX
 LD L,A
 LD H,HIGH(LB4_9200)
@@ -1698,7 +1715,14 @@ DJNZ czm0fa
 RET
 '''
     return t
-_MVBODY+='\n'+_czv4()+_cv5neg()+_CZMAD+_czmadd()
+# (speed) czv4 in line at its only call (bzMV45b): no CALL/RET (8 NOPs, 2.55 calls/iter); the BETA = 0 exit (0.28/iter)
+# out of line, back by JP
+_cz4=_czv4()
+_k=_cz4.index('LD B,0\nLD D,0\nRET\nczv4bz:')
+_ool=_cz4[_k+len('LD B,0\nLD D,0\nRET\n'):].replace('LD D,0\nRET\n; czm0f','LD D,0\nJP czv4x\n; czm0f',1)
+assert 'JP czv4x' in _ool and _MVBODY.count('CALL czv4\n')==1
+_MVBODY=_MVBODY.replace('CALL czv4\n',_cz4[:_k].replace('JR Z,czv4bz','JP Z,czv4bz')+'LD B,0\nLD D,0\nczv4x:\n')
+_MVBODY+='\n'+_ool+_cv5neg()+_CZMAD+_czmadd()
 # MVT3's rare borrow (0.15/iter over its three copies): D:E:C = -(A:E:C) as a magnitude, with the sign IXH
 _MVBODY+='''
 czneg3:

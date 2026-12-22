@@ -63,7 +63,9 @@ LD L,A
 LD A,(LB4_BE48)
 ADC A,H
 LD H,A
-LD (LB4_BE62),HL
+; (speed) the middle value waits in DE (bzlvm keeps the main DE: its products are in the shadow set), not in BE62
+LD D,H
+LD E,L
 LD A,(0x42)
 CALL bzlvm
 LD A,(LB4_BE46)
@@ -77,11 +79,11 @@ LD H,A
 LD A,(0x42)
 XOR 0x80
 CALL bzlvm
-LD A,(LB4_BE62)
+LD A,E
 ADD A,L
 LD (LB4_BE45),A
 LD L,A
-LD A,(LB4_BE62+1)
+LD A,D
 ADC A,H
 LD (LB4_BE48),A
 LD H,A
