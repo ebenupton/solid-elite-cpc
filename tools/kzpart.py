@@ -19,8 +19,11 @@ _KZ4=os.environ.get('KZ4','0')!='0'
 # link left free (docs/parity/layout.md): KZRES46 150 (was 640: the eight holes are 448 bytes beyond _flim's 64, but
 # the assembled sizes already hold the far sites' extra bytes that the thunk estimate counts again, ~230 a bank, and
 # the pads before aligned data are filled by the packer), KZB7M 500 for bank 7 and its overflow.
-KZRES46=int(os.environ.get('KZRES46','150' if os.environ.get('KZB7AUTO','1')!='0' and _KZ4 else '640'))
-KZRES7=int(os.environ.get('KZRES7','-900'))   # bank 7's reserve: negative because kzpart counts bank 7's private data that link.py then spills into fixed holes (~900 bytes); -900 lets bank 7 take the hot units it should (bankimpl step 7: 13.9 -> 8.9 crossings/iter)
+# (parity/layout) tools/kzres.txt ("KZRES46 KZRES7"), written by tools/kzlayout.sh with the layout it chose, gives the
+# defaults: the tightest reserves whose layout linked (env overrides)
+_KZRESF=[int(x) for x in open(ROOT+'tools/kzres.txt').read().split()] if os.path.exists(ROOT+'tools/kzres.txt') and _KZ4 else None
+KZRES46=int(os.environ.get('KZRES46',str(_KZRESF[0]) if _KZRESF else '150' if os.environ.get('KZB7AUTO','1')!='0' and _KZ4 else '640'))
+KZRES7=int(os.environ.get('KZRES7',str(_KZRESF[1]) if _KZRESF else '-900'))   # bank 7's reserve: negative because kzpart counts bank 7's private data that link.py then spills into fixed holes (~900 bytes); -900 lets bank 7 take the hot units it should (bankimpl step 7: 13.9 -> 8.9 crossings/iter)
 if _KZ4:     # four banks: their whole 16K (the far thunks' estimate is in _flim)
     KZLIM=int(os.environ.get('KZLIM','16200')); SEGLIM=int(os.environ.get('KZSEGLIM','16300'))
 # (parity/layout) KZB7AUTO (default 1): the fixed RAM that the fixed data leaves free is bank 7's overflow (link.py's
@@ -650,6 +653,19 @@ def _kz_opt():
             # tidy the cut with the fixed data held below what now fits
             _FXCAP=_kz_state()[2]; _kz_refine([[u] for u in range(len(_units))]); _kz_fixfit()
     return (0 if _kz_fits(_kz_fixed()) and all(x<=_kl(i_) for i_,x in enumerate(_kz_state()[0])) else 1,round(_kz_cut(),2))
+def _kz_legal_why():
+    """'' if the layout in _useg is legal by kzpart's own accounting (as _kz_anneal's legal()), else what is over"""
+    _b7room(_kz_state()[2]); w=[]
+    if not _kz_fits(_kz_fixed()): w.append('fixed data %d does not pack'%_kz_state()[2])
+    w+=['bank %d code %d > %d'%(4+i_,x,_kl(i_)) for i_,x in enumerate(_kz_state()[0]) if x>_kl(i_)]
+    w+=['bank %d full %d > %d'%(4+i_,x,_flim(i_)) for i_,x in enumerate(_kz_full()) if x>_flim(i_)]
+    return ', '.join(w)
+def _kzrd(f):
+    r={}
+    for _ln in open(f):
+        _q=_ln.split()
+        if len(_q)==2 and _q[0] in _lab2u: r[_lab2u[_q[0]]]=int(_q[1])
+    return r
 # several starts (the search is local): the legalised greedy layout two ways, then the best result again
 _FXCAP0=_FXCAP
 def _kz_search():
@@ -657,6 +673,16 @@ def _kz_search():
     _kzbest=None
     if _KZASG and os.environ.get('KZSTARTS')=='0':
         _useg[:]=_kz_u0; _b7room(_kz_state()[2]); print('kzpart: KZASSIGN layout as given, cut %.2f'%_kz_cut(),'fixed data',_kz_state()[2]); return
+    # (parity/layout) the seed and KZCANDS's layouts (tools/parity/kzsa.py's annealed candidates) as given first: the
+    # best one that is legal by kzpart's own accounting (fixed data packed as link.py packs it) is the search's best so far
+    for _cf,_cs in [('tools/kzseed.txt',_KZSEED)]+[(f,_kzrd(f)) for f in os.environ.get('KZCANDS','').split(',') if f]:
+        if not _cs: continue
+        _useg[:]=_kz_u0
+        for _u,_s in _cs.items():
+            if _pok(_u,_s): _useg[_u]=_s
+        _ok=_kz_legal_why()
+        print('kzpart: as given',_cf,'cut %.2f'%_kz_cut(),'legal' if not _ok else 'over: '+_ok)
+        if not _ok and (_kzbest is None or _kz_cut()<_kzbest[0][1]): _kzbest=((0,round(_kz_cut(),2)),list(_useg))
     if _KZSEED:
         # (parity/layout) the last linked layout first (tools/kzseed.txt): legalised, tidied by the same moves
         _useg[:]=_kz_u0
@@ -664,7 +690,7 @@ def _kz_search():
             if _pok(_u,_s): _useg[_u]=_s
         _b7room(_kz_state()[2]); _kz_legalise(); _r=_kz_opt()
         print('kzpart: seed layout (tools/kzseed.txt,',len(_KZSEED),'units) result',_r,'fixed data',_kz_state()[2])
-        _kzbest=(_r,list(_useg))
+        if _kzbest is None or _r<_kzbest[0]: _kzbest=(_r,list(_useg))
     for _st in range(int(os.environ.get('KZSTARTS','12' if _KZSEED else '80'))):
         if _st<2: _useg[:]=_kz_u0; _kz_legalise(_st==1)
         else:

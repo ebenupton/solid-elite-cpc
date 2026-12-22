@@ -5,6 +5,12 @@ Branch `worktree-agent-a40db517f5687642d`, on master 52bcaa8.  Two commits: bda1
 else run on it).  `docs/parity/layout.md` has the interrupt work in full (section 1); its section 2 was never
 written: this file is the record for the layout.  No process of mine is left running.
 
+> **Update (second agent, same day):** steps 1-3 of section 5 are done.  bda1e84: the other 15 replays IDENTICAL (39 of
+> 39) and BOOT=1 passes (entry reached, the 55-byte loader tail different as before, live+POISON gate pass from the
+> boot).  The layout was redone with the corrected weights (`tools/kzlayout.sh`, docs/parity/layout.md section 2):
+> gate POISON=0 58,723, far calls 221.5 NOPs/iter, 8.9 thunk entries/iter.  Section 3's trap 4 is partly answered
+> (kzlayout.sh tries reserve pairs by linking them; link.py now measures B7X runs after the thunk choice).
+
 ## 1. The area's profile (flight-only PROF/PROFCNT, master 52bcaa8, gate 59,067)
 
 Units below are NOPs/iter; 2.956 frames (17.7 interrupts) an iteration.

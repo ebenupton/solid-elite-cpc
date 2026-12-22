@@ -876,12 +876,8 @@ def _b7xauto(free_):
         B7XRUNS.append(ps); _B7XAUTO.add(id(ps)); n+=1; b+=sz
         for p_ in ps: p_.b7x=True
     print('B7X automatic: offered',n,'runs',b,'bytes of',len(cand),'candidates',sum(x[0] for x in cand),'bytes')
-_b7xauto(free)
-_b7x(free)
-_fixcode(free)
-_dataspill(free)
-for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))
-print('free after fixed code and data',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
+# (parity/layout) chosen before _b7x measures its runs: a far site's size depends on it (LD HL,t : CALL zc<s>_<k> is 3
+# bytes more than CALL G<s>_t), and runs measured without it overflowed their fixed holes by 4-19 bytes
 # row-31 thunks (link_tail.py, in the screen banks' holes) for the busiest cross-segment calls by tools/callw.txt:
 #  direct zd<s>_<t> for a hot (caller segment, target) pair: a far @C/@J site is CALL/JP zd<s>_<t>, which maps the
 #   target's segment, CALLs it, maps s back and returns (32 NOPs for a call: 11 less than CALL G<s>_<t>);
@@ -909,6 +905,12 @@ for (s_,t_),w_ in _zdw.most_common():
 for sk,w in _zcw.most_common():
     if w>=0.25 and len(ZDP)+len(ZCP)<ZTN: ZCP[sk]=f'zc{sk[0]}_{sk[1]}'
 print('ZDP',{v:round(_zdw[k],2) for k,v in ZDP.items()}); print('ZCP',{v:round(_zcw[k],2) for k,v in ZCP.items()})
+_b7xauto(free)
+_b7x(free)
+_fixcode(free)
+_dataspill(free)
+for A_ in AREAS: A_[2].sort(key=lambda x:(x[0],x[1].size>0))
+print('free after fixed code and data',sum(f[1]-f[0] for f in free),sorted([(f[1]-f[0],hex(f[0])) for f in free])[-8:])
 PREV={}
 ZGBAD=set(); ZJNO=set(); _jn=[0]; _JRT=re.compile(r'^\s*(?:JR|DJNZ)\s+(?:\w+,)?(\w+)\s*$')
 SMC16BAD=[]
