@@ -72,7 +72,7 @@ PROFFLIGHT=1) of that very build, summed over this area's overrides less the sta
 | MV30's rotation in the shadow set; DVID3B2's HL entry for PROJ | 58,654 | 13,571 | 662 | both gates, farcheck 0/0, 11 sessions IDENTICAL (dj1 dm4 dd1 dm7 dn1 among them) |
 | lv_rot's middle value in DE; MVT1 in line in MV30's speed step; czscan_e and czv4 in line at their only calls | 58,605 | 13,520 | 605 | both gates, farcheck 0/0 |
 | SPS2 (compass, B4:9A32) in line at both of its calls | 58,589 | ~13,509 (*) | 522 | POISON=0 gate |
-| lv_rot jumps to lv_ll at both exits (its only caller CALLed it, then JP'd to lv_ll) | 58,609 (**) | ~13,504 (*) | 770 | both gates, farcheck, the 39 sessions: see the commit |
+| lv_rot jumps to lv_ll at both exits (its only caller CALLed it, then JP'd to lv_ll) | 58,609 (**) | ~13,504 (*) | 770 | both gates, farcheck 0/0, 39 sessions IDENTICAL |
 
 (*) From these two builds on the counted figure moves with code the partitioner places after an override (other roles'
 routines are then summed into this area's overrides by the annotation): the two changes are -11 and -5 by their own
