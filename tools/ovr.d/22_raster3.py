@@ -3061,6 +3061,103 @@ for _k,(_b,_t) in OV.items():
 rzbuf[:]=[e for e in rzbuf if e[0]!='szv_ix']
 _t=_szsetbuf(); assert _t.endswith('RET\n') and _t.count('RET\n')==1 and 'LD C,A\n' in _t
 O('B5',0x9660,0x9762,_t[:-4]+'LD A,C\nOR A\nLD A,HIGH(szsl0)\nJR Z,$+4\nLD A,HIGH(szsl1)\n'+''.join(f'LD ({_l}+1),A\n' for _l in ('szpl0','szpl1','szpl2','szpl3','szpl4','szpl5','szpl6','szpl7','szv_sl'))+'RET\n')
+# ---- (parity, disc) tzl: a one-colour row with both ends moved (12.9 rows/iter).  The left end's strip is known
+# before the right end's is drawn (the WL test is the same compare: nl < ol a colour strip nl..ol-1, else a black
+# one ol..nl-1), so each case keeps its own strip's ends (IYH / IYL, or D where the first strip keeps it) and
+# goes straight to its tail: no second compare.  The second strip finds the row's base in HL as the first left
+# it (a strip moves L inside the row's 64 bytes only and keeps H): szwt_m / szkt_m mask L back to the row's
+# first byte, in place of a PUSH / POP of the base (szwt / szkt, 4.5 strips/iter, pass through the mask too).
+_K=('B5d',0x8242)
+_b,_t=OV[_K]
+_i=_t.index('LD A,E\nCP H\nJR NC,tzh_ge\n')+len('LD A,E\nCP H\nJR NC,tzh_ge\n'); _j=_t.index('tzl_1:\n')
+_tzbase='LD H,HIGH zrl\nLD L,C\nLD C,A\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\n'
+_tzcol='LD B,0x0E\nLD A,(BC)\nRLCA\nADD A,HIGH(szcol)\nLD B,A\nLD A,(BC)\n'
+assert _t[_i:_j]==('LD A,H\nOR 3\nLD B,0x1D\nLD (BC),A\nLD A,D\nCP L\nJR C,$+3\nLD A,L\nAND 0xFC\nLD B,0x10\nLD (BC),A\nLD A,L\nLD IYL,A\nLD A,E\nINC A\nLD E,H\n'
+    +_tzbase+'PUSH HL\nCALL szk_h\nLD A,D\nCP IYL\nJR NC,tzb_lb\nLD C,IXL\n'+_tzcol+'LD C,D\nLD D,A\nLD A,IYL\nDEC A\nLD E,A\nPOP HL\nJP szwt_h\n'
+    'tzh_ge:\nOR 3\nLD B,0x1D\nLD (BC),A\nLD A,D\nCP L\nJR C,$+3\nLD A,L\nAND 0xFC\nLD B,0x10\nLD (BC),A\nLD A,L\nLD IYL,A\n'+_tzcol+'LD IYH,D\nLD D,A\nLD A,H\nINC A\n'
+    +_tzbase+'PUSH HL\nCALL szw_h\nLD A,IYH\nCP IYL\nJR NC,tzb_lb\nLD C,A\nLD A,IYL\nDEC A\nLD E,A\nPOP HL\nJP szwt_h\ntzb_lb:\nDEC A\nLD E,A\nLD C,IYL\nPOP HL\nJP szkt_h\n'),_t[_i:_j]
+_t=_t[:_i]+('''; the new right end left of the old one: black nr+1..or, then the left end (D = nl: szk keeps it)
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+CP L
+JR NC,tzl_k
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,L
+DEC A
+LD IYL,A
+LD A,E
+INC A
+LD E,H
+'''+_tzbase+'''CALL szk_h
+LD C,IXL
+'''+_tzcol+'''LD C,D
+LD D,A
+LD E,IYL
+JP szwt_m
+tzl_k:
+LD A,L
+LD IYL,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,E
+INC A
+LD E,H
+'''+_tzbase+'''CALL szk_h
+LD E,D
+DEC E
+LD C,IYL
+JP szkt_m
+; the new right end right of the old one: the colour or+1..nr, then the left end (in the same colour, or black)
+tzh_ge:
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+CP L
+JR NC,tzh_k
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD IYH,D
+LD A,L
+DEC A
+LD IYL,A
+'''+_tzcol+'''LD D,A
+LD A,H
+INC A
+'''+_tzbase+'''CALL szw_h
+LD C,IYH
+LD E,IYL
+JP szwt_m
+tzh_k:
+LD A,L
+LD IYL,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,D
+DEC A
+LD IYH,A
+'''+_tzcol+'''LD D,A
+LD A,H
+INC A
+'''+_tzbase+'''CALL szw_h
+LD C,IYL
+LD E,IYH
+JP szkt_m
+''')+_t[_j:]
+assert 'tzb_lb' not in _t and 'POP HL\nJP sz' not in _t
+for _w in ('szwt','szkt'):
+    _o=f'{_w}:\nLD HL,(szw_b+1)\n{_w}_h:\n'; assert _t.count(_o)==1,_w
+    _t=_t.replace(_o,f'{_w}:\nLD HL,(szw_b+1)\n{_w}_m:\nLD A,L\nAND 0xC0\nLD L,A\n{_w}_h:\n')
+    assert f'JP {_w}_h\n' not in _t and f'CALL {_w}_h\n' not in _t
+OV[_K]=(_b,_t)
 if _os.environ.get('SZTXT'):
     _os.makedirs(_os.environ['SZTXT'],exist_ok=True)
     for (_m,_a),(_b,_t) in OV.items():
