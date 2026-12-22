@@ -331,6 +331,9 @@ AREAS=[[0x8000,0xC000,[]],[0x2F40,0x3A00,[]],[0x0200,0x0400,[]],[0x0D00,0x0E00,[
 AREAS+=[[0x3F01,0x3F3F,[]],[0x0194,0x0200,[]],[0x0800,0x0841,[]],[0x0CF5,0x0D00,[]],[0x0FFA,0x1000,[]],
     [0x10C0,0x1100,[]],[0x111B,0x1133,[]],[0x18C0,0x18FD,[]],[0x19C0,0x1A00,[]],[0x1B80,0x1BB8,[]],[0x1BBB,0x1C00,[]],
     [0x1CC0,0x1D00,[]],[0x1DE4,0x1E00,[]],[0x1F00,0x1F1E,[]]]
+# (parity, disc) the old-span arrays are page-aligned fixed chunks (22_raster3: szsl0/1, szsr0/1): the bytes they
+# left after each buffer's dirty-extent tables (&11F5 / &14F5, 384 bytes each)
+AREAS+=[[0x1375,0x14F5,[]],[0x1675,0x17F5,[]]]
 def fixed_key(c):
     return (0 if getattr(c,'runv',False) else 1 if isal(c) and c.size>=256 else 2 if c.size>=1024 else 3 if isal(c) else 4,-c.size)
 def _fitin(c,lo,hi,top):

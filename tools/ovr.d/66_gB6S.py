@@ -20,11 +20,13 @@ LD (gbs_dr+2),A
 LD A,C
 LD (gbs_dl+2),A
 CP 0x11
-LD A,0x14
-JR Z,$+4
-LD A,0x17
+LD A,HIGH(szsl0)
+LD H,HIGH(szsr0)
+JR Z,$+6
+LD A,HIGH(szsl1)
+LD H,HIGH(szsr1)
 LD (gbs_pl+2),A
-DEC A
+LD A,H
 LD (gbs_pr+2),A
 LD A,(LM_22C4)
 CP 128
@@ -87,12 +89,12 @@ RLA
 JR NC,gbs_v2
 LD A,C
 gbs_pl:
-LD HL,0x1435
+LD HL,szsl0
 ADD HL,DE
 CP (HL)
 JR C,gbs_v2
 gbs_pr:
-LD HL,0x1375
+LD HL,szsr0
 ADD HL,DE
 LD A,(HL)
 CP C

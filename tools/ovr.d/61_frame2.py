@@ -301,8 +301,14 @@ INC HL
 INC HL
 LD B,(HL)
 PUSH BC
-LD H,A
-LD L,0x35
+; (parity, disc: 22_raster3's page-aligned old-span arrays) R_DISCL is szsl0 / szsl1 (it was the table's page &14 /
+; &17 with low byte &35) and R_DISCR is szsr0 / szsr1 (the table's page &13 / &16 with low byte &75)
+LD A,(LB6_8000)
+OR A
+LD H,HIGH(szsl0)
+JR Z,$+4
+LD H,HIGH(szsl1)
+LD L,0
 LD E,0xF5
 LD B,192
 gzdd1:
@@ -317,8 +323,12 @@ INC HL
 INC DE
 DJNZ gzdd1
 POP BC
-LD H,B
-LD L,0x75
+LD A,(LB6_8000)
+OR A
+LD H,HIGH(szsr0)
+JR Z,$+4
+LD H,HIGH(szsr1)
+LD L,0
 LD D,C
 LD E,0xB5
 LD B,192
