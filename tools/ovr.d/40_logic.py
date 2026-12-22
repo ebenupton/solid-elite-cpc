@@ -162,11 +162,6 @@ LD L,185
 # past the slot). TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the POPs (none of them writes S) to the JP M.
 # zm1_c: MA27's entry (XSAV already incremented there, A = X, F in AF').
 _MALCPOP=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(18))
-# (speed) TYPE < 0 (zm1_ng): the sun (TYPE bit 0, slot 1) outside TIDY's iteration ((MCNT EOR XSAV) AND 15 <> 0) and with
-# byte 31's bits 7 and 5 clear takes bytes 0-9 and 26-36 only: its vectors (9-26) are read by TIDY alone, and MALW's
-# zmw_n0 copies back bytes 0-8 on exactly these iterations.  The planet and the other cases set S and take the full copy.
-_MALCSUN0=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(5))
-_MALCSUN1=''.join(f'POP HL\nLD ({182+2*k}),HL\n' for k in range(5))
 SPOK.append((0x0400,0x420))   # MALC's POP copy reads the ship slots (K% &0400-&07FF, +1 past the last) with SP there
 O('M',0x3113,0x3122,f'''EX AF,AF'
 LD A,C
@@ -179,8 +174,6 @@ LD A,(HL)
 OR A
 JR Z,zm1_sun
 LD (133),A
-JP M,zm1_ng
-zm1_sh:
 LD HL,LM_35F6
 ADD HL,BC
 LD A,(HL)
@@ -223,37 +216,7 @@ LD H,(HL)
 LD L,A
 LD A,(133)
 OR A
-JP zm1_inf
-zm1_pl:
-OR 0x80
-JP zm1_sh
-zm1_ng:
-RRA
-JR NC,zm1_pl
-LD A,C
-DEC A
-JR NZ,zm1_pl
-LD A,(132)
-LD HL,125
-XOR (HL)
-AND 15
-JR Z,zm1_pl
-LD A,(0x0444)
-AND 0xA0
-JR NZ,zm1_pl
-LD HL,0x0425
-LD (56),HL
-DI
-LD (zm1_sq+1),SP
-LD SP,HL
-{_MALCSUN0}LD SP,0x0425+26
-{_MALCSUN1}POP HL
-LD A,L
-LD (192),A
-zm1_sq:
-LD SP,0
-EI
-JP zm1_neg''')
+JP zm1_inf''')
 O('M',0x3523,0x35F6,'')        # MALC: in line in MAL1 above (its only caller)
 
 # ---- MAL1g/MAL2: INWK = (INF) 37 bytes (slots 6+ and the parked sun's extra pass) as one LDIR. Exit as the
