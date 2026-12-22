@@ -1,32 +1,29 @@
 # Handoff: parity round, game logic and maths (role logic)
 
 Branch `worktree-agent-aa58e26effc897ee6`, from master 52bcaa8.  Files touched: tools/ovr.d/40_logic.py, 50_b4.py,
-52_b4light.py, 53_b4misc.py.  Analysis and the per-change table: docs/parity/logic.md (read it with this file).
+52_b4light.py, 53_b4misc.py, 54_b4y.py.  Analysis and the per-change table: docs/parity/logic.md (read it with this file).
 
-## State at handoff
+## State (second agent, end of its session)
 
-Everything is in ONE work-in-progress commit (the tip).  Nothing is split by change.
+Commits on this branch after the first agent's WIP 398f231, each one step (see docs/parity/logic.md, "Second pass", for
+the per-step gate, counted and bank figures):
+1. the sun's MALC back to the full copy (its partial copy failed 8 sessions: INWK+10..21 live after the sun's pass);
+2. MV30's rotation in the shadow set (products in DE, MVT6 in line, bzmt6 gone) and DVID3B2's HL entry for PROJ;
+3. lv_rot's middle value in DE, MVT1 in line in the speed step, czscan_e and czv4 in line;
+4. SPS2 in line in the compass;
+5. lv_rot's exits jump to lv_ll.
 
-| check | state |
-|---|---|
-| POISON=0 gate | PASS at 58,746 (base 59,067) for every change EXCEPT the last three edits (below) |
-| last three edits | NOT linked: the planet's direct path (zm1_ng planet branch, zm1_neg's MV40 call, zmw_pl2), zm1_far moved up to just after zm1_sun, ships' zmw_sh0.  The first link with the planet path failed (JR C,zm1_far out of range, +156); the zm1_far move is the fix, by a hand count of bytes (JR ~107), not yet assembled.  The gate that would have tested them was killed in its link stage for the handoff |
-| live+POISON gate (./gate.sh) | NOT run on any change |
-| farcheck.py, farcheck.py --all | NOT run.  New far-capable sites to look at: `@C bzmv40` (twice) and `@C LB4_9C99`, `@C LB4_B59D` in 40_logic's M:3113 and M:315D overrides, each followed by EX AF,AF' as the old code was |
-| 39 session replays | NOT run |
-| tip profile (counted NOPs) | NOT made; build/s/prof2.bin / cnt2.bin do not exist |
+Gate POISON=0: 59,067 (fleet start) -> 58,609 at the tip (58,589 before step 5: relayout noise).  Counted: 13,986 ->
+~13,504.  Checks on the tip: POISON=0 and live+POISON gates pass, farcheck 0 / --all 0, the 39 sessions (see the last
+commit's message).
 
-Gate (POISON=0) history, each on the cumulative tree: 59,067 base -> 58,838 (czmadn, czcv5, zmw_donen, SP once, LL9
-direct, MV40's LD H, TAS2, bzMV5p) -> 58,804 (+ lv_mul by mzTL) -> 58,801 (+ the sun's partial MALC; the layout moved
-~1.1K bytes between banks 5 and 6 on this link, so the figure is noise) -> 58,746 (+ the sun straight to MV40 and to
-MALW's nine bytes).  Bank free at that build: 4/5/6 = 652/436/1,345 (base 554/323/1,776: kzpart moves pieces as the
-bytes change; link.py relinks itself with KZFRES 80 on "runtime overflow by 1 bytes", which is normal).
-
-First thing to do: `POISON=0 ./gate.sh`.  If the link fails on a JR, the three last edits are the suspects (all in
-40_logic.py: search "parity round").  If it must be cut back, the 58,746 state is the tip minus: the zm1_ng planet
-branch (JR C,zm1_sn .. JP zm1_inf), zm1_neg's planet test block (back to LD DE,255 : @C LB4_B59D : EX AF,AF' :
-LD DE,(56) : LD HL,133 : JP zmw_neg), the zmw_pl2 label, zmw_sh0 (and M:3130's @J P back to LM_315D); zm1_far's place
-does not matter then.
+Open items of the second pass's kind (single-call CALL / RET, zero-page passing), not done:
+- the MAD and MULT12 wrappers in main RAM (M:7F79 CALL zm1b 1.09/iter, M:7F53 CALL LM_7F14 1.12/iter): -8 a call each,
+  but main RAM (the runtime) has 3 bytes free;
+- MV40's dzm24 dispatch per call (18 NOPs, 7.1/iter): the m >= 16 entries need A = the target's low byte, which a
+  patched direct call does not give; a table of (A, target) pairs would;
+- SCAN's bzscan reached from czscan_d (0.8/iter): PUSH AF / POP AF -> XOR A (the entry flags are OR A of 0): -5;
+- zmw_t / zmw_ll9n store INWK+31 through IX (11 NOPs, 3.55/iter): no cheaper form found.
 
 ## Profile of the area (base 52bcaa8, flight only; 13,986 NOPs/iter counted less the stardust)
 

@@ -44,12 +44,14 @@ LD (LM_22C5),A
 LD BC,0x00FF
 LD D,B
 RET
+; (speed) lv_rot's only caller (54_b4y's B4:BBC3) went on to lv_ll by JP after the CALL: it jumps here, and both exits
+; go to lv_ll (no CALL/RET: 5 NOPs)
 LB4_BD52:
 LD A,(0x86)
 LD HL,0x42
 OR (HL)
 AND 0x7F
-RET Z
+JP Z,LB4_BD26
 LD A,(LB4_BE44)
 LD L,A
 LD A,(LB4_BE47)
@@ -95,7 +97,7 @@ LD (LB4_BE44),A
 LD A,(LB4_BE47)
 ADC A,H
 LD (LB4_BE47),A
-RET
+JP LB4_BD26
 bzlvm:
 LD B,A
 XOR H
