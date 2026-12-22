@@ -77,13 +77,50 @@ LDIR
 LD D,B
 @C LB4_A3B9
 LB4_9A60:
+; (speed) SPS2 (9A32) in line at both calls: no CALL/RET (8 NOPs a call, 2 an iteration)
 LD A,(0x4A)
-CALL LB4_9A32
+LD E,A
+AND 0x7F
+SRL A
+LD HL,dzs2t
+LD C,A
+ADD HL,BC
+LD A,20
+LD (121),A
+LD A,(HL)
+OR A
+LD C,A
+BIT 7,E
+LD E,0
+JR Z,dzs2x1
+DEC E
+CPL
+INC A
+LD C,A
+dzs2x1:
 LD A,C
 ADC A,0xC3
 LD (0x0C82),A
 LD A,(0x4B)
-CALL LB4_9A32
+LD E,A
+AND 0x7F
+SRL A
+LD HL,dzs2t
+LD C,A
+ADD HL,BC
+LD A,20
+LD (121),A
+LD A,(HL)
+OR A
+LD C,A
+BIT 7,E
+LD E,0
+JR Z,dzs2x2
+DEC E
+CPL
+INC A
+LD C,A
+dzs2x2:
 LD A,C
 LD (0x7C),A
 CCF
