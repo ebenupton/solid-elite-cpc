@@ -87,7 +87,7 @@ edges, calls/iter): LM_282B (bank 6, 7,025 bytes, one bound unit) -> LM_2FCF 1.1
 from the game (LM_25C9, LB4_A43B -> LB4_BAD5 in bank 7) 1.0 each, as on the Master (G_FRAME); LB4_99FC -> LB4_A2DE 1.0;
 LB6_886D (bank 7) -> LB6_8915 0.96; LM_27D0 -> LB7_B806 0.91; LB5_9813 -> LA_8000 0.34; the rest under 0.25 each.
 Each needs room in bank 4 or in bank 7's pool (bank 7 + the fixed RAM its overflow uses), which is what binds.
-Checks: POISON=0 gate 58,723, live+POISON pass, farcheck 0 / --all 0, the disc boot (BOOT=1 from mkdsk.py --game: entry reached, the 55-byte loader tail different as before, live+POISON gate pass from the boot); session replays: see the next commit.
+Checks: POISON=0 gate 58,723, live+POISON pass, farcheck 0 / --all 0, the disc boot (BOOT=1 from mkdsk.py --game: entry reached, the 55-byte loader tail different as before, live+POISON gate pass from the boot), all 39 session replays IDENTICAL (36 cov + s00592 s00629 s00633, each through its events' iterations).
 
 ### What was wrong with the layout
 
