@@ -808,6 +808,21 @@ INC H
 LD A,D
 ADC A,(HL)
 LD D,A'''
+def _atl(t,sub):
+    # DE (+/-)= m*alpha from the alpha's own product table (mzAT: one page an alpha, lo at 2m, hi at 2m+1; its page
+    # patched into t+'h' by STARS1), A = m.  After it S = bit 7 of D and A = D, as _accs.
+    o1,o2=('SUB (HL)','SBC A,(HL)') if sub else ('ADD A,(HL)','ADC A,(HL)')
+    return f'''ADD A,A
+LD L,A
+{t}h:
+LD H,HIGH mzAT0
+LD A,E
+{o1}
+LD E,A
+INC L
+LD A,D
+{o2}
+LD D,A'''
 def _rot(t,src,s,done,zh=''):
     # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
     # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
@@ -821,7 +836,7 @@ CP {src}
 JP M,{t}o
 BIT 7,D
 JR NZ,{t}m
-{_accs(t+'p',False)}
+{_atl(t+'p',False)}
 JR {done}
 {t}z:
 {zh}LD A,D
@@ -835,7 +850,7 @@ JR {done}
 {t}o:
 BIT 7,D
 JR NZ,{t}n
-{_accs(t+'r',True)}
+{_atl(t+'r',True)}
 JP M,{t}f
 OR E
 JR NZ,{done}
@@ -849,7 +864,7 @@ OR 0x80
 LD D,A
 JR {done}
 {t}m:
-{_accs(t+'s',True)}
+{_atl(t+'s',True)}
 ADD A,A
 JR NC,{t}g
 OR E
@@ -864,10 +879,14 @@ AND 0x7F
 LD D,A
 JR {done}
 {t}n:
-{_accs(t+'q',False)}
+{_atl(t+'q',False)}
 SET 7,D'''
 refs['M'].add(0x22BE)
 _thr=[255,255]+[min(255,2*-(-256//_b)) for _b in range(2,32)]
+# the pitch term 2*hi(m*beta)^2 by thresholds on 2m (beta <= 8: hi <= 3, so the term is 0, 2, 8 or 18): mz_t (hi >= 1),
+# mz_t2 (hi >= 2), mz_t3 (hi >= 3); 255 = never (2m <= 254).  beta >= 9 takes the general product (mz6g).
+_thr2=[255,255]+[min(255,2*-(-512//_b)) for _b in range(2,32)]
+_thr3=[255,255]+[min(255,2*-(-768//_b)) for _b in range(2,32)]
 _body=f'''lz_body:
 LD L,(IX+84)
 LD H,HIGH mzqc
@@ -895,7 +914,7 @@ AND 127
 LD C,A
 ADD A,B
 LD L,A
-DEC H
+LD H,{_TL}
 LD A,(IX+63)
 ADD A,(HL)
 LD E,A
@@ -944,7 +963,7 @@ lz_st4:
 LD A,D
 EXX
 LD C,A
-{_rot('mz4','C','mz_s1','mz4d','INC H'+chr(10))}
+{_rot('mz4','C','mz_s1','mz4d')}
 mz4d:
 LD A,D
 EXX
@@ -955,6 +974,7 @@ LD A,B
 ADD A,A
 mz_t:
 CP 0
+mz_tj:
 JR NC,mz6t
 mz6k:
 EX DE,HL
@@ -982,7 +1002,7 @@ SBC A,A
 SUB H
 LD H,A
 JR mz6d
-mz6t:
+mz6g:
 RRA
 lzm5s:
 SUB 0
@@ -1011,6 +1031,31 @@ EX DE,HL
 BIT 7,H
 JR NZ,mz6n
 ADD HL,DE
+JR mz6d
+mz6u:
+mz_t3:
+CP 0
+LD HL,8
+JR C,mz6v
+LD HL,18
+mz6v:
+EX DE,HL
+BIT 7,H
+JR NZ,mz6n
+ADD HL,DE
+JR mz6d
+mz6m:
+LD DE,2
+JR mz6n
+mz6t:
+mz_t2:
+CP 0
+JR NC,mz6u
+EX DE,HL
+BIT 7,H
+JR NZ,mz6m
+INC HL
+INC HL
 mz6d:
 LD (IX+0),H
 LD (IX+21),L
@@ -1093,7 +1138,6 @@ RET'''
 _rare=f'''mz_a0:
 LD A,D
 EXX
-INC H
 LD C,A
 LD A,D
 ADD A,A
@@ -1272,7 +1316,6 @@ ADD HL,DE
 EX DE,HL
 EXX
 POP DE
-LD H,{_TL}
 EXX
 JP lz_st4
 lz_o8b:
@@ -1344,7 +1387,12 @@ lz_z8:
 LD A,D
 JR lz_o8t
 mzthr:
-DB {','.join(map(str,_thr))}
+DB {','.join(map(str,_thr+_thr2+_thr3))}
+mzatg:
+DB 0,0,0,0
+mzatp:
+DB HIGH mzAT0,HIGH mzAT1,HIGH mzAT2,HIGH mzAT3
+ ASSERT HIGH(mzqc)+1==HIGH(mzTL)
 lz_clr:
 LD HL,mzqc
 LD B,32
@@ -1372,6 +1420,9 @@ LD (HL),C
 RET
 mz_za:
 DB 0
+; (R7, size) the DVID4 cache: 64 two-byte entries (it was 4 bytes apart, the odd pairs never used)
+mzdc:
+DS 128,0
 lz_vd:
 PUSH BC
 LD D,0
@@ -1389,10 +1440,25 @@ SET 0,A
 LD B,A
 CCF
 RET
-; (R7, size) the DVID4 cache: 64 two-byte entries (it was 4 bytes apart, the odd pairs never used)
-mzdc:
-DS 128,0
- ASSERT HIGH(mzqc)+1==HIGH(mzTL)
+mzAT0_a:
+ALIGN 256,0
+mzAT0:
+DS 256,0
+RET
+mzAT1_a:
+ALIGN 256,0
+mzAT1:
+DS 256,0
+RET
+mzAT2_a:
+ALIGN 256,0
+mzAT2:
+DS 256,0
+RET
+mzAT3_a:
+ALIGN 256,0
+mzAT3:
+DS 256,0
 '''
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is LD A,D : JR lz_o8t.
@@ -1462,27 +1528,105 @@ LD A,(71)
 AND 31
 mzl_a:
 CP 0xFF
-JR Z,mzs_a2
+JP Z,mzs_a2
 LD (mzl_a+1),A
 OR A
-JR Z,mzs_a0
-LD (mz4pa+1),A
-LD (mz4qa+1),A
-LD (mz4ra+1),A
-LD (mz4sa+1),A
-LD (mz5pa+1),A
-LD (mz5qa+1),A
-LD (mz5ra+1),A
-LD (mz5sa+1),A
-ADD A,A
-LD (mz4pb+1),A
-LD (mz4qb+1),A
-LD (mz4rb+1),A
-LD (mz4sb+1),A
-LD (mz5pb+1),A
-LD (mz5qb+1),A
-LD (mz5rb+1),A
-LD (mz5sb+1),A
+JP Z,mzs_a0
+LD C,A
+AND 3
+LD E,A
+LD D,0
+LD HL,mzatp
+ADD HL,DE
+LD A,(HL)
+LD (mz4ph+1),A
+LD (mz4qh+1),A
+LD (mz4rh+1),A
+LD (mz4sh+1),A
+LD (mz5ph+1),A
+LD (mz5qh+1),A
+LD (mz5rh+1),A
+LD (mz5sh+1),A
+LD B,A
+DEC HL
+DEC HL
+DEC HL
+DEC HL
+LD A,(HL)
+CP C
+JR Z,mzs_a3
+LD (HL),C
+LD H,B
+LD L,D
+LD A,D
+LD B,16
+mzs_ab:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t0
+INC D
+mzs_t0:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t1
+INC D
+mzs_t1:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t2
+INC D
+mzs_t2:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t3
+INC D
+mzs_t3:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t4
+INC D
+mzs_t4:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t5
+INC D
+mzs_t5:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t6
+INC D
+mzs_t6:
+LD (HL),A
+INC L
+LD (HL),D
+INC L
+ADD A,C
+JR NC,mzs_t7
+INC D
+mzs_t7:
+DJNZ mzs_ab
+mzs_a3:
 LD HL,0xD97A
 LD A,0x4F
 JR mzs_a1
@@ -1535,6 +1679,29 @@ LD HL,mzthr
 ADD HL,DE
 LD A,(HL)
 LD (mz_t+1),A
+LD A,L
+ADD A,32
+LD L,A
+JR NC,mzs_b3
+INC H
+mzs_b3:
+LD A,(HL)
+LD (mz_t2+1),A
+LD A,L
+ADD A,32
+LD L,A
+JR NC,mzs_b4
+INC H
+mzs_b4:
+LD A,(HL)
+LD (mz_t3+1),A
+LD A,E
+CP 9
+LD A,mz6t-mz_tj-2
+JR C,mzs_b5
+LD A,mz6g-mz_tj-2
+mzs_b5:
+LD (mz_tj+1),A
 LD HL,0x8778
 LD A,E
 OR A
@@ -1610,9 +1777,6 @@ LD IX,0x0BA0
 ADD IX,DE
 LD IY,0x0FD0
 ADD IY,DE
-EXX
-LD H,{_TL}+1
-EXX
 JR lz_body
 lz_qm:
 LD C,L
