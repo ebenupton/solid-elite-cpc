@@ -21,29 +21,91 @@ zstart:
     JP ztt170
 
 ; ---- interrupts
-; 300Hz, six per frame. zirq (at 0x3F3F, the IM 2 target) is JP <handler>; each handler patches the low byte
-; of that JP (zirqj) with the next one's, so no counting: vsync -> zirq1 -> kz2n2 -> kz2n3 -> kz2n4 -> zirq5 ->
-; kzirqc (looks at PPI port B until the vsync one comes). All handlers share one page (asserted).
+; 300Hz, six per frame. The IM 2 vector (zirqj, &3EFF) holds the handler's address; each handler patches its low byte
+; with the next one's, so no counting: vsync -> zirq1 -> kz2n2 -> kz2n3 -> kz2n4 -> zirq5 -> kzirqc (looks at PPI
+; port B until the vsync one comes). All handlers share one page (asserted).
+; The CRTC's address register is shared along the chain (nothing else writes the CRTC but zvideo at boot): the vsync
+; handler leaves R12 selected for zirq1's first write, zirq1 leaves R6 selected for zirq5's.
+; the three with nothing to do: A kept in the handler's own LD A,n (no flags touched), 16 NOPs
 kz2n2:
-    PUSH AF
+    LD (kz2a2+1),A
     LD A,LOW kz2n3
     LD (zirqj),A
-    POP AF
+kz2a2:
+    LD A,0
     EI
     RET
 kz2n3:
-    PUSH AF
+    LD (kz2a3+1),A
     LD A,LOW kz2n4
     LD (zirqj),A
-    POP AF
+kz2a3:
+    LD A,0
     EI
     RET
 kz2n4:
-    PUSH AF
+    LD (kz2a4+1),A
     LD A,LOW zirq5
-kz2nx:
     LD (zirqj),A
-; the one exit of every interrupt (the harness keys on zirqr)
+kz2a4:
+    LD A,0
+    EI
+    RET
+; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
+; (zirq1 and zirq5 use BC only, and nothing that changes flags: the whole vector word is written, its high byte
+; being this page's, asserted.  R6 and R7 only have to stay out of rows 0-23: OUT (C),B writes &BD, 61 in their 7 bits)
+zirq1:
+    PUSH BC
+    LD BC,kz2n2
+    LD (zirqj),BC
+    LD BC,0xBD33
+    OUT (C),C           ; R12 (selected by the vsync handler) = &33
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD17
+    OUT (C),C           ; R4 = 23
+    LD BC,0xBC07
+    OUT (C),C
+    LD B,0xBD
+    OUT (C),B           ; R7 = 61: no vsync in this section
+    LD BC,0xBC06
+    OUT (C),C
+    LD B,0xBD
+    OUT (C),B           ; R6 = 61: all 24 rows shown; R6 stays selected for zirq5
+    POP BC
+    EI
+    RET
+; in the dashboard section: its limits
+zirq5:
+    PUSH BC
+    LD BC,kzirqc
+    LD (zirqj),BC
+    LD BC,0xBD07
+    OUT (C),C           ; R6 (selected by zirq1) = 7
+    LD B,0xBC
+    OUT (C),C           ; R7
+    LD BC,0xBD0A
+    OUT (C),C           ; = 10
+    LD BC,0xBC04
+    OUT (C),C
+    LD BC,0xBD0E
+    OUT (C),C           ; R4 = 14
+    POP BC
+    EI
+    RET
+; kzirqc's interrupt was not the vsync one
+kzirqn:
+    LD A,(zirqj)        ; not the vsync one yet: look again next time (one entry earlier),
+    DEC A               ; unless the chain has lost its frame (8 misses: zirqrs)
+    CP LOW(kzirqc-7)
+    JR NC,kzirqm
+    LD A,LOW kzirqc
+    LD (zirqj),A
+    JP zirqrs
+kzirqm:
+    LD (zirqj),A
+    POP BC
+; the one exit of the slow paths (the harness keys on zirqr)
 zirqx:
     POP AF
     EI
@@ -60,75 +122,18 @@ zirqr:
     NOP
 kzirqc:
  ASSERT HIGH(kzirqc-7)==HIGH(kzirqc)
+ ASSERT HIGH(zirq1)==HIGH(kzirqc) && HIGH(zirq5)==HIGH(kzirqc) && HIGH(kz2n2)==HIGH(kzirqc)
+ ASSERT HIGH(kz2n3)==HIGH(kzirqc) && HIGH(kz2n4)==HIGH(kzirqc) && LOW(zirq1)!=0
     PUSH AF
     PUSH BC
     LD A,0xF5
     IN A,(0xF5)
     RRA
-    JR C,zirqv
-    LD A,(zirqj)        ; not the vsync one yet: look again next time (one entry earlier),
-    DEC A               ; unless the chain has lost its frame (8 misses: zirqrs)
-    CP LOW(kzirqc-7)
-    JR NC,kzirqm
-    LD A,LOW kzirqc
-    LD (zirqj),A
-    JP zirqrs
-kzirqm:
-    LD (zirqj),A
-    POP BC
-    JR zirqx
-; line 14 of the view: section A's limits, next start = dashboard (R13 is always 0)
-; (zirq1 and zirq5 use BC only, and nothing that changes flags: the whole vector word is written, its high byte
-; being this page's, asserted)
-zirq1:
-    PUSH BC
-    LD BC,kz2n2
-    LD (zirqj),BC
-    LD BC,0xBC04
-    OUT (C),C
-    LD BC,0xBD17
-    OUT (C),C
-    LD BC,0xBC06
-    OUT (C),C
-    LD BC,0xBD18
-    OUT (C),C
-    LD BC,0xBC07
-    OUT (C),C
-    LD BC,0xBDFF
-    OUT (C),C
-    LD BC,0xBC0C
-    OUT (C),C
-    LD BC,0xBD33
-    OUT (C),C
-    POP BC
-    EI
-    RET
- ASSERT HIGH(zirq1)==HIGH(kzirqc) && HIGH(zirq5)==HIGH(kzirqc) && HIGH(kz2n2)==HIGH(kzirqc)
-; in the dashboard section: its limits
-zirq5:
-    PUSH BC
-    LD BC,kzirqc
-    LD (zirqj),BC
-    LD BC,0xBC04
-    OUT (C),C
-    LD BC,0xBD0E
-    OUT (C),C
-    LD BC,0xBC06
-    OUT (C),C
-    LD BC,0xBD07
-    OUT (C),C
-    LD BC,0xBC07
-    OUT (C),C
-    LD BC,0xBD0A
-    OUT (C),C
-    POP BC
-    EI
-    RET
+    JR NC,kzirqn
 zirqv:
     LD A,LOW zirq1
     LD (zirqj),A
-    LD A,(zvscan1)
-    LD (0x5C),A
+    LD (0x5C),A         ; the vsync flag WSCAN waits for (any value but 0; &5C is in no compare)
 ; H_VSYNC (M:2618: the frame flip bookkeeping, then GFRONT bit 0 into ACCCON bit 0) done here with A and C only,
 ; the same logic as the 40_logic.py override: no segment switch, no register saves
     LD A,(LM_22B8)
@@ -138,37 +143,18 @@ kzhv3:
     LD (LM_22BA),A
 kzhv0:
     LD A,(LM_22B6)
-    OR A
-    JP M,kzhv1
-    LD A,1
-    LD (LM_22B7),A
-    LD A,(zaccv)
-    OR 1
-    JR kzhv9
-kzhvf:
-    LD A,(LM_22BA)
-    OR A
-    LD A,0
-    JR NZ,kzhv3
-    LD A,(LM_22B9)
-    LD (LM_22B7),A
-    XOR A
-    LD (LM_22B8),A
-    DEC A
-    LD (LM_22BA),A
-    JR kzhv0
-kzhv1:
+    RLA
+    JR NC,kzhvd
     LD A,(LM_22B7)
     RRA                 ; carry = GFRONT bit 0
     LD A,(zaccv)
     RRA
-    RLCA                ; zaccv with bit 0 = carry
+    RLCA                ; zaccv with bit 0 = carry, carry kept
 kzhv9:
     LD (zaccv),A
-; the next view's start (R12, latched when this dashboard section ends): the front buffer as just decided, so the
-; display changes buffers at the vsync that releases the frame layer's wait (written before the bookkeeping, it showed
-; the old front, by then the frame layer's back buffer, for one more frame)
-    RRCA
+; the next view's start (R12, latched when this dashboard section ends): the front buffer as just decided (carry), so
+; the display changes buffers at the vsync that releases the frame layer's wait (written before the bookkeeping, it
+; showed the old front, by then the frame layer's back buffer, for one more frame).  R12 stays selected for zirq1
     SBC A,A
     AND 0x20
     OR 0x10
@@ -176,16 +162,15 @@ kzhv9:
     OUT (C),C
     INC B
     OUT (C),A
-; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0: only then the full save and the segment's code
-    LD BC,(LM_2A7A)
-    LD A,(LM_2A7A+2)
-    OR B
-    OR C
-    JR NZ,kzso
-    POP BC
-    POP AF
+; SOINT (M:2A24) returns at once while SOFLG+0..2 are all 0.  No test here: NOISE (72_gM.py), having set a channel's
+; SOFLG, writes JR kzso over the two POPs (zirqson, one LD (zirqso),HL: no interrupt sees half of it), and kzso puts
+; them back once SOINT has left all three 0.  The image starts with the JR (the first vsync settles it)
+zirqso:
+    JR kzso             ; or POP BC : POP AF
     EI
     RET
+zirqson EQU 0x0218
+ ASSERT kzso==zirqso+4
 kzso:
     PUSH DE
     PUSH HL
@@ -204,10 +189,39 @@ zirq9:
     EX AF,AF'
     POP AF
     EX AF,AF'
+    LD HL,(LM_2A7A)
+    LD A,(LM_2A7A+2)
+    OR H
+    OR L
+    JR NZ,kzso1
+    LD HL,0xF1C1        ; POP BC : POP AF
+    LD (zirqso),HL
+kzso1:
     POP HL
     POP DE
     POP BC
-    JP zirqx
+    POP AF
+    EI
+    RET
+kzhvd:                  ; LM_22B6 bit 7 clear (direct mode): GFRONT = 1
+    LD A,1
+    LD (LM_22B7),A
+    LD A,(zaccv)
+    OR 1
+    SCF
+    JR kzhv9
+kzhvf:
+    LD A,(LM_22BA)
+    OR A
+    LD A,0
+    JR NZ,kzhv3
+    LD A,(LM_22B9)
+    LD (LM_22B7),A
+    XOR A
+    LD (LM_22B8),A
+    DEC A
+    LD (LM_22BA),A
+    JR kzhv0
 
 zvideo:
     LD HL,zcrtc
@@ -255,7 +269,7 @@ zirqrs:
     OUT (C),C
     LD BC,0xBD18
     OUT (C),C
-    LD BC,0xBD0A
+    LD BC,0xBC07
     OUT (C),C
     LD BC,0xBD22
     OUT (C),C
