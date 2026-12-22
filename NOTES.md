@@ -2830,3 +2830,55 @@ much more by kzpart's count): R_SETBUF and its fellows go back to bank 7 with th
 - The playable disc rebuilt (mkdsk.py --game, TMPDIR in the scratchpad): BOOT=1 reaches the entry with the 55-byte loader
   tail different (as before) and the live+POISON gate passes from that boot (59,081).
 - Checks: gate POISON=0 59,081 and live+POISON pass, farcheck 0 / --all 0, 36 cov + s00592 s00629 s00633 IDENTICAL.
+
+## Speed towards the back-ported Master (role parity, 22 December 2026, on master d293e69)
+Target: the Master after its back-port, 110,717 cycles/iter = 55,358 NOPs/iter; start 59,081 (stock layout), 3,723 over.
+Method: flight-only PROF/PROFCNT (PROFFLIGHT=1), every listing line annotated with NOPs/iter and executions/iter
+(scratch ann.py: per (segment, pc), labels and @ovr ranges), and the Master tip's own profile
+(elite_master_bp build_bp/runs/p_s11/profile.json, by listing label, cycles / 2) set beside it.
+Where the 3.7K is (CPC NOPs against Master cycles / 2, by area; overrides anchor several routines, so by region):
+| area | CPC | Master / 2 | |
+|---|---|---|---|
+| stardust (STARS..KILL1) | ~6,900 | 5,560 | +1.4K: 345 IX/IY instructions an iteration (1,530 NOPs): six arrays 21 bytes apart, 5 NOPs an access against the 6502's 2 (abs,Y) |
+| disc layer (r_dmb.. with the strip writers) | ~18.5K | ~17.4K | +1.1K |
+| circle engine (pc_circ..pf_tilt) | ~11.1K | 12.7K | -1.6K |
+| star plot and erase | 1,740 | 2,040 | -0.3K |
+| frame layer less the flip wait | ~3,760 | ~2,830 | +0.9K |
+| game logic and maths (bank 4, main RAM less stardust) | ~13.7K | ~12.7K | +1.0K |
+| interrupts | 830 | 244 | +0.6K: six a frame (17.7 an iteration), the CRTC split's eight register writes a frame |
+| far calls (8.9 crossings) | ~250 | (tramp) | +0.2K |
+| the flip wait (ff2 / gbf_f2) | 556 | 787 | the 25 Hz cap (GVLAST): an iteration under 40 ms waits; not compute |
+No one routine carries the gap: it is 5-10% on nearly every area, and the Master's back-port has nothing the port
+lacks (every commit of ac16ec3..cpc-backport checked against docs/MASTER_BACKPORT.md's CPC commits; G9 ZEKTRAN is
+here as 57_gB4c's unrolled stores, G18 is the BBC's ADC).  Hot compiled code is gone (134 NOPs/iter outside overrides);
+5,009 NOPs/iter are spent in IX/IY instructions (1,300 executions).
+Done:
+| change | NOPs/iter (gate POISON=0) | bytes |
+|---|---|---|
+| MALC (40_logic zm1_ng): TYPE < 0 takes its own entry; the sun (slot 1, TYPE bit 0), outside TIDY's iteration and with byte 31's bits 7/5 clear, copies bytes 0-9 and 26-36 only (5 + 5 POP pairs and one LD SP): its vectors are read by TIDY alone, and MALW copies back 0-8 on exactly those iterations | 59,081 -> 59,041 (counted 39) | bank 4 +66 |
+| vsync interrupt (rt.asm kzhv9): R12 (the next view's start) written after the flip bookkeeping, from the front buffer just decided, with A already holding zaccv | 59,041 -> 59,036 (counted 12) | runtime -3 |
+The second is also a display fix: written first, R12 showed the old front for one more frame after the vsync that
+releases the frame layer's wait, so the picture was 20 ms late and, when a light iteration was waiting on the flip, the
+buffer being redrawn stayed on screen for a frame.  cpce SHOTMS at 48 consecutive vsyncs (120.00-120.94 s of the gate):
+the same pictures, every view change one vsync earlier (dashboard rows change on their own, as before).
+Tried and dropped (measured):
+- Grind5's szqx pages 1-3 and szyp back in bank 7 (wr9 took them out: 960 bytes for +164): pins grow by 960, kzpart sends
+  ~830 bytes of unpinned bank 7 code to banks 5/6 (free 612/253/865, bank 7 66): gate 59,049 against 59,036.  The
+  tables' -164 is the evicted code's crossings: a byte of bank 7 is worth ~0.2 NOPs/iter either way.  They pay only if
+  bank-7-visible bytes are found at no crossing cost: the cold pinned row paths wr9 lists (rzp/rzq/rze ~500 bytes,
+  r7_crep 437, 0-0.06/iter) out by @C, or fixed data with one segment's users moved into that segment (KZDATA=1: LX_0500,
+  the stardust's XS/YS pages, 512 bytes, and B6 &A804, f_col's ramps, 648, are read by bank 6 code only and sit in
+  fixed RAM while bank 6 has 1,468 bytes free; kzpart keeps bank 4-6 data out by its KZRES46 reserve).
+- KZRES46=100 (banks 4-6 filled further: free 172/1,554/156): links, gate 59,208 (+172): another local optimum, as
+  KZRES7=-700 was.  Left at 640.
+Priced and left:
+- The flip wait (556/iter) is the Master's own 25 Hz cap, kept: a capped iteration costs 40 ms on both machines, so
+  speed-ups in light iterations do not show in the gate.
+- Stardust's index tax: the arrays are compared state in the BBC's layout; a pointer register per array is not free
+  (both sets are full), absolute operands would need the loop unrolled per star (~9K), a private interleaved copy
+  costs its mirror writes.  The star records (rasteriser-private) page-aligned with one L: ~120, every reader to change.
+- The disc layer's old-span arrays (IX+-&60, 192 apart, INC IX a row) as page-aligned arrays with IXH/IXL holding the
+  buffer's two pages (LD B,IXH : LD A,(BC)): ~300, all of 22_raster3's row paths and the frame layer's readers to change.
+- Interrupts: R6 and R7 must both change twice a frame with a 24-row view and a 15-row dashboard section (a constant
+  R7 needs the vsync section to be the longest); the three empty handlers are at their 17 NOPs.
+- MALW by PUSH (4.5 against 5 NOPs a byte, less the SP set-up): nothing.  R_STARPLOT's (IX+k) as absolute loads: 20.
