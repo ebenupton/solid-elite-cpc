@@ -163,6 +163,7 @@ LD L,185
 # zm1_c: MA27's entry (XSAV already incremented there, A = X, F in AF').
 _MALCPOP=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(18))
 SPOK.append((0x0400,0x420))   # MALC's POP copy reads the ship slots (K% &0400-&07FF, +1 past the last) with SP there
+for _k in range(4): SPOK.append((f'mzAT{_k}',256))   # STARS1 fills an alpha's product table by PUSH, interrupts off
 O('M',0x3113,0x3122,f'''EX AF,AF'
 LD A,C
 LD (125),A
@@ -663,7 +664,10 @@ def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for
 # the private mzYS: off = &FE (HAZEL's 0), kill = &FF, so one CP &C0 tests both (valid y is 1..191)
 _mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
 # mzXS (LX_0500) and mzYS (+256): a page-aligned XDATA chunk (the link fills its pad; it was an ALIGN 256 in the code)
-XDATA.append((0x0500,['LX_0500:']+['  '+l for l in (_db(_hz[0xDD00-0xC000:0xDE00-0xC000])+_db(_mzys)).split(chr(10)) if l],False))
+# (the private mzXS: entry &80, x_hi = -0, is 0 like a kill: lz_kx tells them apart and makes x = -0 the +0 the 6502's
+# add of a +0 pitch term leaves, so the hot path has no test for it)
+_mzxs=bytearray(_hz[0xDD00-0xC000:0xDE00-0xC000]); assert _mzxs[0x80]==0x80; _mzxs[0x80]=0
+XDATA.append((0x0500,['LX_0500:']+['  '+l for l in (_db(_mzxs)+_db(_mzys)).split(chr(10)) if l],False))
 # mzqc (the divide cache, run-time) and mzTL (the products, read by MV40/czv4 in B4 too): one page-aligned fixed
 # data chunk, seen from every segment, so HAZEL &DB00/&DC00 (the same products) need not be emitted
 XDATA.append((0xBC00,['mzqc:',' DS 256,0','mzTL:']+['  '+l for l in _db(_hz[0xDB00-0xC000:0xDD00-0xC000]).split(chr(10)) if l],False))   # (no LX_ label: no users, so fixed data)
@@ -830,7 +834,6 @@ def _rot(t,src,s,done,zh=''):
     # to _accs; after _accs, S = bit 7 of D and A = D.
     # The q block is last and FALLS THROUGH: every caller must place the {done} label right after _rot.
     return f'''AND 127
-JR Z,{t}z
 CP {src}
 {s}j:
 JP M,{t}o
@@ -851,9 +854,8 @@ JR {done}
 BIT 7,D
 JR NZ,{t}n
 {_atl(t+'r',True)}
-JP M,{t}f
-OR E
-JR NZ,{done}
+JR Z,{t}y
+JP P,{done}
 {t}f:
 XOR A
 SUB E
@@ -862,6 +864,14 @@ SBC A,A
 SUB D
 OR 0x80
 LD D,A
+JR {done}
+{t}y:
+LD A,E
+OR A
+JR NZ,{done}
+DEC L
+JR Z,{done}
+LD D,0x80
 JR {done}
 {t}m:
 {_atl(t+'s',True)}
@@ -879,6 +889,8 @@ AND 0x7F
 LD D,A
 JR {done}
 {t}n:
+OR A
+JR Z,{t}z
 {_atl(t+'q',False)}
 SET 7,D'''
 refs['M'].add(0x22BE)
@@ -888,34 +900,34 @@ _thr=[255,255]+[min(255,2*-(-256//_b)) for _b in range(2,32)]
 _thr2=[255,255]+[min(255,2*-(-512//_b)) for _b in range(2,32)]
 _thr3=[255,255]+[min(255,2*-(-768//_b)) for _b in range(2,32)]
 _body=f'''lz_body:
-LD L,(IX+84)
+LD L,(IX-12)
 LD H,HIGH mzqc
 LD B,(HL)
 SRL B
 JR Z,lz_qm
 CCF
 lz_q2:
-LD A,(IX+105)
+LD A,(IX+9)
 lz_d4l:
 SBC A,0
-LD (IX+105),A
+LD (IX+9),A
 LD A,L
 lz_d4h:
 SBC A,0
-LD (IX+84),A
+LD (IX-12),A
 EX AF,AF'
 lz_st2:
 LD A,B
 EXX
 LD B,A
-LD A,(IX+42)
+LD A,(IX-54)
 LD D,A
 AND 127
 LD C,A
 ADD A,B
 LD L,A
 LD H,{_TL}
-LD A,(IX+63)
+LD A,(IX-33)
 ADD A,(HL)
 LD E,A
 INC H
@@ -934,14 +946,14 @@ LD A,D
 SBC A,C
 LD D,A
 EXX
-LD A,(IX+0)
+LD A,(IX-96)
 LD D,A
 AND 127
 LD C,A
 ADD A,B
 LD L,A
 INC H
-LD A,(IX+21)
+LD A,(IX-75)
 ADD A,(HL)
 LD E,A
 INC H
@@ -974,91 +986,12 @@ LD A,B
 ADD A,A
 mz_t:
 CP 0
-mz_tj:
 JR NC,mz6t
 mz6k:
 EX DE,HL
-LD A,H
-CP 0x80
-JR NZ,mz6d
-LD A,L
-OR A
-JR NZ,mz6d
-LD H,A
-JR mz6d
-mz6n:
-SCF
-SBC HL,DE
-INC HL
-JP PO,mz6d
-mz6f:
-LD A,H
-XOR 0x80
-LD H,A
-XOR A
-SUB L
-LD L,A
-SBC A,A
-SUB H
-LD H,A
-JR mz6d
-mz6g:
-RRA
-lzm5s:
-SUB 0
-LD C,A
-mz6b:
-ADD A,0
-LD B,A
-LD L,A
-LD H,{_TL}
-LD A,(HL)
-LD L,C
-CP (HL)
-INC H
-LD C,(HL)
-LD L,B
-LD A,(HL)
-SBC A,C
-ADD A,A
-LD L,A
-DEC H
-LD A,(HL)
-LD L,A
-LD H,0
-ADD HL,HL
-EX DE,HL
-BIT 7,H
-JR NZ,mz6n
-ADD HL,DE
-JR mz6d
-mz6u:
-mz_t3:
-CP 0
-LD HL,8
-JR C,mz6v
-LD HL,18
-mz6v:
-EX DE,HL
-BIT 7,H
-JR NZ,mz6n
-ADD HL,DE
-JR mz6d
-mz6m:
-LD DE,2
-JR mz6n
-mz6t:
-mz_t2:
-CP 0
-JR NC,mz6u
-EX DE,HL
-BIT 7,H
-JR NZ,mz6m
-INC HL
-INC HL
 mz6d:
-LD (IX+0),H
-LD (IX+21),L
+LD (IX-96),H
+LD (IX-75),L
 lz_c1:
 EXX
 LD A,D
@@ -1070,7 +1003,7 @@ lz_b2:
 ADD A,0x80
 lz_b3:
 OR 0x80
-LD (IX+63),E
+LD (IX-33),E
 lz_8d:
 EXX
 LD C,A
@@ -1078,9 +1011,10 @@ LD L,H
 LD H,{_XS}
 LD A,(HL)
 OR A
-JR Z,lz_kst
+JR Z,lz_ksx
+lz_8e:
 LD E,A
-LD (IX+42),C
+LD (IX-54),C
 INC H
 LD L,C
 LD A,(HL)
@@ -1096,17 +1030,29 @@ ADD A,3
 LD (IY+0),A
 LD (IY+21),E
 LD A,IXL
-ADD A,0x60
 LD L,A
 LD H,0x11
 LD (HL),B
 DEC IYL
 DEC IXL
-DEC A
 JP NZ,lz_body'''
 _exit='''JR lz_xx
+mz6t:
+mz_t2:
+CP 0
+JP NC,mz6u
+EX DE,HL
+BIT 7,H
+JP NZ,mz6m
+INC HL
+INC HL
+JP mz6d
+mz6gr:
+JP mz6g
 lz_kst:
 JP lz_ks
+lz_ksx:
+JP lz_kx
 lz_kct:
 JP lz_kc
 lz_yr:
@@ -1119,8 +1065,6 @@ lz_off:
 LD (IY+0),0
 DEC IYL
 DEC IXL
-LD A,IXL
-CP 0xA0
 JP NZ,lz_body
 lz_xx:
 LD A,(0x0BCB)
@@ -1172,6 +1116,78 @@ AND 128
 mz_a0y1:
 LD D,A
 JR mz_a0r
+lz_kx:
+LD A,L
+ADD A,A
+JP NZ,lz_ks
+LD A,(IX-75)
+OR A
+JR NZ,lz_kxn
+LD (IX-96),A
+lz_kxn:
+LD A,0x80
+JP lz_8e
+mz6n:
+SCF
+SBC HL,DE
+INC HL
+JP PO,mz6d
+mz6f:
+LD A,H
+XOR 0x80
+LD H,A
+XOR A
+SUB L
+LD L,A
+SBC A,A
+SUB H
+LD H,A
+JP mz6d
+mz6g:
+RRA
+lzm5s:
+SUB 0
+LD C,A
+mz6b:
+ADD A,0
+LD B,A
+LD L,A
+LD H,{_TL}
+LD A,(HL)
+LD L,C
+CP (HL)
+INC H
+LD C,(HL)
+LD L,B
+LD A,(HL)
+SBC A,C
+ADD A,A
+LD L,A
+DEC H
+LD A,(HL)
+LD L,A
+LD H,0
+ADD HL,HL
+EX DE,HL
+BIT 7,H
+JR NZ,mz6n
+ADD HL,DE
+JP mz6d
+mz6u:
+mz_t3:
+CP 0
+LD HL,8
+JR C,mz6v
+LD HL,18
+mz6v:
+EX DE,HL
+BIT 7,H
+JR NZ,mz6n
+ADD HL,DE
+JP mz6d
+mz6m:
+LD DE,2
+JR mz6n
 lz_kc:
 OR A
 JR lz_kk
@@ -1189,7 +1205,7 @@ EX DE,HL
 ADC HL,DE
 LD A,H
 SET 2,A
-LD (IX+42),A
+LD (IX-54),A
 LD C,A
 LD A,L
 RLA
@@ -1198,7 +1214,7 @@ EX DE,HL
 ADC HL,DE
 LD A,H
 SET 3,A
-LD (IX+0),A
+LD (IX-96),A
 LD B,A
 LD A,L
 RLA
@@ -1207,7 +1223,7 @@ EX DE,HL
 ADC HL,DE
 LD A,H
 OR 0x90
-LD (IX+84),A
+LD (IX-12),A
 LD (2),HL
 EX DE,HL
 LD (4),HL
@@ -1240,16 +1256,13 @@ lz_p3:
 ADD A,0x60
 LD (IY+21),E
 LD C,A
-LD A,IYL
-SUB 0xD0
+LD A,IXL
 LD L,A
 LD H,0x11
 LD (HL),C
 LD (IY+0),B
 DEC IYL
 DEC IXL
-LD A,IXL
-CP 0xA0
 JP NZ,lz_body
 JP lz_xx
 lz_poff:
@@ -1287,31 +1300,31 @@ JR lz_vz
 lz_vr:
 CALL lz_vd
 lz_vz:
-LD A,(IX+105)
+LD A,(IX+9)
 LD HL,118
 SBC A,(HL)
-LD (IX+105),A
+LD (IX+9),A
 LD A,C
 INC L
 SBC A,(HL)
-LD (IX+84),A
+LD (IX-12),A
 EX AF,AF'
 LD H,HIGH mzqc
 LD A,B
 CP 64
 JP C,lz_st2
-LD A,(IX+42)
+LD A,(IX-54)
 AND 127
 CALL zm3h
-LD D,(IX+42)
-LD E,(IX+63)
+LD D,(IX-54)
+LD E,(IX-33)
 ADD HL,DE
 PUSH HL
-LD A,(IX+0)
+LD A,(IX-96)
 AND 127
 CALL zm3h
-LD D,(IX+0)
-LD E,(IX+21)
+LD D,(IX-96)
+LD E,(IX-75)
 ADD HL,DE
 EX DE,HL
 EXX
@@ -1321,13 +1334,13 @@ JP lz_st4
 lz_o8b:
 XOR A
 SUB E
-LD (IX+63),A
+LD (IX-33),A
 lz_b6:
 LD A,0
 SBC A,D
 lz_b7:
 XOR 0x80
-JR lz_8d
+JP lz_8d
 lz_b9:
 LD A,0
 SUB D
@@ -1349,16 +1362,16 @@ lz_o8a:
 lz_b5:
 XOR 0x80
 lz_o8t:
-LD (IX+63),E
+LD (IX-33),E
 EXX
 LD C,A
 LD L,H
 LD H,{_XS}
 LD A,(HL)
 OR A
-JR Z,lz_kst
+JR Z,lz_ksx
 LD E,A
-LD (IX+42),C
+LD (IX-54),C
 INC H
 LD L,C
 LD A,(HL)
@@ -1374,13 +1387,11 @@ ADD A,3
 LD (IY+0),A
 LD (IY+21),E
 LD A,IXL
-ADD A,0x60
 LD L,A
 LD H,0x11
 LD (HL),B
 DEC IYL
 DEC IXL
-DEC A
 JP NZ,lz_body
 JR lz_xx
 lz_z8:
@@ -1523,7 +1534,7 @@ CPL
 LD (lz_d4l+1),A
 LD A,H
 CPL
-LD (lz_d4h+1),A{(_body:=_body.replace('CCF'+chr(10)+'lz_q2:'+chr(10)+'LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'SBC A,0','lz_q2:'+chr(10)+'LD A,(IX+105)'+chr(10)+'lz_d4l:'+chr(10)+'ADC A,0xFF',1).replace('lz_d4h:'+chr(10)+'SBC A,0','lz_d4h:'+chr(10)+'ADC A,0xFF',1))[:0]}{'' if _body.count('ADC A,0xFF')==2 and 'CCF' not in _body else 1/0}
+LD (lz_d4h+1),A{(_body:=_body.replace('CCF'+chr(10)+'lz_q2:'+chr(10)+'LD A,(IX+9)'+chr(10)+'lz_d4l:'+chr(10)+'SBC A,0','lz_q2:'+chr(10)+'LD A,(IX+9)'+chr(10)+'lz_d4l:'+chr(10)+'ADC A,0xFF',1).replace('lz_d4h:'+chr(10)+'SBC A,0','lz_d4h:'+chr(10)+'ADC A,0xFF',1))[:0]}{'' if _body.count('ADC A,0xFF')==2 and 'CCF' not in _body else 1/0}
 LD A,(71)
 AND 31
 mzl_a:
@@ -1556,76 +1567,51 @@ LD A,(HL)
 CP C
 JR Z,mzs_a3
 LD (HL),C
-LD H,B
-LD L,D
-LD A,D
-LD B,16
+LD A,C
+NEG
+LD E,A
+LD D,0xFF
+LD H,C
+LD L,0
+SRL H
+RR L
+ADD HL,DE
+LD A,B
+INC A
+LD (mzs_w+2),A
+XOR A
+LD (mzs_w+1),A
+LD (mzs_r+1),SP
+LD A,4
+mzs_w0:
+DI
+mzs_w:
+LD SP,0
+LD B,4
 mzs_ab:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t0
-INC D
-mzs_t0:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t1
-INC D
-mzs_t1:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t2
-INC D
-mzs_t2:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t3
-INC D
-mzs_t3:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t4
-INC D
-mzs_t4:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t5
-INC D
-mzs_t5:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t6
-INC D
-mzs_t6:
-LD (HL),A
-INC L
-LD (HL),D
-INC L
-ADD A,C
-JR NC,mzs_t7
-INC D
-mzs_t7:
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
+PUSH HL
+ADD HL,DE
 DJNZ mzs_ab
+LD (mzs_w+1),SP
+mzs_r:
+LD SP,0
+EI
+DEC A
+JR NZ,mzs_w0
 mzs_a3:
 LD HL,0xD97A
 LD A,0x4F
@@ -1697,11 +1683,14 @@ LD A,(HL)
 LD (mz_t3+1),A
 LD A,E
 CP 9
-LD A,mz6t-mz_tj-2
 JR C,mzs_b5
-LD A,mz6g-mz_tj-2
+LD HL,0x18+256*(mz6gr-mz6t-2)
+LD (mz6t),HL
+JR mzs_b6
 mzs_b5:
-LD (mz_tj+1),A
+LD A,0xFE
+LD (mz6t),A
+mzs_b6:
 LD HL,0x8778
 LD A,E
 OR A
@@ -1773,7 +1762,7 @@ LD (lz_b3+1),A
 mzs_g2:
 LD A,E
 LD (0x1100),A
-LD IX,0x0BA0
+LD IX,0x0C00
 ADD IX,DE
 LD IY,0x0FD0
 ADD IY,DE
