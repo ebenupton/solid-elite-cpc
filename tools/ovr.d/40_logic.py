@@ -177,14 +177,11 @@ LD L,185
 # zm1_c: MA27's entry (XSAV already incremented there, A = X, F in AF').
 _MALCPOP=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(18))
 # (speed, parity round) TYPE < 0 (zm1_ng): the sun (TYPE bit 0, slot 1) outside TIDY's iteration ((MCNT EOR XSAV) AND 15 <> 0)
-# and with byte 31's bits 7 and 5 clear takes bytes 0-9, 12-13 and 26-36 only: its vectors (9-26) are read by TIDY
-# alone, and MALW's zmw_n0 copies back bytes 0-8 on exactly these iterations.  Bytes 12-13 are for INWK+13 (&A9):
-# the 6502's SOINT skips SOUL4's LDA #0 with EQUB &2C, a BIT &00A9, whose flags nothing reads, but the liveness
-# masks count the read, so a session compares INWK+13 whenever a sound interrupt falls between a snapshot and the
-# next MALC (the first version, 9ebf72b, left the planet's byte there: reverted in ec1420f for that alone).
-# The planet and the other cases set S and take the full copy.
-_MALCSUN0=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(5))
-_MALCSUN1=''.join(f'POP HL\nLD ({182+2*k}),HL\n' for k in range(5))
+# and with byte 31's bits 7 and 5 clear (E = 1 through the full copy: POP HL leaves E) goes from zm1_neg straight to
+# MV40 and back to MALW's nine bytes (zmw_neg's tests are the same three).  The copy in is the full one: a partial copy
+# (bytes 0-9, 12-13, 26-36: 9ebf72b, then with 12-13 for INWK+13 at &A9) left the planet's vectors in INWK+10..25, which
+# the sessions show live at the snapshot after the sun's pass (cov dm7, dn1, dm4, dd1, dj1: INWK+10..21 differ; screens
+# identical; neither gate shows it).
 SPOK.append((0x0400,0x420))   # MALC's POP copy reads the ship slots (K% &0400-&07FF, +1 past the last) with SP there
 O('M',0x3113,0x3122,f'''EX AF,AF'
 LD A,C
@@ -240,13 +237,13 @@ LD A,(133)
 OR A
 JP zm1_inf
 zm1_neg:
-LD DE,255
 ; (speed, parity round) the planet (TYPE bit 0 clear) with INWK+31 AND &A0 = 0 outside TIDY's iteration: straight to MV40
 ; (MVEIT's head tests the same three things) and back to MALW's planet copy (zmw_neg's tests again: MVEIT does not
 ; change them)
 LD A,(133)
 RRA
-JR C,zm1_gen
+JR C,zm1_sg
+LD DE,255
 LD A,(0xBB)
 AND 0xA0
 JR NZ,zm1_gen
@@ -259,6 +256,10 @@ EX AF,AF'
 LD DE,(56)
 LD HL,156
 JP zmw_pl2
+zm1_sg:
+DEC E
+LD DE,255
+JR Z,zm1_sf
 zm1_gen:
 @C LB4_B59D
 EX AF,AF'
@@ -266,6 +267,7 @@ LD DE,(56)
 LD HL,133
 JP zmw_neg
 zm1_pl:
+LD E,0
 OR 0x80
 JP zm1_sh
 zm1_ng:
@@ -291,21 +293,12 @@ LD A,(0x0444)
 AND 0xA0
 JR NZ,zm1_pl
 LD HL,0x0425
-LD (56),HL
-DI
-LD SP,HL
-{_MALCSUN0}POP HL
-POP HL
-LD (168),HL
-LD SP,0x0425+26
-{_MALCSUN1}POP HL
-LD A,L
-LD (192),A
-LD SP,(zm1_sp+1)
-EI
+LD E,1
+OR 0x80
+JP zm1_inf
 ; this sun goes straight to MV40 (MVEIT's head would test INWK+31 AND &A0 = 0, TIDY's iteration and TYPE < 0 again:
-; all three known here) and, back from it, to MALW's nine bytes (zmw_neg's tests are the same three)
-LD DE,255
+; all three known here) and, back from it, to MALW's nine bytes
+zm1_sf:
 @C bzmv40
 EX AF,AF'
 LD DE,0x0425
