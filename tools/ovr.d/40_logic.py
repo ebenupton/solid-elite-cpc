@@ -620,7 +620,8 @@ LD A,(HL)
 SBC A,C
 LD D,A'''
 # ---- Stardust, front view: STARS1 + STL1 + PIX1 + PIXEL2 + H_STAR as one native loop (record mode).
-# IX = SX+y (tables 21 apart: SX 0, SXL 21, SY 42, SYL 63, SZ 84, SZL 105), IY = R_SS+y (R_SX at +21).
+# IX = &0C00+y (IXL = y, the loop count; tables 21 apart: SX -96, SXL -75, SY -54, SYL -33, SZ -12, SZL +9),
+# IY = R_SS+y (R_SX at +21).
 # The X chain runs in the main registers, the Y chain in the shadow set: Y' (S R) in DE', then YY in DE',
 # X' X'' in DE, X''' in HL.
 # Coordinates are 16-bit sign-magnitude words. Products m*k (m <= 127, k <= 63) come from mzTL/mzTH, a
@@ -639,9 +640,14 @@ LD D,A'''
 # holds here: the QQ11 OR GFORCE test, its set-up (mzs_g1: lz_c1 patched into JP lz_fb) and lz_fb / lz_qq are gone.
 # The 6502's slow tail (stld..KILL1, M 3B69-3C5B: GFORCE / PIX1 path, reached only from STL1's GFORCE exit) and
 # its loop back into STL1 (LM_39AF) are gone with it: M 3B69-3C6D is one empty override below.
-# Table pages carried between stars: at lz_st2 the main H is HIGH mzqc (= HIGH mzTL - 1: the X MAC's INC H) and
-# H' is HIGH mzTL + 1 (the Y MAC's DEC H): mz4's products leave it there, mz4z / mz_a0 step it from the Y MAC's
-# HIGH mzTL, lz_vz (no Y MAC) sets HIGH mzTL, the loop entries set it.
+# Table pages: at lz_st2 the main H is HIGH mzqc (= HIGH mzTL - 1: the X MAC's INC H); the Y MAC sets its own.
+# (parity) The roll's two products m*alpha (m <= 127, alpha <= 31) come from the alpha's own table (mzAT0-3: 128
+# words, lo at 2m), one LD/ADD pair a byte instead of two quarter-square lookups: four tables, slot alpha AND 3 (the
+# roll jitters between neighbours: 0.15 fills an iteration in the gate, against 0.6 changes), filled by PUSH with
+# interrupts off in four windows of 32 words (SPOK).  The pitch term 2*hi(m*beta)^2 is 0, 2, 8 or 18 for beta <= 8:
+# thresholds on 2m (mz_t, mz_t2, mz_t3), no product; beta >= 9 takes the general one (mz6g).  x = -0 after the pitch
+# (the 6502 makes it +0 when the term is +0) is not tested on the way: the private mzXS has 0 at &80, so it leaves
+# by the x kill, where lz_kx puts it right.
 # R_SY+0 (&1100: star 0 does not exist, so no producer or reader uses it) is a CPC-private flag for R_STARPLOT
 # (21_raster2): set (NOSTM) by the native loop's entry: every R_SY is in 1..191 and every R_SX in 2..252, except
 # a respawned star's whose x byte is outside 2..252: that star's R_SS is &83 (type 2 + &81, R_STARPLOT's "clip me";
@@ -813,13 +819,10 @@ LD A,D
 ADC A,(HL)
 LD D,A'''
 def _atl(t,sub):
-    # DE (+/-)= m*alpha from the alpha's own product table (mzAT: one page an alpha, lo at 2m, hi at 2m+1; its page
-    # patched into t+'h' by STARS1), A = m.  After it S = bit 7 of D and A = D, as _accs.
+    # DE (+/-)= m*alpha from the alpha's own product table (mzAT0-3: one page an alpha, lo at 2m, hi at 2m+1; H = its
+    # page, set by _rot), A = 2m.  After it S = bit 7 of D and A = D, as _accs.
     o1,o2=('SUB (HL)','SBC A,(HL)') if sub else ('ADD A,(HL)','ADC A,(HL)')
-    return f'''ADD A,A
-LD L,A
-{t}h:
-LD H,HIGH mzAT0
+    return f'''LD L,A
 LD A,E
 {o1}
 LD E,A
@@ -830,13 +833,17 @@ LD D,A'''
 def _rot(t,src,s,done,zh=''):
     # sign-magnitude DE (+) (sign src^s, |src|*a), A = src: MLSA's same-sign raw add (sign re-set), MU8's
     # opposite-sign magnitude subtract (larger's sign, the term's on a tie); |src| = 0 adds +0
-    # dispatch on the term's sign (S after CP src: m-src = 0 or 0x80) then D's sign; A = m = |src| on entry
-    # to _accs; after _accs, S = bit 7 of D and A = D.
+    # dispatch on the term's sign (the carry of src + src, which leaves A = 2m, the table index; {s}j is JP C or
+    # JP NC by the roll's sign) then D's sign; after _atl, S = bit 7 of D and A = D.
+    # (parity) m = 0 (the 6502 adds +0: only -0 becomes +0) has no test on the way in: with the table's 0 the same-sign
+    # add of a positive D and the subtract from a negative D give that by themselves, the add to a negative D tests
+    # A (t+'n'), and the subtract from a positive D meets it only at a zero result (t+'y': L = 1).
     # The q block is last and FALLS THROUGH: every caller must place the {done} label right after _rot.
-    return f'''AND 127
-CP {src}
+    return f'''{t}h:
+LD H,HIGH mzAT0
+ADD A,A
 {s}j:
-JP M,{t}o
+JP C,{t}o
 BIT 7,D
 JR NZ,{t}m
 {_atl(t+'p',False)}
@@ -1550,14 +1557,8 @@ LD D,0
 LD HL,mzatp
 ADD HL,DE
 LD A,(HL)
-LD (mz4ph+1),A
-LD (mz4qh+1),A
-LD (mz4rh+1),A
-LD (mz4sh+1),A
-LD (mz5ph+1),A
-LD (mz5qh+1),A
-LD (mz5rh+1),A
-LD (mz5sh+1),A
+LD (mz4h+1),A
+LD (mz5h+1),A
 LD B,A
 DEC HL
 DEC HL
@@ -1640,14 +1641,14 @@ LD (mz_s1a+1),A
 ADD A,A
 SBC A,A
 AND 8
-XOR 0xFA
+XOR 0xDA
 LD (mz_s1j),A
 LD A,L
 LD (mz_s2a+1),A
 ADD A,A
 SBC A,A
 AND 8
-XOR 0xFA
+XOR 0xDA
 LD (mz_s2j),A
 mzs_s1:
 LD A,(67)
