@@ -141,7 +141,38 @@ per row; and the row loop's three compares cost 31-40 NOPs against 22.5.  The re
 come to ~100-150; beyond that the port would need bytes in bank 7 (the strips in line) or fixed RAM (the 4-page
 table), about 200 NOPs each.
 
+## 4. Pass 4 (this session): -149 gate (58,532 -> 58,383), ~148 counted
+
+From a fresh profile of the pass-3 tip (PROFFLIGHT=1; build/ann3.txt):
+
+| change | rows or calls / iter | NOPs saved each | counted |
+|---|---|---|---|
+| The old right end's page patched (szpr0 in the loop's one-colour test, `LD H,page` for `LD A,IXH : LD H,A`; szpr1 in sz1_cf, `LD H,page : LD H,(HL)` for `LD H,(IX+0)`, L = the row there); R_SETBUF stores both from the Z its szpl run leaves (+~13 once) | 17.0 + 19.3 | 1 | ~23 |
+| tzl_1 moved into its trampoline's place (sz1_cf's `JR Z` reaches it; tz_d2f's JP gone) | 1.9 | 3 | ~6 |
+| sz1_f (the "apart" exits): the row's base found at the strip into HL for szwt_h, not stored in szw_b and loaded back by szwt with its mask; the rare overlapping case stores it on its own way | 2.1 | 14 | ~30 |
+| The strips' right byte: r_rm's page is r_lm's less one (asserted), so where B still holds r_lm's page (the left mask taken into C, as rzs does) it is `DEC B` for `LD B,HIGH(LB5_9F00)`: szw_m, szwx_m, szk_m, szkx_m, szw_l, szk_l | ~30 two-byte + ~29 runs | 1 | ~58 |
+| The sentinel row planted as a count of its own (&40, or &C0 where the old row holds &40: szpt non-zero, never the old value) instead of the old value's complement: it goes on to szg_x like the rare special counts, where the end test now is; szm_ch's `LD A,C : CP end : RET Z` is gone from the 13.1 changed rows.  The room in szpt's hole 1 is szg's old variables (szgok..szgN, 17 bytes, never read) and szv_ix (unread since pass 1) | 13.1 (- 3.3 at szg_x, - the sentinel's szg head) | 5 | ~31 |
+
+Bytes: bank 7 code +12 (KZ4 seg code 16,667 -> 16,679); banks 4/5/6 free 575/368/1,505 -> 585/369/1,513 (the
+layout's own shuffle).  Checks: POISON=0 gate 58,383 PASS; live+POISON PASS (10,000 iterations, 1,496,582 bytes
+poisoned, no SCREEN / DIVERGED); farcheck 0 findings, --all 0 findings; KZ4 links.
+
+The sentinel's invariant: a real count byte is 0..4, &40, &80..&84 or &C0 (szpt's note); the planted one is &40 or
+&C0 and differs from the old byte, so the loop's compare always fails there and szpt sends it to szg_x, which
+tests the row against the end before anything else (szg_x is reached only from szg, szg only from szm_ch).
+
+Tried and priced this pass, left:
+- Inverted (keep) masks: `LD A,(HL) : XOR D : AND K : XOR D` is 1 NOP less than the set-mask form, and the black
+  writer loses its CPL: ~160 NOPs/iter over 173 masked bytes, but r_lm / r_rm are shared with the polygon code
+  (zspan, zsw, zpb; not this area) and the two extra pages (512 bytes) have no home (fixed RAM 98 bytes free; bank 7
+  at ~0.2 NOPs a byte costs ~100).  Inverting only the one-byte pages needs page 0 (r_lm) too: 256 bytes for ~49.
+- Specialising szq1c for an unchanged boundary: the boundary moves on 95% of those rows (szq1c_n0 / szq1cB_n0).
+- szm_spc's dispatch by count, szq_wr's row hand-over, the tz2 `OR A` test (provable only if a strip at x = 0 can
+  not occur), the tz_d1 trampoline as JP C (a loss: +1 on 28 not-taken for 3 on 2.1).
+- R_SETBUF (~150 NOPs/iter of stores): the buffer alternates every frame, so the Master's lazy D5 saves nothing here
+  (r_dmb runs 0.96 times an iteration).
+
 ## Checks
 
-- Gate POISON=0 59,067 -> 58,532; live+POISON pass (tip); farcheck 0 findings, --all 0 findings (tip).
+- Gate POISON=0 59,067 -> 58,532 (passes 1-3) -> 58,383 (pass 4); live+POISON pass; farcheck 0 findings, --all 0 findings (pass-3 tip and pass-4 tip).
 - SESSION_REPLAYS

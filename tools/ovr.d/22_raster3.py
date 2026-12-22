@@ -3187,6 +3187,50 @@ assert _t[_j:].startswith('tz_d1:\nJP sz1_d\n') and _t[:_i].endswith('JP szm_nx\
 _t=_t[:_i]+_t[_j:]
 assert _t.count('CP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n')==1 and _t.count('tzrf')==1
 OV[_K]=(_b,_t.replace('CP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n','CP E\nJR Z,szm_nx\nLD H,A\n'+_blk))
+# ---- (parity, disc, pass 4) the old right end's page patched into the two hot reads (R_SETBUF, as szpl*): the
+# loop's one-colour test (17 rows/iter: LD A,IXH : LD H,A, 3 NOPs, for LD H,page, 2) and sz1_cf (19.3 rows/iter:
+# LD H,(IX+0), 5 NOPs, for LD H,page : LD H,(HL), 4; L = C there, the loop's LD L,C, and IXL is still set for the
+# handlers after it).  R_SETBUF's szpl run leaves Z (OR A: buffer 0) in F for the two stores.
+_sx(_K,'CP B\nJP NZ,sz1_cf\nLD A,IXH\nLD H,A\nLD A,(HL)\nCP E\n','CP B\nJP NZ,sz1_cf\nszpr0:\nLD H,HIGH(szsr0)\nLD A,(HL)\nCP E\n')
+_sx(_K,'sz1_cf:\nLD IXL,C\nLD H,(IX+0)\n','sz1_cf:\nLD IXL,C\nszpr1:\nLD H,HIGH(szsr0)\nLD H,(HL)\n')
+_sx(('B5',0x9660),'LD (szv_sl+1),A\nRET\n','LD (szv_sl+1),A\nLD A,HIGH(szsr0)\nJR Z,$+4\nLD A,HIGH(szsr1)\nLD (szpr0+1),A\nLD (szpr1+1),A\nRET\n')
+# tzl_1 (the right end the same, 1.9 rows/iter) in place of its trampoline tz_d2f, in JR range of sz1_cf
+_b,_t=OV[_K]
+_i=_t.index('tzl_1:\n'); _j=_t.index('JP tzr_bm\n',_t.index('tzl_b:\n',_i))+len('JP tzr_bm\n')
+_blk=_t[_i:_j]; assert _blk.count('JP ')==2 and _t.count('tz_d2f')==2
+_t=_t[:_i]+_t[_j:]
+assert _t.count('tz_d2f:\nJP tzl_1\n')==1 and _t.count('JR Z,tz_d2f\n')==1
+OV[_K]=(_b,_t.replace('tz_d2f:\nJP tzl_1\n',_blk).replace('JR Z,tz_d2f\n','JR Z,tzl_1\n'))
+# sz1_f (tzl's two "apart" exits, 2.1 rows/iter, nearly all sz1_on: one strip, the new span): the row's base is
+# found at the strip (sz1_nw, into HL for szwt_h) instead of stored in szw_b at the head and loaded back by szwt
+# with its mask (-14 a row); the rare overlapping case (sz1_ap: szk through szw_b) stores it on its own way in.
+_zb='LD H,HIGH zrl\nLD L,C\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\n'
+_sx(_K,'sz1_f:\n'+_zb+'LD (szw_b+1),HL\nLD H,(IX+0)\n','sz1_f:\nLD H,(IX+0)\n')
+_sx(_K,'JR sz1_ap\nszm_rl:\n','PUSH HL\n'+_zb+'LD (szw_b+1),HL\nPOP HL\nJR sz1_ap\nszm_rl:\n')
+_sx(_K,'LD B,A\nLD A,(BC)\nLD C,D\nLD D,A\nJP szwt\n','LD B,A\nLD A,(BC)\nLD H,HIGH zrl\nLD L,C\nLD C,D\nLD D,A\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\nJP szwt_h\n')
+# the strips' right end byte: r_rm's page is r_lm's less one (asserted with the tables), so where B still holds
+# r_lm's page (the left byte's mask taken into C, as rzs does, not B) the right byte's is DEC B (1 NOP) for
+# LD B,HIGH(LB5_9F00) (2): the two-byte strips (szw_m, szwx_m, szk_m, szkx_m, ~30/iter) and the runs' last byte
+# (szw_l, szk_l: ~29/iter; rzs enters szw_lw with B = r_lm's page too)
+_lm='LD B,HIGH(LB5_9E00)\nLD A,(BC)\n'
+_sx(_K,_lm+'LD B,A\nLD A,D\nXOR (HL)\nAND B\nXOR (HL)\nLD (HL),A\nINC L\nLD B,HIGH(LB5_9F00)\nLD C,E\n',
+       _lm+'LD C,A\nLD A,D\nXOR (HL)\nAND C\nXOR (HL)\nLD (HL),A\nINC L\nDEC B\nLD C,E\n',2)
+_sx(_K,_lm+'CPL\nAND (HL)\nLD (HL),A\nINC L\nLD B,HIGH(LB5_9F00)\nLD C,E\n',_lm+'CPL\nAND (HL)\nLD (HL),A\nINC L\nDEC B\nLD C,E\n',2)
+_sx(_K,_lm+'LD B,A\nLD A,D\nXOR (HL)\nAND B\nXOR (HL)\nszw_lw:\n',_lm+'LD C,A\nLD A,D\nXOR (HL)\nAND C\nXOR (HL)\nszw_lw:\n')
+_sx(_K,'szw_l:\nLD B,HIGH(LB5_9F00)\nLD C,E\n','szw_l:\nDEC B\nLD C,E\n')
+_sx(_K,'szk_l:\nLD B,HIGH(LB5_9F00)\nLD C,E\n','szk_l:\nDEC B\nLD C,E\n')
+# the sentinel row (szm_go) planted as a count of its own (&40, or &C0 where the old row holds &40: szpt non-zero, and
+# not the old value) in place of the old value's complement, so it goes on to szg_x like the rare special counts,
+# where its test now is: the 13.1 changed rows an iteration no longer pay szm_ch's LD A,C / CP end / RET Z (5 NOPs);
+# szg_x's 3.3 rows and the sentinel's head do.  The room in hole 1 is szg's old variables (szgok..szgN, 17 bytes,
+# unread) and szv_ix (unread since pass 1).
+_b,_t=OV[_K]
+for _o,_r in (('LD A,(HL)\nCPL\nLD H,0x0E\n','LD A,(HL)\nCP 0x40\nLD A,0x40\nJR NZ,$+4\nLD A,0xC0\nLD H,0x0E\n'),
+              (_szgv,''),('szv_ix:\nDB 19\n;-\n ASSERT $==szpt+0x40\n','DS 11,0\n;-\n ASSERT $==szpt+0x40\n'),
+              ('szm_ch:\nLD E,A\nLD A,C\nszm_e2:\nCP 0\nRET Z\nLD D,(HL)\n','szm_ch:\nLD E,A\nLD D,(HL)\n'),
+              ('szg_x:\nLD A,D\nCP 0x40\n','szg_x:\nLD A,C\nszm_e2:\nCP 0\nRET Z\nLD A,D\nCP 0x40\n')):
+    assert _t.count(_o)==1,_o; _t=_t.replace(_o,_r)
+OV[_K]=(_b,_t)
 if _os.environ.get('SZTXT'):
     _os.makedirs(_os.environ['SZTXT'],exist_ok=True)
     for (_m,_a),(_b,_t) in OV.items():
