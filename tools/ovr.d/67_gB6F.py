@@ -1485,7 +1485,15 @@ JR Z,gbf_ff1
 gbf_ff1:''')
 O('B6',0x85E7,0x85EA,'LD A,(LB6_8000)')
 O('B6',0x85ED,0x860F,'''@C LB6_9368
+; (frame P2) f_sight1 returns at once when GSIGHT is on (as it is nearly always): tested here, not by a far call
+; into it; C = F_BACK as it leaves it
+LD A,(LM_22BF)
+OR A
+LD A,(LB6_8000)
+LD C,A
+JR NZ,gbf_sg1
 @C LB6_95BE
+gbf_sg1:
 LD A,(LB6_8019)
 OR A
 JR Z,gbf_f2
@@ -1502,13 +1510,27 @@ JR Z,gbf_f3
 @ACC set 4 A
 gbf_f3:''')
 O('B6',0x8612,0x861B,'''@C LB6_886D
+; (frame P2) f_disc2's two early tests in line (no second disc now, nor its old rows in this buffer: it returns at
+; once, A = 0, Z, C = F_BACK, HL = &1115 + C, as here); B = 0 here, as f_disc2 needs it
+LD A,(LB6_88F6)
+OR A
+JR NZ,gbf_d2c
+LD A,(LB6_8000)
+LD C,A
+LD HL,0x1115
+ADD HL,BC
+LD A,(HL)
+INC A
+JR Z,gbf_d2s
+gbf_d2c:
 @C LB6_8DC1
+gbf_d2s:
 LB6_8618:
 DB 0xCD
 OB6_8618:
 DW LB6_8E6E''')
 O('B6',0x8627,0x863E,'''@C LB6_B37B
-@C LB6_9618
+; (frame P2) f_flt goes on into f_sight2 itself (61_frame2): one far hop for the two
 LB6_862D:
 DB 0x3E
 OB6_862D:

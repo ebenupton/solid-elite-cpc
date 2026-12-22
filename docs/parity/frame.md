@@ -90,3 +90,42 @@ loop ~235 against 141 (f_col's four rows, the PUSH / POP round each face); text 
 expansion, 32 NOPs a line, 0.47 glyphs a frame); R_POLY's rows ~264 against 150 and R_LINE 295 against 215 (the
 IX+d dirty extents: the disc layer's page-aligned arrays would take ~10 a row and ~6 a pixel off).  About 600 of
 the 900 is still there; none of it is one routine.
+
+## Round 2 (frame P2, second agent, from d964dfb)
+Replays of d964dfb: 24 of 39 IDENTICAL (cr2 cr3 cs2 dd1 dj1 dm4 dm5 dm7 dn1 eq2 + eq1 kc2 kc3 md1 mf1 mk1 mn1 mn2 pb1
+pb2 pc1 pl1 pm1 pn1), none different; the rest were stopped in favour of the full 39 on the round's own build, which
+holds d964dfb's changes too.
+
+The far calls are where the frame layer still pays most for little: a kzt call (LD HL / CALL / kzg PUSH, EX (SP),HL /
+zfN / zret) is ~46 NOPs and a zd thunk ~31, and the thunks' own time is not in any label of the profile (they sit in
+the screen holes: compare gate figures, not the label sums, for these).  Per frame the layer made eight.
+
+| change | gate POISON=0 | counted (labels) | bytes |
+|---|---|---|---|
+| F_FRAME tests GSIGHT itself before the far call to f_sight1, which returns at once when it is set (nearly always): C = F_BACK as it left it (67_gB6F gbf_sg1) | | -25 (f_sight1) -16 (kzg) + 9 | bank 6 +10 |
+| f_flt (61_frame2, bank 7) calls its old body (gzft0) and goes on into f_sight2 itself: one far hop a frame for the two (F_FRAME called each; f_sight2 was its only call by kzt) | | -16 (kzg) -8 + 5 | bank 7 +6, bank 6 -6 |
+| (the two above) | 58,970 -> 58,879 (-91) | -40 (the rest is thunk time) | |
+| f_disc2's two early tests in F_FRAME (gbf_d2c / gbf_d2s): no CALL / RET on the usual way (no second disc) | | -8 | bank 6 +18 |
+| f_discspans' planet entry (LB6_895B): fzv_r not stored (fz38_c reads F_PLR again), cy in HL throughout, the table key compared from a register | | -7 | ~0 |
+| the clipped loops' dispatch (gzs_disp -> gzs_dx, after the loops: a JP from the old place, as the loops' JR C reach it): gzd_calc in line by branches, the state picks its loop directly, t in IYL (gzd_calc stays for the tail's gzt_disp) | | -27 | bank 6 +55 |
+| (the three above) | 58,879 -> 58,848 (-31) | -37 (and the wait +5) | |
+Checks on the round's build: POISON=0 gate PASS 58,848, live+POISON PASS 58,848, farcheck 0 / --all 0, all 39
+session replays IDENTICAL (state + both framebuffers).  Banks 4/5/6 free 675/348/1,089 on this link (the partition's).
+Round total: gate POISON=0 58,970 -> 58,848 (-122); with d964dfb's 97, 59,067 -> 58,848 (-219).  Pre-wait savings
+are partly absorbed by the flip wait (gbf_f2 +18 over the round): light frames wait for the flip anyway.
+
+Tried and priced, not done:
+- f_sight2 checking only the rows that hold sight pixels (76-85, 96, 107-116; the BBC checks 76..116): saves ~60, but
+  the redraw's T_SPAN extends row 96's written extent, so redrawing in fewer frames than the BBC changes the dirty
+  tables (compared state).  The decision must stay the BBC's.
+- The state-2 clipped loop (L = CL) without its shadow writes, the left column filled after the loop: the loop needs
+  a counter (DEC IYL / JR NZ) and the exit a fix-up of the shadow pointers and count; with LD (HL),A fills it nets
+  ~5, with PUSH fills (DI) ~20.  Unrolling it by two needs the count halved across exits to the dispatcher.  Left.
+- A precomputed (threshold, loop) list for the dispatch: ~25 a dispatch less, but its set-up at every clipped build
+  costs most of it (net ~4) once gzd_calc is in line.
+- F_FRAME's keep by POP/PUSH through SP (DI): 7 a word plus ~15 against LD HL,(nn) / PUSH at 9 a word: no gain; the
+  nine words are all live (the census and dropaud's K3/K4 story above).
+- f_text2's eight dirty bytes by POP: dearer than the OR (HL) chain.  The glyph by a 512-byte expansion table:
+  ~26/iter for 512 bytes of bank 7, which has none.
+- Joining T_SETBUF and T_STARERASE in one far call: f_text1 sits between them and its rare drawing path needs the
+  buffer; moving it changes the order against the star erase.

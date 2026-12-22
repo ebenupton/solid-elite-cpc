@@ -61,7 +61,12 @@ DB 0x12
 DW 0x11F5''')
 
 # ---- f_flt (B6 &B190-&B1C8): the sun's flare (T_FLARE with this buffer's dirty tables), then f_text2
-_gzO('B6',0xB37B,0xB3B3,'''LD A,(LM_22C3)
+# (frame P2) and f_sight2 after it: F_FRAME calls the two one after the other, so one far hop a frame does both (was
+# one each; f_sight2 was F_FRAME's only call through kzt) while they share a bank
+_gzO('B6',0xB37B,0xB3B3,'''CALL gzft0
+@J  LB6_9618
+gzft0:
+LD A,(LM_22C3)
 OR A
 @J Z LB6_9433
 LD A,(0x0877)

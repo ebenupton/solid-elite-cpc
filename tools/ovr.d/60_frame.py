@@ -53,26 +53,26 @@ LD HL,(fzv_cy)
 LD A,(fzv_r)
 JR fzds_1b
 fz38_c:
-LD (HL),A
+LD (LB6_8D6A),A
 LD DE,LB6_B604
 CALL LB6_8D6C
 LD HL,(fzv_cy)
-LD A,(fzv_r)
+LD A,(LB6_80BF)
 JR fzds_1b
+; (frame P2) the planet's way in: fzv_r not stored (only fz38_c read it back here: it reads F_PLR again), cy in HL
+; throughout (was DE, then copied), the table's key compared from a register (fz38_c stores it itself)
 LB6_895B:
 LD HL,(LB6_80BB)
 LD (fzv_cx),HL
-LD DE,(LB6_80BD)
-LD (fzv_cy),DE
 LD HL,LB6_B604
 LD (fzv_tab),HL
+LD HL,(LB6_80BD)
+LD (fzv_cy),HL
+LD A,(LB6_8D6A)
+LD B,A
 LD A,(LB6_80BF)
-LD (fzv_r),A
-LD HL,LB6_8D6A
-CP (HL)
+CP B
 JR NZ,fz38_c
-LD H,D
-LD L,E
 fzds_1b:
 ; f_discspans' choice (the BBC's fdk_*: F_DROK &1BBA; the key's note is below): the rows kept, as they are now ->
 ; return.  (parity) fdk_chk and fdk_mv in line, on registers (HL = cy, C = r; was a CALL around two PUSHes, the key
@@ -584,40 +584,7 @@ LD L,B
 LD B,H
 LD A,(DE)
 gzs_disp:
-PUSH HL
-CALL gzd_calc
-POP HL
-JR C,gzs_pe
-LD A,IYL
-DEC A
-JR Z,gzs_d1
-DEC A
-JR Z,gzs_d2
-DEC A
-JR Z,gzs_d3
-LD A,(gzv_t)
-LD (gzs_t0+1),A
-LD A,IYH
-JR gzs_p0
-gzs_d1:
-LD A,(gzv_t)
-LD (gzs_t1+1),A
-LD A,IYH
-JR gzs_p1
-gzs_d2:
-LD A,(gzv_t)
-LD (gzs_t2+1),A
-gzs_cl2:
-LD A,2
-EXX
-LD C,A
-EXX
-LD A,IYH
-JR gzs_p2
-gzs_d3:
-LD A,(gzv_t)
-LD (gzs_t3+1),A
-JR gzs_p3
+JP gzs_dx
 gzs_be:
 EXX
 gzs_pe:
@@ -735,6 +702,79 @@ INC E
 DJNZ gzs_b3
 LD D,L
 RET
+gzs_dx:
+; (frame P2) (after the loops: their JR C,gzs_disp reach a JP here) gzd_calc in line, by branches: the state picks its loop directly (no state number decoded after a
+; CALL), the exit threshold t in IYL (gzd_calc's gzv_t and IYL state stay the tail's, gzt_disp)
+PUSH HL
+LD HL,gzv_et
+CP (HL)
+JR C,gzs_pex
+LD IYH,A
+LD A,(HL)
+LD IYL,A
+LD A,(gzv_bn)
+OR A
+JR NZ,gzs_q0
+LD L,LOW(gzv_bt)
+LD A,IYH
+CP (HL)
+JR C,gzs_q0
+LD A,(HL)
+CP IYL
+JR C,$+4
+LD IYL,A
+LD A,(gzv_ln)
+OR A
+JR NZ,gzs_r1
+LD L,LOW(gzv_lt)
+LD A,IYH
+CP (HL)
+JR C,gzs_r1
+LD A,(HL)
+CP IYL
+JR C,$+4
+LD IYL,A
+LD A,IYL
+LD (gzs_t3+1),A
+POP HL
+JP gzs_p3
+gzs_r1:
+LD A,IYL
+LD (gzs_t1+1),A
+POP HL
+LD A,IYH
+JP gzs_p1
+gzs_q0:
+LD A,(gzv_ln)
+OR A
+JR NZ,gzs_r0
+LD L,LOW(gzv_lt)
+LD A,IYH
+CP (HL)
+JR C,gzs_r0
+LD A,(HL)
+CP IYL
+JR C,$+4
+LD IYL,A
+LD A,IYL
+LD (gzs_t2+1),A
+POP HL
+LD A,2
+EXX
+LD C,A
+EXX
+LD A,IYH
+JP gzs_p2
+gzs_r0:
+LD A,IYL
+LD (gzs_t0+1),A
+POP HL
+LD A,IYH
+JP gzs_p0
+gzs_pex:
+POP HL
+JP gzs_pe
+ASSERT HIGH(gzv_et)==HIGH(gzv_bt) && HIGH(gzv_et)==HIGH(gzv_lt)
 ; tail: DE = &HW[k], HL = R_NDISCR + y, BC = R_NDISCL + y, C = first row; rows to fzgt_e (direction fzgt_d1)
 gzt_go:
 LD A,(fzgt_d1)
