@@ -232,26 +232,67 @@ LD ({y}),HL
 # BC = y, RAT2's sign in IXH -> x' in DE, y' in HL; uses A, A', HL.  ~+10 NOPs a pair (CALL/RET), ~200 bytes
 # less a copy.  |x|>>4 is kept on the stack (PUSH HL), and x' takes its place there (EX (SP),HL) until the RET.
 def _cv5s(pl):
-    t=_cv5(0x9C,0x9E,False,pl)
-    hd='LD DE,(156)\nLD BC,(158)\n'
-    assert t.startswith(hd)
-    t=t[len(hd):]
-    assert t.count('LD (156),HL\n')==2 and t.count('LD (158),HL\n')==2
-    # x' goes onto the stack in |x|>>4's place (EX (SP),HL) and comes back in DE at the end; y' is left in HL
-    a='LD (156),HL\nLD H,B\nLD L,C\n'; assert t.count(a)==1
-    t=t.replace(a,'EX (SP),HL\nEX DE,HL\nLD H,B\nLD L,C\n')
-    a='POP DE\nRES 7,H\n'; assert t.count(a)==1
-    t=t.replace(a,'RES 7,H\n')
-    a='POP HL\nADD HL,BC\n'; assert t.count(a)==1
-    t=t.replace(a,'ADD HL,BC\n')
-    assert t.count('LD (156),HL\n')==1
-    t=t.replace('LD (156),HL\n','EX (SP),HL\n').replace('LD (158),HL\n','POP DE\nRET\n')
-    i=t.rindex('RET\n')+4
-    e=t[i:-2]
-    assert t[i:].endswith(':\n') and t[i:].count('\n')==1,t[i:]
-    assert t.count(f'RET\nJP {e}\n')==1
-    t=t.replace(f'RET\nJP {e}\n','RET\n'); i=t.rindex('RET\n')+4
-    return ('czcv5p' if pl else 'czcv5s')+':\n'+t[:i]
+    # (speed, parity round) written out, not cut from _cv5: |x|>>4 is PUSHed once and POPped where it is used
+    # (BC for the subtract, with y's sign in A'; HL for the add), x' waits in DE (no EX (SP),HL : POP DE: 9-10
+    # NOPs a pair less); the rare carry and negative-result tails are out of line (no JR round them), and the
+    # t = &80 half ends RET NC.  Exit DE = x', HL = y'; BC, A, A' used.
+    n='p' if pl else 's'
+    return f"""czcv5{n}:
+{_cv5sh4('D','E',pl)}PUSH HL
+{_cv5sh4('B','C',pl)}LD A,IXH
+XOR D
+XOR B
+JP M,czcv5{n}t
+{_cv5sr('D','E',pl)}ADD HL,DE
+JR C,czcv5{n}f
+czcv5{n}g:
+EX DE,HL
+LD H,B
+LD L,C
+{_cv5sr('H','L',pl)}LD A,B
+AND 0x80
+EX AF,AF'
+POP BC
+RES 7,H
+OR A
+SBC HL,BC
+JR C,czcv5{n}n
+JR Z,czcv5{n}n
+EX AF,AF'
+OR H
+LD H,A
+RET
+czcv5{n}f:
+SET 7,H
+JR czcv5{n}g
+czcv5{n}n:
+CALL czCVnegA
+LD H,A
+RET
+czcv5{n}t:
+EX DE,HL
+LD A,H
+AND 0x80
+EX AF,AF'
+{_cv5sr('H','L',pl)}RES 7,H
+OR A
+SBC HL,DE
+JR C,czcv5{n}m
+JR Z,czcv5{n}m
+EX AF,AF'
+OR H
+czcv5{n}z:
+LD H,A
+EX DE,HL
+POP HL
+{_cv5sr('B','C',pl)}ADD HL,BC
+RET NC
+SET 7,H
+RET
+czcv5{n}m:
+CALL czCVnegA
+JR czcv5{n}z
+"""
 def _cv5c(x,y,pl):
     return f'LD DE,({x})\nLD BC,({y})\nCALL {"czcv5p" if pl else "czcv5s"}\nLD ({y}),HL\nLD ({x}),DE\n'
 def _mvs5(rat,pairs,pl=False,ool=False):
@@ -677,6 +718,7 @@ czscan_d:
 LD A,(0x0CC9)
 OR A
 JP Z,bzscan
+czscan_d1:
 LD A,(0xBB)
 AND 0x10
 JR Z,czsd1
@@ -970,7 +1012,22 @@ LD A,(133)
 OR A
 JP P,bzhsp9
 {_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
-{_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
+{_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5p')}; (speed, parity round) the planet's MV5 (TYPE < 0 here): bit 4 set as MV5 does, then SCAN's TYPE < 0 exit in line
+; (A = &10, X = TYPE, F from the OR A of the pending-erase flag, as czscan_d -> bzscan leaves them); a pending erase
+; (never: czscan_e runs only for ships) goes on into czscan_d
+bzMV5p:
+LD A,(0xBB)
+OR 0x10
+LD (0xBB),A
+AND 0xA0
+JP NZ,bzMVD1
+LD A,(0x0CC9)
+OR A
+JP NZ,czscan_d1
+LD A,(133)
+LD C,A
+LD A,0x10
+RET
 {_cv5s(True)}{_cv5s(False)}bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13)),ool=True).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
@@ -1403,7 +1460,6 @@ _i=_c2.index('JR Z,'); _j=_c2.index('\n',_i)
 _c2=_c2[:_i]+'JP Z,'+_c3z+_c2[_j:_c2.rindex('JP ')]   # (_czstep's JR Z: this one goes further, to step 3's zero path)
 _MV40=f'''
 bzmv40:
-LD H,{_TLB}
 {_c1}LD A,C
 LD (148),A
 LD (149),DE
@@ -1582,7 +1638,9 @@ def _czmadd():
 # ~13.7/iter; the opposite-sign path costs the same as before.  czmadn (the first MAD of each pair) negates A first
 def _czmad():
     return 'CALL czmad\n'
-_CZMAD='czmadn:\nXOR 0x80\nczmad:\nLD L,A\nXOR D\nXOR C\nJP M,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\n'
+# (speed, parity round) czmadn has its own same-sign body: the negated a is the sign test's other branch (JP P), no
+# XOR &80 (2 NOPs a pair, 13.9/iter); czmadd reads only a's low 7 bits
+_CZMAD='czmadn:\nLD L,A\nXOR D\nXOR C\nJP P,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\nczmad:\nLD L,A\nXOR D\nXOR C\nJP M,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\n'
 def _czv4():
     t="""czv4:
 LD H,"""+_TLB+"""

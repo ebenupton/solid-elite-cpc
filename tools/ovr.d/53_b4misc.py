@@ -7,24 +7,36 @@ O('B4',0xA3B9,0xA3F1,'''LD HL,(0x14)
 LD BC,(0x17)
 LD DE,(0x1A)
 bzta0:
-LD A,L
-OR C
-OR E
-OR 1
-LD IXL,A
+; (speed, parity round) the shift count on A = the OR of the three high bytes (ADD A,A, 1 NOP, for ADD IX,IX);
+; all three 0: the low bytes move up at once (the 6502's first eight shifts), then SLA on them alone (all six
+; bytes 0: no shift changes them)
 LD A,H
 OR B
 OR D
-LD IXH,A
+JR NZ,bzta1
+LD H,L
+LD B,C
+LD D,E
+LD A,H
+OR B
+OR D
+JR Z,bzta2
+bzta5:
+ADD A,A
+JR C,bzta2
+SLA H
+SLA B
+SLA D
+JR bzta5
 bzta1:
-ADD IX,IX
+ADD A,A
 JR C,bzta2
 ADD HL,HL
 SLA C
 RL B
 SLA E
 RL D
-ADD IX,IX
+ADD A,A
 JR C,bzta2
 ADD HL,HL
 SLA C

@@ -115,7 +115,24 @@ LD C,A
 EXX
 LD A,H
 EXX
-{m8('LD B,A')}
+; (speed, parity round) m * u_hi from the stardust's symmetric table (mzTL: m = |ALPHA| or |BETA| <= 63, u_hi <= 128,
+; so m + u_hi <= 191 and u_hi - m >= -63): no 9-bit index, 9 NOPs a product less than m8
+LD E,A
+ADD A,C
+LD L,A
+LD H,HIGH(mzTL)
+LD A,E
+SUB C
+LD E,A
+LD D,H
+LD A,(HL)
+EX DE,HL
+SUB (HL)
+LD B,A
+INC H
+INC D
+LD A,(DE)
+SBC A,(HL)
 EXX
 LD H,A
 LD A,L
