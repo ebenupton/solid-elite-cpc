@@ -995,16 +995,14 @@ mz_t:
 CP 0
 JR NC,mz6t
 mz6k:
-EX DE,HL
 mz6d:
-LD (IX-96),H
-LD (IX-75),L
+LD (IX-96),D
+LD (IX-75),E
 lz_c1:
 EXX
-LD A,D
 lz_b1:
-XOR 0x80
-JP M,lz_o8
+BIT 7,D
+JP Z,lz_o8
 LD A,D
 lz_b2:
 ADD A,0x80
@@ -1014,7 +1012,7 @@ LD (IX-33),E
 lz_8d:
 EXX
 LD C,A
-LD L,H
+LD L,D
 LD H,{_XS}
 LD A,(HL)
 OR A
@@ -1048,11 +1046,10 @@ mz6t:
 mz_t2:
 CP 0
 JP NC,mz6u
-EX DE,HL
-BIT 7,H
+BIT 7,D
 JP NZ,mz6m
-INC HL
-INC HL
+INC DE
+INC DE
 JP mz6d
 mz6gr:
 JP mz6g
@@ -1138,7 +1135,7 @@ mz6n:
 SCF
 SBC HL,DE
 INC HL
-JP PO,mz6d
+JP PO,mz6h
 mz6f:
 LD A,H
 XOR 0x80
@@ -1149,7 +1146,7 @@ LD L,A
 SBC A,A
 SUB H
 LD H,A
-JP mz6d
+JP mz6h
 mz6g:
 RRA
 lzm5s:
@@ -1179,7 +1176,7 @@ EX DE,HL
 BIT 7,H
 JR NZ,mz6n
 ADD HL,DE
-JP mz6d
+JP mz6h
 mz6u:
 mz_t3:
 CP 0
@@ -1191,10 +1188,14 @@ EX DE,HL
 BIT 7,H
 JR NZ,mz6n
 ADD HL,DE
-JP mz6d
+JP mz6h
 mz6m:
+EX DE,HL
 LD DE,2
 JR mz6n
+mz6h:
+EX DE,HL
+JP mz6d
 lz_kc:
 OR A
 JR lz_kk
@@ -1252,15 +1253,11 @@ JR C,lz_pr
 lz_pq:
 LD B,0x83
 lz_pr:
-LD A,C
-AND 127
-CP 96
+LD L,C
+LD H,HIGH(LX_0500+256)
+LD A,(HL)
+CP 0xC0
 JR NC,lz_poff
-BIT 7,C
-JR NZ,lz_p3
-NEG
-lz_p3:
-ADD A,0x60
 LD (IY+21),E
 LD C,A
 LD A,IXL
@@ -1276,19 +1273,16 @@ lz_poff:
 JP lz_off
 lz_dvs:
 LD A,C
-LD (121),A
 CP 64
 JR NC,lz_vr
 ADD A,A
 LD L,A
-LD H,0
-LD DE,mzdc
-ADD HL,DE
+LD H,HIGH mzdc
 LD A,(HL)
 OR A
 JR Z,lz_vm
 LD B,A
-INC HL
+INC L
 LD A,(HL)
 ADD A,A
 JR lz_vz
@@ -1301,7 +1295,7 @@ INC D
 DEC D
 JR Z,lz_vz
 LD (HL),B
-INC HL
+INC L
 LD (HL),A
 JR lz_vz
 lz_vr:
@@ -1368,11 +1362,19 @@ JR NZ,lz_o8b
 lz_o8a:
 lz_b5:
 XOR 0x80
+JR lz_o8t
+lz_o8f:
+LD A,D
+lz_bf:
+SUB 1
+lz_bj:
+JP C,lz_o8
+INC A
 lz_o8t:
 LD (IX-33),E
 EXX
 LD C,A
-LD L,H
+LD L,D
 LD H,{_XS}
 LD A,(HL)
 OR A
@@ -1406,11 +1408,104 @@ LD A,D
 JR lz_o8t
 mzthr:
 DB {','.join(map(str,_thr+_thr2+_thr3))}
-mzatg:
-DB 0,0,0,0
-mzatp:
-DB HIGH mzAT0,HIGH mzAT1,HIGH mzAT2,HIGH mzAT3
  ASSERT HIGH(mzqc)+1==HIGH(mzTL)
+mzs_bc:
+LD (mzl_b+1),A
+AND 31
+LD (lzm5s+1),A
+LD E,A
+ADD A,A
+LD (mz6b+1),A
+LD D,0
+LD HL,mzthr
+ADD HL,DE
+LD A,(HL)
+LD (mz_t+1),A
+LD A,L
+ADD A,32
+LD L,A
+JR NC,mzs_b3
+INC H
+mzs_b3:
+LD A,(HL)
+LD (mz_t2+1),A
+LD A,L
+ADD A,32
+LD L,A
+JR NC,mzs_b4
+INC H
+mzs_b4:
+LD A,(HL)
+LD (mz_t3+1),A
+LD A,E
+CP 9
+JR C,mzs_b5
+LD HL,0x18+256*(mz6gr-mz6t-2)
+LD (mz6t),HL
+JR mzs_b6
+mzs_b5:
+LD A,0xFE
+LD (mz6t),A
+mzs_b6:
+LD HL,0x8778
+LD A,E
+OR A
+JR NZ,mzs_b2
+LD HL,0x18+256*((mz6k-mz6-2)&255)
+mzs_b2:
+LD (mz6),HL
+LD A,(66)
+LD HL,mzl_e+1
+CP (HL)
+JP Z,mzs_e1
+mzs_ec:
+LD (mzl_e+1),A
+LD (lz_b6+1),A
+LD (lz_b9+1),A
+XOR 128
+LD C,A
+LD (lz_b4+1),A
+AND 128
+LD (lz_b5+1),A
+LD (lz_b7+1),A
+LD (lz_b10+1),A
+LD (lz_b3+1),A
+LD A,C
+AND 127
+JR Z,mzs_cz
+INC A
+LD (lz_bf+1),A
+LD HL,0x7ACB
+LD (lz_b1),HL
+LD A,C
+ADD A,A
+SBC A,A
+LD B,A
+AND 8
+XOR 0xC2
+LD (lz_b1+2),A
+LD A,B
+AND 0x28
+XOR 0xF2
+LD (lz_bj),A
+LD HL,lz_o8f
+LD (lz_b1+3),HL
+LD A,0x7A
+LD (lz_b1+5),A
+LD H,C
+LD L,0xC6
+LD (lz_b2),HL
+JP mzs_e1
+mzs_cz:
+LD HL,0x877A
+LD (lz_b1),HL
+LD HL,0xC2B3
+LD (lz_b1+2),HL
+LD HL,lz_z8
+LD (lz_b1+4),HL
+LD HL,0x00E6
+LD (lz_b2),HL
+JP mzs_e1
 lz_clr:
 LD HL,mzqc
 LD B,32
@@ -1433,15 +1528,12 @@ INC L
 LD (HL),C
 INC L
 DJNZ lz_qcl
-LD HL,mz_za
-LD (HL),C
+LD HL,lz_tw+1
+LD (mzzk+1),HL
 RET
-mz_za:
-DB 0
-; (R7, size) the DVID4 cache: 64 two-byte entries (it was 4 bytes apart, the odd pairs never used)
-mzdc:
-DS 128,0
 lz_vd:
+LD A,C
+LD (121),A
 PUSH BC
 LD D,0
 LD B,D
@@ -1477,6 +1569,17 @@ mzAT3_a:
 ALIGN 256,0
 mzAT3:
 DS 256,0
+; (R7, size) the DVID4 cache: 64 two-byte entries (it was 4 bytes apart, the odd pairs never used); (parity) page
+; aligned, after the last alpha table, so lz_dvs indexes it by L alone
+mzdc:
+DS 128,0
+ ASSERT LOW(mzdc)==0
+; the alpha slots' tags and pages, in the same page (L = 128 + 4 + slot, RES 2,L for the tag)
+mzatg:
+DB 0,0,0,0
+mzatp:
+DB HIGH mzAT0,HIGH mzAT1,HIGH mzAT2,HIGH mzAT3
+ ASSERT LOW(mzatp)==132
 '''
 # BETA = +-0 (lz_c1 patched by STARS1: ADD A,A : OR E : JP NZ,lz_z8): YY - BETA*256 is YY, but for |YY| = 0, which
 # takes the term's sign (MU8's tie): AND 0 : OR t in lz_b2/lz_b3.  lz_z8 is LD A,D : JR lz_o8t.
@@ -1490,8 +1593,13 @@ _rare=_rare.replace(_o8,'')
 # at DELTA 0, as in the death loop, where DEATH zeroes DELTA) wraps the same way on the BBC, which then always divides
 # (stlk's BRA), while the port took the log path (session s00036 iter 3051: one star killed too many). lz_lg reads z
 # from C (LD L,C, patched in as 0x2669).
+# (parity) pxpat (LM_2FA4, 45_hot) is called only when its stores are not already QQ11 = 0's: they are written by pxpat
+# alone and always together (LM_283B = &21 with LM_285F = &21 and LB4_8929 = RET, or &C3 with &C3 and NOP), and
+# STARS1 runs with QQ11 = 0 only, so LM_283B = &21 means the call would store what is there.
 O('M',0x392C,0x3B69,f'''LM_393D:
-CALL LM_2FA4
+LD A,(LM_283B)
+CP 0x21
+CALL NZ,LM_2FA4
 LD A,(117)
 mzl_d:
 CP 0xFF
@@ -1499,16 +1607,17 @@ JR Z,lz_z2
 LD (mzl_d+1),A
 CALL lz_clr
 LD HL,mzdc
-LD DE,2
 LD B,64
 lz_dcl:
 LD (HL),C
-ADD HL,DE
+INC L
+INC L
 DJNZ lz_dcl
 LD C,A
 LD (lz_dl+1),A
 INC A
 LD (lz_tw+1),A
+LD (mzzc+1),A
 LD A,C
 OR A
 JR Z,lz_z0
@@ -1526,13 +1635,10 @@ LD HL,0x18+256*((lz_r0-lz_lg-2)&255)
 lz_z1:
 LD (lz_lg),HL
 lz_z2:
-LD A,(mz_za)
-OR A
-JR Z,lz_z3
-LD L,A
-LD H,0x1E
+mzzk:
 LD A,(lz_tw+1)
-CP (HL)
+mzzc:
+CP 0
 CALL NZ,lz_clr
 lz_z3:
 LD HL,(118)
@@ -1547,26 +1653,32 @@ AND 31
 mzl_a:
 CP 0xFF
 JP Z,mzs_a2
+LD C,A
+LD A,(mzl_a+1)
+OR A
+LD A,C
 LD (mzl_a+1),A
+JR NZ,mzs_an
+LD HL,0xD97A
+LD (lz_st4),HL
+LD A,0x4F
+LD (lz_st4+2),A
+LD A,C
+mzs_an:
 OR A
 JP Z,mzs_a0
-LD C,A
 AND 3
-LD E,A
-LD D,0
-LD HL,mzatp
-ADD HL,DE
+OR LOW mzatp
+LD L,A
+LD H,HIGH mzatp
 LD A,(HL)
 LD (mz4h+1),A
 LD (mz5h+1),A
 LD B,A
-DEC HL
-DEC HL
-DEC HL
-DEC HL
+RES 2,L
 LD A,(HL)
 CP C
-JR Z,mzs_a3
+JP Z,mzs_a2
 LD (HL),C
 LD A,C
 NEG
@@ -1613,15 +1725,11 @@ LD SP,0
 EI
 DEC A
 JR NZ,mzs_w0
-mzs_a3:
-LD HL,0xD97A
-LD A,0x4F
-JR mzs_a1
+JR mzs_a2
 mzs_a0:
 LD HL,0xC3+(LOW(mz_a0)<<8)
-LD A,HIGH(mz_a0)
-mzs_a1:
 LD (lz_st4),HL
+LD A,HIGH(mz_a0)
 LD (lz_st4+2),A
 mzs_a2:
 LD HL,(72)
@@ -1651,118 +1759,20 @@ AND 8
 XOR 0xDA
 LD (mz_s2j),A
 mzs_s1:
-LD A,(67)
-AND 31
+LD HL,(66)
+LD A,H
 mzl_b:
 CP 0xFF
-JR Z,mzs_b1
-LD (mzl_b+1),A
-LD (lzm5s+1),A
-LD E,A
-ADD A,A
-LD (mz6b+1),A
-LD D,0
-LD HL,mzthr
-ADD HL,DE
-LD A,(HL)
-LD (mz_t+1),A
+JP NZ,mzs_bc
 LD A,L
-ADD A,32
-LD L,A
-JR NC,mzs_b3
-INC H
-mzs_b3:
-LD A,(HL)
-LD (mz_t2+1),A
-LD A,L
-ADD A,32
-LD L,A
-JR NC,mzs_b4
-INC H
-mzs_b4:
-LD A,(HL)
-LD (mz_t3+1),A
-LD A,E
-CP 9
-JR C,mzs_b5
-LD HL,0x18+256*(mz6gr-mz6t-2)
-LD (mz6t),HL
-JR mzs_b6
-mzs_b5:
-LD A,0xFE
-LD (mz6t),A
-mzs_b6:
-LD HL,0x8778
-LD A,E
-OR A
-JR NZ,mzs_b2
-LD HL,0x18+256*((mz6k-mz6-2)&255)
-mzs_b2:
-LD (mz6),HL
-mzs_b1:
-LD A,(66)
 mzl_e:
-CP 0
-JR Z,mzs_e1
-LD (mzl_e+1),A
-LD (lz_b6+1),A
-LD (lz_b9+1),A
-XOR 128
-LD (lz_b4+1),A
-AND 128
-LD (lz_b5+1),A
-LD (lz_b7+1),A
-LD (lz_b10+1),A
+CP 0xFF
+JP NZ,mzs_ec
 mzs_e1:
 LD A,(227)
+LD (0x1100),A
 LD E,A
 LD D,0
-LD A,(66)
-mzl_c:
-CP 0
-JR NZ,mzs_c1
-mzl_g:
-JR mzs_g2
-mzs_c1:
-LD (mzl_c+1),A
-LD A,mzs_g2-mzl_g-2
-LD (mzl_g+1),A
-LD HL,0x7AD9
-LD (lz_c1),HL
-LD A,(66)
-XOR 128
-LD C,A
-AND 127
-JR Z,mzs_cz
-LD H,C
-LD L,0xEE
-LD (lz_b1),HL
-LD A,0xFA
-LD HL,lz_o8
-LD (lz_b1+2),A
-LD (lz_b1+3),HL
-LD H,C
-LD L,0xC6
-LD (lz_b2),HL
-LD A,C
-AND 128
-LD (lz_b3+1),A
-JR mzs_g2
-mzs_cz:
-LD HL,0xB387
-LD (lz_b1),HL
-LD A,0xC2
-LD HL,lz_z8
-LD (lz_b1+2),A
-LD (lz_b1+3),HL
-LD HL,0x00E6
-LD (lz_b2),HL
-LD A,C
-AND 128
-LD (lz_b3+1),A
-mzs_g2:
-LD A,E
-LD (0x1100),A
 LD IX,0x0C00
 ADD IX,DE
 LD IY,0x0FD0
@@ -1798,10 +1808,7 @@ LD (HL),A
 LD H,0x1E
 lz_tw:
 LD (HL),0
-LD B,A
-LD A,L
-LD (mz_za),A
-LD A,B
+LD (mzzk+1),HL
 RRA
 LD B,A
 LD H,HIGH mzqc

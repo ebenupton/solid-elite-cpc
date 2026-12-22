@@ -69,3 +69,28 @@ as an unknown callee reading B': three false ENTRY findings on this layout.  JR 
 ~540: the index tax (14 IX/IY accesses a star, 70 NOPs, against the 6502's (abs,Y)), which nothing above removes
 while the arrays are compared state in the BBC's layout; the table fills (150) and the alpha set-up (40); the
 DVID4-path stars (1.1 an iteration through zm3h, ~120 over the normal path).
+
+## Round 2 (the second agent, from df0e218)
+First the predecessor's state: its build replayed IDENTICAL in the 9 sessions run on it before the round was cut
+short (cs2 cr3 cr2 dj1 dd1 dm4 dm5 dm7 dn1); the 39 were then run on this round's build, which holds all of it: 39 IDENTICAL.  live+POISON pass, farcheck 0 / --all 0.
+
+Gate POISON=0 58,287 -> 58,181 (-106); counted (the override, flight profile) 6,102.7 -> 6,017.1 (-86), plus pxpat's
+body (outside the override, ~23).  Override 1,626 -> 1,636 bytes.
+| change | NOPs/iter (path count x executions) | bytes |
+|---|---|---|
+| y - beta*256 dispatched by BIT 7,D : JP Z/NZ (patched by BETA's sign) instead of LD A,D : XOR n : JP M; for BETA = +-0 the same six bytes hold LD A,D : ADD A,A : OR E : JP NZ,lz_z8 | -20 | -1 |
+| the opposite-sign case's usual result (\|y_hi\| > beta) by lz_o8f: LD A,D : SUB beta+1 : JP C / JP P (by BETA's sign) : INC A, falling into the store; the general lz_o8 only when \|y_hi\| <= beta | -18 | +10 |
+| set-up: BET1 and BETA by one LD HL,(66) and two compares (their patch blocks out of line, mzs_bc / mzs_ec, one BETA cache for the two old ones); NOSTM stored without the LD A,E | -15 | +5 |
+| the q-cache marker check (lz_z2) reads the marker through a patched LD A,(nn) (mzzk; lz_r stores its HL there, lz_clr points it at lz_tw+1) against a patched CP (mzzc) | -10 | -6 |
+| alpha set-up: the slot's tag and page from one page (mzatg/mzatp after mzdc: OR 132 / RES 2,L), lz_st4 restored only when the old alpha was 0 | -12 | -5 |
+| X stays in DE through the pitch store (no EX DE,HL on the skip path; the rare pitch cases end by mz6h: EX DE,HL) | -6 | +3 |
+| DVID4 cache mzdc page aligned after mzAT3 (lookup by L alone, INC L); Q (121) stored only on the DVID4 call path (lz_vd) | -12 | -6 |
+| respawn screen y from the private mzYS (one CP &C0 for off) | -8 | -9 |
+| pxpat (LM_2FA4) called only when LM_283B is not already &21 (pxpat writes its three stores alone and together; STARS1 runs only with QQ11 = 0) | ~-23 (outside the count) | +3 |
+Tried and dropped this round: zm3h in line twice on the DVID4 path (-22) and the fill unrolled to 32 PUSHes a window
+(-10): with them (+~100 bytes) the partition moved, the runtime overflowed (KZFRES retry) and the gate came out at
+58,604 (+317) though the stardust itself was faster; without them 58,181.  Priced and left: the pitch test on L = 2m+1
+(the rare paths pay back the 1 NOP), ALP2+1 = ALP2 XOR &80 (one compare: -7, it holds in the gate but the side views
+swap these), fill on second use with a neighbour's table plus m (-27 at best, a second roll variant), 5/6 slots.
+The partition at this build: banks 4/5/6 free 552/374/487, runtime 1 byte (the link's own search; the layout's
+relayout redoes it).
