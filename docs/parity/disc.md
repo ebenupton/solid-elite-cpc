@@ -175,4 +175,4 @@ Tried and priced this pass, left:
 ## Checks
 
 - Gate POISON=0 59,067 -> 58,532 (passes 1-3) -> 58,383 (pass 4); live+POISON pass; farcheck 0 findings, --all 0 findings (pass-3 tip and pass-4 tip).
-- SESSION_REPLAYS
+- Session replays: all 39 (regress s00592, s00629, s00633 and the 36 cov sessions with events.txt) IDENTICAL on the pass-4 tip (state + both framebuffers, each through its full length), from a frozen copy of its build (build/snap4).  (8 of them had also passed on the pass-3 tip before that run was stopped for this one.)
