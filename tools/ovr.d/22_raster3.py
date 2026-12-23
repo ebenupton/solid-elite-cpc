@@ -1673,7 +1673,9 @@ def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 # bank 7, -2 NOPs a strip and the row bases by one table read).  wr9 took them out for the stock 6128's bank 7; with
 # bank 7's overflow in fixed RAM (tools/link.py _b7xauto) there is room again.  SZQ4=0 (env) is wr9's form.
 import os as _os4
-_SZQ4=_os4.environ.get('SZQ4','1')!='0'
+# (integration) default 0: parity/disc's layers (tzl, sz1_f, the strips' masks) are written on wr9's form (the row base
+# from the zrl pair, L inside the row's 64 bytes), and the merged code needs the 960 bytes
+_SZQ4=_os4.environ.get('SZQ4','0')!='0'
 _tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'szq_blk:\nDS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4 if _SZQ4 else 1) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
 # ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
 # read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
