@@ -1669,7 +1669,12 @@ assert _tzt.count('LD A,C\nRRCA\nRRCA\nAND 63\n')==4,_tzt.count('LD A,C\nRRCA\nR
 def _szlm(x): return ((0xF0>>(x&3))&0xF0)|(0x0F>>(x&3))
 def _szrm(x): return ((0xF0<<(3-(x&3)))&0xF0)|((0x0F<<(3-(x&3)))&0x0F)
 
-_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'szq_blk:\nDS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(1) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
+# (parity/layout) SZQ4: Grind5's speed tables as they were before wr9 (szqx's four pages and the szyp page: 960 bytes of
+# bank 7, -2 NOPs a strip and the row bases by one table read).  wr9 took them out for the stock 6128's bank 7; with
+# bank 7's overflow in fixed RAM (tools/link.py _b7xauto) there is room again.  SZQ4=0 (env) is wr9's form.
+import os as _os4
+_SZQ4=_os4.environ.get('SZQ4','1')!='0'
+_tzt=_tzt.replace('LD A,C\nRRCA\nRRCA\nAND 63\n','LD B,HIGH(szqx)\nLD A,(BC)\n')+'szq_blk:\nDS (-$)&255,0\nszqx:\n'+''.join('DB '+','.join(str(64*k+((16*r+i)>>2)) for i in range(16))+'\n' for k in range(4 if _SZQ4 else 1) for r in range(16))+'szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(16))+'szpt:\n'+''.join('DB '+','.join(str(int(bool(x&0x40) or (x&7)>=3)) for x in range(16*r,16*r+16))+'\n' for r in range(16))+'szcol:\nDS 512,0\n'
 # ---- szk: szw for a black strip (the sites that loaded D = 0): the masked bytes are old AND NOT mask, no colour
 # read; the whole bytes through its own run of LD (HL),A (A = 0).  Keeps D (its callers no longer load D = 0).  The
 # row base is szw's (LD HL,(szw_b+1)).  szkx: the same as a row's last strip (szwx's exit).
@@ -1877,10 +1882,17 @@ _tb+=_hole([(_hb['szm_go'],33),(_szgv,17),(_szck,4),('szv_dl:\nDW 0x11F5\nszv_dr
 _tb+='DB '+_pt(0x40)+'\n'
 _tb+=_hole([(_hb['LB5d_82C2']+_hb['rzm_gg'],30),(_hb['szg_nk2'],11),(_hb['szo3'],10),(_hb['rzm1_rl2'],7)],0x3F,'szpt+0x80')
 _tb+='DB '+','.join(_pt(x) for x in range(0x80,0x85))+'\n;@SZH3\nDB '+_pt(0xC0)+'\n;@SZH4\n'
-_tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n;@SZH5\n'
-_tzt=_tzt[:_i]+_tb+_tzt[_j+len('szcol:\nDS 512,0\n'):]
-assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szcol:') and 'szyp:' not in _tzt
-XASSERT.append('HIGH(szpt)==HIGH(szqx)+1 && LOW(szpt)==0 && HIGH(szcol)==HIGH(szpt)+1 && LOW(szcol)==0')
+if _SZQ4:
+    _tb+='szyp:\n'+''.join('DB '+','.join(f'HIGH(szqx)+{((16*r+i)>>3)&3}' for i in range(16))+'\n' for r in range(12))+';@SZH5\n'
+    _tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n'
+    _tzt=_tzt[:_i]+_tb+_tzt[_j+len('szcol:\nDS 512,0\n'):]
+    assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szyp:')<_tzt.index('szcol:')
+    XASSERT.append('HIGH(szpt)==HIGH(szqx)+4 && LOW(szpt)==0 && HIGH(szyp)==HIGH(szpt)+1 && HIGH(szcol)==HIGH(szyp)+1 && LOW(szcol)==0')
+else:
+    _tb+='szcol:\nDS 192,0\n;@SZH6\nDS 192,0\n;@SZH5\n'
+    _tzt=_tzt[:_i]+_tb+_tzt[_j+len('szcol:\nDS 512,0\n'):]
+    assert _tzt.index('szqx:')<_tzt.index('szpt:')<_tzt.index('szcol:') and 'szyp:' not in _tzt
+    XASSERT.append('HIGH(szpt)==HIGH(szqx)+1 && LOW(szpt)==0 && HIGH(szcol)==HIGH(szpt)+1 && LOW(szcol)==0')
 # (raster R4) no clip in the one-colour rows: every span R_NDISCL/R_NDISCR hold when r_dmb runs is inside CL..CR or
 # empty (255, 0): f_discspans' rows are clipped by construction (fzfast only when cx-r >= CL and cx+r <= CR; fzslow's
 # thresholds give L = CL once n >= cx-CL and R = CR once n >= CR-cx, rows empty below ET; fzsl_all, R_DISCROWS' and
@@ -2778,7 +2790,7 @@ _hz['szcae']=('szcae:\nDB 0,0\nszcao:\nDB 0,0\n',4)   # (raster R8) first in hol
 for _mk,_bl,_n,_nx in ((';@SZH3',('rzcol',),59,'szpt+0xC0'),(';@SZH4',('rze0','szcol_f'),63,'szpt+0x100'),
                        (';@SZH5',('szcae','rzput','rzp_rp','szrv','rzv','zr1v','rzp_nq','rz2_on'),64,'szyp+0x100'),(';@SZH6',('rzq_g','rz2_pw'),64,'szcol+0x100')):
     assert _t0.count(_mk+'\n')==1,_mk
-    if _mk==';@SZH5':   # (wr9) no szyp page: hole 5's blocks follow szcol's second page as plain code (szcae first, 4-aligned there)
+    if _mk==';@SZH5' and not _SZQ4:   # (wr9) no szyp page: hole 5's blocks follow szcol's second page as plain code (szcae first, 4-aligned there)
         _t0=_t0.replace(_mk+'\n',''.join(_hz[x][0]+';-\n' for x in _bl)+' ASSERT (szcae&3)==0\n'); continue
     _t0=_t0.replace(_mk+'\n',_hole([_hz[x] for x in _bl],_n,_nx))
 OV[_K0]=(_b0,_t0)
@@ -2921,8 +2933,9 @@ def _wr9_szq(t):
         t=t.replace(o,f'{h}:\nLD B,HIGH(szqx)\nLD A,(BC)\nOR L\nLD L,A\n')
     assert 'szyp' not in t
     return t
-_b,_t=OV[_K0]; OV[_K0]=(_b,_wr9_szq(_t))
-for _k,(_b,_t) in OV.items(): assert 'szyp' not in _t and 'HIGH(zrl)+1' not in _t,_k
+if not _SZQ4:
+    _b,_t=OV[_K0]; OV[_K0]=(_b,_wr9_szq(_t))
+    for _k,(_b,_t) in OV.items(): assert 'szyp' not in _t and 'HIGH(zrl)+1' not in _t,_k
 # (wr9) zsw_px (7 bytes, the stars' clipped-pixel mask) was the stars text's last routine: under PIECEMIN its RET could
 # not end a piece, so R_DISC2 (65_gB6B5's B5 BABB, cold, no screen access of its own) fell into the stars' unit and
 # would sit in bank 7 with them.  It goes after stw_cnew's JP stw_b instead; the stars text now ends at zsw_b2's RET.

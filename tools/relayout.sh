@@ -10,4 +10,11 @@ export ELITE_ROOT=$R
 "$R/tools/z80flow/profile.sh" || exit 1
 T=$(mktemp)
 cd "$R/tools" && python3 zfar.py "$R/build/prof.bin" "$T" && cp "$T" "$R/tools/callw.txt"; rm -f "$T"
+# the runs' assembled sizes of this build, for kzpart's next partition (link_tail.py _runsz; docs/parity/layout.md)
+[ -s "$R/build/out/runsz.txt" ] && cp "$R/build/out/runsz.txt" "$R/tools/runsz.txt"
+# this build's partition, the next search's first start (kzpart.py KZSEED)
+[ -s "$R/build/out/kzseed.txt" ] && cp "$R/build/out/kzseed.txt" "$R/tools/kzseed.txt"
+# the row-31 thunk choice (link.py ZDP/ZCP) reads tools/farw.txt: the same fresh edges (it was last written at 8a5ec61,
+# so busy far sites with newer labels had only the generic thunks)
+cp "$R/tools/callw.txt" "$R/tools/farw.txt"
 "$R/gate.sh"

@@ -3095,6 +3095,8 @@ POP AF
 RET''')
 
 # ---- ELASNO, LASNO, NOISE (M 29B3-2A19; the VIA writes are the sound layer's, 10_platform), SOUR1 (M 2992)
+# (NOISE, a channel's SOFLG set: the vsync interrupt's way into SOINT opened, rt.asm zirqso: the flag first, then the
+# two code bytes in one LD (nn),HL; SOINT's side closes it when all three flags are 0)
 for _a in (0x2F15,0x2A7A,0x2A7D,0x2A80,0x2A83,0x2A86,0x2A89,0x2A8C,0x2A8F,0x2A9B,0x2AA7,0x2AB3): refs['M'].add(_a)
 O('M',0x2992,0x2993)        # (SOUR1's RTS: 10_platform's SOUS1 tail-jumps to zsn)
 O('M',0x29B3,0x2A19,'''LD E,9
@@ -3164,6 +3166,8 @@ LD (HL),A
 LD HL,LM_2A7A
 ADD HL,BC
 LD (HL),0x80
+LD HL,zirqson
+LD (zirqso),HL
 LD A,0x80
 OR A
 SCF

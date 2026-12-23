@@ -25,7 +25,7 @@ for l in open(ROOT+'build/out/elite.lst',errors='replace'):
         # routine placed before it
         # (Grind6: any stable label, hand-written override labels too: the caller's piece, so kzpart charges the
         # edge to the unit that holds the call site, not to the override's first L label's unit)
-        if not re.match(r'(zs_\d|G\d+_|zd\d|zc\d|F_)',m[2]): last=m[2]
+        if not re.match(r'(zs_\d|G\d+_|zd\d|zc\d|F_|zj\d+$|zq[SE]\d|kzg\d|kzt\d)',m[2]): last=m[2]     # (parity/layout: nor the link's own labels, zj<n> and the item marks: kzpart knows no unit by them, and their edges were dropped)
         continue
     m=INS.match(l)
     if not m or last is None: continue
@@ -47,7 +47,7 @@ for l in open(ROOT+'build/out/elite.lst',errors='replace'):
     if tg.startswith('F_'): tg=tg[2:]
     tg=re.sub(r'^G\d+_','',tg)          # a cross-segment call through the caller's own thunk
     tg=re.sub(r'^zd\d+_','',tg)         # a row-31 direct thunk zd<s>_<target>
-    if re.match(r'zc\d+_\d+$',tg) and prevhl: tg=prevhl    # a row-31 pair thunk: LD HL,target : CALL zc<s>_<k>
+    if re.match(r'(zc|kzt)\d+_\d+$',tg) and prevhl: tg=prevhl    # a row-31 pair thunk: LD HL,target : CALL zc<s>_<k> (and the one-site form LD HL,target : CALL/JP kzt<s>_<k>, parity/layout: its edges were lost once far)
     if not LAB.match(tg) and re.match(r'(zfar|zxl|zacc|zbit|zdrop|zfw|zjphl|zclv|zrun|zoscli|zbad|zs_|zirq|kz2)',tg): continue   # runtime
     cyc={'CALL':20,'JP':12,'JR':12}[op]
     E[(last,tg)]+=t/cyc/NIT
