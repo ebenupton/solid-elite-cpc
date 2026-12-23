@@ -2892,3 +2892,39 @@ Banks 4/5/6 free 554/323/1,776, bank 7 122, runtime 0.
 Parity is not reached and this round does not close it: 3,709 NOPs remain.  What could: bank-7-visible bytes at no
 crossing cost for the 960 bytes of tables (~160), the disc layer's page-aligned old-span arrays (~300), the star
 records (~120); beyond that the port needs savings the Master does not have, of the circle engine's kind.
+
+## Parity round integrated (22-23 December 2026, on master 52bcaa8)
+The five parity branches merged one at a time (docs/parity/<area>.md has each one's account), gated after each:
+| merge | branch tip | own gate | gate POISON=0 after it | notes |
+|---|---|---|---|---|
+| layout / interrupts | 39e594b | 58,723 | 58,723 (the same tree) | |
+| stardust | bb38b62 | 58,181 | 57,875 | the stardust's 1,024 bytes of tables: the layout's seed no longer linked (bank 6); kzlayout.sh at 200/-900 |
+| disc | 2e293ac | 58,383 | 57,333 | SZQ4 default 0 (below); link_tail.py hooks fix (below) |
+| logic | 0465b27 | 58,609 | 56,911 | |
+| frame | 19188bd | 58,848 | 56,715 | |
+| relayout | | | **56,639** | relayout.sh (fresh weights), kzlayout.sh (reserves 150/-900, then 100/-1100 on a second round: the same partition) |
+The savings add: the five own savings sum to 2,591 (59,067 to 56,476); the merged tree has 2,428, less the 195 of
+Grind5's tables given back (SZQ4=0) and a little partition noise.
+Three things the merges needed:
+- **SZQ4=0** (22_raster3.py's default, was 1 on the layout branch): the disc branch's layers (tzl, sz1_f, the strips'
+  masks) are exact-text replacements written on wr9's form, where the strips' row base comes from the zrl pair and L stays
+  inside the row's 64 bytes.  With Grind5's szqx / szyp pages the base is another form and the asserts fail; adapting
+  the layers to it would change what they rely on.  The 960 bytes of tables go back to the partition (the layout agent
+  priced them at -195 against ~0.2 NOPs a byte of evicted code); on this tree they would not fit anyway (banks 4/5/6
+  free 160/158/31 before the disc merge with them).
+- **link_tail.py hooks**: _b7xauto moves bank-7 runs into fixed RAM, and after the disc merge RDK and DKS5 (LB4_BB77,
+  LB4_BB5F) were in one at &AFC8-&AFE1, hooked with page 3: cpce never saw a key read and the gate sat on the title
+  screen at iteration 0.  A hooked label outside its segment's window is now hooked at its fixed address (page -1).
+- **link_tail.py stock windows**: an item that grew after the pass that measured it ran into its window's row 31 (the
+  window's end is padded to the next 2K block, so no DS went negative and nothing said so).  On the merged build
+  M:234C's item (gmtfl, 72_gM) ended at &47C1 in bank 5, the high byte of its JP LM_22D4 under zret0's EXX; session cr2
+  jumped into &D946 with bank 7 unmapped at iteration 2031.  The gate never runs that path: only the replays showed
+  it.  Each placed item now has an ASSERT on its window's end, and the link passes again when one overruns.
+Result: gate POISON=0 59,067 -> 56,639 (-2,428), live+POISON pass, farcheck 0 / --all 0, all 39 session replays (36 cov + s00592 s00629 s00633, one at a time, each session's live.dead) IDENTICAL through their full event counts (state + both framebuffers).
+Banks 4/5/6 free 106/492/214 (the link's count), bank 7 74 (seg3.bin 16,310), runtime 77; reserves 100/-1100
+(tools/kzres.txt).  Disc rebuilt (mkdsk.py --game): BOOT=1 reaches the entry with the loader tail's 55 bytes different, as before, and the live+POISON gate passes from the boot (56,639).
+Against the target (55,120): 1,519 left.  Not taken, from the branches' notes: the stardust's index tax (~540 against
+the Master), the disc layer's ~0.6K (strips in line or the 4-page szqx, each ~200 NOPs for bytes the banks do not
+have), the logic's ~800 (in-line MADs and MVS5 pairs, ~1.5K bytes of bank 4), the frame layer's ~600 of glue, the
+interrupts' structure (790 against 244) and ~200 of far calls.  The free bytes are the binding constraint now: every
+remaining item of size is paid in bank bytes, and banks 4-7 have ~890 between them.
