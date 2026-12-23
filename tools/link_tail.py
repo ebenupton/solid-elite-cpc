@@ -72,7 +72,8 @@ def _stkpack(k,items):
     free_=_stkwin(k); slack=int(os.environ.get('STKSLACK','0')); out=[]
     def size(it):
         a,b=f'zqS{k}_{it["n"]}',f'zqE{k}_{it["n"]}'
-        if a in PREV and b in PREV and not it.get('inal'): return PREV[b]-PREV[a]+slack
+        # (an aligned code unit's markers hold the pad its ALIGN made where the last pass put it: none once it is placed)
+        if a in PREV and b in PREV and not it.get('inal'): return PREV[b]-PREV[a]-(((-PREV[a])&it['amask']) if it.get('kind')=='run' and it['amask'] else 0)+slack
         return int(_stkest(it['lines'])*1.15)+16+(it['amask'] or 0)*0 + (255 if it.get('inal') else 0)
     for it in sorted([i for i in items if i['amask']],key=lambda i:-size(i))+sorted([i for i in items if not i['amask']],key=lambda i:-size(i)):
         sz=size(it); best=None
