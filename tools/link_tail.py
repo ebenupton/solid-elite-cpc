@@ -470,7 +470,9 @@ for ln in open(OUT+'elite.sym'):
     if len(p)>=3: sym[p[0].rstrip(':')]=int(p[2].replace('$','0x').replace('0x','').strip(),16)
 if 'zrtend' in sym: print('runtime end %#x limit %#x (%d bytes free)'%(sym['zrtend'],RTLIM,RTLIM-sym['zrtend'])+('' if sym['zrtend']<=RTLIM else '  NO ROOM runtime'))
 def hk(nm,l):
-    o=owner_of[l]; return f'{nm} {sym[l]:x} {o.seg if o.seg is not None else -1}'
+    # (a segment's code that the link moved to fixed RAM, a B7X run, is hooked at its fixed address: cpce's hookfix)
+    o=owner_of[l]; s_=o.seg if o.seg is not None and _segbase(o.seg)<=sym[l]<_segbase(o.seg)+0x4000 else -1
+    return f'{nm} {sym[l]:x} {s_}'
 alt=None
 for it in items:
     if it.kind=='I' and it.op=='JSR' and it.val==[a for m,a,_ in P.labels['LL5']][0] and items[it.idx+1].op=='LDA' and items[it.idx+1].val==0x79 and items[it.idx+2].op=='STA' and items[it.idx+2].val==0x0C21:
