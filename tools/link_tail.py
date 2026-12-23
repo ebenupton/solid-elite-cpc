@@ -59,6 +59,7 @@ def _units_of(sg):
 # boundary with a JP when a run is longer than a window), aligned code units (_AU), data chunks, the thunk table.  Each
 # item's size is measured between its markers in the previous pass (zqS/zqE<k>_<n>), estimated generously before.
 STKBAD=[False]
+STKCHK=[]
 def _segbase(k): return (0x4000 if k<3 else 0xC000) if STOCKL else 0xC000
 def _stkwin(k):
     return [[0x4000+b*0x800,0x4000+b*0x800+0x7C0] for b in range(8)]
@@ -222,6 +223,9 @@ for k,sg in enumerate(segs):
         del body[_b0:]
         for a,it in _pl:
             body+=([f' DS {a}-$,0'] if a is not None else [])+[f'zqS{k}_{it["n"]}:']+it['lines']+[f'zqE{k}_{it["n"]}:']
+            # (integration) an item that grew since the pass that measured it may run into the window's row 31 (its
+            # end is padded to the next window, so no DS goes negative): check its end against the window's
+            if a is not None: _we=0x4000+((a-0x4000)//0x800)*0x800+0x7C0; body.append(f' ASSERT zqE{k}_{it["n"]}<={_we}'); STKCHK.append((f'zqE{k}_{it["n"]}',_we))
         if PREV: body+=[' ASSERT $<=0x7FC0']
         loadmap.append(f'seg{k}.bin {4+k} 0')
 bodyA=[]
@@ -468,6 +472,8 @@ sym={}
 for ln in open(OUT+'elite.sym'):
     p=ln.split()
     if len(p)>=3: sym[p[0].rstrip(':')]=int(p[2].replace('$','0x').replace('0x','').strip(),16)
+for _e,_we in STKCHK:
+    if _e in sym and sym[_e]>_we: print(' stock layout: item',_e,'runs into row 31 (%#x > %#x): pass again'%(sym[_e],_we)); STKBAD[0]=True
 if 'zrtend' in sym: print('runtime end %#x limit %#x (%d bytes free)'%(sym['zrtend'],RTLIM,RTLIM-sym['zrtend'])+('' if sym['zrtend']<=RTLIM else '  NO ROOM runtime'))
 def hk(nm,l):
     # (a segment's code that the link moved to fixed RAM, a B7X run, is hooked at its fixed address: cpce's hookfix)
