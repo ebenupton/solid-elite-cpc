@@ -2945,3 +2945,307 @@ assert _t.count(_a)==1 and _t.rstrip().endswith(_a.rstrip()),_t[-200:]
 _t=_t.replace(_a,'')
 assert _t.count('JP stw_b\n')==1
 OV[_k]=(_b,_t.replace('JP stw_b\n','JP stw_b\n'+_a))
+# ---- (parity, disc) the old-span arrays page-aligned: R_DISCL (this buffer's rows' old left ends; it was &1435 /
+# &1735) and R_DISCR (old right ends; &1375 / &1675) are four page-aligned 192-byte fixed chunks (szsl0 / szsl1,
+# 255s; szsr0 / szsr1, 0s: their starting contents, which the BBC's image held at the old addresses), so an entry is
+# page:row and no pointer has to follow the row: IX was R_DISCR + &60 + row with (IX-&60) / (IX+&60) the two
+# entries and an INC IX every row (3 NOPs x 66.6 rows/iter).  Now
+#   IXH = this buffer's R_DISCR page for the whole of r_dmb / r_dla (set from R_CUR at their heads);
+#   IXL = the row, set (LD IXL,C) only by the paths that need it: (IX+0) = R_DISCR[row] where the row is in no
+#         register (szq's chains after a strip), and the row itself after a strip (LD C,IXL: it was IXL - &D5;
+#         szq's own copy of the row, szqrow, is gone);
+#   R_DISCL through its page: patched by R_SETBUF in the hot sites (szpl0..: LD H/B,page), szv_sl elsewhere (the
+#         two pages are not 3 apart as R_SETBUF's other slots are: they have their own stores at its end).
+# The dirty-row loops (rzm1, rzl1) set IXL at every row, so their handlers (rzp, rz2, r_drg) find (IX+0) as before.
+# Readers outside this file: R_RESETBUF and R_DISC2's table (65_gB6B5), R_FLARE's probe (66_gB6S).  The bytes the
+# R_DISCL / R_DISCR pages in f_discdirty (61_frame2 gz_dd).  The bytes the arrays leave (&1375-&14F4 and &1675-&17F4)
+# are fixed-data holes (link.py AREAS).
+XDATA.append((0x1300,['szsr0:','  DS 192,0'],False))
+XDATA.append((0x1600,['szsr1:','  DS 192,0'],False))
+XDATA.append((0x1400,['szsl0:','  DS 192,255'],False))
+XDATA.append((0x1700,['szsl1:','  DS 192,255'],False))
+_szixh='LD A,(LB5_99C9)\nOR A\nLD A,HIGH(szsr0)\nJR Z,$+4\nLD A,HIGH(szsr1)\nLD IXH,A\n'
+_szsl=lambda r:f'LD A,(szv_sl+1)\nLD {r},A\n'
+def _sx(k,o,r,n=1):
+    b,t=OV[k]; c=t.count(o); assert c==n,(k,o,c)
+    OV[k]=(b,t.replace(o,r))
+_K=('B5d',0x8242)
+for _o,_r,_n in (
+ # r_dmb's head: IXH only
+ ('LD A,C\nLD (rzm_st+1),A\nADD A,213\nLD IXL,A\nLD A,(szv_ix)\nADC A,0\nLD IXH,A\n','LD A,C\nLD (rzm_st+1),A\n'+_szixh,1),
+ # the row loop: no INC IX; the old left end through its page (H, L = row), the old right end through IXH
+ ('szm_nx:\nINC C\nINC IX\nszm_lp:\n','szm_nx:\nINC C\nszm_lp:\n',1),
+ ('LD D,A\nLD B,(IX+0x60)\nCP B\nJP NZ,sz1_cf\nLD A,(IX-0x60)\nCP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n',
+  'LD D,A\nszpl0:\nLD H,HIGH(szsl0)\nLD B,(HL)\nCP B\nJP NZ,sz1_cf\nLD A,IXH\nLD H,A\nLD A,(HL)\nCP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n',1),
+ ('szm_nz:\nLD D,A\nINC B\nLD A,(BC)\nCP (IX+0x60)\nJR NZ,szm_spc\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nCP (IX-0x60)\nJR NZ,szm_spc\n',
+  'szm_nz:\nLD D,A\nINC B\nLD A,(BC)\nszpl1:\nLD H,HIGH(szsl0)\nCP (HL)\nJR NZ,szm_spc\nLD B,IXH\nLD A,(BC)\nLD H,HIGH(LB7_BF00)\nCP (HL)\nJR NZ,szm_spc\n',1),
+ # szg
+ ('JP NZ,szg_x\nLD A,(IX+0x60)\nINC A\nJP Z,tzoe\n','JP NZ,szg_x\nszpl2:\nLD H,HIGH(szsl0)\nLD L,C\nLD A,(HL)\nINC A\nJP Z,tzoe\n',1),
+ ('JP Z,szr\nLD A,(IX+0x60)\nINC A\nJP Z,tzoe\n','JP Z,szr\nLD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nINC A\nJP Z,tzoe\n',1),
+ ('LD IYL,A\nLD A,(IX+0x60)\nLD IYH,A\nLD A,E\nJR szg_cc\n','LD IYL,A\n'+_szsl('B')+'LD A,(BC)\nLD IYH,A\nLD A,E\nJR szg_cc\n',1),
+ ('LD IYL,A\nLD A,(IX+0x60)\nLD IYH,A\nszg3_cs:\n','LD IYL,A\nLD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nLD IYH,A\nszg3_cs:\n',1),
+ ('szg_rz:\nCALL rzp\n','szg_rz:\nLD IXL,C\nCALL rzp\n',1),
+ # szr
+ ('JP C,szg_rz\nLD L,(IX+0x60)\nLD H,(IX-0x60)\nLD (IX+0x60),D\nLD (IX-0x60),E\nLD A,L\n',
+  'JP C,szg_rz\nLD IXL,C\n'+_szsl('B')+'LD A,(BC)\nLD L,A\nLD A,D\nLD (BC),A\nLD H,(IX+0)\nLD (IX+0),E\nLD A,L\n',1),
+ ('szr_bx:\nLD A,IXL\nSUB 0xD5\nLD C,A\nLD L,C\n','szr_bx:\nLD C,IXL\nLD L,C\n',1),
+ # the row after a strip
+ ('LD A,IXL\nSUB 0xD4\nLD C,A\nINC IX\nJP szm_lp\n','LD C,IXL\nJP szm_nx\n',7),
+ # sz1 (the row in IXL, it was IYL; B = the old left end still, from the loop)
+ ('sz1_f:\nLD IYL,C\n','sz1_f:\n',1),
+ ('LD (szw_b+1),HL\nLD H,(IX-0x60)\nLD L,(IX+0x60)\nLD A,E\nCP D\nJP C,sz1_emp\nLD (IX-0x60),E\nLD (IX+0x60),D\nLD A,H\nCP L\n',
+  'LD (szw_b+1),HL\nLD H,(IX+0)\nLD L,B\nLD A,E\nCP D\nJP C,sz1_emp\nLD (IX+0),E\nszpl3:\nLD B,HIGH(szsl0)\nLD A,D\nLD (BC),A\nLD A,H\nCP L\n',1),
+ ('sz1_emp:\nLD (IX+0x60),255\nLD (IX-0x60),0\nLD A,H\nCP L\n','sz1_emp:\nLD (IX+0),0\nszpl4:\nLD B,HIGH(szsl0)\nLD A,255\nLD (BC),A\nLD A,H\nCP L\n',1),
+ ('szm_rl:\nLD C,IYL\nJP szm_nx\n','szm_rl:\nLD C,IXL\nJP szm_nx\n',1),
+ ('POP DE\nLD C,IYL\nJR sz1_nw\n','POP DE\nLD C,IXL\nJR sz1_nw\n',1),
+ # the dirty-row loop
+ ('rzm1_lp:\nLD B,0x0F\nLD A,(BC)\nCP (IX+0x60)\nJR NZ,rzm1_ch\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nCP (IX-0x60)\nJR NZ,rzm1_ch\n',
+  'rzm1_lp:\nLD IXL,C\nLD B,0x0F\nLD A,(BC)\nLD HL,(szv_sl)\nLD L,C\nCP (HL)\nJR NZ,rzm1_ch\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nCP (IX+0)\nJR NZ,rzm1_ch\n',1),
+ ('rzm1_nx:\nINC C\nINC IX\n','rzm1_nx:\nINC C\n',1),
+ ('LD E,C\nLD H,0x0F\nLD L,C\nLD A,(HL)\nAND (IX+0x60)\nINC A\nJR NZ,rzm_gg\n','LD E,C\nLD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nLD H,0x0F\nAND (HL)\nINC A\nJR NZ,rzm_gg\n',1),
+ # szq: the row in IXL (no szqrow); the old left end read and the new one stored from the main set (C = row still:
+ # no strip yet), the flags and the old end kept in AF' round the store
+ ('LD A,C\nLD (szqrow+1),A\n','LD IXL,C\n',5),
+ ('szqrow:\nLD C,0\n','LD C,IXL\n',1),
+ ('szq_x:\nEXX\nLD A,(szqrow+1)\nLD C,A\nJP szm_nx\n','szq_x:\nEXX\nLD C,IXL\nJP szm_nx\n',1),
+ ('szq1c_go:\nLD A,(IX+0x60)\nCP B\nJR Z,szq1c_n0\nLD (IX+0x60),B\n',"szq1c_go:\nEXX\nszpl5:\nLD B,HIGH(szsl0)\nLD A,(BC)\nEXX\nCP B\nJR Z,szq1c_n0\nEX AF,AF'\nLD A,B\nEXX\nLD (BC),A\nEXX\nEX AF,AF'\n",1),
+ ('szq2c_go:\nLD A,(IX+0x60)\nCP B\nJR Z,szq2c_n0\nLD (IX+0x60),B\n',"szq2c_go:\nEXX\nszpl6:\nLD B,HIGH(szsl0)\nLD A,(BC)\nEXX\nCP B\nJR Z,szq2c_n0\nEX AF,AF'\nLD A,B\nEXX\nLD (BC),A\nEXX\nEX AF,AF'\n",1),
+ ('szq3c_go:\nLD A,(IX+0x60)\nCP B\nJR Z,szq3c_n0\nLD (IX+0x60),B\n',"szq3c_go:\nEXX\n"+_szsl('B')+"LD A,(BC)\nEXX\nCP B\nJR Z,szq3c_n0\nEX AF,AF'\nLD A,B\nEXX\nLD (BC),A\nEXX\nEX AF,AF'\n",1),
+ # tz1s / tz2s
+ ('JP NC,szq3c\nLD A,E\nLD E,(HL)\nLD (HL),A\n','JP NC,szq3c\nLD IXL,C\nLD A,E\nLD E,(HL)\nLD (HL),A\n',1),
+ ('tz2s:\nLD B,0x0E\n','tz2s:\nLD IXL,C\nLD B,0x0E\n',1),
+ ('CALL szw\nLD A,IXL\nSUB 0xD5\nLD C,A\nLD B,0x1D\n','CALL szw\nLD C,IXL\nLD B,0x1D\n',1),
+ ('tz2_n2:\nLD A,IXL\nSUB 0xD5\nLD C,A\n','tz2_n2:\nLD C,IXL\n',1),
+ # tzoe
+ ('LD B,0x0F\nLD A,(BC)\nLD (IX+0x60),A\nLD D,A\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nLD (IX-0x60),A\nLD E,A\nPOP HL\n',
+  'LD IXL,C\nLD B,0x0F\nLD A,(BC)\nLD D,A\nLD HL,(szv_sl)\nLD L,C\nLD (HL),A\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nLD (IX+0),A\nLD E,A\nPOP HL\n',1),
+ ('tzoe_x:\nLD A,IXL\nSUB 0xD5\nLD C,A\nJP szm_nx\n','tzoe_x:\nLD C,IXL\nJP szm_nx\n',1),
+ # tzrf / sz1_cf / tzl / tzl_1: the row into IXL at their heads (every strip tail they reach ends with LD C,IXL)
+ ('tzrf:\nLD A,H\nCP D\nJR C,tz_d1\nLD A,E\nCP D\nJR C,tz_d1\nLD (IX-0x60),E\nCP H\n','tzrf:\nLD IXL,C\nLD A,H\nCP D\nJR C,tz_d1\nLD A,E\nCP D\nJR C,tz_d1\nLD B,IXH\nLD (BC),A\nCP H\n',1),
+ ('sz1_cf:\nLD H,(IX-0x60)\n','sz1_cf:\nLD IXL,C\nLD H,(IX+0)\n',1),
+ ('JR C,tz_d1\nLD (IX-0x60),E\nLD (IX+0x60),D\nCP H\nJR NC,tzh_ge\n','JR C,tz_d1\nLD B,IXH\nLD (BC),A\nszpl7:\nLD B,HIGH(szsl0)\nLD A,D\nLD (BC),A\nLD A,E\nCP H\nJR NC,tzh_ge\n',1),
+ ('JR NC,tzb_lb\nLD A,IXL\nSUB 0xD5\nLD C,A\nLD B,0x0E\n','JR NC,tzb_lb\nLD C,IXL\nLD B,0x0E\n',1),
+ ('JP C,sz1_d\nLD (IX+0x60),D\nLD A,D\nCP L\nJR NC,tzl_b\n','JP C,sz1_d\n'+_szsl('B')+'LD A,D\nLD (BC),A\nCP L\nJR NC,tzl_b\n',1),
+ # the table block's second hole: LB5d_82C2 is a byte longer, szq_x two shorter
+ ('DS 5,0\n ASSERT $==szpt+0x80\n','DS 6,0\n ASSERT $==szpt+0x80\n',1),
+ ('szv_b:\nDB 0,HIGH(LB5_9000)\n','szv_b:\nDB 0,HIGH(LB5_9000)\nszv_sl:\nDB 0,HIGH(szsl0)\n',1)):
+    _sx(_K,_o,_r,_n)
+_b,_t=OV[_K]
+assert '(IX+0x60)' not in _t and 'szqrow' not in _t and 'INC IX' not in _t and 'LD A,IXL' not in _t
+_n=_t.count("(IX-0x60)"); assert _n==18,_n     # szg_oz / szg_oy / szg3 and szq's chains: the old right end, the row in IXL
+OV[_K]=(_b,_t.replace('(IX-0x60)','(IX+0)'))
+# rzp (rzp_sg, rzp_df, rzpst, rzld)
+_K=('B5d',0x8507)
+for _o,_r,_n in (
+ ('CALL rzldc\nLD A,(IX+0x60)\nLD (rzO),A\n','CALL rzldc\nLD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nLD (rzO),A\n',1),
+ ('LD (rzok),HL\nLD A,(IX+0x60)\nINC A\n','LD (rzok),HL\nLD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nINC A\n',1),
+ ('LD B,0x0F\nLD A,(BC)\nLD (IX+0x60),A\nLD L,C\nLD H,HIGH(LB7_BF00)\n','LD B,0x0F\nLD A,(BC)\nLD HL,(szv_sl)\nLD L,C\nLD (HL),A\nLD H,HIGH(LB7_BF00)\n',1),
+ ('rzld:\nLD A,(IX+0x60)\nLD (rzO),A\n','rzld:\nLD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nLD (rzO),A\n',1)):
+    _sx(_K,_o,_r,_n)
+_b,_t=OV[_K]; assert '(IX+0x60)' not in _t and _t.count('(IX-0x60)')==3
+OV[_K]=(_b,_t.replace('(IX-0x60)','(IX+0)'))
+# r_dla / r_dlb's loop (rzl1)
+_K=('B5d',0x8846)
+for _o,_r,_n in (
+ ('LD A,C\nADD A,213\nLD IXL,A\nLD A,(szv_ix)\nADC A,0\nLD IXH,A\nrzl1_lp:\n',_szixh+'rzl1_lp:\nLD IXL,C\n',1),
+ ('LD B,0x0F\nLD A,(BC)\nCP (IX+0x60)\nJR NZ,rzl1_ch\nLD L,C\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nCP (IX-0x60)\nJR NZ,rzl1_ch\nrzl1_nx:\nINC C\nINC IX\n',
+  'LD B,0x0F\nLD A,(BC)\nLD HL,(szv_sl)\nLD L,C\nCP (HL)\nJR NZ,rzl1_ch\nLD H,HIGH(LB7_BF00)\nLD A,(HL)\nCP (IX+0)\nJR NZ,rzl1_ch\nrzl1_nx:\nINC C\n',1),
+ ('LD H,0x0F\nLD L,C\nLD A,(HL)\nAND (IX+0x60)\n','LD HL,(szv_sl)\nLD L,C\nLD A,(HL)\nLD H,0x0F\nAND (HL)\n',1)):
+    _sx(_K,_o,_r,_n)
+assert 'IX+0x60' not in OV[_K][1] and 'IX-0x60' not in OV[_K][1] and 'INC IX' not in OV[_K][1]
+# rz2 (B = R_DISCL's page from its head to the stores, C = row)
+_K=('B5d',0x88B2)
+for _o,_r,_n in (
+ ('LD E,A\nLD H,(IX-0x60)\nLD L,(IX+0x60)\nCP D\nJP C,rz2_emp\nLD (IX-0x60),E\nLD (IX+0x60),D\nLD A,H\nCP L\n',
+  'LD E,A\nLD H,(IX+0)\n'+_szsl('B')+'LD A,(BC)\nLD L,A\nLD A,E\nCP D\nJP C,rz2_emp\nLD (IX+0),E\nLD A,D\nLD (BC),A\nLD A,H\nCP L\n',1),
+ ('rz2_emp:\nLD (IX+0x60),255\nLD (IX-0x60),0\nLD A,H\nCP L\n','rz2_emp:\nLD (IX+0),0\nLD A,255\nLD (BC),A\nLD A,H\nCP L\n',1)):
+    _sx(_K,_o,_r,_n)
+assert 'IX+0x60' not in OV[_K][1] and 'IX-0x60' not in OV[_K][1]
+# r_drg (tzdg): the four entries of its row each from its own table; the stores through IXH (no IXL: E = the row)
+_K=('B5d',0x8A02)
+for _o,_r,_n in (
+ ('LD HL,(szv_dl)\nADD HL,BC\nLD C,0xC0\nLD D,(HL)\nADD HL,BC\nLD E,(HL)\nADD HL,BC\nLD A,(HL)\nADD HL,BC\nLD B,(HL)\nLD C,A\nEXX\n',
+  'LD HL,(szv_dl)\nADD HL,BC\nLD D,(HL)\nLD HL,(szv_dr)\nADD HL,BC\nLD E,(HL)\nLD HL,(szv_sl)\nLD L,C\nLD B,(HL)\nLD A,IXH\nLD H,A\nLD C,(HL)\nEXX\n',1),
+ ('LD B,0\nLD HL,(LB5_ABC8)\nLD (IX+0x60),L\nLD (IX-0x60),H\n','LD HL,(LB5_ABC8)\n'+_szsl('B')+'LD A,L\nLD (BC),A\nLD B,IXH\nLD A,H\nLD (BC),A\nLD B,0\n',1)):
+    _sx(_K,_o,_r,_n)
+for _k,(_b,_t) in OV.items():
+    if _k[0] in ('B5','B5d') and _k!=('B5',0x9660): assert 'IX+0x60' not in _t and 'IX-0x60' not in _t and 'szv_ix' not in _t.replace('szv_ix:\nDB 19\n',''),_k
+# R_SETBUF again: szv_ix (R_DISCR + &60's page) is no longer read; R_DISCL's page into its sites (C = the buffer)
+rzbuf[:]=[e for e in rzbuf if e[0]!='szv_ix']
+_t=_szsetbuf(); assert _t.endswith('RET\n') and _t.count('RET\n')==1 and 'LD C,A\n' in _t
+O('B5',0x9660,0x9762,_t[:-4]+'LD A,C\nOR A\nLD A,HIGH(szsl0)\nJR Z,$+4\nLD A,HIGH(szsl1)\n'+''.join(f'LD ({_l}+1),A\n' for _l in ('szpl0','szpl1','szpl2','szpl3','szpl4','szpl5','szpl6','szpl7','szv_sl'))+'RET\n')
+# ---- (parity, disc) tzl: a one-colour row with both ends moved (12.9 rows/iter).  The left end's strip is known
+# before the right end's is drawn (the WL test is the same compare: nl < ol a colour strip nl..ol-1, else a black
+# one ol..nl-1), so each case keeps its own strip's ends (IYH / IYL, or D where the first strip keeps it) and
+# goes straight to its tail: no second compare.  The second strip finds the row's base in HL as the first left
+# it (a strip moves L inside the row's 64 bytes only and keeps H): szwt_m / szkt_m mask L back to the row's
+# first byte, in place of a PUSH / POP of the base (szwt / szkt, 4.5 strips/iter, pass through the mask too).
+_K=('B5d',0x8242)
+_b,_t=OV[_K]
+_i=_t.index('LD A,E\nCP H\nJR NC,tzh_ge\n')+len('LD A,E\nCP H\nJR NC,tzh_ge\n'); _j=_t.index('tzl_1:\n')
+_tzbase='LD H,HIGH zrl\nLD L,C\nLD C,A\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\n'
+_tzcol='LD B,0x0E\nLD A,(BC)\nRLCA\nADD A,HIGH(szcol)\nLD B,A\nLD A,(BC)\n'
+assert _t[_i:_j]==('LD A,H\nOR 3\nLD B,0x1D\nLD (BC),A\nLD A,D\nCP L\nJR C,$+3\nLD A,L\nAND 0xFC\nLD B,0x10\nLD (BC),A\nLD A,L\nLD IYL,A\nLD A,E\nINC A\nLD E,H\n'
+    +_tzbase+'PUSH HL\nCALL szk_h\nLD A,D\nCP IYL\nJR NC,tzb_lb\nLD C,IXL\n'+_tzcol+'LD C,D\nLD D,A\nLD A,IYL\nDEC A\nLD E,A\nPOP HL\nJP szwt_h\n'
+    'tzh_ge:\nOR 3\nLD B,0x1D\nLD (BC),A\nLD A,D\nCP L\nJR C,$+3\nLD A,L\nAND 0xFC\nLD B,0x10\nLD (BC),A\nLD A,L\nLD IYL,A\n'+_tzcol+'LD IYH,D\nLD D,A\nLD A,H\nINC A\n'
+    +_tzbase+'PUSH HL\nCALL szw_h\nLD A,IYH\nCP IYL\nJR NC,tzb_lb\nLD C,A\nLD A,IYL\nDEC A\nLD E,A\nPOP HL\nJP szwt_h\ntzb_lb:\nDEC A\nLD E,A\nLD C,IYL\nPOP HL\nJP szkt_h\n'),_t[_i:_j]
+_t=_t[:_i]+('''; the new right end left of the old one: black nr+1..or, then the left end (D = nl: szk keeps it)
+LD A,H
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+CP L
+JR NC,tzl_k
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,L
+DEC A
+LD IYL,A
+LD A,E
+INC A
+LD E,H
+'''+_tzbase+'''CALL szk_h
+LD C,IXL
+'''+_tzcol+'''LD C,D
+LD D,A
+LD E,IYL
+JP szwt_m
+tzl_k:
+LD A,L
+LD IYL,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,E
+INC A
+LD E,H
+'''+_tzbase+'''CALL szk_h
+LD E,D
+DEC E
+LD C,IYL
+JP szkt_m
+; the new right end right of the old one: the colour or+1..nr, then the left end (in the same colour, or black)
+tzh_ge:
+OR 3
+LD B,0x1D
+LD (BC),A
+LD A,D
+CP L
+JR NC,tzh_k
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD IYH,D
+LD A,L
+DEC A
+LD IYL,A
+'''+_tzcol+'''LD D,A
+LD A,H
+INC A
+'''+_tzbase+'''CALL szw_h
+LD C,IYH
+LD E,IYL
+JP szwt_m
+tzh_k:
+LD A,L
+LD IYL,A
+AND 0xFC
+LD B,0x10
+LD (BC),A
+LD A,D
+DEC A
+LD IYH,A
+'''+_tzcol+'''LD D,A
+LD A,H
+INC A
+'''+_tzbase+'''CALL szw_h
+LD C,IYL
+LD E,IYH
+JP szkt_m
+''')+_t[_j:]
+assert 'tzb_lb' not in _t and 'POP HL\nJP sz' not in _t
+for _w in ('szwt','szkt'):
+    _o=f'{_w}:\nLD HL,(szw_b+1)\n{_w}_h:\n'; assert _t.count(_o)==1,_w
+    _t=_t.replace(_o,f'{_w}:\nLD HL,(szw_b+1)\n{_w}_m:\nLD A,L\nAND 0xC0\nLD L,A\n{_w}_h:\n')
+    assert f'JP {_w}_h\n' not in _t and f'CALL {_w}_h\n' not in _t
+OV[_K]=(_b,_t)
+# ---- (parity, disc) tests that cannot take, by the spans' form: an empty span is 255, 0 at both ends, new
+# (R_NDISCL / R_NDISCR: f_discspans, R_DISCROWS' and f_disc2's fills; the clamps' note above) and old (every store of
+# R_DISCL / R_DISCR is a new span as it stood, or 255, 0).  So a row with one end the same and the other not has
+# neither span empty (255 = 255 would make both empty, and then 0 = 0 at the other end), and they overlap:
+#   tzrf (the left end the same, 8.3 rows/iter): no old-right < new-left or new-empty test, as the Master's r_dpr
+#     (its D3) has none; and its grown / shrunk test is the loop's own CP E (old - new: NC = shrunk), still in F;
+#   tzl_1 (the right end the same): no new-empty or new-right < old-left test;
+#   the new span empty (sz1_emp, 2.4 rows/iter: reached only from sz1_cf, the left end changed, so the old span is
+#     there): its own path from sz1_cf (sz1_ne: the stores, WR, then tzrf's black tail tzr_bm with the old span as
+#     the strip), without sz1_f's row-base store and reload and szkt's; sz1_f, now reached only from tzl's two
+#     "apart" exits (the new span there), loses its new-empty test.
+# tzrf's block follows the loop's own test (it was a JP away: 3 NOPs a row).  None of the tests took in the gate.
+_K=('B5d',0x8242)
+for _o,_r,_n in (
+ ('tzrf:\nLD IXL,C\nLD A,H\nCP D\nJR C,tz_d1\nLD A,E\nCP D\nJR C,tz_d1\nLD B,IXH\nLD (BC),A\nCP H\nJR C,tzr_b\n','tzrf:\nLD IXL,C\nLD A,E\nLD B,IXH\nLD (BC),A\nJR NC,tzr_b\n',1),
+ ('tzl_1:\nLD L,B\nCP D\nJP C,sz1_d\nLD A,E\nCP L\nJP C,sz1_d\n','tzl_1:\nLD L,B\n',1),
+ # sz1_cf's new-empty exit to its own path (sz1_ne), ending in tzrf's black tail (tzr_bm: A = x0, E = x1, WR written)
+ ('LD L,B\nCP D\nJR C,tz_d1\nLD A,H\ntzl:\n','LD L,B\nCP D\nJR C,sz1_ne\nLD A,H\ntzl:\n',1),
+ ('tz_d2f:\nJP tzl_1\nsz1_cf:\n','tz_d2f:\nJP tzl_1\nsz1_ne:\nLD (IX+0),0\nszpl4:\nLD B,HIGH(szsl0)\nLD A,255\nLD (BC),A\nLD A,H\nOR 3\nLD B,0x1D\nLD (BC),A\nLD E,H\nLD A,L\nJP tzr_bm\nsz1_cf:\n',1),
+ ('LD H,(IX+0)\nLD L,B\nLD A,E\nCP D\nJP C,sz1_emp\nLD (IX+0),E\n','LD H,(IX+0)\nLD L,B\nLD (IX+0),E\n',1),
+ ('; new empty: sl, sr = 255, 0; the old span black (if any)\nsz1_emp:\nLD (IX+0),0\nszpl4:\nLD B,HIGH(szsl0)\nLD A,255\nLD (BC),A\nLD A,H\nCP L\nJR C,szm_rl\nLD A,L\nAND 0xFC\nLD B,0x10\nLD (BC),A\nLD A,H\nOR 3\nLD B,0x1D\nLD (BC),A\nLD C,L\nLD E,H\nJP szkt\n','',1)):
+    _sx(_K,_o,_r,_n)
+_b,_t=OV[_K]
+_i=_t.index('tzrf:\n'); _j=_t.index('JP szkx\n',_t.index('tzr_bm:\n',_i))+len('JP szkx\n')
+_blk=_t[_i:_j]
+assert _t[_j:].startswith('tz_d1:\nJP sz1_d\n') and _t[:_i].endswith('JP szm_nx\n') and _blk.count('tzr_cm:\n')==1 and _blk.count('tzr_b:\n')==1
+_t=_t[:_i]+_t[_j:]
+assert _t.count('CP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n')==1 and _t.count('tzrf')==1
+OV[_K]=(_b,_t.replace('CP E\nJR Z,szm_nx\nLD H,A\nJP tzrf\n','CP E\nJR Z,szm_nx\nLD H,A\n'+_blk))
+# ---- (parity, disc, pass 4) the old right end's page patched into the two hot reads (R_SETBUF, as szpl*): the
+# loop's one-colour test (17 rows/iter: LD A,IXH : LD H,A, 3 NOPs, for LD H,page, 2) and sz1_cf (19.3 rows/iter:
+# LD H,(IX+0), 5 NOPs, for LD H,page : LD H,(HL), 4; L = C there, the loop's LD L,C, and IXL is still set for the
+# handlers after it).  R_SETBUF's szpl run leaves Z (OR A: buffer 0) in F for the two stores.
+_sx(_K,'CP B\nJP NZ,sz1_cf\nLD A,IXH\nLD H,A\nLD A,(HL)\nCP E\n','CP B\nJP NZ,sz1_cf\nszpr0:\nLD H,HIGH(szsr0)\nLD A,(HL)\nCP E\n')
+_sx(_K,'sz1_cf:\nLD IXL,C\nLD H,(IX+0)\n','sz1_cf:\nLD IXL,C\nszpr1:\nLD H,HIGH(szsr0)\nLD H,(HL)\n')
+_sx(('B5',0x9660),'LD (szv_sl+1),A\nRET\n','LD (szv_sl+1),A\nLD A,HIGH(szsr0)\nJR Z,$+4\nLD A,HIGH(szsr1)\nLD (szpr0+1),A\nLD (szpr1+1),A\nRET\n')
+# tzl_1 (the right end the same, 1.9 rows/iter) in place of its trampoline tz_d2f, in JR range of sz1_cf
+_b,_t=OV[_K]
+_i=_t.index('tzl_1:\n'); _j=_t.index('JP tzr_bm\n',_t.index('tzl_b:\n',_i))+len('JP tzr_bm\n')
+_blk=_t[_i:_j]; assert _blk.count('JP ')==2 and _t.count('tz_d2f')==2
+_t=_t[:_i]+_t[_j:]
+assert _t.count('tz_d2f:\nJP tzl_1\n')==1 and _t.count('JR Z,tz_d2f\n')==1
+OV[_K]=(_b,_t.replace('tz_d2f:\nJP tzl_1\n',_blk).replace('JR Z,tz_d2f\n','JR Z,tzl_1\n'))
+# sz1_f (tzl's two "apart" exits, 2.1 rows/iter, nearly all sz1_on: one strip, the new span): the row's base is
+# found at the strip (sz1_nw, into HL for szwt_h) instead of stored in szw_b at the head and loaded back by szwt
+# with its mask (-14 a row); the rare overlapping case (sz1_ap: szk through szw_b) stores it on its own way in.
+_zb='LD H,HIGH zrl\nLD L,C\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\n'
+_sx(_K,'sz1_f:\n'+_zb+'LD (szw_b+1),HL\nLD H,(IX+0)\n','sz1_f:\nLD H,(IX+0)\n')
+_sx(_K,'JR sz1_ap\nszm_rl:\n','PUSH HL\n'+_zb+'LD (szw_b+1),HL\nPOP HL\nJR sz1_ap\nszm_rl:\n')
+_sx(_K,'LD B,A\nLD A,(BC)\nLD C,D\nLD D,A\nJP szwt\n','LD B,A\nLD A,(BC)\nLD H,HIGH zrl\nLD L,C\nLD C,D\nLD D,A\nLD A,(HL)\nINC H\nLD H,(HL)\nLD L,A\nJP szwt_h\n')
+# the strips' right end byte: r_rm's page is r_lm's less one (asserted with the tables), so where B still holds
+# r_lm's page (the left byte's mask taken into C, as rzs does, not B) the right byte's is DEC B (1 NOP) for
+# LD B,HIGH(LB5_9F00) (2): the two-byte strips (szw_m, szwx_m, szk_m, szkx_m, ~30/iter) and the runs' last byte
+# (szw_l, szk_l: ~29/iter; rzs enters szw_lw with B = r_lm's page too)
+_lm='LD B,HIGH(LB5_9E00)\nLD A,(BC)\n'
+_sx(_K,_lm+'LD B,A\nLD A,D\nXOR (HL)\nAND B\nXOR (HL)\nLD (HL),A\nINC L\nLD B,HIGH(LB5_9F00)\nLD C,E\n',
+       _lm+'LD C,A\nLD A,D\nXOR (HL)\nAND C\nXOR (HL)\nLD (HL),A\nINC L\nDEC B\nLD C,E\n',2)
+_sx(_K,_lm+'CPL\nAND (HL)\nLD (HL),A\nINC L\nLD B,HIGH(LB5_9F00)\nLD C,E\n',_lm+'CPL\nAND (HL)\nLD (HL),A\nINC L\nDEC B\nLD C,E\n',2)
+_sx(_K,_lm+'LD B,A\nLD A,D\nXOR (HL)\nAND B\nXOR (HL)\nszw_lw:\n',_lm+'LD C,A\nLD A,D\nXOR (HL)\nAND C\nXOR (HL)\nszw_lw:\n')
+_sx(_K,'szw_l:\nLD B,HIGH(LB5_9F00)\nLD C,E\n','szw_l:\nDEC B\nLD C,E\n')
+_sx(_K,'szk_l:\nLD B,HIGH(LB5_9F00)\nLD C,E\n','szk_l:\nDEC B\nLD C,E\n')
+# the sentinel row (szm_go) planted as a count of its own (&40, or &C0 where the old row holds &40: szpt non-zero, and
+# not the old value) in place of the old value's complement, so it goes on to szg_x like the rare special counts,
+# where its test now is: the 13.1 changed rows an iteration no longer pay szm_ch's LD A,C / CP end / RET Z (5 NOPs);
+# szg_x's 3.3 rows and the sentinel's head do.  The room in hole 1 is szg's old variables (szgok..szgN, 17 bytes,
+# unread) and szv_ix (unread since pass 1).
+_b,_t=OV[_K]
+for _o,_r in (('LD A,(HL)\nCPL\nLD H,0x0E\n','LD A,(HL)\nCP 0x40\nLD A,0x40\nJR NZ,$+4\nLD A,0xC0\nLD H,0x0E\n'),
+              (_szgv,''),('szv_ix:\nDB 19\n;-\n ASSERT $==szpt+0x40\n','DS 11,0\n;-\n ASSERT $==szpt+0x40\n'),
+              ('szm_ch:\nLD E,A\nLD A,C\nszm_e2:\nCP 0\nRET Z\nLD D,(HL)\n','szm_ch:\nLD E,A\nLD D,(HL)\n'),
+              ('szg_x:\nLD A,D\nCP 0x40\n','szg_x:\nLD A,C\nszm_e2:\nCP 0\nRET Z\nLD A,D\nCP 0x40\n')):
+    assert _t.count(_o)==1,_o; _t=_t.replace(_o,_r)
+OV[_K]=(_b,_t)
+if _os.environ.get('SZTXT'):
+    _os.makedirs(_os.environ['SZTXT'],exist_ok=True)
+    for (_m,_a),(_b,_t) in OV.items():
+        if 'IX' in _t or '0x1375' in _t or '0x1435' in _t or 'szv_d' in _t:
+            open(f"{_os.environ['SZTXT']}/{_m}_{_a:04X}.txt",'w').write(_t)

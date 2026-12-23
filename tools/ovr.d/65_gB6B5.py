@@ -583,7 +583,7 @@ LD A,(LB5_ABC2)
 LD C,A
 RET
 gbr_bt:
-DW LB5_9A40,LB5d_8F40,0x1435,0x1375,gbr_s2l1,LB5_BF40,0x1735,0x1675
+DW LB5_9A40,LB5d_8F40,szsl0,szsr0,gbr_s2l1,LB5_BF40,szsl1,szsr1
 gbr_s2l:
 DW 0
 gbr_s2r:
@@ -597,8 +597,9 @@ DW 0''')
 # through gbr_bt above.  (The XDATA number is only an identity: low byte 7, size < 200, so not page-aligned.)
 XDATA.append((0x0B07,['gbr_s2l1:','  DS 192,0'],False))
 
-# ---- R_RESETBUF (99E1-9A3B): this buffer's R_DIRTYL/R_DIRTYR/R_DISCR/R_DISCL (four 192-byte tables at &11F5 +
-# &300 x buffer, in that order: FF, 0, 0, FF) and R_BDN; then r7_reset1's per-buffer bytes.  Exit X = buffer
+# ---- R_RESETBUF (99E1-9A3B): this buffer's R_DIRTYL/R_DIRTYR (two 192-byte tables at &11F5 + &300 x buffer: FF, 0),
+# R_DISCR (szsr0 / szsr1: 0) and R_DISCL (szsl0 / szsl1: FF), page-aligned chunks (22_raster3: the old-span arrays), and
+# R_BDN; then r7_reset1's per-buffer bytes.  Exit X = buffer
 # (callers: R_INIT, which pops A next, and T_RESETBUF, which calls k_clear next: Y and A are reloaded).
 O('B5',0x99E1,0x9A3B,'''ASSERT HIGH(LB5_99CA)==HIGH(LB5_99CA+15)
 LD A,(LB5_99C9)
@@ -621,17 +622,24 @@ LD B,192
 gbr_rb2:
 LD (HL),A
 INC HL
-LD (HL),A
-INC HL
 LD (DE),A
 INC DE
 DJNZ gbr_rb2
-DEC A
+ASSERT LOW(szsr0)==0 && LOW(szsr1)==0 && LOW(szsl0)==0 && LOW(szsl1)==0
+LD HL,szsl0
+LD DE,szsr0
+BIT 0,C
+JR Z,$+6
+LD H,HIGH(szsl1)
+LD D,HIGH(szsr1)
 LD B,192
 gbr_rb3:
-LD (HL),A
-INC HL
+LD (HL),0xFF
+INC L
+LD (DE),A
+INC E
 DJNZ gbr_rb3
+DEC A
 LD D,B
 LD HL,LB5_99CA
 ADD HL,BC
