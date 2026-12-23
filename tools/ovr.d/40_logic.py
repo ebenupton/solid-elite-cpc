@@ -32,10 +32,14 @@ def _mwtail(k,neg):
     # (size) the TYPE < 0 copy shares the other's rare exits (zmw_r/3e/scan/15, never run in the gate): it sits
     # right after them (JR range), zmw_neg's copy loops after it
     e='' if neg else k
+    # (speed, parity round) TYPE < 0: no close-object test (INWK+31 AND &A0 OR the three high bytes = 0 -> M:3179):
+    # that path's two tests send TYPE < 0 to MA65 = MA26, which is the NEWB test below either way (-20 NOPs a
+    # planet or sun)
     t=f"""zmw_done{k}:
 LD B,0
 LD DE,255
-LD A,(187)
+"""+("""LD HL,192
+""" if neg else f"""LD A,(187)
 AND 0xA0
 LD HL,157
 OR (HL)
@@ -45,7 +49,7 @@ LD L,163
 OR (HL)
 JR Z,zmw_3e{e}
 LD L,192
-BIT 7,(HL)
+""")+f"""BIT 7,(HL)
 JR NZ,zmw_scan{e}
 LD A,(0x877)
 LD C,A
@@ -65,7 +69,7 @@ JR NZ,zmw_15{e}
 @C LB4_B901
 JR zmw_hit{k}
 zmw_ll9{k}:
-@C LB4_AB77
+{'LD A,(133)'+chr(10)+'LD C,A'+chr(10)+'@C LB4_9C99' if neg else '@C LB4_AB77'}
 LD HL,187
 LD A,(HL)
 BIT 7,A
@@ -130,6 +134,15 @@ LD HL,133
 BIT 7,(HL)
 JP NZ,zmw_neg
 LD L,156
+JR zmw_shp
+; (speed, parity round) zmw_sh0: MAL2e's exit for a ship with no energy bomb going off (TYPE >= 0 there): no TYPE test
+; after MVEIT (8 NOPs a ship)
+zmw_sh0:
+@C LB4_B59D
+EX AF,AF'
+LD DE,(56)
+LD HL,156
+zmw_shp:
 {_LDI37}{_mwtail('',False)}{_mwtail('n',True)}zmw_neg:
 LD A,(187)
 AND 0xA0
@@ -150,6 +163,7 @@ LD L,156
 {_LDI(9)}JP zmw_donen
 zmw_pl:
 LD L,156
+zmw_pl2:
 {_LDI(27)}INC DE
 INC DE
 LD L,185
@@ -162,11 +176,18 @@ LD L,185
 # past the slot). TYPE's sign (OR A) rides in S through ADD HL,BC, RLCA/RRCA and the POPs (none of them writes S) to the JP M.
 # zm1_c: MA27's entry (XSAV already incremented there, A = X, F in AF').
 _MALCPOP=''.join(f'POP HL\nLD ({156+2*k}),HL\n' for k in range(18))
+# (speed, parity round) TYPE < 0 (zm1_ng): the sun (TYPE bit 0, slot 1) outside TIDY's iteration ((MCNT EOR XSAV) AND 15 <> 0)
+# and with byte 31's bits 7 and 5 clear (E = 1 through the full copy: POP HL leaves E) goes from zm1_neg straight to
+# MV40 and back to MALW's nine bytes (zmw_neg's tests are the same three).  The copy in is the full one: a partial copy
+# (bytes 0-9, 12-13, 26-36: 9ebf72b, then with 12-13 for INWK+13 at &A9) left the planet's vectors in INWK+10..25, which
+# the sessions show live at the snapshot after the sun's pass (cov dm7, dn1, dm4, dd1, dj1: INWK+10..21 differ; screens
+# identical; neither gate shows it).
 SPOK.append((0x0400,0x420))   # MALC's POP copy reads the ship slots (K% &0400-&07FF, +1 past the last) with SP there
 for _k in range(4): SPOK.append((f'mzAT{_k}',256))   # STARS1 fills an alpha's product table by PUSH, interrupts off
 O('M',0x3113,0x3122,f'''EX AF,AF'
 LD A,C
 LD (125),A
+LD (zm1_sp+1),SP
 zm1_c:
 ADD A,0x41
 LD L,A
@@ -175,6 +196,8 @@ LD A,(HL)
 OR A
 JR Z,zm1_sun
 LD (133),A
+JP M,zm1_ng
+zm1_sh:
 LD HL,LM_35F6
 ADD HL,BC
 LD A,(HL)
@@ -186,7 +209,6 @@ LD H,4
 zm1_inf:
 LD (56),HL
 DI
-LD (zm1_sp+1),SP
 LD SP,HL
 {_MALCPOP}POP HL
 LD A,L
@@ -198,9 +220,6 @@ JP M,zm1_neg
 LD A,(133)
 LD D,B
 JP LM_3130
-zm1_neg:
-LD DE,255
-JP LM_315D
 zm1_sun:
 EX AF,AF'
 @J LM_32E1
@@ -217,7 +236,75 @@ LD H,(HL)
 LD L,A
 LD A,(133)
 OR A
-JP zm1_inf''')
+JP zm1_inf
+zm1_neg:
+; (speed, parity round) the planet (TYPE bit 0 clear) with INWK+31 AND &A0 = 0 outside TIDY's iteration: straight to MV40
+; (MVEIT's head tests the same three things) and back to MALW's planet copy (zmw_neg's tests again: MVEIT does not
+; change them)
+LD A,(133)
+RRA
+JR C,zm1_sg
+LD DE,255
+LD A,(0xBB)
+AND 0xA0
+JR NZ,zm1_gen
+LD A,(132)
+XOR C
+AND 15
+JR Z,zm1_gen
+@C bzmv40
+EX AF,AF'
+LD DE,(56)
+LD HL,156
+JP zmw_pl2
+zm1_sg:
+DEC E
+LD DE,255
+JR Z,zm1_sf
+zm1_gen:
+@C LB4_B59D
+EX AF,AF'
+LD DE,(56)
+LD HL,133
+JP zmw_neg
+zm1_pl:
+LD E,0
+OR 0x80
+JP zm1_sh
+zm1_ng:
+RRA
+JR C,zm1_sn
+; the planet in slot 0: INF = K% without the table (S set for zm1_sp's JP M)
+INC C
+DEC C
+JR NZ,zm1_pl
+LD HL,0x0400
+OR 0x80
+JP zm1_inf
+zm1_sn:
+LD A,C
+DEC A
+JR NZ,zm1_pl
+LD A,(132)
+LD HL,125
+XOR (HL)
+AND 15
+JR Z,zm1_pl
+LD A,(0x0444)
+AND 0xA0
+JR NZ,zm1_pl
+LD HL,0x0425
+LD E,1
+OR 0x80
+JP zm1_inf
+; this sun goes straight to MV40 (MVEIT's head would test INWK+31 AND &A0 = 0, TIDY's iteration and TYPE < 0 again:
+; all three known here) and, back from it, to MALW's nine bytes
+zm1_sf:
+@C bzmv40
+EX AF,AF'
+LD DE,0x0425
+LD HL,156
+{_LDI(9)}JP zmw_donen''')
 O('M',0x3523,0x35F6,'')        # MALC: in line in MAL1 above (its only caller)
 
 # ---- MAL1g/MAL2: INWK = (INF) 37 bytes (slots 6+ and the parked sun's extra pass) as one LDIR. Exit as the
@@ -245,7 +332,7 @@ LD L,A
 LD (54),HL
 LD A,(0x0C5E)
 OR A
-@J P LM_315D''')
+@J P zmw_sh0''')
 
 # ---- Multiplies by quarter squares: a*b = QS[a+b] - QS[a-b]. QSL at &7000 (512 bytes), QSH at +&200.
 # zm1b: A = q (1-127), L = raw multiplicand. Sets P, returns hi|T in A with carry clear. B, D scratch.

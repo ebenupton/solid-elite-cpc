@@ -53,7 +53,7 @@ LD (14),A'''
 # ---------------- MVEIT .. MVT6 (B179-B416); MV40 stays compiled and rejoins at MV45 ----------------
 _fml=''; _fmx=''
 for _i,(_nose,_co) in enumerate(((166,0x9C),(168,0x9F),(170,0xA2))):
-    _s=_u('fs'); _x=_u('fx')
+    _s=_u('fs'); _x=_u('fx'); _n=_u('fn'); _r=_u('fr')
     _fml+=f'''LD A,({_nose})
 LD C,A
 AND 0x7F
@@ -77,7 +77,24 @@ LD A,(HL)
 EXX
 LD D,A
 LD HL,{_co+2}
-CALL bzmt1
+LD A,B
+XOR (HL)
+LD L,{_co}
+JP M,{_n}
+LD A,(HL)
+ADD A,D
+LD (HL),A
+CALL C,g4s_mt1c
+{_r}:
+'''
+    # (speed) MVT1 in line (bzmt1's same-sign path; the other sign out of line, back by JP): no CALL/RET, the low
+    # byte's address made by LD L (5 NOPs a same-sign step, 2 the other, ~4.4 steps an iteration)
+    _fmx+=f'''{_n}:
+LD A,(HL)
+SUB D
+LD (HL),A
+CALL C,g4s_mtnc
+JP {_r}
 '''
     if _i<2:
         _fmx+=f'''{_x}:
@@ -232,26 +249,67 @@ LD ({y}),HL
 # BC = y, RAT2's sign in IXH -> x' in DE, y' in HL; uses A, A', HL.  ~+10 NOPs a pair (CALL/RET), ~200 bytes
 # less a copy.  |x|>>4 is kept on the stack (PUSH HL), and x' takes its place there (EX (SP),HL) until the RET.
 def _cv5s(pl):
-    t=_cv5(0x9C,0x9E,False,pl)
-    hd='LD DE,(156)\nLD BC,(158)\n'
-    assert t.startswith(hd)
-    t=t[len(hd):]
-    assert t.count('LD (156),HL\n')==2 and t.count('LD (158),HL\n')==2
-    # x' goes onto the stack in |x|>>4's place (EX (SP),HL) and comes back in DE at the end; y' is left in HL
-    a='LD (156),HL\nLD H,B\nLD L,C\n'; assert t.count(a)==1
-    t=t.replace(a,'EX (SP),HL\nEX DE,HL\nLD H,B\nLD L,C\n')
-    a='POP DE\nRES 7,H\n'; assert t.count(a)==1
-    t=t.replace(a,'RES 7,H\n')
-    a='POP HL\nADD HL,BC\n'; assert t.count(a)==1
-    t=t.replace(a,'ADD HL,BC\n')
-    assert t.count('LD (156),HL\n')==1
-    t=t.replace('LD (156),HL\n','EX (SP),HL\n').replace('LD (158),HL\n','POP DE\nRET\n')
-    i=t.rindex('RET\n')+4
-    e=t[i:-2]
-    assert t[i:].endswith(':\n') and t[i:].count('\n')==1,t[i:]
-    assert t.count(f'RET\nJP {e}\n')==1
-    t=t.replace(f'RET\nJP {e}\n','RET\n'); i=t.rindex('RET\n')+4
-    return ('czcv5p' if pl else 'czcv5s')+':\n'+t[:i]
+    # (speed, parity round) written out, not cut from _cv5: |x|>>4 is PUSHed once and POPped where it is used
+    # (BC for the subtract, with y's sign in A'; HL for the add), x' waits in DE (no EX (SP),HL : POP DE: 9-10
+    # NOPs a pair less); the rare carry and negative-result tails are out of line (no JR round them), and the
+    # t = &80 half ends RET NC.  Exit DE = x', HL = y'; BC, A, A' used.
+    n='p' if pl else 's'
+    return f"""czcv5{n}:
+{_cv5sh4('D','E',pl)}PUSH HL
+{_cv5sh4('B','C',pl)}LD A,IXH
+XOR D
+XOR B
+JP M,czcv5{n}t
+{_cv5sr('D','E',pl)}ADD HL,DE
+JR C,czcv5{n}f
+czcv5{n}g:
+EX DE,HL
+LD H,B
+LD L,C
+{_cv5sr('H','L',pl)}LD A,B
+AND 0x80
+EX AF,AF'
+POP BC
+RES 7,H
+OR A
+SBC HL,BC
+JR C,czcv5{n}n
+JR Z,czcv5{n}n
+EX AF,AF'
+OR H
+LD H,A
+RET
+czcv5{n}f:
+SET 7,H
+JR czcv5{n}g
+czcv5{n}n:
+CALL czCVnegA
+LD H,A
+RET
+czcv5{n}t:
+EX DE,HL
+LD A,H
+AND 0x80
+EX AF,AF'
+{_cv5sr('H','L',pl)}RES 7,H
+OR A
+SBC HL,DE
+JR C,czcv5{n}m
+JR Z,czcv5{n}m
+EX AF,AF'
+OR H
+czcv5{n}z:
+LD H,A
+EX DE,HL
+POP HL
+{_cv5sr('B','C',pl)}ADD HL,BC
+RET NC
+SET 7,H
+RET
+czcv5{n}m:
+CALL czCVnegA
+JR czcv5{n}z
+"""
 def _cv5c(x,y,pl):
     return f'LD DE,({x})\nLD BC,({y})\nCALL {"czcv5p" if pl else "czcv5s"}\nLD ({y}),HL\nLD ({x}),DE\n'
 def _mvs5(rat,pairs,pl=False,ool=False):
@@ -641,42 +699,11 @@ JR bzsc5bp
 ; Y2 at &CC9-&CCD, scratch: the native SCAN does not use dstab); its second SCAN (czscan_d) draws the new blip,
 ; and when that is the same blip both XORs cancel: only the leftovers (SC, Y2, registers) are produced, by the
 ; draw without screen writes or the bank switch-in.  Otherwise, and at MVD1, the old blip is drawn first.
-czscan_e:
-LD A,(0xBB)
-AND 0x10
-JR Z,czse0
-LD A,(0x85)
-LD C,A
-OR A
-JP M,czse0
-LD A,(0x9D)
-LD HL,0xA0
-OR (HL)
-LD L,0xA3
-OR (HL)
-AND 0xC0
-JR NZ,czse0
-; (size) the position by czspar (Y2 comes back in C: the record is &CCD, Y2 itself is left alone)
-CALL czspar
-LD A,C
-LD (0x0CCD),A
-LD A,(0x0CC5)
-LD L,A
-LD (0x0CCA),HL
-LD A,1
-LD (0x0CC9),A
-LD B,0
-LD D,0
-RET
-czse0:
-XOR A
-LD (0x0CC9),A
-LD B,A
-RET
 czscan_d:
 LD A,(0x0CC9)
 OR A
 JP Z,bzscan
+czscan_d1:
 LD A,(0xBB)
 AND 0x10
 JR Z,czsd1
@@ -793,12 +820,76 @@ LB4_B749:
 @J  bzmtx1''')
 # MVEIT's body lives with the lighting code (52_b4light.py appends it there): the entry above stays a small
 # unit the partitioner may bind to TACTICS (which drops its caller's frame) without dragging the body along.
+# (speed) MV30's rotation runs in the shadow set from its first test to MV45 (one EXX each way, not one pair a
+# product): mu16r leaves the product (P+2 P+1) in DE, not in P (P's stores between are dead: the next product or the
+# end's store overwrites them, and only this code reads them), and the MVT6 steps are in line (_mt6r: same sign ADD,
+# the other sign by bzrn) with the coordinate loaded by LD HL,(nn).  C = q, B = the product's sign; the end stores P
+# as the 6502 leaves it (x, or the coordinate when ALP1 = 0).
+def mu16r(ahi,alo):
+    return f'''LD A,({ahi})
+{m8('LD B,A')}
+LD IYH,A
+LD A,({alo})
+{m8('')}
+ADD A,B
+LD E,A
+LD A,IYH
+ADC A,0
+LD D,A
+'''
+def _mt6r(k,sa,sb,t):
+    # (t+2 t+1 t) coordinate +/- DE with the sign sa EOR (sb) -> HL magnitude, A sign (the old bzmt6's results)
+    return f'''LD A,{sa}
+LD HL,{sb}
+XOR (HL)
+LD B,A
+LD L,{t+2}
+XOR (HL)
+LD HL,({t})
+JP M,bzrn{k}
+ADD HL,DE
+LD A,B
+bzrd{k}:
+'''
+_RNT=''.join(f'bzrn{k}:\nCALL bzrn\nJP bzrd{k}\n' for k in (1,2,4))
+# (speed) czscan_e (MVEIT's first SCAN, its only caller) in line at bzMV30's head: no CALL/RET (~7 NOPs a ship)
+_SCE='''LD A,(0xBB)
+AND 0x10
+JR Z,czse0
+LD A,(0x85)
+LD C,A
+OR A
+JP M,czse0
+LD A,(0x9D)
+LD HL,0xA0
+OR (HL)
+LD L,0xA3
+OR (HL)
+AND 0xC0
+JR NZ,czse0
+; (size) the position by czspar (Y2 comes back in C: the record is &CCD, Y2 itself is left alone)
+CALL czspar
+LD A,C
+LD (0x0CCD),A
+LD A,(0x0CC5)
+LD L,A
+LD (0x0CCA),HL
+LD A,1
+LD (0x0CC9),A
+LD B,0
+LD D,0
+JR czse1
+czse0:
+XOR A
+LD (0x0CC9),A
+LD B,A
+czse1:
+'''
 _MVBODY=f'''bzMV30:
-{_SCC}
-LD A,(183)
+{_SCE}LD A,(183)
 ADD A,A
 ADD A,A
-JR Z,bzq0
+JP Z,bzq0
 EXX
 LD L,A
 LD H,HIGH(LB4_9200)
@@ -823,54 +914,33 @@ bzsp2:
 LD (183),A
 XOR A
 LD (184),A
+EXX
 LD A,(71)
 OR A
 JP Z,czrot0
-EXX
 LD C,A
-{mu16(157,156)}
-EXX
-LD A,(73)
-LD HL,158
-XOR (HL)
-LD L,0x9F
-CALL bzmt6
-LD (150),A
+{mu16r(157,156)}{_mt6r(1,'(73)',158,0x9F)}LD (150),A
 LD (148),HL
 czrot1:
 LD A,(67)
 OR A
 JP Z,czrot2
-EXX
 LD C,A
-{mu16(149,148)}
-EXX
-LD A,(150)
-LD HL,115
-XOR (HL)
-LD L,0xA2
-CALL bzmt6
-LD (164),A
+{mu16r(149,148)}{_mt6r(2,'(150)',115,0xA2)}LD (164),A
 LD (162),HL
-EXX
-{mu16(163,162)}
-EXX
-czrot3:
+{mu16r(163,162)}czrot3:
 LD A,(150)
 LD (161),A
 LD HL,115
 XOR (HL)
 LD L,164
 XOR (HL)
+LD HL,(148)
 JP P,bzMV43
-LD HL,(13)
-LD DE,(148)
 ADD HL,DE
 LD (159),HL
 JR bzMV44
 bzMV43:
-LD HL,(148)
-LD DE,(13)
 SCF
 SBC HL,DE
 LD (159),HL
@@ -889,18 +959,11 @@ bzMV44:
 LD A,(71)
 OR A
 JP Z,czrot4
-EXX
 LD C,A
-{mu16(160,159)}
-EXX
-LD A,(72)
-LD HL,161
-XOR (HL)
-LD L,0x9C
-CALL bzmt6
-LD (158),A
+{mu16r(160,159)}{_mt6r(4,'(72)',161,0x9C)}LD (158),A
 LD (156),HL
-JR LB4_B6BC
+LD (13),HL
+JR czrotx
 ; ALP1 = 0 (czrot0, czrot4) or BET1 = 0 (czrot2): the product is 0 and MVT6 gives the coordinate back, with
 ; the sign byte's low bits from INWK+2 as the 6502's EORs leave them; the y step (MV43/MV44, its borrow) runs.
 czrot0:
@@ -924,12 +987,13 @@ LD A,(0xA4)
 AND 0x80
 OR C
 LD (0xA4),A
-LD HL,0
-LD (13),HL
+LD DE,0
 JP czrot3
 czrot4:
 LD HL,(0x9C)
 LD (13),HL
+czrotx:
+EXX
 LB4_B6BC:
 ; MV45: z -= DELTA (MVT1 with sign &80) inline; the rare carries into the middle byte go to bzmt1's tails
 LD A,(117)
@@ -970,7 +1034,22 @@ LD A,(133)
 OR A
 JP P,bzhsp9
 {_mvs5(186,((15,9),(17,11),(19,13)),True).replace('{done}','bzpl8')}bzpl8:
-{_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5')}JP bzMV5
+{_mvs5(185,((15,21),(17,23),(19,25)),True).replace('{done}','bzMV5p')}; (speed, parity round) the planet's MV5 (TYPE < 0 here): bit 4 set as MV5 does, then SCAN's TYPE < 0 exit in line
+; (A = &10, X = TYPE, F from the OR A of the pending-erase flag, as czscan_d -> bzscan leaves them); a pending erase
+; (never: czscan_e runs only for ships) goes on into czscan_d
+bzMV5p:
+LD A,(0xBB)
+OR 0x10
+LD (0xBB),A
+AND 0xA0
+JP NZ,bzMVD1
+LD A,(0x0CC9)
+OR A
+JP NZ,czscan_d1
+LD A,(133)
+LD C,A
+LD A,0x10
+RET
 {_cv5s(True)}{_cv5s(False)}bzhsp9:
 {_mvs5(186,((15,9),(17,11),(19,13)),ool=True).replace('{done}','bzMV8')}bzMV8:
 {_mvs5(185,((15,21),(17,23),(19,25))).replace('{done}','bzMV5')}bzMV5:
@@ -1084,38 +1163,22 @@ AND 0x7F
 OR B
 LD (HL),A
 RET
-; bzmt6 = MVT6: (P+2 P+1) +/-= coordinate at HL, sign A; returns the sign in A and (P+2 P+1) in HL.  Uses C, DE.
-bzmt6:
-LD C,A
-LD E,(HL)
-INC L
-LD D,(HL)
-INC L
-XOR (HL)
-LD HL,(13)
-JP M,bzmt6n
-ADD HL,DE
-LD (13),HL
-LD A,C
-RET
-bzmt6n:
-EX DE,HL
+; bzrn: MVT6's other-sign case for _mt6r: HL = |coordinate - DE|, A = its sign (B = the product's sign).  Uses A.
+{_RNT}bzrn:
 OR A
 SBC HL,DE
-JR C,bzmt6m
-LD (13),HL
-LD A,C
+LD A,B
+JR C,bzrnm
 XOR 0x80
 RET
-bzmt6m:
+bzrnm:
 XOR A
 SUB L
 LD L,A
 SBC A,A
 SUB H
 LD H,A
-LD (13),HL
-LD A,C
+LD A,B
 RET
 ''' + _SCAN
 
@@ -1403,7 +1466,6 @@ _i=_c2.index('JR Z,'); _j=_c2.index('\n',_i)
 _c2=_c2[:_i]+'JP Z,'+_c3z+_c2[_j:_c2.rindex('JP ')]   # (_czstep's JR Z: this one goes further, to step 3's zero path)
 _MV40=f'''
 bzmv40:
-LD H,{_TLB}
 {_c1}LD A,C
 LD (148),A
 LD (149),DE
@@ -1582,7 +1644,9 @@ def _czmadd():
 # ~13.7/iter; the opposite-sign path costs the same as before.  czmadn (the first MAD of each pair) negates A first
 def _czmad():
     return 'CALL czmad\n'
-_CZMAD='czmadn:\nXOR 0x80\nczmad:\nLD L,A\nXOR D\nXOR C\nJP M,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\n'
+# (speed, parity round) czmadn has its own same-sign body: the negated a is the sign test's other branch (JP P), no
+# XOR &80 (2 NOPs a pair, 13.9/iter); czmadd reads only a's low 7 bits
+_CZMAD='czmadn:\nLD L,A\nXOR D\nXOR C\nJP P,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\nczmad:\nLD L,A\nXOR D\nXOR C\nJP M,czmadd\nLD A,L\nAND 0x7F\n'+_czmac(False)+'RET\n'
 def _czv4():
     t="""czv4:
 LD H,"""+_TLB+"""
@@ -1651,7 +1715,14 @@ DJNZ czm0fa
 RET
 '''
     return t
-_MVBODY+='\n'+_czv4()+_cv5neg()+_CZMAD+_czmadd()
+# (speed) czv4 in line at its only call (bzMV45b): no CALL/RET (8 NOPs, 2.55 calls/iter); the BETA = 0 exit (0.28/iter)
+# out of line, back by JP
+_cz4=_czv4()
+_k=_cz4.index('LD B,0\nLD D,0\nRET\nczv4bz:')
+_ool=_cz4[_k+len('LD B,0\nLD D,0\nRET\n'):].replace('LD D,0\nRET\n; czm0f','LD D,0\nJP czv4x\n; czm0f',1)
+assert 'JP czv4x' in _ool and _MVBODY.count('CALL czv4\n')==1
+_MVBODY=_MVBODY.replace('CALL czv4\n',_cz4[:_k].replace('JR Z,czv4bz','JP Z,czv4bz')+'LD B,0\nLD D,0\nczv4x:\n')
+_MVBODY+='\n'+_ool+_cv5neg()+_CZMAD+_czmadd()
 # MVT3's rare borrow (0.15/iter over its three copies): D:E:C = -(A:E:C) as a magnitude, with the sign IXH
 _MVBODY+='''
 czneg3:
@@ -3479,7 +3550,10 @@ RET
 # Numerator normalised into 64..127 (A) with P+1 in B; denominator to 8 bits; the 8 quotient bits by an
 # unrolled restoring division (carry = NOT bit, collected in L and complemented).  T is kept in IYL; the
 # 6502's P+1/P+2/Q/R/S/T leftovers are dead (overwritten before MLOOP).  X (C) is kept.
+# (speed) czdvh: the entry with (P+1 P) already in HL (PROJ, which has just stored it there: 5 NOPs a call)
 O('B4',0x9487,0x953C,'''LB4_949F:
+LD HL,(12)
+czdvh:
 LD E,A
 LD A,(0xA4)
 XOR E
@@ -3487,7 +3561,6 @@ AND 0x80
 LD IYL,A
 LD A,E
 LD E,0xF9
-LD HL,(12)
 LD B,H
 AND 0x7F
 JR NZ,czCDv9
@@ -3759,7 +3832,7 @@ LD C,0xFF''')
 O('B4',0x9C56,0x9C8E,'''LD HL,(0x9C)
 LD (12),HL
 LD A,(0x9E)
-CALL LB4_949F
+CALL czdvh
 LD HL,(0x58)
 LD A,H
 ADD A,A
@@ -3779,7 +3852,7 @@ LD HL,(0x9F)
 LD (12),HL
 LD A,(0xA1)
 XOR 0x80
-CALL LB4_949F
+CALL czdvh
 LD HL,(0x58)
 LD A,H
 ADD A,A
