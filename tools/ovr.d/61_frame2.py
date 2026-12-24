@@ -60,7 +60,7 @@ gzwc_dl:
 DB 0x12
 DW 0x11F5''')
 
-# ---- f_flt (B6 &B190-&B1C8): the sun's flare (T_FLARE with this buffer's dirty tables), then f_text2
+# ---- f_flt (B6 &B190-&B1C8): the sun's flare in any view (T_FLARE with this buffer's dirty tables), then f_text2
 # (frame P2) and f_sight2 after it: F_FRAME calls the two one after the other, so one far hop a frame does both (was
 # one each; f_sight2 was F_FRAME's only call through kzt) while they share a bank
 _gzO('B6',0xB37B,0xB3B3,'''CALL gzft0
@@ -69,9 +69,11 @@ gzft0:
 LD A,(LM_22C3)
 OR A
 @J Z LB6_9433
-LD A,(0x0877)
+; the sun's centre on the screen (x 1..255, y 0..191), in any view: F_SUX / F_SUY are the projection in the view
+; being drawn (F_PLANET from SUN's K3 / K4), and the probes, f_sec and the dirty extents are this frame's whatever
+; the view (the Master's f_flt had LDA VIEW here: a front-view flare only)
 LD HL,0x1DE0
-OR (HL)
+LD A,(HL)
 LD L,0xE2
 OR (HL)
 JR NZ,gzft9

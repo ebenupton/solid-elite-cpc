@@ -2952,3 +2952,29 @@ Sessions: s00959 and s00963 IDENTICAL through their 20,000 / 24,000 events, and 
 one at a time, each session's live.dead) IDENTICAL through their full event counts (state + both framebuffers).
 Disc rebuilt (mkdsk.py --game): BOOT=1 reaches the entry with the loader tail's 55 bytes different, as before, and the
 live+POISON gate passes from the boot (56,637).
+
+## The lens flare in every view (24 December 2026, on master c2726d4)
+The sun in the rear view had no flare: f_flt (61_frame2.py gzft0, from the Master's gfx-flare6.asm) ORed VIEW (&0877)
+into its on-screen test, so the flare drew in the front view only.  The test is gone (LD A,(0x0877) and the OR became
+LD A,(HL): -3 bytes); the flare now draws whenever SUN drew the sun this frame (GSUNON) with its centre on the screen,
+in any view.  Nothing else it reads depends on the view: F_SUX / F_SUY are F_PLANET's copy of SUN's K3 / K4, the
+projection in the view being drawn; FL_BEH comes from f_sec and the probes read this frame's back buffer; the dirty
+extents are this buffer's (f_bufpatch, called first), and K mode's k_clear / R_MARKDIRTY take the flare's rows as in
+the front view, so a view change leaves no flare behind (the buffer's next frame clears it by its extents).  It writes
+only the renderer's scratch (&0E-&27, dead at every snapshot) and the screen.
+Result: gate POISON=0 56,637 (unchanged: the gate's flight never draws the flare), live+POISON pass, farcheck 0 / --all
+0; banks 4/5/6 free 106/492/205, bank 7 83 (seg3.bin 16,301), runtime 77 (the partition as before; no relayout).
+Sessions (frozen copy, one at a time, each session's live.dead): state IDENTICAL in all 39 through their full event
+counts; framebuffers IDENTICAL in 18 (cr2 cr3 cs2 mn1 mn2 pb1 pb2 pc1 pm1 pn1 pn2 ps1 ps2 px1 py1 sc1 sv1 s00633).
+The other 21 differ in screens only, against bbc.screens made by the old reference (solid-elite-bbc-master ac16ec3,
+which has the same front-view test): dd1 241 iterations, dj1 455, dm4 189, dm5 63, dm7 173, dn1 242, eq1 124, eq2 19,
+kc2 63, kc3 189, md1 140, mf1 95, mk1 27, pl1 115, pr1 285, pt3 199, px3 69, sv2 70, tr1 205, s00592 512, s00629 138.
+Every differing iteration has VIEW 1, 2 or 3 (the sun in the rear or a side view) but for two short runs right after a
+rear-view run (mf1 8148-8151, pt3 4671-4680: VIEW 0, buffer 0 only, the last rear-view frame still in that buffer).
+Against a scratch copy of ac16ec3 with f_flt's LDA VIEW dropped (built with beebasm; unpatched it rebuilds the reference
+disc byte for byte), the BBC replays of all 21 (each session's commanders added to the patched game disc as
+tools/cmdr.py does) read every event (bad events 0), and the CPC replays are IDENTICAL to them through their full
+length, state and both framebuffers.  The Master port's own fix is the back-port's (elite_master_bp); the session
+references (bbc.screens) are still the old ac16ec3 ones.
+Disc rebuilt (mkdsk.py --game): BOOT=1 reaches the entry with the loader tail's 55 bytes different, as before, and the
+live+POISON gate passes from the boot (56,637).
