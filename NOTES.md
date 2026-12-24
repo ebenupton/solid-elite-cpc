@@ -2928,3 +2928,27 @@ the Master), the disc layer's ~0.6K (strips in line or the 4-page szqx, each ~20
 have), the logic's ~800 (in-line MADs and MVS5 pairs, ~1.5K bytes of bank 4), the frame layer's ~600 of glue, the
 interrupts' structure (790 against 244) and ~200 of far calls.  The free bytes are the binding constraint now: every
 remaining item of size is paid in bank bytes, and banks 4-7 have ~890 between them.
+
+## Stardust x = -0 from a carry (23 December 2026, on master f833e0c)
+Regression sessions s00959 (career-optimal) and s00963 (career-fair) on build b76547cbde44 (f833e0c) each differed
+at one iteration, screens identical: SX+14 (&0BAE) and SX+19 (&0BB3), x_hi of a stardust particle, CPC 0 against the
+BBC's &80 with x_lo 0.  Both are a respawned star at x_hi &78-&7D: x + x*q and the roll carry it to &7Fxx, and a
+nonzero pitch term carries that into bit 15, &8000.  The 6502 adds raw there (stlp's ADC, or ADD's same-sign add1) and
+keeps -0 (|x_hi| = 0 is no kill, so it is stored).  The CPC stardust (40_logic) sends x_hi = &80 to lz_kx by the
+private mzXS's 0 at &80, and lz_kx set SX = 0 whenever x_lo = 0: right only for the other way to &8000, a -0 that the
+pitch skips (a +0 term: the 6502's ADD of +0 to -0 gives +0).  Introduced by the stardust branch's 4c4f099 ("pitch
+skip falls through": before it mz6k tested for -0 itself), merged with bb38b62.  None of the 39 replays nor the gate
+has a star that crosses &8000 like this.
+Fix (hand-written): lz_kx makes x = &8000 +0 only when the pitch term was +0, by mz6's own test: 2m < mz_t's patched
+threshold (m = |y_hi| after the roll, D' at lz_kx in every path, mz_a0's and the o8 ones too; for beta = 0 the
+threshold is 255, so always; for beta >= 9 a nonzero term is exactly 2m >= the threshold as well).  A negative x minus
+the term never makes &8000 (mz6n's tie gives +0, as MU8), so the only &8000 kept is the carry's, as on the 6502.
+x_lo comes from E (no IX load) and the 0 stored is E: +9 bytes in the rare path, 0 NOPs on the hot one.  No mask changed.
+The +9 bytes changed the runs' hashes (tools/runsz.txt), so the plain link annealed to another partition that did not
+pack bank 4; one link with KZSA=0 (the seed partition as given) wrote fresh run sizes, copied to tools/runsz.txt, and
+the plain link then keeps the seed's partition (annealing: nothing better than cut 9.39).
+Result: gate POISON=0 56,639 -> 56,637, live+POISON pass, farcheck 0 / --all 0; banks 4/5/6 free 106/492/205, bank 7 79 (seg3.bin 16,305), runtime 77.
+Sessions: s00959 and s00963 IDENTICAL through their 20,000 / 24,000 events, and all 39 (36 cov + s00592 s00629 s00633,
+one at a time, each session's live.dead) IDENTICAL through their full event counts (state + both framebuffers).
+Disc rebuilt (mkdsk.py --game): BOOT=1 reaches the entry with the loader tail's 55 bytes different, as before, and the
+live+POISON gate passes from the boot (56,637).

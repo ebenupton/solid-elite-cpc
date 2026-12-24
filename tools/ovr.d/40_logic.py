@@ -734,7 +734,9 @@ LD D,A'''
 # interrupts off in four windows of 32 words (SPOK).  The pitch term 2*hi(m*beta)^2 is 0, 2, 8 or 18 for beta <= 8:
 # thresholds on 2m (mz_t, mz_t2, mz_t3), no product; beta >= 9 takes the general one (mz6g).  x = -0 after the pitch
 # (the 6502 makes it +0 when the term is +0) is not tested on the way: the private mzXS has 0 at &80, so it leaves
-# by the x kill, where lz_kx puts it right.
+# by the x kill, where lz_kx puts it right.  x = &8000 is +0 only after a +0 term: a positive x that a nonzero term
+# carries into bit 15 (&7Fxx + term = &8000; the 6502's stlp ADC / add1 make the same -0) stays -0, so lz_kx makes
+# it +0 only when 2m (m = |y_hi| after the roll, D' there) is below mz_t's threshold: the same test as mz6's.
 # R_SY+0 (&1100: star 0 does not exist, so no producer or reader uses it) is a CPC-private flag for R_STARPLOT
 # (21_raster2): set (NOSTM) by the native loop's entry: every R_SY is in 1..191 and every R_SX in 2..252, except
 # a respawned star's whose x byte is outside 2..252: that star's R_SS is &83 (type 2 + &81, R_STARPLOT's "clip me";
@@ -758,7 +760,7 @@ def _db(b): return ''.join('DB '+','.join(str(x) for x in b[i:i+32])+chr(10) for
 _mzys=bytes(0xFE if _v==0 else _v for _v in _hz[0xDE00-0xC000:0xDF00-0xC000])
 # mzXS (LX_0500) and mzYS (+256): a page-aligned XDATA chunk (the link fills its pad; it was an ALIGN 256 in the code)
 # (the private mzXS: entry &80, x_hi = -0, is 0 like a kill: lz_kx tells them apart and makes x = -0 the +0 the 6502's
-# add of a +0 pitch term leaves, so the hot path has no test for it)
+# add of a +0 pitch term leaves, so the hot path has no test for it; a -0 made by a nonzero term's carry stays)
 _mzxs=bytearray(_hz[0xDD00-0xC000:0xDE00-0xC000]); assert _mzxs[0x80]==0x80; _mzxs[0x80]=0
 XDATA.append((0x0500,['LX_0500:']+['  '+l for l in (_db(_mzxs)+_db(_mzys)).split(chr(10)) if l],False))
 # mzqc (the divide cache, run-time) and mzTL (the products, read by MV40/czv4 in B4 too): one page-aligned fixed
@@ -1211,10 +1213,18 @@ lz_kx:
 LD A,L
 ADD A,A
 JP NZ,lz_ks
-LD A,(IX-75)
+LD A,E
 OR A
 JR NZ,lz_kxn
-LD (IX-96),A
+LD A,(mz_t+1)
+LD L,A
+EXX
+LD A,D
+EXX
+ADD A,A
+CP L
+JR NC,lz_kxn
+LD (IX-96),E
 lz_kxn:
 LD A,0x80
 JP lz_8e
